@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Tests\Functional;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Yaml\Yaml as SymfonyYaml;
+use YamlSurgeon\Parser;
+
+class ParserTest extends TestCase
+{
+    public static function yamlFilesProvider(): iterable
+    {
+        foreach (glob(__DIR__.'/fixtures/parser/*.yaml') as $yamlFile) {
+            yield [
+                $yamlFile,
+            ];
+        }
+    }
+
+    #[DataProvider('yamlFilesProvider')]
+    public function testParseAgainstYamlExtension(string $yamlFile): void
+    {
+        $this->assertEquals(
+            yaml_parse_file($yamlFile),
+            new Parser()->parseFile($yamlFile)->data,
+            \sprintf('Parsed data of `%s` does not match data returned from the PHP YAML extension.', basename($yamlFile)),
+        );
+    }
+
+    #[DataProvider('yamlFilesProvider')]
+    public function testParseAgainstSymfonyYaml(string $yamlFile): void
+    {
+        $this->assertEquals(
+            SymfonyYaml::parseFile($yamlFile),
+            new Parser()->parseFile($yamlFile)->data,
+            \sprintf('Parsed data of `%s` does not match data returned from the Symfony YAML component.', basename($yamlFile)),
+        );
+    }
+}
