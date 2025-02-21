@@ -2,12 +2,10 @@ FROM php:8.4.4
 
 WORKDIR /app
 
-# Install composer
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-
-# Install required PHP extensions
+# Install composer and required PHP extensions
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions \
+    @composer-2 \
     yaml \
 ;
 
