@@ -1,0 +1,20 @@
+{
+    "name": "zyberspace/yaml-surgeon",
+    "type": "library",
+    "require": {
+        "php": "^8.4",
+        "ext-yaml": "*"
+    },
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "YamlSurgeon\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Eric Enold",
+            "email": "zyberspace@ericenold.de"
+        }
+    ]
+}

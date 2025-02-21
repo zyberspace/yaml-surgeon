@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Node;
+
+use YamlSurgeon\YamlReference;
+
+/**
+ * @template T
+ */
+abstract class YamlStructure
+{
+    /**
+     * @var T
+     */
+    public mixed $data {
+        set {
+            $this->data = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    public private(set) bool $wasChanged = false;
+
+    public function __construct(
+        public readonly YamlReference $yaml,
+        public readonly ?YamlStructure $parent,
+    ) {}
+
+    final protected function markAsChanged(): void
+    {
+        $this->wasChanged = true;
+
+        // If the current element has a parent, also mark the parent as changed
+        $this->parent?->markAsChanged();
+    }
+}
