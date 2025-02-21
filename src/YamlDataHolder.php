@@ -22,18 +22,26 @@ readonly class YamlDataHolder
      * Initialize the yaml data holder. Either yaml, filepath or stream must be provided. Providing more than one
      * option is not allowed.
      *
-     * @param int $maxFileSize The maximum file size in bytes to load the file completely into memory for faster
-     *                         access. If the file is bigger than this, the parser will read directly from the file
-     *                         instead. Make sure to lock the file to prevent changes while reading.
-     *                         Set to -1 to always load the file into memory.
-     *                         Set to 0 to never load the complete file into memory.
-     *                         Default is 20 MB.
+     * @param int $memoryThreshold Max size of the raw yaml, including whitespace, until which its contents will be
+     *                             held in memory.
+     *
+     *                             When providing a file path, and the file is smaller than or equal to the threshold,
+     *                             its contents will be read into memory for faster access. If the file is larger than
+     *                             the threshold, it will be read directly from the disk instead. Make sure to lock the
+     *                             file in this case to prevent any external changes to it while reading.
+     *
+     *                             When providing a yaml string, and it is larger than the threshold, its contents
+     *                             will be written into a temporary file, freeing up memory.
+     *
+     *                             Set to -1 to always load the yaml into memory.
+     *                             Set to 0 to always read from the disk.
+     *                             Default is 20 MB.
      */
     public function __construct(
         ?string $yamlString = null,
         ?string $filepath = null,
         mixed $stream = null,
-        int $maxFileSize = 20 * 1024 * 1024, // 20 MB
+        int $memoryThreshold = 20 * 1024 * 1024, // 20 MB
     ) {
         $options = [
             $yamlString,
@@ -62,24 +70,25 @@ readonly class YamlDataHolder
             return;
         }
 
-        // If a filepath is provided and file is bigger than the provided max file size, read directly from the file
+        // If a filepath is provided and the file is bigger than the provided memory threshold, read directly from the
+        // file
         if ($filepath !== null) {
-            if ($maxFileSize !== -1 && filesize($filepath) > $maxFileSize) {
+            if ($memoryThreshold !== -1 && filesize($filepath) > $memoryThreshold) {
                 $this->stream = fopen($filepath, 'r');
 
                 return;
             }
 
-            // Else if the is smaller than the provided max file size, read the file into memory instead, for faster
-            // access
+            // Else if the file is smaller than the provided memory threshold, read the file into memory instead for
+            // faster access
             $yamlString = file_get_contents($filepath);
         }
 
         // If a yaml string is provided, turn it into a stream and then read from it.
-        // php://temp will first create an in-memory stream and then automatically switch to a temporary file when a
-        // certain data limit is reached.
+        // php://temp will first create an in-memory stream and then automatically switch to a temporary file when
+        // the provided memory threshold is reached.
         // See https://www.php.net/manual/en/wrappers.php.php#wrappers.php.memory
-        $this->stream = fopen('php://temp', 'r+');
+        $this->stream = fopen(\sprintf('php://temp/maxmemory:%s', $memoryThreshold), 'r+');
         fwrite($this->stream, $yamlString);
         rewind($this->stream);
     }
