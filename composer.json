@@ -17,6 +17,13 @@
             "email": "zyberspace@ericenold.de"
         }
     ],
+    "scripts": {
+        "testall": [
+            "php-cs-fixer check --diff",
+            "phpstan analyse",
+            "phpunit tests"
+        ]
+    },
     "require-dev": {
         "phpunit/phpunit": "^12.0",
         "symfony/yaml": "^7.2",
