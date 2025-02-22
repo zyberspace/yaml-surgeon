@@ -19,7 +19,12 @@ final class ParserTest extends TestCase
      */
     public static function yamlFilesProvider(): iterable
     {
-        foreach (glob(__DIR__.'/fixtures/parser/*.yaml') as $yamlFile) {
+        $yamlFiles = glob(__DIR__.'/fixtures/parser/*.yaml');
+        if ($yamlFiles === false) {
+            throw new \RuntimeException('Failed to read YAML files from fixtures/parser directory.');
+        }
+
+        foreach ($yamlFiles as $yamlFile) {
             yield [
                 $yamlFile,
             ];

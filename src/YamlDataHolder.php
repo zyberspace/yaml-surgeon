@@ -74,7 +74,12 @@ readonly class YamlDataHolder
         // file
         if ($filepath !== null) {
             if ($memoryThreshold !== -1 && filesize($filepath) > $memoryThreshold) {
-                $this->stream = fopen($filepath, 'r');
+                $stream = fopen($filepath, 'r');
+                if ($stream === false) {
+                    throw new \RuntimeException(\sprintf('Can not open file %s for reading.', $filepath));
+                }
+
+                $this->stream = $stream;
 
                 return;
             }
@@ -82,19 +87,37 @@ readonly class YamlDataHolder
             // Else if the file is smaller than the provided memory threshold, read the file into memory instead for
             // faster access
             $yamlString = file_get_contents($filepath);
+            if ($yamlString === false) {
+                throw new \RuntimeException(\sprintf('Can not read file %s.', $filepath));
+            }
         }
+
+        // At this point yaml string should not be null anymore. Either because it was directly provided as argument
+        // or because it was read from a file. Check to catch possible errors, introduced by future code changes.
+        \assert($yamlString !== null);
 
         // If a yaml string is provided, turn it into a stream and then read from it.
         // php://temp will first create an in-memory stream and then automatically switch to a temporary file when
         // the provided memory threshold is reached.
         // See https://www.php.net/manual/en/wrappers.php.php#wrappers.php.memory
-        $this->stream = fopen(\sprintf('php://temp/maxmemory:%s', $memoryThreshold), 'r+');
+        $stream = fopen(\sprintf('php://temp/maxmemory:%s', $memoryThreshold), 'r+');
+        if ($stream === false) {
+            throw new \RuntimeException(
+                'Opening temporary stream failed. Please make sure PHP has write access to its configured temp dir.',
+            );
+        }
+        $this->stream = $stream;
         fwrite($this->stream, $yamlString);
         rewind($this->stream);
     }
 
     public function get(int $start = 0, ?int $length = null): string
     {
-        return stream_get_contents($this->stream, $length, $start);
+        $contents = stream_get_contents($this->stream, $length, $start);
+        if ($contents === false) {
+            throw new \RuntimeException('Error while reading from yaml stream.');
+        }
+
+        return $contents;
     }
 }
