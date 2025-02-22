@@ -1,39 +1,46 @@
 {
     "name": "zyberspace/yaml-surgeon",
-    "type": "library",
     "description": "Update YAML files while preserving comments, references, and formatting.",
-    "require": {
-        "php": "^8.4",
-        "ext-yaml": "*"
-    },
     "license": "MIT",
-    "autoload": {
-        "psr-4": {
-            "YamlSurgeon\\": "src/"
-        }
-    },
+    "type": "library",
     "authors": [
         {
             "name": "Eric Enold",
             "email": "zyberspace@ericenold.de"
         }
     ],
-    "scripts": {
-        "testall": [
-            "php-cs-fixer check --diff",
-            "phpstan analyse",
-            "phpunit tests"
-        ]
+    "require": {
+        "php": "^8.4",
+        "ext-yaml": "*"
     },
     "require-dev": {
-        "phpunit/phpunit": "^12.0",
-        "symfony/yaml": "^7.2",
+        "ergebnis/composer-normalize": "^2.45",
         "friendsofphp/php-cs-fixer": "^3.69",
-        "phpstan/phpstan": "^2.1"
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^12.0",
+        "symfony/yaml": "^7.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "YamlSurgeon\\": "src/"
+        }
     },
     "autoload-dev": {
         "psr-4": {
             "YamlSurgeon\\Tests\\": "tests/"
         }
+    },
+    "config": {
+        "allow-plugins": {
+            "ergebnis/composer-normalize": true
+        }
+    },
+    "scripts": {
+        "testall": [
+            "php-cs-fixer check --diff",
+            "composer normalize --dry-run",
+            "phpstan analyse",
+            "phpunit tests"
+        ]
     }
 }
