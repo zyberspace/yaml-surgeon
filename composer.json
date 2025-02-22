@@ -1,6 +1,7 @@
 {
     "name": "zyberspace/yaml-surgeon",
     "type": "library",
+    "description": "Update YAML files while preserving comments, references, and formatting.",
     "require": {
         "php": "^8.4",
         "ext-yaml": "*"
