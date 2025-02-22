@@ -31,9 +31,9 @@ jobs:
         uses: actions/cache@v3
         with:
           path: vendor
-          key: ${{ runner.os }}-php-${{ hashFiles('**/composer.lock') }}
+          key: composer-cache-${{ runner.os }}-${{ hashFiles('**/composer.lock') }}
           restore-keys: |
-            ${{ runner.os }}-php-
+            composer-cache-${{ runner.os }}-
 
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress
