@@ -9,7 +9,10 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml as SymfonyYaml;
 use YamlSurgeon\Parser;
 
-class ParserTest extends TestCase
+/**
+ * @internal
+ */
+final class ParserTest extends TestCase
 {
     public static function yamlFilesProvider(): iterable
     {

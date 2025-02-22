@@ -49,17 +49,17 @@ readonly class YamlDataHolder
             $stream,
         ];
 
-        if (array_all($options, fn ($option) => $option === null)) {
+        if (array_all($options, static fn ($option) => $option === null)) {
             throw new \InvalidArgumentException('Either yaml, filepath or stream must be provided');
         }
 
         // Providing more than one option is not allowed
-        if (count(array_filter($options, fn ($option) => $option !== null)) > 1) {
+        if (\count(array_filter($options, static fn ($option) => $option !== null)) > 1) {
             throw new \InvalidArgumentException('Only one of yaml, filepath or stream must be provided');
         }
 
         // If a stream is provided, check if it is a valid resource
-        if ($stream !== null && !is_resource($stream)) {
+        if ($stream !== null && !\is_resource($stream)) {
             throw new \InvalidArgumentException('Stream must be a valid resource');
         }
 

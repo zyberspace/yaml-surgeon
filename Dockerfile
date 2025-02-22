@@ -10,3 +10,6 @@ RUN install-php-extensions \
 ;
 
 RUN cp /usr/local/etc/php/php.ini-development /usr/local/etc/php/php.ini
+
+# Until php-cs-fixer fully supports PHP 8.4
+ENV PHP_CS_FIXER_IGNORE_ENV=1

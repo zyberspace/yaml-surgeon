@@ -32,7 +32,7 @@ class Parser
         return $lazy;
     }
 
-    public function initializeYamlStructure(YamlStructure $structure): void
+    protected function initializeYamlStructure(YamlStructure $structure): void
     {
         $reflection = new \ReflectionClass($structure);
         $reflection->getProperty('data')->setRawValue($structure, yaml_parse((string) $structure->yaml));
