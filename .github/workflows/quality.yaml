@@ -1,42 +1,28 @@
-name: PHP Quality
+name: Quality assurance
 
-on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+on: [push, pull_request]
 
 permissions:
   contents: read
 
 jobs:
-  quality:
+  phpstan:
+    name: PHPStan
     runs-on: ubuntu-latest
-    container: php:8.4.4
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      - name: Install composer and required PHP extension
-        run: |
-          ( curl -sSLf https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions -o - || echo 'return 1' ) | sh -s \
-            @composer-2 \
-            yaml \
-          ;
-
-      - name: Validate composer.json and composer.lock
-        run: composer validate --strict
-
-      - name: Cache Composer packages
-        id: composer-cache
-        uses: actions/cache@v3
+      - name: Install PHP with extensions
+        uses: shivammathur/setup-php@v2
         with:
-          path: vendor
-          key: composer-cache-${{ runner.os }}-${{ hashFiles('**/composer.lock') }}
-          restore-keys: |
-            composer-cache-${{ runner.os }}-
+          php-version: '8.4'
+          extensions: yaml
+          tools: composer:v2
+          coverage: none
 
-      - name: Install dependencies
-        run: composer install --prefer-dist --no-progress
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@v3
 
-      - name: Run test suite
-        run: PHP_CS_FIXER_IGNORE_ENV=1 composer run-script testall
+      - name: PHPStan
+        run: vendor/bin/phpstan --no-progress analyse --error-format=github

@@ -37,10 +37,11 @@
     },
     "scripts": {
         "testall": [
-            "php-cs-fixer check --diff",
+            "php-cs-fixer check --diff --verbose --ansi",
             "composer normalize --dry-run",
+            "composer validate --strict",
             "phpstan analyse",
-            "phpunit tests"
+            "phpunit tests/"
         ]
     }
 }

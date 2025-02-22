@@ -1,0 +1,51 @@
+name: Lint
+
+on: [ push, pull_request ]
+
+permissions:
+  contents: read
+
+jobs:
+  codestyle:
+    name: Codestyle
+    runs-on: ubuntu-latest
+    env:
+      PHP_CS_FIXER_IGNORE_ENV: '1' # Until php-cs-fixer fully supports PHP 8.4
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install PHP with extensions
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: yaml
+          tools: composer:v2
+          coverage: none
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@v3
+
+      - name: Lint PHP files
+        run: vendor/bin/php-cs-fixer check --diff --verbose --ansi --show-progress=none
+
+  composer:
+    name: Composer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install PHP with extensions
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: yaml
+          tools: composer:v2, composer-normalize:2
+          coverage: none
+
+      - name: Check if composer.json is normalized
+        run: composer-normalize --dry-run
+
+      - name: Check if composer.json is valid (strict)
+        run: composer validate --strict

@@ -1,0 +1,36 @@
+name: Test
+
+on: [ push, pull_request ]
+
+permissions:
+  contents: read
+
+jobs:
+  phpunit:
+    name: PHPUnit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install PHP with extensions
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: yaml
+          tools: composer:v2
+          coverage: pcov
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@v3
+
+      - name: Run Tests with coverage
+        run: vendor/bin/phpunit tests/
+        # TODO: Enable when we actually cover something
+        # run: vendor/bin/phpunit --coverage-clover build/logs/clover.xml tests/
+
+      # TODO: Enable when we actually cover something
+      # - name: Send coverage to Codecov
+      #   uses: codecov/codecov-action@v4
+      #   with:
+      #     files: build/logs/clover.xml
