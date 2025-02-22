@@ -18,6 +18,7 @@ return new PhpCsFixer\Config()
         'single_line_empty_body' => false,
         'attribute_empty_parentheses' => false,
         'increment_style' => ['style' => 'post'],
+        'phpdoc_annotation_without_dot' => false,
         // Configure phpunit rules
         'php_unit_attributes' => true,
         'php_unit_test_class_requires_covers' => false,

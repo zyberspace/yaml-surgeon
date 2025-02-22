@@ -14,6 +14,9 @@ use YamlSurgeon\Parser;
  */
 final class ParserTest extends TestCase
 {
+    /**
+     * @return iterable<array{0: string}>
+     */
     public static function yamlFilesProvider(): iterable
     {
         foreach (glob(__DIR__.'/fixtures/parser/*.yaml') as $yamlFile) {

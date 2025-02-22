@@ -24,6 +24,9 @@ abstract class YamlStructure
 
     public private(set) bool $wasChanged = false;
 
+    /**
+     * @param YamlStructure<mixed>|null $parent
+     */
     public function __construct(
         public readonly YamlReference $yaml,
         public readonly ?YamlStructure $parent,
