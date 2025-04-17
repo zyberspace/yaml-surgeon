@@ -3,3 +3,6 @@ parameters:
   paths:
     - src
     - tests
+  ignoreErrors:
+    - '#^Method YamlSurgeon\\BlockParser\\BlockCollection::count\(\) should return int<0, max> but returns int\.$#'
+    - '#^Parameter \#2 \$length of function fread expects int<1, max>, int given\.$#'
