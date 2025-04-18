@@ -19,22 +19,42 @@ class BlockCollection implements \ArrayAccess, \Countable, \SeekableIterator
 
     private int $lastIndex = -1;
 
+    public Block $last {
+        get {
+            if ($this->lastIndex < 0) {
+                throw new BlockCollectionException('No blocks in collection');
+            }
+
+            return $this->blocks[$this->lastIndex];
+        }
+    }
+
+    public int $start {
+        get {
+            if ($this->lastIndex < 0) {
+                throw new BlockCollectionException('No blocks in collection');
+            }
+
+            return $this->blocks[0]->start;
+        }
+    }
+
+    public int $length {
+        get {
+            if ($this->lastIndex < 0) {
+                throw new BlockCollectionException('No blocks in collection');
+            }
+
+            $end = $this->blocks[$this->lastIndex]->start + $this->blocks[$this->lastIndex]->length;
+
+            return $end - $this->blocks[0]->start;
+        }
+    }
+
     public function add(Block $block): void
     {
         $this->blocks[] = $block;
         $this->lastIndex++;
-    }
-
-    /**
-     * @throws BlockCollectionException
-     */
-    public function last(): Block
-    {
-        if ($this->lastIndex < 0) {
-            throw new BlockCollectionException('No blocks in collection');
-        }
-
-        return $this->blocks[$this->lastIndex];
     }
 
     public function offsetExists(mixed $offset): bool
