@@ -7,7 +7,7 @@ namespace YamlSurgeon\Node;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlStructure<YamlString>
+ * @template-extends YamlStructure<YamlStructure<mixed>>
  */
 class YamlDocument extends YamlStructure
 {
