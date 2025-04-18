@@ -29,11 +29,12 @@ class BlockParser
      * Note that empty lines, lines with only whitespace and comment lines are ignored when checking the indentation,
      * but are still included as part of the next block.
      */
-    public function parseBlocks(YamlDataHolder $yaml, int $start = 0, ?int $end = null): BlockCollection
+    public function parseBlocks(YamlDataHolder $yaml, int $start = 0, ?int $length = null): BlockCollection
     {
         $blocks = new BlockCollection();
         $currentBlock = null;
         $position = $start;
+        $end = $length !== null ? $start + $length - 1 : null;
         $emptyLinesForNextBlockStart = null;
         $emptyLinesForNextBlockLength = 0;
         $yaml->seek($position);
