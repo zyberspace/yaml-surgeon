@@ -124,7 +124,7 @@ readonly class Parser
         $documentHeaderBlocks = null;
         foreach ($blocks as $blockIndex => $block) {
             // Document header has to start at start of the line
-            if ($block->indention !== 0) {
+            if ($block->indent !== 0) {
                 continue;
             }
 

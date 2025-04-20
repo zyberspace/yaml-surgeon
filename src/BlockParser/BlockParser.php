@@ -20,10 +20,10 @@ class BlockParser
      * would result in
      *
      *     [
-     *       new Block(start: 0, length: 9, indention: 0),   // "foo: bar\n"
-     *       new Block(start: 9, length: 9, indention: 0),   // "fuz: baz\n"
-     *       new Block(start: 18, length: 15, indention: 0), // "deep:\n  dup: 1\n"
-     *       new Block(start: 33, length: 11, indention: 0), // "nothing: 2\n"
+     *       new Block(start: 0, length: 9, indent: 0),   // "foo: bar\n"
+     *       new Block(start: 9, length: 9, indent: 0),   // "fuz: baz\n"
+     *       new Block(start: 18, length: 15, indent: 0), // "deep:\n  dup: 1\n"
+     *       new Block(start: 33, length: 11, indent: 0), // "nothing: 2\n"
      *     ]
      *
      * Note that empty lines, lines with only whitespace and comment lines are ignored when checking the indentation,
@@ -44,10 +44,10 @@ class BlockParser
             $position += $lineLength;
 
             // Find line indentation
-            $lineIndention = 0;
+            $lineIndent = 0;
             for ($i = 0; $i < $lineLength; $i++) {
                 if ($line[$i] === ' ') {
-                    $lineIndention++;
+                    $lineIndent++;
                 } else {
                     break;
                 }
@@ -58,7 +58,7 @@ class BlockParser
             $isEmptyLine = trim($line) === '';
             $isCommentOnlyLine = true;
             if (!$isEmptyLine) {
-                for ($i = $lineIndention; $i < $lineLength; $i++) {
+                for ($i = $lineIndent; $i < $lineLength; $i++) {
                     if ($line[$i] !== ' ' && $line[$i] !== '#') {
                         $isCommentOnlyLine = false;
 
@@ -77,11 +77,11 @@ class BlockParser
                 continue;
             }
 
-            // Add to current block if current line is still in the same block (bigger indention means same block
-            // in yaml).
+            // Add to current block if current line is still in the same block (bigger indent means same block in
+            // yaml).
             // If previous lines were empty, also add them to the block as we are still in the same block.
-            // TODO: Allow same indention if in JSON block until end of block (`{` or `[`)
-            if ($currentBlock !== null && $lineIndention > $currentBlock->indention) {
+            // TODO: Allow same indent if in JSON block until end of block (`{` or `[`)
+            if ($currentBlock !== null && $lineIndent > $currentBlock->indent) {
                 $currentBlock->length += $emptyLinesForNextBlockLength + $lineLength;
                 $emptyLinesForNextBlockStart = null;
                 $emptyLinesForNextBlockLength = 0;
@@ -94,7 +94,7 @@ class BlockParser
             $currentBlock = new Block(
                 start: $emptyLinesForNextBlockStart ?? $lineStart,
                 length: $emptyLinesForNextBlockLength + $lineLength,
-                indention: $lineIndention,
+                indent: $lineIndent,
             );
             $emptyLinesForNextBlockStart = null;
             $emptyLinesForNextBlockLength = 0;

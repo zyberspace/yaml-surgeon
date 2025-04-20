@@ -18,7 +18,7 @@ final class BlockParserTest extends TestCase
     /**
      * @return iterable<string, array{
      *     0: array<string>,
-     *     1: array<array{start: int, length: int, indention: int}>
+     *     1: array<array{start: int, length: int, indent: int}>
      * }>
      */
     public static function provideBlockData(): iterable
@@ -32,10 +32,10 @@ final class BlockParserTest extends TestCase
                 "nothing: 2\n",
             ],
             [
-                ['foo: bar\n' => ['start' => 0, 'length' => 9, 'indention' => 0]],
-                ['fuz: baz\n' => ['start' => 9, 'length' => 9, 'indention' => 0]],
-                ['deep:\n  dup: 1\n' => ['start' => 18, 'length' => 15, 'indention' => 0]],
-                ['nothing: 2\n' => ['start' => 33, 'length' => 11, 'indention' => 0]],
+                ['foo: bar\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ['fuz: baz\n' => ['start' => 9, 'length' => 9, 'indent' => 0]],
+                ['deep:\n  dup: 1\n' => ['start' => 18, 'length' => 15, 'indent' => 0]],
+                ['nothing: 2\n' => ['start' => 33, 'length' => 11, 'indent' => 0]],
             ],
         ];
 
@@ -49,8 +49,8 @@ final class BlockParserTest extends TestCase
                 "backToLevel1: false\n",
             ],
             [
-                ['level1:\n  level2:\n    level3:\n      value: deep\n  backToLevel2: true\n' => ['start' => 0, 'length' => 69, 'indention' => 0]],
-                ['backToLevel1: false\n' => ['start' => 69, 'length' => 20, 'indention' => 0]],
+                ['level1:\n  level2:\n    level3:\n      value: deep\n  backToLevel2: true\n' => ['start' => 0, 'length' => 69, 'indent' => 0]],
+                ['backToLevel1: false\n' => ['start' => 69, 'length' => 20, 'indent' => 0]],
             ],
         ];
 
@@ -68,14 +68,14 @@ final class BlockParserTest extends TestCase
                 "fourth: 4\n",
             ],
             [
-                ['first: 1\n' => ['start' => 0, 'length' => 9, 'indention' => 0]],
-                ['\n# Comment line\nsecond: 2\n# Top level comment in nested block\n  nested: value\n' => ['start' => 9, 'length' => 78, 'indention' => 0]],
-                ['    \nthird: 3\n' => ['start' => 87, 'length' => 14, 'indention' => 0]],
-                ['  # Comment with whitespace in front\nfourth: 4\n' => ['start' => 101, 'length' => 47, 'indention' => 0]],
+                ['first: 1\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ['\n# Comment line\nsecond: 2\n# Top level comment in nested block\n  nested: value\n' => ['start' => 9, 'length' => 78, 'indent' => 0]],
+                ['    \nthird: 3\n' => ['start' => 87, 'length' => 14, 'indent' => 0]],
+                ['  # Comment with whitespace in front\nfourth: 4\n' => ['start' => 101, 'length' => 47, 'indent' => 0]],
             ],
         ];
 
-        yield 'Indention level can be any length of spaces, not just 2' => [
+        yield 'Indent can be any length of spaces, not just 2' => [
             [
                 "first:\n",
                 "    second:\n",
@@ -86,12 +86,12 @@ final class BlockParserTest extends TestCase
                 "eighth: 8\n",
             ],
             [
-                ['first:\n    second:\n      third:\n          fourth: 4\n    fifth:\n        sixth:\n' => ['start' => 0, 'length' => 78, 'indention' => 0]],
-                ['eighth: 8\n' => ['start' => 78, 'length' => 10, 'indention' => 0]],
+                ['first:\n    second:\n      third:\n          fourth: 4\n    fifth:\n        sixth:\n' => ['start' => 0, 'length' => 78, 'indent' => 0]],
+                ['eighth: 8\n' => ['start' => 78, 'length' => 10, 'indent' => 0]],
             ],
         ];
 
-        yield 'When the whole block is indented, intention value must not be 0 but the actual indention of the whole block' => [
+        yield 'When the whole block is indented, intention value must not be 0 but the actual indent of the whole block' => [
             [
                 "      first:\n",
                 "        second:\n",
@@ -99,14 +99,14 @@ final class BlockParserTest extends TestCase
                 "            fourth: 4\n",
             ],
             [
-                ['      first:\n        second:\n          third:\n            fourth: 4\n' => ['start' => 0, 'length' => 68, 'indention' => 6]],
+                ['      first:\n        second:\n          third:\n            fourth: 4\n' => ['start' => 0, 'length' => 68, 'indent' => 6]],
             ],
         ];
     }
 
     /**
-     * @param array<string>                                         $blocksContent
-     * @param array<array{start: int, length: int, indention: int}> $expectedBlocks
+     * @param array<string>                                      $blocksContent
+     * @param array<array{start: int, length: int, indent: int}> $expectedBlocks
      *
      * @throws Exception
      */
@@ -138,7 +138,7 @@ final class BlockParserTest extends TestCase
             [
                 'start' => $expectedStart,
                 'length' => $expectedLength,
-                'indention' => $expectedIndention,
+                'indent' => $expectedIndent,
             ] = reset($expectedBlock);
             $blockContent = key($expectedBlock);
 
@@ -154,11 +154,11 @@ final class BlockParserTest extends TestCase
                 'Length',
                 $expectedLength,
             ));
-            $this->assertSame($expectedIndention, $blocks[$expectedIndex]->indention, $this->createMessage(
+            $this->assertSame($expectedIndent, $blocks[$expectedIndex]->indent, $this->createMessage(
                 $expectedIndex + 1,
                 $blockContent,
-                'Indention',
-                $expectedIndention,
+                'Indent',
+                $expectedIndent,
             ));
         }
     }

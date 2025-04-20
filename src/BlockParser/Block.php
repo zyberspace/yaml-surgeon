@@ -19,13 +19,13 @@ class Block
                 $this->length = $value;
             }
         },
-        public int $indention {
+        public int $indent {
             set {
                 if ($this->locked) {
-                    throw new BlockLockedException('Block is already locked. Cannot change indention.');
+                    throw new BlockLockedException('Block is already locked. Cannot change indent.');
                 }
 
-                $this->indention = $value;
+                $this->indent = $value;
             }
         },
     ) {
