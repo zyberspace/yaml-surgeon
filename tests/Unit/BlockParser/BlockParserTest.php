@@ -130,9 +130,8 @@ final class BlockParserTest extends TestCase
             ->willReturnOnConsecutiveCalls(...[...$blocksContent, false])
         ;
 
-        // Start parsing
-        $parser = new BlockParser();
-        $blocks = $parser->parseBlocks($yaml);
+        // Parse blocks
+        $blocks = new BlockParser()->parseBlocks($yaml);
 
         // Check if the number of blocks is correct
         $this->assertCount(\count($expectedBlocks), $blocks, \sprintf(
@@ -169,6 +168,43 @@ final class BlockParserTest extends TestCase
                 $expectedIndent,
             ));
         }
+    }
+
+    public function testsParseBlocksSeeksToStartPosition(): void
+    {
+        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml->expects($this->once())->method('seek')->with(5);
+
+        new BlockParser()->parseBlocks($yaml, 5);
+    }
+
+    public function testParseBlocksStopsOnEndPosition(): void
+    {
+        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml->expects($this->once())->method('seek')->with(5);
+        $yaml->expects($this->exactly(2))->method('readLine')->willReturnOnConsecutiveCalls(
+            "  dup: 1\n",
+            "  doop: 2\n",
+            // No `false` here because we stop before the end of the YAML file
+        );
+
+        $blocks = new BlockParser()->parseBlocks($yaml, 5, 19);
+        $this->assertSame(2, \count($blocks), 'Block parser should return exactly 2 blocks');
+    }
+
+    public function testParseBlockStopsOnYamlEnd(): void
+    {
+        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml->expects($this->exactly(6))->method('readLine')->willReturnOnConsecutiveCalls(
+            "foo: bar\n",
+            "fuz: baz\n",
+            "deep:\n",
+            "  dup: 1\n",
+            "nothing: 2\n",
+            false,
+        );
+
+        new BlockParser()->parseBlocks($yaml, length: 1_000_000);
     }
 
     private function createMessage(int $blockNumber, string $blockContent, string $type, int $expected): string
