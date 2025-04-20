@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Tests\Functional;
 
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml as SymfonyYaml;
@@ -12,6 +13,7 @@ use YamlSurgeon\Parser;
 /**
  * @internal
  */
+#[CoversNothing]
 final class ParserTest extends TestCase
 {
     /**

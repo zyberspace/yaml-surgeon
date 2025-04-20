@@ -4,15 +4,22 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Tests\Unit\BlockParser;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Exception;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\BlockParser\Block;
+use YamlSurgeon\BlockParser\BlockCollection;
 use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\YamlDataHolder;
 
 /**
  * @internal
  */
+#[CoversClass(BlockParser::class)]
+#[UsesClass(Block::class)]
+#[UsesClass(BlockCollection::class)]
 final class BlockParserTest extends TestCase
 {
     /**
