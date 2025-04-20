@@ -14,6 +14,7 @@ $finder = new PhpCsFixer\Finder()
 return new PhpCsFixer\Config()
     ->setParallelConfig(PhpCsFixer\Runner\Parallel\ParallelConfigFactory::detect())
     ->setRiskyAllowed(true)
+    ->setCacheFile(__DIR__.'/quality/.php-cs-fixer.cache')
     ->setFinder($finder)
     ->setRules([
         '@PhpCsFixer' => true,

@@ -92,7 +92,7 @@ jobs:
       - name: Run PHPStan
         run: vendor/bin/phpstan analyse --no-progress --error-format=github
 
-  Tests:
+  tests:
     name: Tests
     runs-on: ubuntu-latest
     needs:
@@ -126,3 +126,28 @@ jobs:
         uses: codecov/codecov-action@v4
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+
+  mutation:
+    name: Mutation
+    if: github.event_name != 'schedule'
+    needs:
+      - dependency-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install PHP with extensions
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: xdebug
+          extensions: none, dom, mbstring, tokenizer, xml, xmlwriter, yaml
+          ini-values: zend.assertions=1, error_reporting=-1, log_errors_max_len=0, display_errors=On
+          tools: composer:v2
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@v3
+
+      - name: Run Infection
+        run: vendor/bin/infection --threads=max
