@@ -24,16 +24,16 @@ final class BlockCollectionTest extends TestCase
         $block1 = new Block(start: 0, length: 10, indent: 0);
         $block2 = new Block(start: 10, length: 5, indent: 0);
 
-        $this->assertSame(0, $collection->count());
+        $this->assertSame(0, \count($collection));
 
         $collection->add($block1);
         $this->assertSame($block1, $collection[0]);
-        $this->assertSame(1, $collection->count());
+        $this->assertSame(1, \count($collection));
 
         $collection->add($block2);
         $this->assertSame($block1, $collection[0]);
         $this->assertSame($block2, $collection[1]);
-        $this->assertSame(2, $collection->count());
+        $this->assertSame(2, \count($collection));
     }
 
     public function testComputedProperties(): void
