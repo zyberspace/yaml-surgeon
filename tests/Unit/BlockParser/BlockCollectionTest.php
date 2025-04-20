@@ -192,6 +192,22 @@ final class BlockCollectionTest extends TestCase
         $collection->current();
     }
 
+    public function testRewindSetsCurrentPositionToZero(): void
+    {
+        $collection = new BlockCollection();
+        $block1 = new Block(start: 0, length: 10, indent: 0);
+        $block2 = new Block(start: 10, length: 5, indent: 0);
+
+        $collection->add($block1);
+        $collection->add($block2);
+
+        $collection->next();
+        $this->assertSame($block2, $collection->current());
+
+        $collection->rewind();
+        $this->assertSame($block1, $collection->current());
+    }
+
     public function testIteratingOverItems(): void
     {
         $collection = new BlockCollection();
