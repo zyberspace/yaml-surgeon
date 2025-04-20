@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace YamlSurgeon;
 
+use YamlSurgeon\Exception\ReadException;
+use YamlSurgeon\Exception\SeekException;
+
 /**
  * We store a reference to the original yaml on each node. To save memory, the actual yaml is stored in this central
  * yaml data holder, and only the start position and length in the original yaml is stored on each node.
@@ -111,13 +114,69 @@ readonly class YamlDataHolder
         rewind($this->stream);
     }
 
-    public function get(int $start = 0, ?int $length = null): string
+    /**
+     * @throws SeekException When {@see fseek} on the internal stream fails.
+     * @throws ReadException When {@see fread} on the internal stream fails.
+     *
+     * @see https://www.php.net/manual/en/function.fseek.php
+     * @see https://www.php.net/manual/en/function.fread.php
+     */
+    public function seekAndRead(int $offset, int $length): string
     {
-        $contents = stream_get_contents($this->stream, $length, $start);
-        if ($contents === false) {
-            throw new \RuntimeException('Error while reading from yaml stream.');
+        $this->seek($offset);
+
+        return $this->read($length);
+    }
+
+    /**
+     * @throws SeekException When {@see fseek} on the internal stream fails.
+     *
+     * @see https://www.php.net/manual/en/function.fseek.php
+     */
+    public function seek(int $offset, bool $relative = false): void
+    {
+        if (fseek($this->stream, $offset, !$relative ? SEEK_SET : SEEK_CUR) !== 0) {
+            throw new SeekException(\sprintf('Error while seeking yaml stream to offset %d.', $offset));
+        }
+    }
+
+    /**
+     * @throws ReadException When {@see fread} on the internal stream fails.
+     *
+     * @see https://www.php.net/manual/en/function.fread.php
+     */
+    public function read(int $length): string
+    {
+        $content = fread($this->stream, $length);
+        if ($content === false) {
+            throw new ReadException(\sprintf('Error while reading %d bytes from yaml stream.', $length));
         }
 
-        return $contents;
+        return $content;
+    }
+
+    /**
+     * Reads the stream at the current position until the next line break, including the line break character(s).
+     *
+     * Call {@see seek()} first and make sure the stream is at the start of the current line if you want to read the
+     * full line. You can then loop over the lines of the stream using this method without calling {@see seek()} in
+     * between.
+     *
+     *     $dataHolder->seek($this->lineStart);
+     *     while (($line = $dataHolder->readLine()) !== false) {
+     *         // ...
+     *     }
+     *
+     * @return false|string The full content until the next line break, including the line break character(s).
+     *                      `false` if the stream has no more lines to read.
+     *
+     * @see https://www.php.net/manual/en/function.fgets.php
+     */
+    public function readLine(): false|string
+    {
+        // fgets() reads until a newline character is found or the end of the stream is reached. We can omit the length
+        // parameter as PHP will actually read until the of line, no matter how long the line is. This is the behavior
+        // since PHP 4.3. This is somehow not clearly reflected in the documentation.
+        return fgets($this->stream);
     }
 }

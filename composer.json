@@ -41,7 +41,8 @@
             "composer normalize --dry-run",
             "composer validate --strict",
             "phpstan analyse",
-            "phpunit tests/"
+            "rm -rf coverage/",
+            "XDEBUG_MODE=coverage phpunit --coverage-html coverage/"
         ]
     }
 }

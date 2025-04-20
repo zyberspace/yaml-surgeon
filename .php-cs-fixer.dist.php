@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 $finder = new PhpCsFixer\Finder()
     ->in(__DIR__)
-    // YamlStructure is currently not readable by PHP-CS-Fixer due heavily relying on PHP 8.4 features
+    // Ignore files currently not readable by PHP-CS-Fixer due heavily relying on PHP 8.4 features
     ->notPath('YamlStructure.php')
+    ->notPath('Block.php')
+    ->notPath('BlockCollection.php')
+    ->notPath('YamlDocument.php')
 ;
 
 return new PhpCsFixer\Config()

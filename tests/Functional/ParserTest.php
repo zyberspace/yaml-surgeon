@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Tests\Functional;
 
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml as SymfonyYaml;
@@ -12,6 +13,7 @@ use YamlSurgeon\Parser;
 /**
  * @internal
  */
+#[CoversNothing]
 final class ParserTest extends TestCase
 {
     /**
@@ -36,7 +38,7 @@ final class ParserTest extends TestCase
     {
         $this->assertEquals(
             yaml_parse_file($yamlFile),
-            new Parser()->parseFile($yamlFile)->data,
+            new Parser()->parseFile($yamlFile)->data->data, // Two times `data` because top data is the YamlDocument
             \sprintf('Parsed data of `%s` does not match data returned from the PHP YAML extension.', basename($yamlFile)),
         );
     }
@@ -46,7 +48,7 @@ final class ParserTest extends TestCase
     {
         $this->assertEquals(
             SymfonyYaml::parseFile($yamlFile),
-            new Parser()->parseFile($yamlFile)->data,
+            new Parser()->parseFile($yamlFile)->data->data, // Two times `data` because top data is the YamlDocument
             \sprintf('Parsed data of `%s` does not match data returned from the Symfony YAML component.', basename($yamlFile)),
         );
     }
