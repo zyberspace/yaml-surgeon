@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Tests\Unit\BlockParser;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Exception;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\YamlDataHolder;
@@ -13,19 +15,104 @@ use YamlSurgeon\YamlDataHolder;
  */
 final class BlockParserTest extends TestCase
 {
-    public function testParseBlocksCreatesCorrectBlockObjects(): void
+    /**
+     * @return iterable<string, array{
+     *     0: array<string>,
+     *     1: array<array{start: int, length: int, indention: int}>
+     * }>
+     */
+    public static function provideBlockData(): iterable
     {
-        $blocksContent = array_map(static fn (string $block) => $block."\n", explode(
-            "\n",
-            <<<'YAML'
-                foo: bar
-                fuz: baz
-                deep:
-                  dup: 1
-                nothing: 2
-                YAML,
-        ));
+        yield 'Example from docblock' => [
+            [
+                "foo: bar\n",
+                "fuz: baz\n",
+                "deep:\n",
+                "  dup: 1\n",
+                "nothing: 2\n",
+            ],
+            [
+                ['foo: bar\n' => ['start' => 0, 'length' => 9, 'indention' => 0]],
+                ['fuz: baz\n' => ['start' => 9, 'length' => 9, 'indention' => 0]],
+                ['deep:\n  dup: 1\n' => ['start' => 18, 'length' => 15, 'indention' => 0]],
+                ['nothing: 2\n' => ['start' => 33, 'length' => 11, 'indention' => 0]],
+            ],
+        ];
 
+        yield 'Deep nesting with multiple levels' => [
+            [
+                "level1:\n",
+                "  level2:\n",
+                "    level3:\n",
+                "      value: deep\n",
+                "  backToLevel2: true\n",
+                "backToLevel1: false\n",
+            ],
+            [
+                ['level1:\n  level2:\n    level3:\n      value: deep\n  backToLevel2: true\n' => ['start' => 0, 'length' => 69, 'indention' => 0]],
+                ['backToLevel1: false\n' => ['start' => 69, 'length' => 20, 'indention' => 0]],
+            ],
+        ];
+
+        yield 'Empty lines and comments between blocks must be skipped and added to the next block' => [
+            [
+                "first: 1\n",
+                "\n",
+                "# Comment line\n",
+                "second: 2\n",
+                "# Top level comment in nested block\n",
+                "  nested: value\n",
+                "    \n",
+                "third: 3\n",
+                "  # Comment with whitespace in front\n",
+                "fourth: 4\n",
+            ],
+            [
+                ['first: 1\n' => ['start' => 0, 'length' => 9, 'indention' => 0]],
+                ['\n# Comment line\nsecond: 2\n# Top level comment in nested block\n  nested: value\n' => ['start' => 9, 'length' => 78, 'indention' => 0]],
+                ['    \nthird: 3\n' => ['start' => 87, 'length' => 14, 'indention' => 0]],
+                ['  # Comment with whitespace in front\nfourth: 4\n' => ['start' => 101, 'length' => 47, 'indention' => 0]],
+            ],
+        ];
+
+        yield 'Indention level can be any length of spaces, not just 2' => [
+            [
+                "first:\n",
+                "    second:\n",
+                "      third:\n",
+                "          fourth: 4\n",
+                "    fifth:\n",
+                "        sixth:\n",
+                "eighth: 8\n",
+            ],
+            [
+                ['first:\n    second:\n      third:\n          fourth: 4\n    fifth:\n        sixth:\n' => ['start' => 0, 'length' => 78, 'indention' => 0]],
+                ['eighth: 8\n' => ['start' => 78, 'length' => 10, 'indention' => 0]],
+            ],
+        ];
+
+        yield 'When the whole block is indented, intention value must not be 0 but the actual indention of the whole block' => [
+            [
+                "      first:\n",
+                "        second:\n",
+                "          third:\n",
+                "            fourth: 4\n",
+            ],
+            [
+                ['      first:\n        second:\n          third:\n            fourth: 4\n' => ['start' => 0, 'length' => 68, 'indention' => 6]],
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string>                                         $blocksContent
+     * @param array<array{start: int, length: int, indention: int}> $expectedBlocks
+     *
+     * @throws Exception
+     */
+    #[DataProvider('provideBlockData')]
+    public function testParseBlocksCreatesCorrectBlockObjects(array $blocksContent, array $expectedBlocks): void
+    {
         // Mock YamlDataHolder
         $yaml = $this->createMock(YamlDataHolder::class);
         $yaml->expects($this->never())->method('seekAndRead');
@@ -40,27 +127,40 @@ final class BlockParserTest extends TestCase
         $parser = new BlockParser();
         $blocks = $parser->parseBlocks($yaml);
 
-        $this->assertCount(4, $blocks, 'Block parser shoudl return exactly 4 blocks');
+        // Check if the number of blocks is correct
+        $this->assertCount(\count($expectedBlocks), $blocks, \sprintf(
+            'Block parser should return exactly %s blocks',
+            \count($expectedBlocks),
+        ));
 
-        $blockContent = 'foo: bar\n';
-        $this->assertSame(0, $blocks[0]->start, $this->createMessage(1, $blockContent, 'Start', 0));
-        $this->assertSame(9, $blocks[0]->length, $this->createMessage(1, $blockContent, 'Length', 9));
-        $this->assertSame(0, $blocks[0]->indention, $this->createMessage(1, $blockContent, 'Indention', 0));
+        // Check each block
+        foreach ($expectedBlocks as $expectedIndex => $expectedBlock) {
+            [
+                'start' => $expectedStart,
+                'length' => $expectedLength,
+                'indention' => $expectedIndention,
+            ] = reset($expectedBlock);
+            $blockContent = key($expectedBlock);
 
-        $blockContent = 'fuz: baz\n';
-        $this->assertSame(9, $blocks[1]->start, $this->createMessage(2, $blockContent, 'Start', 9));
-        $this->assertSame(9, $blocks[1]->length, $this->createMessage(2, $blockContent, 'Length', 9));
-        $this->assertSame(0, $blocks[1]->indention, $this->createMessage(2, $blockContent, 'Indention', 0));
-
-        $blockContent = 'deep:\n  dup: 1\n';
-        $this->assertSame(18, $blocks[2]->start, $this->createMessage(3, $blockContent, 'Start', 18));
-        $this->assertSame(15, $blocks[2]->length, $this->createMessage(3, $blockContent, 'Length', 15));
-        $this->assertSame(0, $blocks[2]->indention, $this->createMessage(3, $blockContent, 'Indention', 0));
-
-        $blockContent = 'nothing: 2\n';
-        $this->assertSame(33, $blocks[3]->start, $this->createMessage(4, $blockContent, 'Start', 33));
-        $this->assertSame(11, $blocks[3]->length, $this->createMessage(4, $blockContent, 'Length', 11));
-        $this->assertSame(0, $blocks[3]->indention, $this->createMessage(4, $blockContent, 'Indention', 0));
+            $this->assertSame($expectedStart, $blocks[$expectedIndex]->start, $this->createMessage(
+                $expectedIndex + 1,
+                $blockContent,
+                'Start',
+                $expectedStart,
+            ));
+            $this->assertSame($expectedLength, $blocks[$expectedIndex]->length, $this->createMessage(
+                $expectedIndex + 1,
+                $blockContent,
+                'Length',
+                $expectedLength,
+            ));
+            $this->assertSame($expectedIndention, $blocks[$expectedIndex]->indention, $this->createMessage(
+                $expectedIndex + 1,
+                $blockContent,
+                'Indention',
+                $expectedIndention,
+            ));
+        }
     }
 
     private function createMessage(int $blockNumber, string $blockContent, string $type, int $expected): string
@@ -70,7 +170,7 @@ final class BlockParserTest extends TestCase
             $blockNumber,
             $blockContent,
             $type,
-            $expected
+            $expected,
         );
     }
 }

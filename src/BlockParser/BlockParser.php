@@ -20,10 +20,10 @@ class BlockParser
      * would result in
      *
      *     [
-     *       new Block(start: 0, length: 9),   // "foo: bar\n"
-     *       new Block(start: 9, length: 9),   // "fuz: baz\n"
-     *       new Block(start: 18, length: 17), // "deep:\n    dup: 1\n"
-     *       new Block(start: 35, length: 11), // "nothing: 2\n"
+     *       new Block(start: 0, length: 9, indention: 0),   // "foo: bar\n"
+     *       new Block(start: 9, length: 9, indention: 0),   // "fuz: baz\n"
+     *       new Block(start: 18, length: 15, indention: 0), // "deep:\n  dup: 1\n"
+     *       new Block(start: 33, length: 11, indention: 0), // "nothing: 2\n"
      *     ]
      *
      * Note that empty lines, lines with only whitespace and comment lines are ignored when checking the indentation,
