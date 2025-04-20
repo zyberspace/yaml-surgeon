@@ -87,10 +87,10 @@ final class BlockCollectionTest extends TestCase
         $lastIndexProperty = $reflection->getProperty('lastIndex');
 
         $collection->add($block1);
-        $this->assertSame($lastIndexProperty->getValue($collection), 0);
+        $this->assertSame(0, $lastIndexProperty->getValue($collection));
 
         $collection->add($block2);
-        $this->assertSame($lastIndexProperty->getValue($collection), 1);
+        $this->assertSame(1, $lastIndexProperty->getValue($collection));
     }
 
     public function testOffsetExists(): void

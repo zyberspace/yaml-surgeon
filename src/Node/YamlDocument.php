@@ -11,16 +11,16 @@ use YamlSurgeon\YamlReference;
  */
 class YamlDocument extends YamlStructure
 {
-    public function __construct(
-        YamlReference $yaml,
-        public string $documentHeader = '' {
-            set {
-                $this->documentHeader = $value;
+    public string $documentHeader {
+        set {
+            $this->documentHeader = $value;
 
-                $this->markAsChanged();
-            }
-        },
-    ) {
+            $this->markAsChanged();
+        }
+    }
+
+    public function __construct(YamlReference $yaml)
+    {
         // Prevent setting the parent, as yaml documents are the root element and have no parent element
         parent::__construct($yaml, null);
     }
