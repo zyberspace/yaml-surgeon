@@ -17,8 +17,8 @@ final class BlockParserTest extends TestCase
 {
     /**
      * @return iterable<string, array{
-     *     0: array<string>,
-     *     1: array<array{start: int, length: int, indent: int}>
+     *     0: array<int, string>,
+     *     1: array<array<string, array{start: int, length: int, indent: int}>>
      * }>
      */
     public static function provideBlockData(): iterable
@@ -105,8 +105,8 @@ final class BlockParserTest extends TestCase
     }
 
     /**
-     * @param array<string>                                      $blocksContent
-     * @param array<array{start: int, length: int, indent: int}> $expectedBlocks
+     * @param array<int, string>                                                $blocksContent
+     * @param array<array<string, array{start: int, length: int, indent: int}>> $expectedBlocks
      *
      * @throws Exception
      */
@@ -135,6 +135,7 @@ final class BlockParserTest extends TestCase
 
         // Check each block
         foreach ($expectedBlocks as $expectedIndex => $expectedBlock) {
+            \assert(!empty($expectedBlock));
             [
                 'start' => $expectedStart,
                 'length' => $expectedLength,
