@@ -27,7 +27,7 @@ readonly class YamlReference
         }
 
         // Else read lines until the end of the stream
-        $this->yaml->seek(0);
+        $this->yaml->seek($this->start);
         $content = '';
         while (($line = $this->yaml->readLine()) !== false) {
             $content .= $line;
