@@ -30,14 +30,14 @@ readonly class YamlDataHolder
      *
      *                             When providing a file path, and the file is smaller than or equal to the threshold,
      *                             its contents will be read into memory for faster access. If the file is larger than
-     *                             the threshold, it will be read directly from the disk instead. Make sure to lock the
-     *                             file in this case to prevent any external changes to it while reading.
+     *                             the threshold, it will be read directly from the filesystem instead. Make sure to
+     *                             lock the file in this case to prevent any external changes to it while reading.
      *
      *                             When providing a yaml string, and it is larger than the threshold, its contents
      *                             will be written into a temporary file, freeing up memory.
      *
      *                             Set to -1 to always load the yaml into memory.
-     *                             Set to 0 to always read from the disk.
+     *                             Set to 0 to always read from the filesystem.
      *                             Default is 20 MB.
      */
     public function __construct(
@@ -76,8 +76,12 @@ readonly class YamlDataHolder
         // If a filepath is provided and the file is bigger than the provided memory threshold, read directly from the
         // file
         if ($filepath !== null) {
-            if ($memoryThreshold !== -1 && filesize($filepath) > $memoryThreshold) {
-                $stream = fopen($filepath, 'r');
+            $fileSize = @filesize($filepath);
+            if ($fileSize === false) {
+                throw new \RuntimeException(\sprintf('Can not get size of file %s.', $filepath));
+            }
+            if ($memoryThreshold !== -1 && $fileSize > $memoryThreshold) {
+                $stream = @fopen($filepath, 'r');
                 if ($stream === false) {
                     throw new \RuntimeException(\sprintf('Can not open file %s for reading.', $filepath));
                 }
@@ -89,7 +93,7 @@ readonly class YamlDataHolder
 
             // Else if the file is smaller than the provided memory threshold, read the file into memory instead for
             // faster access
-            $yamlString = file_get_contents($filepath);
+            $yamlString = @file_get_contents($filepath);
             if ($yamlString === false) {
                 throw new \RuntimeException(\sprintf('Can not read file %s.', $filepath));
             }
@@ -103,7 +107,7 @@ readonly class YamlDataHolder
         // php://temp will first create an in-memory stream and then automatically switch to a temporary file when
         // the provided memory threshold is reached.
         // See https://www.php.net/manual/en/wrappers.php.php#wrappers.php.memory
-        $stream = fopen(\sprintf('php://temp/maxmemory:%s', $memoryThreshold), 'r+');
+        $stream = @fopen(\sprintf('php://temp/maxmemory:%s', $memoryThreshold), 'r+');
         if ($stream === false) {
             throw new \RuntimeException(
                 'Opening temporary stream failed. Please make sure PHP has write access to its configured temp dir.',
@@ -112,20 +116,6 @@ readonly class YamlDataHolder
         $this->stream = $stream;
         fwrite($this->stream, $yamlString);
         rewind($this->stream);
-    }
-
-    /**
-     * @throws SeekException When {@see fseek} on the internal stream fails.
-     * @throws ReadException When {@see fread} on the internal stream fails.
-     *
-     * @see https://www.php.net/manual/en/function.fseek.php
-     * @see https://www.php.net/manual/en/function.fread.php
-     */
-    public function seekAndRead(int $offset, int $length): string
-    {
-        $this->seek($offset);
-
-        return $this->read($length);
     }
 
     /**
@@ -153,6 +143,20 @@ readonly class YamlDataHolder
         }
 
         return $content;
+    }
+
+    /**
+     * @throws SeekException When {@see fseek} on the internal stream fails.
+     * @throws ReadException When {@see fread} on the internal stream fails.
+     *
+     * @see https://www.php.net/manual/en/function.fseek.php
+     * @see https://www.php.net/manual/en/function.fread.php
+     */
+    public function seekAndRead(int $offset, int $length): string
+    {
+        $this->seek($offset);
+
+        return $this->read($length);
     }
 
     /**
