@@ -28,7 +28,8 @@ final class YamlDocumentTest extends TestCase
     public function testChangingDocumentHeaderMarksDocumentAsChanged(): void
     {
         $yaml = $this->createMock(YamlReference::class);
-        $document = new YamlDocument($yaml);
+        $innerStructure = $this->createMock(YamlStructure::class);
+        $document = new YamlDocument($yaml, $innerStructure);
 
         $reflection = new \ReflectionClass($document);
         $reflection->getProperty('documentHeader')->setRawValue($document, "Initial Header\n---\n");

@@ -19,9 +19,12 @@ class YamlDocument extends YamlStructure
         }
     }
 
-    public function __construct(YamlReference $yaml)
+    /**
+     * @param YamlStructure<mixed> $data
+     */
+    public function __construct(YamlReference $yaml, YamlStructure $data)
     {
         // Prevent setting the parent, as yaml documents are the root element and have no parent element
-        parent::__construct($yaml, null);
+        parent::__construct($yaml, $data, null);
     }
 }

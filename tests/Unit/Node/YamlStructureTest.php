@@ -19,11 +19,8 @@ final class YamlStructureTest extends TestCase
     {
         $yaml = $this->createMock(YamlReference::class);
 
-        $structure = new class($yaml, null) extends YamlStructure {
+        $structure = new class($yaml, 'initial data', null) extends YamlStructure {
         };
-
-        $reflection = new \ReflectionClass($structure);
-        $reflection->getProperty('data')->setRawValue($structure, 'initial data');
 
         $this->assertSame($structure->data, 'initial data');
         $this->assertFalse($structure->wasChanged);
@@ -36,13 +33,10 @@ final class YamlStructureTest extends TestCase
     public function testChangingChildDataMarksParentAsChanged(): void
     {
         $yaml = $this->createMock(YamlReference::class);
-        $parent = new class($yaml, null) extends YamlStructure {
+        $parent = new class($yaml, null, null) extends YamlStructure {
         };
-        $child = new class($yaml, $parent) extends YamlStructure {
+        $child = new class($yaml, 'initial data', $parent) extends YamlStructure {
         };
-
-        $reflection = new \ReflectionClass($child);
-        $reflection->getProperty('data')->setRawValue($child, 'initial data');
 
         $this->assertSame('initial data', $child->data);
         $this->assertFalse($child->wasChanged);

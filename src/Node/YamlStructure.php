@@ -25,12 +25,17 @@ abstract class YamlStructure
     public private(set) bool $wasChanged = false;
 
     /**
+     * @param T $data
      * @param YamlStructure<mixed>|null $parent
      */
     public function __construct(
         public readonly YamlReference $yaml,
+        mixed $data,
         public readonly ?YamlStructure $parent,
-    ) {}
+    ) {
+        $reflection = new \ReflectionClass($this);
+        $reflection->getProperty('data')->setRawValue($this, $data);
+    }
 
     final protected function markAsChanged(): void
     {
