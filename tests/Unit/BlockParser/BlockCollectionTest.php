@@ -10,19 +10,21 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\Block;
 use YamlSurgeon\BlockParser\BlockCollection;
 use YamlSurgeon\BlockParser\BlockCollectionException;
+use YamlSurgeon\YamlDataHolder;
 
 /**
  * @internal
  */
 #[CoversClass(BlockCollection::class)]
 #[UsesClass(Block::class)]
+#[UsesClass(YamlDataHolder::class)]
 final class BlockCollectionTest extends TestCase
 {
     public function testAddAndRetrieveBlocks(): void
     {
         $collection = new BlockCollection();
-        $block1 = new Block(start: 0, length: 10, indent: 0);
-        $block2 = new Block(start: 10, length: 5, indent: 0);
+        $block1 = new Block(yaml: new YamlDataHolder(''), start: 0, length: 10, indent: 0);
+        $block2 = new Block(yaml: new YamlDataHolder(''), start: 10, length: 5, indent: 0);
 
         $this->assertSame(0, \count($collection));
 
@@ -39,8 +41,8 @@ final class BlockCollectionTest extends TestCase
     public function testComputedProperties(): void
     {
         $collection = new BlockCollection();
-        $block1 = new Block(start: 5, length: 10, indent: 0);
-        $block2 = new Block(start: 15, length: 5, indent: 0);
+        $block1 = new Block(yaml: new YamlDataHolder(''), start: 5, length: 10, indent: 0);
+        $block2 = new Block(yaml: new YamlDataHolder(''), start: 15, length: 5, indent: 0);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -80,8 +82,8 @@ final class BlockCollectionTest extends TestCase
     public function testAddIncreasesLastIndex(): void
     {
         $collection = new BlockCollection();
-        $block1 = new Block(start: 0, length: 10, indent: 0);
-        $block2 = new Block(start: 10, length: 5, indent: 0);
+        $block1 = new Block(yaml: new YamlDataHolder(''), start: 0, length: 10, indent: 0);
+        $block2 = new Block(yaml: new YamlDataHolder(''), start: 10, length: 5, indent: 0);
 
         $reflection = new \ReflectionClass($collection);
         $lastIndexProperty = $reflection->getProperty('lastIndex');
@@ -96,8 +98,8 @@ final class BlockCollectionTest extends TestCase
     public function testOffsetExists(): void
     {
         $collection = new BlockCollection();
-        $block1 = new Block(start: 0, length: 10, indent: 0);
-        $block2 = new Block(start: 10, length: 5, indent: 0);
+        $block1 = new Block(yaml: new YamlDataHolder(''), start: 0, length: 10, indent: 0);
+        $block2 = new Block(yaml: new YamlDataHolder(''), start: 10, length: 5, indent: 0);
 
         $this->assertFalse(isset($collection[0]));
 
@@ -112,8 +114,8 @@ final class BlockCollectionTest extends TestCase
     public function testArrayAccess(): void
     {
         $collection = new BlockCollection();
-        $block1 = new Block(start: 0, length: 10, indent: 0);
-        $block2 = new Block(start: 10, length: 5, indent: 0);
+        $block1 = new Block(yaml: new YamlDataHolder(''), start: 0, length: 10, indent: 0);
+        $block2 = new Block(yaml: new YamlDataHolder(''), start: 10, length: 5, indent: 0);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -134,7 +136,7 @@ final class BlockCollectionTest extends TestCase
     public function testSetIsNotSupported(): void
     {
         $collection = new BlockCollection();
-        $block = new Block(start: 0, length: 10, indent: 0);
+        $block = new Block(yaml: new YamlDataHolder(''), start: 0, length: 10, indent: 0);
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('offsetSet is not supported. Use add() instead.');
@@ -144,7 +146,7 @@ final class BlockCollectionTest extends TestCase
     public function testUnsetIsNotSupported(): void
     {
         $collection = new BlockCollection();
-        $collection->add(new Block(start: 0, length: 10, indent: 0));
+        $collection->add(new Block(yaml: new YamlDataHolder(''), start: 0, length: 10, indent: 0));
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('offsetUnset is not supported. Added blocks cannot be removed.');
@@ -154,8 +156,8 @@ final class BlockCollectionTest extends TestCase
     public function testSeek(): void
     {
         $collection = new BlockCollection();
-        $block1 = new Block(start: 0, length: 10, indent: 0);
-        $block2 = new Block(start: 10, length: 5, indent: 0);
+        $block1 = new Block(yaml: new YamlDataHolder(''), start: 0, length: 10, indent: 0);
+        $block2 = new Block(yaml: new YamlDataHolder(''), start: 10, length: 5, indent: 0);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -174,8 +176,8 @@ final class BlockCollectionTest extends TestCase
     public function testCurrentThrowsErrorOnInvalidPosition(): void
     {
         $collection = new BlockCollection();
-        $block1 = new Block(start: 0, length: 10, indent: 0);
-        $block2 = new Block(start: 10, length: 5, indent: 0);
+        $block1 = new Block(yaml: new YamlDataHolder(''), start: 0, length: 10, indent: 0);
+        $block2 = new Block(yaml: new YamlDataHolder(''), start: 10, length: 5, indent: 0);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -195,8 +197,8 @@ final class BlockCollectionTest extends TestCase
     public function testRewindSetsCurrentPositionToZero(): void
     {
         $collection = new BlockCollection();
-        $block1 = new Block(start: 0, length: 10, indent: 0);
-        $block2 = new Block(start: 10, length: 5, indent: 0);
+        $block1 = new Block(yaml: new YamlDataHolder(''), start: 0, length: 10, indent: 0);
+        $block2 = new Block(yaml: new YamlDataHolder(''), start: 10, length: 5, indent: 0);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -212,8 +214,8 @@ final class BlockCollectionTest extends TestCase
     {
         $collection = new BlockCollection();
         $blocks = [
-            new Block(start: 0, length: 10, indent: 0),
-            new Block(start: 10, length: 5, indent: 0),
+            new Block(yaml: new YamlDataHolder(''), start: 0, length: 10, indent: 0),
+            new Block(yaml: new YamlDataHolder(''), start: 10, length: 5, indent: 0),
         ];
 
         foreach ($blocks as $block) {

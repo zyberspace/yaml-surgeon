@@ -13,6 +13,7 @@ use YamlSurgeon\BlockParser\Block;
 use YamlSurgeon\BlockParser\BlockCollection;
 use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\YamlDataHolder;
+use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -20,6 +21,7 @@ use YamlSurgeon\YamlDataHolder;
 #[CoversClass(BlockParser::class)]
 #[UsesClass(Block::class)]
 #[UsesClass(BlockCollection::class)]
+#[UsesClass(YamlReference::class)]
 final class BlockParserTest extends TestCase
 {
     /**
@@ -131,7 +133,7 @@ final class BlockParserTest extends TestCase
         ;
 
         // Parse blocks
-        $blocks = new BlockParser()->parseBlocks($yaml);
+        $blocks = new BlockParser()->parseBlocks(new YamlReference($yaml));
 
         // Check if the number of blocks is correct
         $this->assertCount(\count($expectedBlocks), $blocks, \sprintf(
@@ -175,7 +177,7 @@ final class BlockParserTest extends TestCase
         $yaml = $this->createMock(YamlDataHolder::class);
         $yaml->expects($this->once())->method('seek')->with(5);
 
-        new BlockParser()->parseBlocks($yaml, 5);
+        new BlockParser()->parseBlocks(new YamlReference($yaml, 5));
     }
 
     public function testParseBlocksStopsOnEndPosition(): void
@@ -188,7 +190,7 @@ final class BlockParserTest extends TestCase
             // No `false` here because we stop before the end of the YAML file
         );
 
-        $blocks = new BlockParser()->parseBlocks($yaml, 5, 19);
+        $blocks = new BlockParser()->parseBlocks(new YamlReference($yaml, 5, 19));
         $this->assertSame(2, \count($blocks), 'Block parser should return exactly 2 blocks');
     }
 
@@ -204,7 +206,7 @@ final class BlockParserTest extends TestCase
             false,
         );
 
-        new BlockParser()->parseBlocks($yaml, length: 1_000_000);
+        new BlockParser()->parseBlocks(new YamlReference($yaml, length: 1_000_000));
     }
 
     private function createMessage(int $blockNumber, string $blockContent, string $type, int $expected): string

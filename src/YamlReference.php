@@ -7,12 +7,22 @@ namespace YamlSurgeon;
 use YamlSurgeon\Exception\ReadException;
 use YamlSurgeon\Exception\SeekException;
 
-readonly class YamlReference
+class YamlReference
 {
+    public ?string $firstLine {
+        get {
+            foreach ($this->lines(1) as $line) {
+                return $line;
+            }
+
+            return null;
+        }
+    }
+
     public function __construct(
-        private YamlDataHolder $yaml,
-        private int $start = 0,
-        private ?int $length = null,
+        private readonly YamlDataHolder $yaml,
+        private readonly int $start = 0,
+        private readonly ?int $length = null,
     ) {
     }
 
@@ -34,5 +44,32 @@ readonly class YamlReference
         }
 
         return $content;
+    }
+
+    public static function fromSelf(self $original, int $newStart = 0, ?int $newLength = null): self
+    {
+        return new self(
+            $original->yaml,
+            $newStart,
+            $newLength,
+        );
+    }
+
+    /**
+     * @return iterable<string>
+     */
+    public function lines(int $limit = -1): iterable
+    {
+        $this->yaml->seek($this->start);
+
+        $linesReturned = 0;
+        while (
+            ($line = $this->yaml->readLine()) !== false
+            && ($limit < 0 || $linesReturned < $limit)
+        ) {
+            yield $line;
+
+            $linesReturned++;
+        }
     }
 }

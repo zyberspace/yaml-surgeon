@@ -7,7 +7,7 @@ namespace YamlSurgeon\Tests\Unit\Node;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\YamlDocument;
-use YamlSurgeon\Node\YamlStructure;
+use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -16,23 +16,21 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(YamlDocument::class)]
 final class YamlDocumentTest extends TestCase
 {
-    public function testMustExtendYamlStructure(): void
+    public function testMustExtendYamlNode(): void
     {
-        // Ensure that we cover the basic data functionality via the extension of the base YamlStructure
+        // Ensure that we cover the basic data functionality via the extension of the base YamlNode
         $this->assertTrue(
-            is_a(YamlDocument::class, YamlStructure::class, true),
-            'YamlDocument must extend YamlStructure',
+            is_a(YamlDocument::class, YamlNode::class, true),
+            'YamlDocument must extend YamlNode',
         );
     }
 
     public function testChangingDocumentHeaderMarksDocumentAsChanged(): void
     {
         $yaml = $this->createMock(YamlReference::class);
-        $innerStructure = $this->createMock(YamlStructure::class);
-        $document = new YamlDocument($yaml, $innerStructure);
+        $innerNode = $this->createMock(YamlNode::class);
 
-        $reflection = new \ReflectionClass($document);
-        $reflection->getProperty('documentHeader')->setRawValue($document, "Initial Header\n---\n");
+        $document = new YamlDocument($yaml, "Initial Header\n---\n", $innerNode);
 
         $this->assertSame("Initial Header\n---\n", $document->documentHeader);
         $this->assertFalse($document->wasChanged);

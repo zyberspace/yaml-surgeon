@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\BlockParser;
 
+use YamlSurgeon\YamlDataHolder;
+
 class Block
 {
     public private(set) bool $locked = false;
 
     public function __construct(
+        private readonly YamlDataHolder $yaml,
         public readonly int $start,
         public int $length {
             set {
@@ -33,5 +36,10 @@ class Block
 
     public function lock(): void {
         $this->locked = true;
+    }
+
+    public function read(?int $limit = null): string
+    {
+        return $this->yaml->seekAndRead($this->start, $limit ?? $this->length);
     }
 }

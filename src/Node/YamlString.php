@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace YamlSurgeon\Node;
 
 /**
- * @template-extends YamlStructure<string>
+ * @template-extends YamlNode<string>
  */
-class YamlString extends YamlStructure
+class YamlString extends YamlNode
 {
 }
