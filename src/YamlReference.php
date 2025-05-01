@@ -21,8 +21,8 @@ class YamlReference
 
     public function __construct(
         private readonly YamlDataHolder $yaml,
-        private readonly int $start = 0,
-        private readonly ?int $length = null,
+        public readonly int $start = 0,
+        public readonly ?int $length = null,
     ) {
     }
 
@@ -46,27 +46,57 @@ class YamlReference
         return $content;
     }
 
-    public static function fromSelf(self $original, int $newStart = 0, ?int $newLength = null): self
+    public function newFromSelf(int $start = 0, ?int $length = null): self
     {
         return new self(
-            $original->yaml,
-            $newStart,
-            $newLength,
+            $this->yaml,
+            $start,
+            $length,
         );
+    }
+
+    public function read(?int $limit = null): string
+    {
+        $limit ??= $this->length;
+        $limit = min($limit, $this->length);
+
+        // If length is set, read the specified length
+        if ($limit !== null) {
+            return $this->yaml->seekAndRead($this->start, $limit);
+        }
+
+        // Else read lines until the end of the stream
+        $this->yaml->seek($this->start);
+        $content = '';
+        while (($line = $this->yaml->readLine()) !== false) {
+            $content .= $line;
+        }
+
+        return $content;
     }
 
     /**
      * @return iterable<string>
      */
-    public function lines(int $limit = -1): iterable
+    public function lines(?int $maxLines = null): iterable
     {
         $this->yaml->seek($this->start);
 
+        $bytesRead = 0;
         $linesReturned = 0;
         while (
             ($line = $this->yaml->readLine()) !== false
-            && ($limit < 0 || $linesReturned < $limit)
+            && ($maxLines === null || $linesReturned < $maxLines)
         ) {
+            $lineLength = \strlen($line);
+            $bytesRead += $lineLength;
+
+            if ($this->length !== null && $bytesRead > $this->length) {
+                yield substr($line, 0, $this->length - $bytesRead);
+
+                break;
+            }
+
             yield $line;
 
             $linesReturned++;

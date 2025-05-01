@@ -4,24 +4,40 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\BlockParser;
 
-use YamlSurgeon\YamlDataHolder;
+use YamlSurgeon\YamlReference;
 
 class Block
 {
     public private(set) bool $locked = false;
 
-    public function __construct(
-        private readonly YamlDataHolder $yaml,
-        public readonly int $start,
-        public int $length {
-            set {
-                if ($this->locked) {
-                    throw new BlockLockedException('Block is already locked. Cannot change length.');
-                }
+    public int $start {
+        get {
+            return $this->yaml->start;
+        }
+    }
 
-                $this->length = $value;
+    public int $length {
+        get {
+            // Fix PHPStan error, we require the yaml reference length to be set in the constructor
+            /** @var int $length */
+            $length = $this->yaml->length;
+
+            return $length;
+        }
+        set {
+            if ($this->locked) {
+                throw new BlockLockedException('Block is already locked. Cannot change length.');
             }
-        },
+
+            $this->yaml = $this->yaml->newFromSelf(
+                start: $this->start,
+                length: $value,
+            );
+        }
+    }
+
+    public function __construct(
+        private YamlReference $yaml,
         public int $indent {
             set {
                 if ($this->locked) {
@@ -32,6 +48,9 @@ class Block
             }
         },
     ) {
+        if ($this->yaml->length === null) {
+            throw new \InvalidArgumentException('Length of yaml reference must not be null when passed to a block');
+        }
     }
 
     public function lock(): void {
@@ -40,6 +59,6 @@ class Block
 
     public function read(?int $limit = null): string
     {
-        return $this->yaml->seekAndRead($this->start, $limit ?? $this->length);
+        return $this->yaml->read($limit ?? $this->length);
     }
 }

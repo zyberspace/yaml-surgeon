@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\BlockParser;
 
-use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
 class BlockParser
@@ -30,29 +29,14 @@ class BlockParser
      * Note that empty lines, lines with only whitespace and comment lines are ignored when checking the indentation,
      * but are still included as part of the next block.
      */
-    public function parseBlocks(YamlReference $yamlReference): BlockCollection
+    public function parseBlocks(YamlReference $yaml): BlockCollection
     {
-        // Get private values of YamlReference so we can parse the yaml data. The values are private because the user
-        // should use the provided API to access the data instead.
-        $yamlReferenceReflection = new \ReflectionClass($yamlReference);
-
-        /** @var YamlDataHolder $yaml */
-        $yaml = $yamlReferenceReflection->getProperty('yaml')->getValue($yamlReference);
-
-        /** @var int $start */
-        $start = $yamlReferenceReflection->getProperty('start')->getValue($yamlReference);
-
-        /** @var null|int $length */
-        $length = $yamlReferenceReflection->getProperty('length')->getValue($yamlReference);
-
         $blocks = new BlockCollection();
         $currentBlock = null;
-        $position = $start;
-        $end = $length !== null ? $start + $length - 1 : null;
+        $position = $yaml->start;
         $emptyLinesForNextBlockStart = null;
         $emptyLinesForNextBlockLength = 0;
-        $yaml->seek($position);
-        while (($end === null || $position <= $end) && ($line = $yaml->readLine()) !== false) {
+        foreach ($yaml->lines() as $line) {
             $lineStart = $position;
             $lineLength = \strlen($line);
             $position += $lineLength;
@@ -106,9 +90,10 @@ class BlockParser
             // Else start a new block
             $currentBlock?->lock();
             $currentBlock = new Block(
-                $yaml,
-                start: $emptyLinesForNextBlockStart ?? $lineStart,
-                length: $emptyLinesForNextBlockLength + $lineLength,
+                $yaml->newFromSelf(
+                    start: $emptyLinesForNextBlockStart ?? $lineStart,
+                    length: $emptyLinesForNextBlockLength + $lineLength,
+                ),
                 indent: $lineIndent,
             );
             $emptyLinesForNextBlockStart = null;

@@ -47,10 +47,9 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         [$documentHeader, $blocksWithoutDocumentHeader] = $this->parseDocumentHeader($yaml);
 
         // Everything below the document header is a child of the YAML document node and becomes its own node
-        [$childNode, $setChildNodeParent] = $this->createLazyYamlNode(YamlReference::fromSelf(
-            $yaml,
-            $blocksWithoutDocumentHeader->start,
-            $blocksWithoutDocumentHeader->length,
+        [$childNode, $setChildNodeParent] = $this->createLazyYamlNode($yaml->newFromSelf(
+            start: $blocksWithoutDocumentHeader->start,
+            length: $blocksWithoutDocumentHeader->length,
         ));
 
         $document = new YamlDocument($yaml, $documentHeader, $childNode);
