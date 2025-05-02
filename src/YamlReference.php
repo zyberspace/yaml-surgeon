@@ -85,8 +85,8 @@ class YamlReference
         $bytesRead = 0;
         $linesReturned = 0;
         while (
-            ($line = $this->yaml->readLine()) !== false
-            && ($maxLines === null || $linesReturned < $maxLines)
+            ($maxLines === null || $linesReturned < $maxLines)
+            && ($line = $this->yaml->readLine()) !== false
         ) {
             $lineLength = \strlen($line);
             $bytesRead += $lineLength;
