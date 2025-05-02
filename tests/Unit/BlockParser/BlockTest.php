@@ -17,7 +17,6 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(Block::class)]
-#[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 final class BlockTest extends TestCase
 {
@@ -42,12 +41,14 @@ final class BlockTest extends TestCase
     #[DataProvider('provideConstructorData')]
     public function testConstructor(int $start, int $length, int $indent): void
     {
-        $yaml = new YamlReference(yaml: new YamlDataHolder(''), start: $start, length: $length);
-        $block = new Block($yaml, indent: $indent);
+        $yaml = $this->createMock(YamlDataHolder::class);
+
+        $reference = new YamlReference(yaml: $yaml, start: $start, length: $length);
+        $block = new Block($reference, indent: $indent);
 
         // Test private properties
         $reflection = new \ReflectionClass($block);
-        $this->assertSame($yaml, $reflection->getProperty('yaml')->getValue($block));
+        $this->assertSame($reference, $reflection->getProperty('yaml')->getValue($block));
 
         // Test public properties
         $this->assertSame($start, $block->start);
@@ -58,7 +59,9 @@ final class BlockTest extends TestCase
 
     public function testLengthCanBeModifiedWhenNotLocked(): void
     {
-        $block = new Block(new YamlReference(yaml: new YamlDataHolder(''), start: 1, length: 10), indent: 2);
+        $yaml = $this->createMock(YamlDataHolder::class);
+
+        $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->length = 20;
 
         $this->assertSame(1, $block->start);
@@ -68,7 +71,9 @@ final class BlockTest extends TestCase
 
     public function testIndentCanBeModifiedWhenNotLocked(): void
     {
-        $block = new Block(new YamlReference(yaml: new YamlDataHolder(''), start: 1, length: 10), indent: 2);
+        $yaml = $this->createMock(YamlDataHolder::class);
+
+        $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->indent = 4;
 
         $this->assertSame(1, $block->start);
@@ -78,7 +83,9 @@ final class BlockTest extends TestCase
 
     public function testLockPreventsModifications(): void
     {
-        $block = new Block(new YamlReference(yaml: new YamlDataHolder(''), start: 1, length: 10), indent: 2);
+        $yaml = $this->createMock(YamlDataHolder::class);
+
+        $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->lock();
 
         $this->assertTrue($block->locked);
@@ -88,7 +95,9 @@ final class BlockTest extends TestCase
 
     public function testLockedBlockCannotChangeIndent(): void
     {
-        $block = new Block(new YamlReference(yaml: new YamlDataHolder(''), start: 1, length: 10), indent: 2);
+        $yaml = $this->createMock(YamlDataHolder::class);
+
+        $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->lock();
 
         $this->expectException(BlockLockedException::class);
