@@ -59,6 +59,9 @@ class Block
 
     public function read(?int $limit = null): string
     {
-        return $this->yaml->read($limit ?? $this->length);
+        $limit ??= $this->length;
+        $limit = min($limit, $this->length);
+
+        return $this->yaml->read($limit);
     }
 }

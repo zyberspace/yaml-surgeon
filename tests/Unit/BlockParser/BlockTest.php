@@ -57,6 +57,14 @@ final class BlockTest extends TestCase
         $this->assertFalse($block->locked);
     }
 
+    public function testConstructorRequiresYamlReferenceLengthToBeSet(): void
+    {
+        $yaml = $this->createMock(YamlDataHolder::class);
+
+        $this->expectException(\InvalidArgumentException::class);
+        new Block(new YamlReference(yaml: $yaml, start: 1), indent: 2);
+    }
+
     public function testLengthCanBeModifiedWhenNotLocked(): void
     {
         $yaml = $this->createMock(YamlDataHolder::class);
@@ -102,5 +110,41 @@ final class BlockTest extends TestCase
 
         $this->expectException(BlockLockedException::class);
         $block->indent = 4;
+    }
+
+    public function testReadWithSetYamlReferenceLength(): void
+    {
+        $yaml = $this->createMock(YamlReference::class);
+        $reflection = new \ReflectionClass($yaml);
+        $reflection->getProperty('start')->setValue($yaml, 5);
+        $reflection->getProperty('length')->setValue($yaml, 9);
+        $yaml->expects($this->once())->method('read')->with(9)->willReturn("foo: bar\n");
+
+        $block = new Block($yaml, indent: 0);
+        $this->assertSame("foo: bar\n", $block->read());
+    }
+
+    public function testReadUsesPassedLimit(): void
+    {
+        $yaml = $this->createMock(YamlReference::class);
+        $reflection = new \ReflectionClass($yaml);
+        $reflection->getProperty('start')->setValue($yaml, 5);
+        $reflection->getProperty('length')->setValue($yaml, 18);
+        $yaml->expects($this->once())->method('read')->with(11)->willReturn("foo: bar\nfu");
+
+        $block = new Block($yaml, indent: 0);
+        $this->assertSame("foo: bar\nfu", $block->read(11));
+    }
+
+    public function testReadDoesntReadMoreThanLength(): void
+    {
+        $yaml = $this->createMock(YamlReference::class);
+        $reflection = new \ReflectionClass($yaml);
+        $reflection->getProperty('start')->setValue($yaml, 5);
+        $reflection->getProperty('length')->setValue($yaml, 9);
+        $yaml->expects($this->once())->method('read')->with(9)->willReturn("foo: bar\n");
+
+        $block = new Block($yaml, indent: 0);
+        $this->assertSame("foo: bar\n", $block->read(18));
     }
 }
