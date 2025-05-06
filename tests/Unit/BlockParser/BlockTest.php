@@ -6,14 +6,18 @@ namespace YamlSurgeon\Tests\Unit\BlockParser;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\Block;
 use YamlSurgeon\BlockParser\BlockLockedException;
+use YamlSurgeon\YamlDataHolder;
+use YamlSurgeon\YamlReference;
 
 /**
  * @internal
  */
 #[CoversClass(Block::class)]
+#[UsesClass(YamlReference::class)]
 final class BlockTest extends TestCase
 {
     /**
@@ -37,17 +41,35 @@ final class BlockTest extends TestCase
     #[DataProvider('provideConstructorData')]
     public function testConstructor(int $start, int $length, int $indent): void
     {
-        $block = new Block(start: $start, length: $length, indent: $indent);
+        $yaml = $this->createMock(YamlDataHolder::class);
 
+        $reference = new YamlReference(yaml: $yaml, start: $start, length: $length);
+        $block = new Block($reference, indent: $indent);
+
+        // Test private properties
+        $reflection = new \ReflectionClass($block);
+        $this->assertSame($reference, $reflection->getProperty('yaml')->getValue($block));
+
+        // Test public properties
         $this->assertSame($start, $block->start);
         $this->assertSame($length, $block->length);
         $this->assertSame($indent, $block->indent);
         $this->assertFalse($block->locked);
     }
 
+    public function testConstructorRequiresYamlReferenceLengthToBeSet(): void
+    {
+        $yaml = $this->createMock(YamlDataHolder::class);
+
+        $this->expectException(\InvalidArgumentException::class);
+        new Block(new YamlReference(yaml: $yaml, start: 1), indent: 2);
+    }
+
     public function testLengthCanBeModifiedWhenNotLocked(): void
     {
-        $block = new Block(start: 1, length: 10, indent: 2);
+        $yaml = $this->createMock(YamlDataHolder::class);
+
+        $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->length = 20;
 
         $this->assertSame(1, $block->start);
@@ -57,7 +79,9 @@ final class BlockTest extends TestCase
 
     public function testIndentCanBeModifiedWhenNotLocked(): void
     {
-        $block = new Block(start: 1, length: 10, indent: 2);
+        $yaml = $this->createMock(YamlDataHolder::class);
+
+        $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->indent = 4;
 
         $this->assertSame(1, $block->start);
@@ -67,7 +91,9 @@ final class BlockTest extends TestCase
 
     public function testLockPreventsModifications(): void
     {
-        $block = new Block(start: 1, length: 10, indent: 2);
+        $yaml = $this->createMock(YamlDataHolder::class);
+
+        $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->lock();
 
         $this->assertTrue($block->locked);
@@ -77,10 +103,48 @@ final class BlockTest extends TestCase
 
     public function testLockedBlockCannotChangeIndent(): void
     {
-        $block = new Block(start: 1, length: 10, indent: 2);
+        $yaml = $this->createMock(YamlDataHolder::class);
+
+        $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->lock();
 
         $this->expectException(BlockLockedException::class);
         $block->indent = 4;
+    }
+
+    public function testReadWithSetYamlReferenceLength(): void
+    {
+        $yaml = $this->createMock(YamlReference::class);
+        $reflection = new \ReflectionClass($yaml);
+        $reflection->getProperty('start')->setValue($yaml, 5);
+        $reflection->getProperty('length')->setValue($yaml, 9);
+        $yaml->expects($this->once())->method('read')->with(9)->willReturn("foo: bar\n");
+
+        $block = new Block($yaml, indent: 0);
+        $this->assertSame("foo: bar\n", $block->read());
+    }
+
+    public function testReadUsesPassedLimit(): void
+    {
+        $yaml = $this->createMock(YamlReference::class);
+        $reflection = new \ReflectionClass($yaml);
+        $reflection->getProperty('start')->setValue($yaml, 5);
+        $reflection->getProperty('length')->setValue($yaml, 18);
+        $yaml->expects($this->once())->method('read')->with(11)->willReturn("foo: bar\nfu");
+
+        $block = new Block($yaml, indent: 0);
+        $this->assertSame("foo: bar\nfu", $block->read(11));
+    }
+
+    public function testReadDoesntReadMoreThanLength(): void
+    {
+        $yaml = $this->createMock(YamlReference::class);
+        $reflection = new \ReflectionClass($yaml);
+        $reflection->getProperty('start')->setValue($yaml, 5);
+        $reflection->getProperty('length')->setValue($yaml, 9);
+        $yaml->expects($this->once())->method('read')->with(9)->willReturn("foo: bar\n");
+
+        $block = new Block($yaml, indent: 0);
+        $this->assertSame("foo: bar\n", $block->read(18));
     }
 }

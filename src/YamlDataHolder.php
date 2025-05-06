@@ -13,6 +13,8 @@ use YamlSurgeon\Exception\SeekException;
  *
  * This allows us to only have one copy of the yaml in memory, and still be able to get the original yaml for each
  * node.
+ *
+ * @see YamlReference
  */
 readonly class YamlDataHolder
 {

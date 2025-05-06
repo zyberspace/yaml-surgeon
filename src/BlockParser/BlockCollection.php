@@ -57,6 +57,34 @@ class BlockCollection implements \ArrayAccess, \Countable, \SeekableIterator
         $this->lastIndex++;
     }
 
+    public function read(?int $limit = null): string
+    {
+        // If no limit is provided, simply return the content of all blocks
+        if ($limit === null) {
+            $content = '';
+            foreach ($this->blocks as $block) {
+                $content .= $block->read();
+            }
+
+            return $content;
+        }
+
+        // Else read only the requested amount of bytes up to the provided limit
+        $content = '';
+        $bytesRead = 0;
+        foreach ($this->blocks as $block) {
+            $content .= $block->read($limit - $bytesRead);
+            $bytesRead = strlen($content);
+
+            // Early exit if limit is reached
+            if ($bytesRead >= $limit) {
+                break;
+            }
+        }
+
+        return $content;
+    }
+
     public function offsetExists(mixed $offset): bool
     {
         return isset($this->blocks[$offset]);

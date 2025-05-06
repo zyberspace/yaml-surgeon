@@ -9,7 +9,7 @@ use YamlSurgeon\YamlReference;
 /**
  * @template T
  */
-abstract class YamlStructure
+abstract class YamlNode
 {
     /**
      * @var T
@@ -22,15 +22,21 @@ abstract class YamlStructure
         }
     }
 
-    public private(set) bool $wasChanged = false;
+    public protected(set) bool $wasChanged = false;
 
     /**
-     * @param YamlStructure<mixed>|null $parent
+     * @param T $data
+     * @param YamlNode<mixed>|null $parent
      */
     public function __construct(
         public readonly YamlReference $yaml,
-        public readonly ?YamlStructure $parent,
-    ) {}
+        mixed $data,
+        public readonly ?YamlNode $parent,
+    ) {
+        // Set initial data without marking the node as changed
+        $reflection = new \ReflectionClass($this);
+        $reflection->getProperty('data')->setRawValue($this, $data);
+    }
 
     final protected function markAsChanged(): void
     {

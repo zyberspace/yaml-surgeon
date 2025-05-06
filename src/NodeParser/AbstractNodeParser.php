@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\NodeParser;
+
+use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\YamlReference;
+
+abstract class AbstractNodeParser
+{
+    protected ?NodeParserCollection $nodeParsers = null;
+
+    public function setNodeParsers(NodeParserCollection $nodeParsers): static
+    {
+        $this->nodeParsers = $nodeParsers;
+
+        return $this;
+    }
+
+    /**
+     * Creates a lazy yaml node. Returns the lazy node and a callable to set the parent.
+     *
+     *     [$childNode, $setChildNodeParent] = $this->createLazyYamlNode($yaml);
+     *     $setParent($parent);
+     *
+     * @return array{0: YamlNode<mixed>, 1: callable}
+     */
+    protected function createLazyYamlNode(YamlReference $yaml): array
+    {
+        $parser = $this->findParserForYaml($yaml);
+        $reflection = new \ReflectionClass($parser->willReturn());
+
+        /** @var YamlNode<mixed> $lazy */
+        $lazy = $reflection->newLazyProxy(static fn (YamlNode $lazy): YamlNode => $parser->parse($yaml, $lazy->parent));
+        $reflection->getProperty('yaml')->setRawValueWithoutLazyInitialization($lazy, $yaml);
+        $reflection->getProperty('wasChanged')->setRawValueWithoutLazyInitialization($lazy, false);
+
+        $setParent = static function (YamlNode $parent) use ($reflection, $lazy): void {
+            $reflection->getProperty('parent')->setRawValueWithoutLazyInitialization($lazy, $parent);
+        };
+
+        return [$lazy, $setParent];
+    }
+
+    /**
+     * @return NodeParserInterface<YamlNode<mixed>>
+     */
+    protected function findParserForYaml(YamlReference $yaml): NodeParserInterface
+    {
+        foreach ($this->nodeParsers ?? [] as $nodeParser) {
+            if ($nodeParser->supports($yaml)) {
+                return $nodeParser;
+            }
+        }
+
+        throw new ParserException(
+            'No parser found for the given YAML:',
+            $yaml,
+        );
+    }
+}

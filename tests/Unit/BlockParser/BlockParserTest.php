@@ -13,6 +13,7 @@ use YamlSurgeon\BlockParser\Block;
 use YamlSurgeon\BlockParser\BlockCollection;
 use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\YamlDataHolder;
+use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -20,6 +21,7 @@ use YamlSurgeon\YamlDataHolder;
 #[CoversClass(BlockParser::class)]
 #[UsesClass(Block::class)]
 #[UsesClass(BlockCollection::class)]
+#[UsesClass(YamlReference::class)]
 final class BlockParserTest extends TestCase
 {
     /**
@@ -120,15 +122,19 @@ final class BlockParserTest extends TestCase
     #[DataProvider('provideBlockData')]
     public function testParseBlocksCreatesCorrectBlockObjects(array $blocksContent, array $expectedBlocks): void
     {
-        // Mock YamlDataHolder
-        $yaml = $this->createMock(YamlDataHolder::class);
-        $yaml->expects($this->never())->method('seekAndRead');
-        $yaml->expects($this->once())->method('seek')->with(0);
-        $yaml->expects($this->never())->method('read');
-        $yaml->expects($this->exactly(\count($blocksContent) + 1))->method('readLine')
-            // Last call has to return false to represent the end of stream
-            ->willReturnOnConsecutiveCalls(...[...$blocksContent, false])
+        // Mock YamlReference
+        $yaml = $this->getMockBuilder(YamlReference::class)
+            ->setConstructorArgs([
+                'yaml' => $this->createMock(YamlDataHolder::class),
+                'start' => 0,
+                'length' => null,
+            ])
+            ->onlyMethods(['__toString', 'read', 'lines'])
+            ->getMock()
         ;
+        $yaml->expects($this->never())->method('__toString');
+        $yaml->expects($this->never())->method('read');
+        $yaml->expects($this->once())->method('lines')->with(0)->willReturn(new \ArrayIterator($blocksContent));
 
         // Parse blocks
         $blocks = new BlockParser()->parseBlocks($yaml);
@@ -168,43 +174,6 @@ final class BlockParserTest extends TestCase
                 $expectedIndent,
             ));
         }
-    }
-
-    public function testsParseBlocksSeeksToStartPosition(): void
-    {
-        $yaml = $this->createMock(YamlDataHolder::class);
-        $yaml->expects($this->once())->method('seek')->with(5);
-
-        new BlockParser()->parseBlocks($yaml, 5);
-    }
-
-    public function testParseBlocksStopsOnEndPosition(): void
-    {
-        $yaml = $this->createMock(YamlDataHolder::class);
-        $yaml->expects($this->once())->method('seek')->with(5);
-        $yaml->expects($this->exactly(2))->method('readLine')->willReturnOnConsecutiveCalls(
-            "  dup: 1\n",
-            "  doop: 2\n",
-            // No `false` here because we stop before the end of the YAML file
-        );
-
-        $blocks = new BlockParser()->parseBlocks($yaml, 5, 19);
-        $this->assertSame(2, \count($blocks), 'Block parser should return exactly 2 blocks');
-    }
-
-    public function testParseBlockStopsOnYamlEnd(): void
-    {
-        $yaml = $this->createMock(YamlDataHolder::class);
-        $yaml->expects($this->exactly(6))->method('readLine')->willReturnOnConsecutiveCalls(
-            "foo: bar\n",
-            "fuz: baz\n",
-            "deep:\n",
-            "  dup: 1\n",
-            "nothing: 2\n",
-            false,
-        );
-
-        new BlockParser()->parseBlocks($yaml, length: 1_000_000);
     }
 
     private function createMessage(int $blockNumber, string $blockContent, string $type, int $expected): string
