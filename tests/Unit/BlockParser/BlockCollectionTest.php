@@ -102,6 +102,71 @@ final class BlockCollectionTest extends TestCase
         $this->assertSame(1, $lastIndexProperty->getValue($collection));
     }
 
+    public function testReadReturnsContentOfAllBlocks(): void
+    {
+        // Mock some blocks (we could do this via a loop, but this way is more explicit)
+        $block1 = $this->createMock(Block::class);
+        $block1->expects($this->once())->method('read')->with(null)->willReturn("foo: bar\n");
+        $block2 = $this->createMock(Block::class);
+        $block2->expects($this->once())->method('read')->with(null)->willReturn("fuz: baz\n");
+        $block3 = $this->createMock(Block::class);
+        $block3->expects($this->once())->method('read')->with(null)->willReturn("deep:\n  dup: 1\n");
+        $block4 = $this->createMock(Block::class);
+        $block4->expects($this->once())->method('read')->with(null)->willReturn("nothing: 2\n");
+
+        // Create collection
+        $collection = new BlockCollection();
+        $collection->add($block1);
+        $collection->add($block2);
+        $collection->add($block3);
+        $collection->add($block4);
+
+        // Assert :)
+        $this->assertSame(
+            <<<'YAML'
+                foo: bar
+                fuz: baz
+                deep:
+                  dup: 1
+                nothing: 2
+
+                YAML,
+            $collection->read(),
+        );
+    }
+
+    public function testReadReturnsContentUpToLimit(): void
+    {
+        // Mock some blocks (we could do this via a loop, but this way is more explicit)
+        $block1 = $this->createMock(Block::class);
+        $block1->expects($this->once())->method('read')->with(20)->willReturn("foo: bar\n");
+        $block2 = $this->createMock(Block::class);
+        $block2->expects($this->once())->method('read')->with(11)->willReturn("fuz: baz\n");
+        $block3 = $this->createMock(Block::class);
+        $block3->expects($this->once())->method('read')->with(2)->willReturn('de');
+        $block4 = $this->createMock(Block::class);
+        $block4->expects($this->never())->method('read');
+
+        // Create collection
+        $collection = new BlockCollection();
+        $collection->add($block1);
+        $collection->add($block2);
+        $collection->add($block3);
+        $collection->add($block4);
+
+        // Assert with 20 as limit
+        $content = $collection->read(20);
+        $this->assertSame(20, \strlen($content), 'Read should return same number of bytes as the passed limit.');
+        $this->assertSame(
+            <<<'YAML'
+                foo: bar
+                fuz: baz
+                de
+                YAML,
+            $content
+        );
+    }
+
     public function testOffsetExists(): void
     {
         $yaml = $this->createMock(YamlDataHolder::class);
