@@ -8,7 +8,6 @@ $finder = new PhpCsFixer\Finder()
     ->notPath('YamlNode.php')
     ->notPath('Block.php')
     ->notPath('BlockCollection.php')
-    ->notPath('YamlDocument.php')
 ;
 
 return new PhpCsFixer\Config()
