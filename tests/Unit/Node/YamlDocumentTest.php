@@ -20,6 +20,7 @@ final class YamlDocumentTest extends TestCase
     {
         // Ensure that we cover the basic data functionality via the extension of the base YamlNode
         $this->assertTrue(
+            // @phpstan-ignore-next-line
             is_a(YamlDocument::class, YamlNode::class, true),
             'YamlDocument must extend YamlNode',
         );
