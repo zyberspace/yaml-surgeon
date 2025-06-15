@@ -17,6 +17,8 @@ class NodeParserCollection implements \IteratorAggregate
      */
     protected array $parsers = [];
 
+    protected bool $requiresSorting = false;
+
     public function addDefaultParsers(): static
     {
         $this->addParser(new YamlDocumentParser(new BlockParser())->setNodeParsers($this));
@@ -34,6 +36,7 @@ class NodeParserCollection implements \IteratorAggregate
     public function addParser(NodeParserInterface $parser): static
     {
         $this->parsers[$parser->willReturn()] = $parser;
+        $this->requiresSorting = true;
 
         return $this;
     }
@@ -69,6 +72,22 @@ class NodeParserCollection implements \IteratorAggregate
      */
     public function getIterator(): \Traversable
     {
+        $this->sort();
+
         return new \ArrayIterator($this->parsers);
+    }
+
+    protected function sort(): void
+    {
+        if (!$this->requiresSorting) {
+            return;
+        }
+
+        uasort(
+            $this->parsers,
+            static fn (NodeParserInterface $a, NodeParserInterface $b) => $b->getPriority() - $a->getPriority(),
+        );
+
+        $this->requiresSorting = false;
     }
 }

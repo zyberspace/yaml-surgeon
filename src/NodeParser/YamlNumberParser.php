@@ -13,6 +13,11 @@ use YamlSurgeon\YamlReference;
  */
 class YamlNumberParser implements NodeParserInterface
 {
+    public function getPriority(): int
+    {
+        return DefaultPriority::NUMBER_PARSER;
+    }
+
     public function supports(YamlReference $yaml): bool
     {
         return preg_match('/^[+-]?(\d+|\d*\.\d+)$/', $yaml->firstLine ?? '') === 1;

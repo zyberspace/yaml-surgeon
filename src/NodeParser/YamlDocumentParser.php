@@ -21,6 +21,11 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
     ) {
     }
 
+    public function getPriority(): int
+    {
+        return DefaultPriority::DOCUMENT_PARSER;
+    }
+
     public function supports(YamlReference $yaml): bool
     {
         // The YamlDocumentParser gets called manually on the root element. It should never be used for any child

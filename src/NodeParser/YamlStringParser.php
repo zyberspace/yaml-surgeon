@@ -13,6 +13,11 @@ use YamlSurgeon\YamlReference;
  */
 class YamlStringParser implements NodeParserInterface
 {
+    public function getPriority(): int
+    {
+        return DefaultPriority::STRING_PARSER;
+    }
+
     public function supports(YamlReference $yaml): bool
     {
         // The YamlNumberParser has a higher priority than this parser and checks first, so we don't need to check if

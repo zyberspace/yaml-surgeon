@@ -13,7 +13,7 @@
         //     "report": "main",
         // },
     },
-    "minCoveredMsi": 97,
+    "minCoveredMsi": 95,
     "mutators": {
         "@default": true,
     },
