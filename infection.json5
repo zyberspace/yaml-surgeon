@@ -13,8 +13,10 @@
         //     "report": "main",
         // },
     },
-    "minCoveredMsi": 95,
+    "minCoveredMsi": 98,
     "mutators": {
         "@default": true,
+        // Don't test if protected methods could also be private, as this is a library, and we want to be extendable
+        "ProtectedVisibility": false,
     },
 }

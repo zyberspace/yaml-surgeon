@@ -127,4 +127,114 @@ final class NodeParserCollectionTest extends TestCase
         $this->assertContains($parser2, $collection);
         $this->assertContains($parser3, $collection);
     }
+
+    public function testParsersAreSortedByPriority(): void
+    {
+        $parser1 = $this->createMock(NodeParserInterface::class);
+        $parser1->method('getPriority')->willReturn(100);
+        $parser1->method('willReturn')->willReturn('App\Parser\Parser1');
+        $parser2 = $this->createMock(NodeParserInterface::class);
+        $parser2->method('getPriority')->willReturn(-50);
+        $parser2->method('willReturn')->willReturn('App\Parser\Parser2');
+        $parser3 = $this->createMock(NodeParserInterface::class);
+        $parser3->method('getPriority')->willReturn(200);
+        $parser3->method('willReturn')->willReturn('App\Parser\Parser3');
+
+        $collection = new NodeParserCollection()
+            ->addParser($parser1)
+            ->addParser($parser2)
+            ->addParser($parser3)
+        ;
+
+        $this->assertSame([
+            $parser3->willReturn() => $parser3,
+            $parser1->willReturn() => $parser1,
+            $parser2->willReturn() => $parser2,
+        ], iterator_to_array($collection));
+    }
+
+    public function testParsersShouldOnlyBeSortedOnce(): void
+    {
+        $parser1 = $this->createMock(NodeParserInterface::class);
+        $parser1->method('getPriority')->willReturn(100);
+        $parser1->method('willReturn')->willReturn('App\Parser\Parser1');
+        $parser2 = $this->createMock(NodeParserInterface::class);
+        $parser2->method('getPriority')->willReturn(200);
+        $parser2->method('willReturn')->willReturn('App\Parser\Parser2');
+        $parser3 = $this->createMock(NodeParserInterface::class);
+        $parser3->method('getPriority')->willReturn(-50);
+        $parser3->method('willReturn')->willReturn('App\Parser\Parser3');
+
+        $collection = new class extends NodeParserCollection {
+            public int $sortCount = 0;
+
+            protected function sort(): void
+            {
+                $requiresSorting = $this->requiresSorting;
+
+                parent::sort();
+
+                if ($requiresSorting) {
+                    $this->sortCount++;
+                }
+            }
+        };
+        $reflection = new \ReflectionClass($collection);
+
+        $this->assertFalse(
+            $reflection->getProperty('requiresSorting')->getValue($collection),
+            'Empty collection should not require sorting.',
+        );
+        $this->assertSame(0, $collection->sortCount, 'Sort count should be 0 before adding parsers.');
+
+        $collection->addParser($parser1);
+        $this->assertTrue(
+            $reflection->getProperty('requiresSorting')->getValue($collection),
+            'Collection should require sorting after adding at least one parsers.',
+        );
+        $this->assertSame(
+            0,
+            $collection->sortCount,
+            'Sort should be done at parser retrieval, so should be 0 after adding parsers.',
+        );
+
+        $collection->addParser($parser2);
+        $this->assertSame(
+            [
+                $parser2->willReturn() => $parser2,
+                $parser1->willReturn() => $parser1,
+            ],
+            iterator_to_array($collection),
+        );
+        $this->assertFalse(
+            $reflection->getProperty('requiresSorting')->getValue($collection),
+            'After parser retrieval, the collection should not require sorting anymore.',
+        );
+
+        iterator_to_array($collection);
+        $this->assertSame(
+            1,
+            $collection->sortCount,
+            'Collection should have been sorted exactly once after retrieval without changing the parser list.',
+        );
+
+        $collection->addParser($parser3);
+        $this->assertTrue(
+            $reflection->getProperty('requiresSorting')->getValue($collection),
+            'Collection should require sorting after adding a new parser.',
+        );
+        $this->assertSame(
+            [
+                $parser2->willReturn() => $parser2,
+                $parser1->willReturn() => $parser1,
+                $parser3->willReturn() => $parser3,
+            ],
+            iterator_to_array($collection),
+        );
+        $this->assertSame(
+            2,
+            $collection->sortCount,
+            'Collection should have been resorted after adding a new parser and retrieving the new list.',
+        );
+    }
 }
