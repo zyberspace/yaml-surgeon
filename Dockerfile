@@ -12,6 +12,9 @@ RUN install-php-extensions \
 
 RUN cp /usr/local/etc/php/php.ini-development /usr/local/etc/php/php.ini
 
+# Inrease memory limit
+RUN echo "memory_limit = 512M" > ${PHP_INI_DIR}/conf.d/memory-limit.ini
+
 # Until php-cs-fixer fully supports PHP 8.4
 ENV PHP_CS_FIXER_IGNORE_ENV=1 \
     XDEBUG_MODE=off
