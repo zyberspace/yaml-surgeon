@@ -23,7 +23,7 @@ class YamlStringParser implements NodeParserInterface
         // The YamlNumberParser has a higher priority than this parser and checks first, so we don't need to check if
         // the value is possibly a number instead of a string.
         // TODO: Quotation marks & multiline strings
-        return preg_match('/^([^:]*(:[^:\s])[^:]+)+?$/', $yaml->firstLine ?? '') === 1;
+        return preg_match('/^(?!-\s)([^:]*(:[^:\s])?[^:]+)+?$/', $yaml->firstLine ?? '') === 1;
     }
 
     public function willReturn(): string
