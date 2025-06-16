@@ -22,7 +22,6 @@ class YamlStringParser implements NodeParserInterface
     {
         // The YamlNumberParser has a higher priority than this parser and checks first, so we don't need to check if
         // the value is possibly a number instead of a string.
-        // TODO: Quotation marks & multiline strings
         return preg_match('/^(?!-\s)([^:]*(:[^:\s])?[^:]+)+?$/', $yaml->firstLine ?? '') === 1;
     }
 
@@ -33,7 +32,18 @@ class YamlStringParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
     {
-        // TODO: Quotation marks & multiline strings
-        return new YamlString($yaml, (string) $yaml, $parent);
+        $string = trim((string) $yaml);
+
+        if (str_starts_with($string, '"') && str_ends_with($string, '"')) {
+            $string = stripcslashes(substr($string, 1, -1));
+        } elseif (str_starts_with($string, "'") && str_ends_with($string, "'")) {
+            $saveKey = '_SAVE'.uniqid().'_';
+            $string = substr($string, 1, -1);
+            $string = str_replace('\\\\', $saveKey, $string); // Ignore double backslashes
+            $string = str_replace("\\'", "'", $string);
+            $string = str_replace($saveKey, '\\\\', $string);
+        }
+
+        return new YamlString($yaml, $string, $parent);
     }
 }

@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Yaml\Parser;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -77,41 +78,92 @@ final class YamlStringParserTest extends TestCase
     }
 
     #[DataProvider('parseDataProvider')]
-    public function testParse(string $yaml, string $expectedParsedData, bool $notImplementYet): void
+    public function testParse(string $yaml, string $expectedData, bool $notImplementedYet = false): void
     {
         $parser = new YamlStringParser();
 
-        if ($notImplementYet) {
+        if ($notImplementedYet) {
             $this->markTestIncomplete();
         }
 
-        $stringNode = $parser->parse($this->createYaml($yaml));
+        $yamlReference = $this->createYaml($yaml);
+        $this->assertTrue($parser->supports($yamlReference), 'String parser should support the given YAML.');
+
+        $stringNode = $parser->parse($yamlReference);
 
         $this->assertInstanceOf(YamlString::class, $stringNode);
-        $this->assertEquals($expectedParsedData, $stringNode->data, 'String parser should parse the yaml correctly.');
+        $this->assertSame($expectedData, $stringNode->data, 'String parser should parse the yaml correctly.');
     }
 
     /**
-     * @return iterable<array{yaml: string, expectedParsedData: string, notImplementYet: bool}>
+     * @return iterable<array{yaml: string, expectedData: string, notImplementedYet?: bool}>
      */
     public static function parseDataProvider(): iterable
     {
+        var_dump(new Parser()->parse('test: \'foo\ntest\''));
+
         yield [
             'yaml' => 'foo',
-            'expectedParsedData' => 'foo',
-            'notImplementYet' => false,
+            'expectedData' => 'foo',
+        ];
+
+        yield [
+            'yaml' => "This is a multiline string\nwith a newline\n",
+            'expectedData' => "This is a multiline string\nwith a newline",
         ];
 
         yield [
             'yaml' => '"foo"',
-            'expectedParsedData' => "foo\n",
-            'notImplementYet' => true,
+            'expectedData' => 'foo',
+        ];
+
+        yield [
+            'yaml' => "\"foo\"\n",
+            'expectedData' => 'foo',
+        ];
+
+        yield [
+            'yaml' => '"This is a multiline string\nwith a newline"',
+            'expectedData' => "This is a multiline string\nwith a newline",
         ];
 
         yield [
             'yaml' => "'foo'",
-            'expectedParsedData' => 'foo',
-            'notImplementYet' => true,
+            'expectedData' => 'foo',
+        ];
+
+        yield [
+            'yaml' => "'foo'\n",
+            'expectedData' => 'foo',
+        ];
+
+        yield [
+            'yaml' => "'This is a multiline string\\nwith a newline'",
+            'expectedData' => 'This is a multiline string\nwith a newline',
+        ];
+
+        yield [
+            'yaml' => ">\nThis is a multiline string\nwith a newline",
+            'expectedData' => "This is a multiline string with a newline\n",
+            'notImplementedYet' => true,
+        ];
+
+        yield [
+            'yaml' => ">-\nThis is a multiline string\nwith a newline",
+            'expectedData' => 'This is a multiline string with a newline',
+            'notImplementedYet' => true,
+        ];
+
+        yield [
+            'yaml' => "|\nThis is a multiline string\nwith a newline",
+            'expectedData' => "This is a multiline string\nwith a newline\n",
+            'notImplementedYet' => true,
+        ];
+
+        yield [
+            'yaml' => "|-\nThis is a multiline string\nwith a newline\n",
+            'expectedData' => "This is a multiline\nstring with a newline",
+            'notImplementedYet' => true,
         ];
     }
 
