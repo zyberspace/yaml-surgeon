@@ -8,7 +8,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Yaml\Parser;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -25,6 +24,8 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlString::class)]
 final class YamlStringParserTest extends TestCase
 {
+    use CreateYamlTrait;
+
     public function testImplementsNodeParserInterface(): void
     {
         $parser = new YamlStringParser();
@@ -43,7 +44,7 @@ final class YamlStringParserTest extends TestCase
 
         $this->assertTrue(
             $parser->supports($this->createYaml('foo')),
-            'Scalar values should be interpreted as strings',
+            'Scalar value should be interpreted as string',
         );
 
         $this->assertTrue(
@@ -100,8 +101,6 @@ final class YamlStringParserTest extends TestCase
      */
     public static function parseDataProvider(): iterable
     {
-        var_dump(new Parser()->parse('test: \'foo\ntest\''));
-
         yield [
             'yaml' => 'foo',
             'expectedData' => 'foo',
@@ -165,10 +164,5 @@ final class YamlStringParserTest extends TestCase
             'expectedData' => "This is a multiline\nstring with a newline",
             'notImplementedYet' => true,
         ];
-    }
-
-    private function createYaml(string $yaml): YamlReference
-    {
-        return new YamlReference(new YamlDataHolder($yaml));
     }
 }

@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Tests\Unit\NodeParser;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Node\YamlNumber;
+use YamlSurgeon\NodeParser\DefaultPriority;
+use YamlSurgeon\NodeParser\NodeParserInterface;
+use YamlSurgeon\NodeParser\YamlNumberParser;
+use YamlSurgeon\YamlDataHolder;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @internal
+ */
+#[CoversClass(YamlNumberParser::class)]
+#[UsesClass(YamlDataHolder::class)]
+#[UsesClass(YamlReference::class)]
+#[UsesClass(YamlNumber::class)]
+final class YamlNumberParserTest extends TestCase
+{
+    use CreateYamlTrait;
+
+    public function testImplementsNodeParserInterface(): void
+    {
+        $parser = new YamlNumberParser();
+
+        $this->assertInstanceOf(NodeParserInterface::class, $parser);
+    }
+
+    public function testGetPriority(): void
+    {
+        $this->assertSame(DefaultPriority::NUMBER_PARSER, new YamlNumberParser()->getPriority());
+    }
+
+    public function testSupports(): void
+    {
+        $parser = new YamlNumberParser();
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('23')),
+            'Integer value should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('24.0')),
+            'Float value should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('24.021')),
+            'Float value with more than one decimal point should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('23   ')),
+            'Integer value with trailing spaces should be interpreted as number'
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('24.0   ')),
+            'Float value with trailing spaces should be interpreted as number'
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('24.921   ')),
+            'Float value with mor than one decimal pont and  trailing spaces should be interpreted as number'
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('   23')),
+            'Integer value with leading spaces should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('   24.0')),
+            'Float value with leading spaces should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('This is a string')),
+            'Non-number value should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('String123')),
+            'Number with leading non-number value should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('String 123')),
+            'Number with leading space and non-number value should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('123String')),
+            'Number with trailing non-number value should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('123 String')),
+            'Number with trailing space and non-number value should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('foo: 23\n')),
+            'YAML `key: value` pairs should not be interpreted as numbers',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('- 23')),
+            'YAML array `- value` pairs should not be interpreted as numbers',
+        );
+    }
+
+    public function testWillReturn(): void
+    {
+        $this->assertSame(YamlNumber::class, new YamlNumberParser()->willReturn());
+    }
+
+    #[DataProvider('parseDataProvider')]
+    public function testParse(string $yaml, float|int $expectedData): void
+    {
+        $parser = new YamlNumberParser();
+
+        $yamlReference = $this->createYaml($yaml);
+        $this->assertTrue($parser->supports($yamlReference), 'Number parser should support the given YAML.');
+
+        $numberNode = $parser->parse($yamlReference);
+
+        $this->assertInstanceOf(YamlNumber::class, $numberNode);
+        $this->assertSame($expectedData, $numberNode->data, 'Number parser should parse the yaml correctly.');
+    }
+
+    /**
+     * @return iterable<array{yaml: string, expectedData: float|int}>
+     */
+    public static function parseDataProvider(): iterable
+    {
+        yield [
+            'yaml' => '23',
+            'expectedData' => 23,
+        ];
+
+        yield [
+            'yaml' => '23 ',
+            'expectedData' => 23,
+        ];
+
+        yield [
+            'yaml' => '23   ',
+            'expectedData' => 23,
+        ];
+
+        yield [
+            'yaml' => '24.0',
+            'expectedData' => 24.0,
+        ];
+
+        yield [
+            'yaml' => '24.0 ',
+            'expectedData' => 24.0,
+        ];
+
+        yield [
+            'yaml' => '24.0   ',
+            'expectedData' => 24.0,
+        ];
+
+        yield [
+            'yaml' => '24.021',
+            'expectedData' => 24.021,
+        ];
+
+        yield [
+            'yaml' => '24.021 ',
+            'expectedData' => 24.021,
+        ];
+
+        yield [
+            'yaml' => '24.021    ',
+            'expectedData' => 24.021,
+        ];
+    }
+}

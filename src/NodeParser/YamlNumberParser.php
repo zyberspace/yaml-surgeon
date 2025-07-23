@@ -20,7 +20,8 @@ class YamlNumberParser implements NodeParserInterface
 
     public function supports(YamlReference $yaml): bool
     {
-        return preg_match('/^[+-]?(\d+|\d*\.\d+)$/', $yaml->firstLine ?? '') === 1;
+        // Allow integers and floats with optional leading sign and trailing spaces
+        return preg_match('/^[+-]?(\d+|\d*\.\d+) *$/', $yaml->firstLine ?? '') === 1;
     }
 
     public function willReturn(): string
@@ -33,7 +34,7 @@ class YamlNumberParser implements NodeParserInterface
         $value = (string) $yaml;
 
         // If float
-        if (preg_match('/^[+-]?\d*\.\d+$/', $value)) {
+        if (preg_match('/^[+-]?\d*\.\d+ *$/', $value)) {
             return new YamlNumber($yaml, (float) $value, $parent);
         }
 
