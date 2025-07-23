@@ -15,7 +15,7 @@ class YamlNumber extends YamlNode
     {
         // @phpstan-ignore-next-line
         if (!\is_int($data) && !\is_float($data)) {
-            throw new \InvalidArgumentException('YamlString data must be an integer or a float');
+            throw new \InvalidArgumentException('YamlNumber data must be an integer or a float');
         }
 
         parent::__construct($yaml, $data, $parent);
