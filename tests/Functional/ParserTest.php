@@ -22,23 +22,6 @@ final class ParserTest extends TestCase
         $this->markTestSkipped('Disabled for now.');
     }
 
-    /**
-     * @return iterable<array{0: string}>
-     */
-    public static function yamlFilesProvider(): iterable
-    {
-        $yamlFiles = glob(__DIR__.'/fixtures/parser/*.yaml');
-        if ($yamlFiles === false) {
-            throw new \RuntimeException('Failed to read YAML files from fixtures/parser directory.');
-        }
-
-        foreach ($yamlFiles as $yamlFile) {
-            yield [
-                $yamlFile,
-            ];
-        }
-    }
-
     #[DataProvider('yamlFilesProvider')]
     public function testParseAgainstYamlExtension(string $yamlFile): void
     {
@@ -57,5 +40,22 @@ final class ParserTest extends TestCase
             new Parser()->parseFile($yamlFile)->data->data, // Two times `data` because top data is the YamlDocument
             \sprintf('Parsed data of `%s` does not match data returned from the Symfony YAML component.', basename($yamlFile)),
         );
+    }
+
+    /**
+     * @return iterable<array{0: string}>
+     */
+    public static function yamlFilesProvider(): iterable
+    {
+        $yamlFiles = glob(__DIR__.'/fixtures/parser/*.yaml');
+        if ($yamlFiles === false) {
+            throw new \RuntimeException('Failed to read YAML files from fixtures/parser directory.');
+        }
+
+        foreach ($yamlFiles as $yamlFile) {
+            yield [
+                $yamlFile,
+            ];
+        }
     }
 }

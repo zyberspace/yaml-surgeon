@@ -123,7 +123,7 @@ final class YamlNumberParserTest extends TestCase
         $this->assertSame(YamlNumber::class, new YamlNumberParser()->willReturn());
     }
 
-    #[DataProvider('parseDataProvider')]
+    #[DataProvider('provideParseCases')]
     public function testParse(string $yaml, float|int $expectedData): void
     {
         $parser = new YamlNumberParser();
@@ -140,7 +140,7 @@ final class YamlNumberParserTest extends TestCase
     /**
      * @return iterable<array{yaml: string, expectedData: float|int}>
      */
-    public static function parseDataProvider(): iterable
+    public static function provideParseCases(): iterable
     {
         yield [
             'yaml' => '23',

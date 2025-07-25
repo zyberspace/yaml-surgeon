@@ -25,12 +25,75 @@ use YamlSurgeon\YamlReference;
 final class BlockParserTest extends TestCase
 {
     /**
+     * @param array<int, string>                                                $blocksContent
+     * @param array<array<string, array{start: int, length: int, indent: int}>> $expectedBlocks
+     *
+     * @throws Exception
+     */
+    #[DataProvider('provideParseBlocksCreatesCorrectBlockObjectsCases')]
+    public function testParseBlocksCreatesCorrectBlockObjects(array $blocksContent, array $expectedBlocks): void
+    {
+        // Mock YamlReference
+        $yaml = $this->getMockBuilder(YamlReference::class)
+            ->setConstructorArgs([
+                'yaml' => $this->createMock(YamlDataHolder::class),
+                'start' => 0,
+                'length' => null,
+            ])
+            ->onlyMethods(['__toString', 'read', 'lines'])
+            ->getMock()
+        ;
+        $yaml->expects($this->never())->method('__toString');
+        $yaml->expects($this->never())->method('read');
+        $yaml->expects($this->once())->method('lines')->with(0)->willReturn(new \ArrayIterator($blocksContent));
+
+        // Parse blocks
+        $blocks = new BlockParser()->parseBlocks($yaml);
+
+        // Check if the number of blocks is correct
+        $this->assertCount(\count($expectedBlocks), $blocks, \sprintf(
+            'Block parser should return exactly %s blocks',
+            \count($expectedBlocks),
+        ));
+
+        // Check each block
+        foreach ($expectedBlocks as $expectedIndex => $expectedBlock) {
+            \assert(!empty($expectedBlock));
+            [
+                'start' => $expectedStart,
+                'length' => $expectedLength,
+                'indent' => $expectedIndent,
+            ] = reset($expectedBlock);
+            $blockContent = key($expectedBlock);
+
+            $this->assertSame($expectedStart, $blocks[$expectedIndex]->start, $this->createMessage(
+                $expectedIndex + 1,
+                $blockContent,
+                'Start',
+                $expectedStart,
+            ));
+            $this->assertSame($expectedLength, $blocks[$expectedIndex]->length, $this->createMessage(
+                $expectedIndex + 1,
+                $blockContent,
+                'Length',
+                $expectedLength,
+            ));
+            $this->assertSame($expectedIndent, $blocks[$expectedIndex]->indent, $this->createMessage(
+                $expectedIndex + 1,
+                $blockContent,
+                'Indent',
+                $expectedIndent,
+            ));
+        }
+    }
+
+    /**
      * @return iterable<string, array{
      *     0: array<int, string>,
      *     1: array<array<string, array{start: int, length: int, indent: int}>>
      * }>
      */
-    public static function provideBlockData(): iterable
+    public static function provideParseBlocksCreatesCorrectBlockObjectsCases(): iterable
     {
         yield 'Example from docblock' => [
             [
@@ -111,69 +174,6 @@ final class BlockParserTest extends TestCase
                 ['      first:\n        second:\n          third:\n            fourth: 4\n' => ['start' => 0, 'length' => 68, 'indent' => 6]],
             ],
         ];
-    }
-
-    /**
-     * @param array<int, string>                                                $blocksContent
-     * @param array<array<string, array{start: int, length: int, indent: int}>> $expectedBlocks
-     *
-     * @throws Exception
-     */
-    #[DataProvider('provideBlockData')]
-    public function testParseBlocksCreatesCorrectBlockObjects(array $blocksContent, array $expectedBlocks): void
-    {
-        // Mock YamlReference
-        $yaml = $this->getMockBuilder(YamlReference::class)
-            ->setConstructorArgs([
-                'yaml' => $this->createMock(YamlDataHolder::class),
-                'start' => 0,
-                'length' => null,
-            ])
-            ->onlyMethods(['__toString', 'read', 'lines'])
-            ->getMock()
-        ;
-        $yaml->expects($this->never())->method('__toString');
-        $yaml->expects($this->never())->method('read');
-        $yaml->expects($this->once())->method('lines')->with(0)->willReturn(new \ArrayIterator($blocksContent));
-
-        // Parse blocks
-        $blocks = new BlockParser()->parseBlocks($yaml);
-
-        // Check if the number of blocks is correct
-        $this->assertCount(\count($expectedBlocks), $blocks, \sprintf(
-            'Block parser should return exactly %s blocks',
-            \count($expectedBlocks),
-        ));
-
-        // Check each block
-        foreach ($expectedBlocks as $expectedIndex => $expectedBlock) {
-            \assert(!empty($expectedBlock));
-            [
-                'start' => $expectedStart,
-                'length' => $expectedLength,
-                'indent' => $expectedIndent,
-            ] = reset($expectedBlock);
-            $blockContent = key($expectedBlock);
-
-            $this->assertSame($expectedStart, $blocks[$expectedIndex]->start, $this->createMessage(
-                $expectedIndex + 1,
-                $blockContent,
-                'Start',
-                $expectedStart,
-            ));
-            $this->assertSame($expectedLength, $blocks[$expectedIndex]->length, $this->createMessage(
-                $expectedIndex + 1,
-                $blockContent,
-                'Length',
-                $expectedLength,
-            ));
-            $this->assertSame($expectedIndent, $blocks[$expectedIndex]->indent, $this->createMessage(
-                $expectedIndex + 1,
-                $blockContent,
-                'Indent',
-                $expectedIndent,
-            ));
-        }
     }
 
     private function createMessage(int $blockNumber, string $blockContent, string $type, int $expected): string

@@ -23,7 +23,7 @@ final class YamlStringTest extends TestCase
         $this->assertSame('This is a string', $yamLString->data);
     }
 
-    #[DataProvider('nonStringDataThrowsExceptionDataProvider')]
+    #[DataProvider('provideNonStringDataThrowsExceptionCases')]
     public function testNonStringDataThrowsException(mixed $nonStringValue): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -36,7 +36,7 @@ final class YamlStringTest extends TestCase
     /**
      * @return iterable<array{0: mixed}>
      */
-    public static function nonStringDataThrowsExceptionDataProvider(): iterable
+    public static function provideNonStringDataThrowsExceptionCases(): iterable
     {
         yield [23];
 

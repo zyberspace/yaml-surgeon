@@ -78,7 +78,7 @@ final class YamlStringParserTest extends TestCase
         $this->assertSame(YamlString::class, new YamlStringParser()->willReturn());
     }
 
-    #[DataProvider('parseDataProvider')]
+    #[DataProvider('provideParseCases')]
     public function testParse(string $yaml, string $expectedData, bool $notImplementedYet = false): void
     {
         $parser = new YamlStringParser();
@@ -99,7 +99,7 @@ final class YamlStringParserTest extends TestCase
     /**
      * @return iterable<array{yaml: string, expectedData: string, notImplementedYet?: bool}>
      */
-    public static function parseDataProvider(): iterable
+    public static function provideParseCases(): iterable
     {
         yield [
             'yaml' => 'foo',

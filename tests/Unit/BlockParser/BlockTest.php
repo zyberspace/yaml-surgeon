@@ -20,25 +20,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlReference::class)]
 final class BlockTest extends TestCase
 {
-    /**
-     * Test different combinations to make sure the constructor parameters are actually taken into account.
-     *
-     * @return iterable<string, array{
-     *     0: int,
-     *     1: int,
-     *     2: int
-     * }>
-     */
-    public static function provideConstructorData(): iterable
-    {
-        yield 'zero start' => [0, 10, 2];
-
-        yield 'zero length' => [1, 0, 2];
-
-        yield 'zero indent' => [1, 10, 0];
-    }
-
-    #[DataProvider('provideConstructorData')]
+    #[DataProvider('provideConstructorCases')]
     public function testConstructor(int $start, int $length, int $indent): void
     {
         $yaml = $this->createMock(YamlDataHolder::class);
@@ -55,6 +37,24 @@ final class BlockTest extends TestCase
         $this->assertSame($length, $block->length);
         $this->assertSame($indent, $block->indent);
         $this->assertFalse($block->locked);
+    }
+
+    /**
+     * Test different combinations to make sure the constructor parameters are actually taken into account.
+     *
+     * @return iterable<string, array{
+     *     0: int,
+     *     1: int,
+     *     2: int
+     * }>
+     */
+    public static function provideConstructorCases(): iterable
+    {
+        yield 'zero start' => [0, 10, 2];
+
+        yield 'zero length' => [1, 0, 2];
+
+        yield 'zero indent' => [1, 10, 0];
     }
 
     public function testConstructorRequiresYamlReferenceLengthToBeSet(): void

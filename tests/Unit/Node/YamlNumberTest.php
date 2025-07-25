@@ -30,7 +30,7 @@ final class YamlNumberTest extends TestCase
         $this->assertSame(24.0, $yamLString->data);
     }
 
-    #[DataProvider('nonNumberDataThrowsExceptionDataProvider')]
+    #[DataProvider('provideNonNumberDataThrowsExceptionCases')]
     public function testNonNumberDataThrowsException(mixed $nonNumberValue): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -43,7 +43,7 @@ final class YamlNumberTest extends TestCase
     /**
      * @return iterable<array{0: mixed}>
      */
-    public static function nonNumberDataThrowsExceptionDataProvider(): iterable
+    public static function provideNonNumberDataThrowsExceptionCases(): iterable
     {
         yield ['This is a string'];
 
