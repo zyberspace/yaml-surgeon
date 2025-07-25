@@ -25,13 +25,13 @@ abstract class YamlNode
     public protected(set) bool $wasChanged = false;
 
     /**
-     * @param T $data
-     * @param YamlNode<mixed>|null $parent
+     * @param T                    $data
+     * @param null|YamlNode<mixed> $parent
      */
     public function __construct(
         public readonly YamlReference $yaml,
         mixed $data,
-        public readonly ?YamlNode $parent,
+        public readonly ?self $parent,
     ) {
         // Set initial data without marking the node as changed
         $reflection = new \ReflectionClass($this);

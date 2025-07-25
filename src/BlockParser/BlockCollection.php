@@ -10,15 +10,6 @@ namespace YamlSurgeon\BlockParser;
  */
 class BlockCollection implements \ArrayAccess, \Countable, \SeekableIterator
 {
-    /**
-     * @var Block[]
-     */
-    private array $blocks = [];
-
-    private int $currentPosition = 0;
-
-    private int $lastIndex = -1;
-
     public Block $last {
         get {
             if ($this->lastIndex < 0) {
@@ -50,6 +41,14 @@ class BlockCollection implements \ArrayAccess, \Countable, \SeekableIterator
             return $end - $this->blocks[0]->start;
         }
     }
+    /**
+     * @var Block[]
+     */
+    private array $blocks = [];
+
+    private int $currentPosition = 0;
+
+    private int $lastIndex = -1;
 
     public function add(Block $block): void
     {
@@ -74,7 +73,7 @@ class BlockCollection implements \ArrayAccess, \Countable, \SeekableIterator
         $bytesRead = 0;
         foreach ($this->blocks as $block) {
             $content .= $block->read($limit - $bytesRead);
-            $bytesRead = strlen($content);
+            $bytesRead = \strlen($content);
 
             // Early exit if limit is reached
             if ($bytesRead >= $limit) {

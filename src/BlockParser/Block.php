@@ -53,7 +53,8 @@ class Block
         }
     }
 
-    public function lock(): void {
+    public function lock(): void
+    {
         $this->locked = true;
     }
 

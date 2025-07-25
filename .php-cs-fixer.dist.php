@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 $finder = new PhpCsFixer\Finder()
     ->in(__DIR__)
-    // Ignore files currently not readable by PHP-CS-Fixer due heavily relying on PHP 8.4 features
-    ->notPath('YamlNode.php')
-    ->notPath('Block.php')
-    ->notPath('BlockCollection.php')
 ;
 
 return new PhpCsFixer\Config()
