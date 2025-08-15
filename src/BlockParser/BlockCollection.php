@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\BlockParser;
 
-/**
- * @implements \ArrayAccess<int, Block>
- * @implements \SeekableIterator<int, Block>
- */
-class BlockCollection implements \ArrayAccess, \Countable, \SeekableIterator
+class BlockCollection implements BlockCollectionInterface
 {
-    public Block $last {
+    public BlockInterface $last {
         get {
             if ($this->lastIndex < 0) {
                 throw new BlockCollectionException('No blocks in collection');
@@ -42,7 +38,7 @@ class BlockCollection implements \ArrayAccess, \Countable, \SeekableIterator
         }
     }
     /**
-     * @var Block[]
+     * @var BlockInterface[]
      */
     private array $blocks = [];
 
@@ -50,7 +46,7 @@ class BlockCollection implements \ArrayAccess, \Countable, \SeekableIterator
 
     private int $lastIndex = -1;
 
-    public function add(Block $block): void
+    public function add(BlockInterface $block): void
     {
         $this->blocks[] = $block;
         $this->lastIndex++;
@@ -92,7 +88,7 @@ class BlockCollection implements \ArrayAccess, \Countable, \SeekableIterator
     /**
      * @throws BlockCollectionException If the provided offset is invalid.
      */
-    public function offsetGet(mixed $offset): Block
+    public function offsetGet(mixed $offset): BlockInterface
     {
         if (!isset($this->blocks[$offset])) {
             throw new BlockCollectionException('Invalid offset');
@@ -101,12 +97,12 @@ class BlockCollection implements \ArrayAccess, \Countable, \SeekableIterator
         return $this->blocks[$offset];
     }
 
-    public function offsetSet(mixed $offset, mixed $value): void
+    public function offsetSet(mixed $offset, mixed $value): never
     {
         throw new \RuntimeException('offsetSet is not supported. Use add() instead.');
     }
 
-    public function offsetUnset(mixed $offset): void
+    public function offsetUnset(mixed $offset): never
     {
         throw new \RuntimeException('offsetUnset is not supported. Added blocks cannot be removed.');
     }
@@ -131,7 +127,7 @@ class BlockCollection implements \ArrayAccess, \Countable, \SeekableIterator
     /**
      * @throws BlockCollectionException If the current position is invalid. Use {@see valid()} to check.
      */
-    public function current(): Block
+    public function current(): BlockInterface
     {
         if (!$this->valid()) {
             throw new BlockCollectionException('Invalid position');

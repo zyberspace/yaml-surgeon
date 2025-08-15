@@ -6,7 +6,7 @@ namespace YamlSurgeon\BlockParser;
 
 use YamlSurgeon\YamlReference;
 
-class BlockParser
+class BlockParser implements BlockParserInterface
 {
     /**
      * Splits the provided YAML into separate blocks based on their indentation.
@@ -29,7 +29,7 @@ class BlockParser
      * Note that empty lines, lines with only whitespace and comment lines are ignored when checking the indentation,
      * but are still included as part of the next block.
      */
-    public function parseBlocks(YamlReference $yaml): BlockCollection
+    public function parseBlocks(YamlReference $yaml): BlockCollectionInterface
     {
         $blocks = new BlockCollection();
         $currentBlock = null;

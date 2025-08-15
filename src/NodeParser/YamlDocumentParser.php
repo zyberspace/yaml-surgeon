@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\BlockParser\BlockCollection;
-use YamlSurgeon\BlockParser\BlockParser;
+use YamlSurgeon\BlockParser\BlockCollectionInterface;
+use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlNode;
@@ -17,7 +18,7 @@ use YamlSurgeon\YamlReference;
 class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterface
 {
     public function __construct(
-        private readonly BlockParser $blockParser,
+        private readonly BlockParserInterface $blockParser,
     ) {
     }
 
@@ -26,7 +27,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         return DefaultPriority::DOCUMENT_PARSER;
     }
 
-    public function supports(YamlReference $yaml): bool
+    public function supports(YamlReference $yaml): false
     {
         // The YamlDocumentParser gets called manually on the root element. It should never be used for any child
         // elements.
@@ -64,7 +65,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
     }
 
     /**
-     * @return array{0: string, 1: BlockCollection}
+     * @return array{0: string, 1: BlockCollectionInterface}
      *
      * @throws ParserException If the document header is invalid
      */

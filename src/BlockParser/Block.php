@@ -6,7 +6,7 @@ namespace YamlSurgeon\BlockParser;
 
 use YamlSurgeon\YamlReference;
 
-class Block
+class Block implements BlockInterface
 {
     public private(set) bool $locked = false;
 
@@ -45,6 +45,10 @@ class Block
                 }
 
                 $this->indent = $value;
+            }
+            get {
+                // TODO: Check if needed
+                return $this->indent;
             }
         },
     ) {
