@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\Block;
 use YamlSurgeon\BlockParser\BlockCollection;
 use YamlSurgeon\BlockParser\BlockCollectionException;
+use YamlSurgeon\BlockParser\BlockInterface;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -23,11 +24,9 @@ final class BlockCollectionTest extends TestCase
 {
     public function testAddAndRetrieveBlocks(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
-
         $collection = new BlockCollection();
-        $block1 = new Block(new YamlReference(yaml: $yaml, start: 0, length: 10), indent: 0);
-        $block2 = new Block(new YamlReference(yaml: $yaml, start: 10, length: 5), indent: 0);
+        $block1 = $this->createMock(BlockInterface::class);
+        $block2 = $this->createMock(BlockInterface::class);
 
         $this->assertSame(0, \count($collection));
 
@@ -86,11 +85,9 @@ final class BlockCollectionTest extends TestCase
 
     public function testAddIncreasesLastIndex(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
-
         $collection = new BlockCollection();
-        $block1 = new Block(new YamlReference(yaml: $yaml, start: 0, length: 10), indent: 0);
-        $block2 = new Block(new YamlReference(yaml: $yaml, start: 10, length: 5), indent: 0);
+        $block1 = $this->createMock(BlockInterface::class);
+        $block2 = $this->createMock(BlockInterface::class);
 
         $reflection = new \ReflectionClass($collection);
         $lastIndexProperty = $reflection->getProperty('lastIndex');
@@ -105,13 +102,13 @@ final class BlockCollectionTest extends TestCase
     public function testReadReturnsContentOfAllBlocks(): void
     {
         // Mock some blocks (we could do this via a loop, but this way is more explicit)
-        $block1 = $this->createMock(Block::class);
+        $block1 = $this->createMock(BlockInterface::class);
         $block1->expects($this->once())->method('read')->with(null)->willReturn("foo: bar\n");
-        $block2 = $this->createMock(Block::class);
+        $block2 = $this->createMock(BlockInterface::class);
         $block2->expects($this->once())->method('read')->with(null)->willReturn("fuz: baz\n");
-        $block3 = $this->createMock(Block::class);
+        $block3 = $this->createMock(BlockInterface::class);
         $block3->expects($this->once())->method('read')->with(null)->willReturn("deep:\n  dup: 1\n");
-        $block4 = $this->createMock(Block::class);
+        $block4 = $this->createMock(BlockInterface::class);
         $block4->expects($this->once())->method('read')->with(null)->willReturn("nothing: 2\n");
 
         // Create collection
@@ -138,13 +135,13 @@ final class BlockCollectionTest extends TestCase
     public function testReadReturnsContentUpToLimit(): void
     {
         // Mock some blocks (we could do this via a loop, but this way is more explicit)
-        $block1 = $this->createMock(Block::class);
+        $block1 = $this->createMock(BlockInterface::class);
         $block1->expects($this->once())->method('read')->with(20)->willReturn("foo: bar\n");
-        $block2 = $this->createMock(Block::class);
+        $block2 = $this->createMock(BlockInterface::class);
         $block2->expects($this->once())->method('read')->with(11)->willReturn("fuz: baz\n");
-        $block3 = $this->createMock(Block::class);
+        $block3 = $this->createMock(BlockInterface::class);
         $block3->expects($this->once())->method('read')->with(2)->willReturn('de');
-        $block4 = $this->createMock(Block::class);
+        $block4 = $this->createMock(BlockInterface::class);
         $block4->expects($this->never())->method('read');
 
         // Create collection
@@ -169,11 +166,9 @@ final class BlockCollectionTest extends TestCase
 
     public function testOffsetExists(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
-
         $collection = new BlockCollection();
-        $block1 = new Block(new YamlReference(yaml: $yaml, start: 0, length: 10), indent: 0);
-        $block2 = new Block(new YamlReference(yaml: $yaml, start: 10, length: 5), indent: 0);
+        $block1 = $this->createMock(BlockInterface::class);
+        $block2 = $this->createMock(BlockInterface::class);
 
         $this->assertFalse(isset($collection[0]));
 
@@ -187,11 +182,9 @@ final class BlockCollectionTest extends TestCase
 
     public function testArrayAccess(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
-
         $collection = new BlockCollection();
-        $block1 = new Block(new YamlReference(yaml: $yaml, start: 0, length: 10), indent: 0);
-        $block2 = new Block(new YamlReference(yaml: $yaml, start: 10, length: 5), indent: 0);
+        $block1 = $this->createMock(BlockInterface::class);
+        $block2 = $this->createMock(BlockInterface::class);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -211,10 +204,8 @@ final class BlockCollectionTest extends TestCase
 
     public function testSetIsNotSupported(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
-
         $collection = new BlockCollection();
-        $block = new Block(new YamlReference(yaml: $yaml, start: 0, length: 10), indent: 0);
+        $block = $this->createMock(BlockInterface::class);
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('offsetSet is not supported. Use add() instead.');
@@ -223,10 +214,8 @@ final class BlockCollectionTest extends TestCase
 
     public function testUnsetIsNotSupported(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
-
         $collection = new BlockCollection();
-        $collection->add(new Block(new YamlReference(yaml: $yaml, start: 0, length: 10), indent: 0));
+        $collection->add($this->createMock(BlockInterface::class));
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('offsetUnset is not supported. Added blocks cannot be removed.');
@@ -235,11 +224,9 @@ final class BlockCollectionTest extends TestCase
 
     public function testSeek(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
-
         $collection = new BlockCollection();
-        $block1 = new Block(new YamlReference(yaml: $yaml, start: 0, length: 10), indent: 0);
-        $block2 = new Block(new YamlReference(yaml: $yaml, start: 10, length: 5), indent: 0);
+        $block1 = $this->createMock(BlockInterface::class);
+        $block2 = $this->createMock(BlockInterface::class);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -257,11 +244,9 @@ final class BlockCollectionTest extends TestCase
 
     public function testCurrentThrowsErrorOnInvalidPosition(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
-
         $collection = new BlockCollection();
-        $block1 = new Block(new YamlReference(yaml: $yaml, start: 0, length: 10), indent: 0);
-        $block2 = new Block(new YamlReference(yaml: $yaml, start: 10, length: 5), indent: 0);
+        $block1 = $this->createMock(BlockInterface::class);
+        $block2 = $this->createMock(BlockInterface::class);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -280,11 +265,9 @@ final class BlockCollectionTest extends TestCase
 
     public function testRewindSetsCurrentPositionToZero(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
-
         $collection = new BlockCollection();
-        $block1 = new Block(new YamlReference(yaml: $yaml, start: 0, length: 10), indent: 0);
-        $block2 = new Block(new YamlReference(yaml: $yaml, start: 10, length: 5), indent: 0);
+        $block1 = $this->createMock(BlockInterface::class);
+        $block2 = $this->createMock(BlockInterface::class);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -298,12 +281,10 @@ final class BlockCollectionTest extends TestCase
 
     public function testIteratingOverItems(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
-
         $collection = new BlockCollection();
         $blocks = [
-            new Block(new YamlReference(yaml: $yaml, start: 0, length: 10), indent: 0),
-            new Block(new YamlReference(yaml: $yaml, start: 10, length: 5), indent: 0),
+            $this->createMock(BlockInterface::class),
+            $this->createMock(BlockInterface::class),
         ];
 
         foreach ($blocks as $block) {
