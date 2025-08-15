@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon;
 
+use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 
@@ -14,7 +15,7 @@ readonly class Parser
     public function __construct(
         ?NodeParserCollection $nodeParsers = null,
     ) {
-        $this->nodeParsers = $nodeParsers ?? new NodeParserCollection()->addDefaultParsers();
+        $this->nodeParsers = $nodeParsers ?? new NodeParserCollection()->addDefaultParsers(new BlockParser());
     }
 
     public function parseFile(string $filename): YamlDocument

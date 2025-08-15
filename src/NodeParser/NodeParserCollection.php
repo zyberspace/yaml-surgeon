@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
-use YamlSurgeon\BlockParser\BlockParser;
+use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Node\YamlNode;
 
 /**
@@ -19,9 +19,9 @@ class NodeParserCollection implements \IteratorAggregate
 
     protected bool $requiresSorting = false;
 
-    public function addDefaultParsers(): static
+    public function addDefaultParsers(BlockParserInterface $blockParser): static
     {
-        $this->addParser(new YamlDocumentParser(new BlockParser())->setNodeParsers($this));
+        $this->addParser(new YamlDocumentParser($blockParser)->setNodeParsers($this));
         $this->addParser(new YamlNumberParser());
         $this->addParser(new YamlStringParser());
 

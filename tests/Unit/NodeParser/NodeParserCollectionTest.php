@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -33,7 +34,7 @@ final class NodeParserCollectionTest extends TestCase
             'Parser list should be empty by default',
         );
 
-        $sameInstance = $collection->addDefaultParsers();
+        $sameInstance = $collection->addDefaultParsers($this->createMock(BlockParserInterface::class));
 
         $this->assertSame($collection, $sameInstance, 'addDefaultParsers() should return the same instance');
 
