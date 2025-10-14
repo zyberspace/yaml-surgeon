@@ -113,7 +113,7 @@ final class YamlDataHolderTest extends TestCase
         $yaml = new YamlDataHolder(filepath: $filepath);
         $stream = $reflection->getProperty('stream')->getValue($yaml);
         $this->assertIsResource($stream);
-        $this->assertSame($filepath, stream_get_meta_data($stream)['uri']);
+        $this->assertSame($filepath, stream_get_meta_data($stream)['uri'] ?? null);
 
         // Test with custom threshold
         $customThreshold = 10 * 1024 * 1024; // 10MB
@@ -121,14 +121,14 @@ final class YamlDataHolderTest extends TestCase
         $yaml = new YamlDataHolder(filepath: $filepath, memoryThreshold: $customThreshold);
         $stream = $reflection->getProperty('stream')->getValue($yaml);
         $this->assertIsResource($stream);
-        $this->assertSame($filepath, stream_get_meta_data($stream)['uri']);
+        $this->assertSame($filepath, stream_get_meta_data($stream)['uri'] ?? null);
 
         // Test with threshold set to 0 (always read from filesystem)
         $filepath = 'fakefile://test.yaml?size=1';
         $yaml = new YamlDataHolder(filepath: $filepath, memoryThreshold: 0);
         $stream = $reflection->getProperty('stream')->getValue($yaml);
         $this->assertIsResource($stream);
-        $this->assertSame($filepath, stream_get_meta_data($stream)['uri']);
+        $this->assertSame($filepath, stream_get_meta_data($stream)['uri'] ?? null);
     }
 
     public function testSmallFilesAreReadIntoMemory(): void
@@ -147,10 +147,10 @@ final class YamlDataHolderTest extends TestCase
         $this->assertIsResource($stream);
         $this->assertNotSame(
             $filepath,
-            stream_get_meta_data($stream)['uri'],
+            stream_get_meta_data($stream)['uri'] ?? null,
             'Stream URI should not be the same as the original test file path.',
         );
-        $this->assertSame('php://temp/maxmemory:20971520', stream_get_meta_data($stream)['uri']);
+        $this->assertSame('php://temp/maxmemory:20971520', stream_get_meta_data($stream)['uri'] ?? null);
         unlink($filepath);
 
         // Test with one byte below the default memory threshold (20MB)
@@ -165,10 +165,10 @@ final class YamlDataHolderTest extends TestCase
         $this->assertIsResource($stream);
         $this->assertNotSame(
             $filepath,
-            stream_get_meta_data($stream)['uri'],
+            stream_get_meta_data($stream)['uri'] ?? null,
             'Stream URI should not be the same as the original test file path.',
         );
-        $this->assertSame('php://temp/maxmemory:20971520', stream_get_meta_data($stream)['uri']);
+        $this->assertSame('php://temp/maxmemory:20971520', stream_get_meta_data($stream)['uri'] ?? null);
         unlink($filepath);
 
         // Test with custom threshold
@@ -184,10 +184,10 @@ final class YamlDataHolderTest extends TestCase
         $this->assertIsResource($stream);
         $this->assertNotSame(
             $filepath,
-            stream_get_meta_data($stream)['uri'],
+            stream_get_meta_data($stream)['uri'] ?? null,
             'Stream URI should not be the same as the original test file path.',
         );
-        $this->assertSame('php://temp/maxmemory:10485760', stream_get_meta_data($stream)['uri']);
+        $this->assertSame('php://temp/maxmemory:10485760', stream_get_meta_data($stream)['uri'] ?? null);
         unlink($filepath);
     }
 
@@ -205,7 +205,7 @@ final class YamlDataHolderTest extends TestCase
         $reflection = new \ReflectionClass(YamlDataHolder::class);
         $stream = $reflection->getProperty('stream')->getValue($yaml);
         $this->assertIsResource($stream);
-        $this->assertSame('php://temp/maxmemory:20971520', stream_get_meta_data($stream)['uri']);
+        $this->assertSame('php://temp/maxmemory:20971520', stream_get_meta_data($stream)['uri'] ?? null);
     }
 
     public function testErrorWhenOpeningTheTemporaryStreamFails(): void

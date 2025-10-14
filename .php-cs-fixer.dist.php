@@ -14,8 +14,8 @@ return new PhpCsFixer\Config()
     ->setRules([
         '@PhpCsFixer' => true,
         '@PhpCsFixer:risky' => true,
-        '@PHP84Migration' => true,
-        '@PHP82Migration:risky' => true, // There is no `@PHP84Migration:risky` rule set yet
+        '@PHP8x4Migration' => true,
+        '@PHP8x2Migration:risky' => true, // There is no `@PHP8x4Migration:risky` rule set yet
         'single_line_empty_body' => false,
         'attribute_empty_parentheses' => false,
         'increment_style' => ['style' => 'post'],
