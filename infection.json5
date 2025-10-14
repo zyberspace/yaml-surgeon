@@ -13,10 +13,27 @@
         //     "report": "main",
         // },
     },
-    "minCoveredMsi": 93,
+    "minCoveredMsi": 97,
     "mutators": {
         "@default": true,
         // Don't test if protected methods could also be private, as this is a library, and we want to be extendable
         "ProtectedVisibility": false,
+        // Specific ignores
+        "Concat": {
+            ignore: [
+                // `$saveKey = ...`
+                // The order in which the save key is build doesn't matter as long as its unique. Doesn't make to test
+                // against this.
+                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::40",
+            ],
+        },
+        "ConcatOperandRemoval": {
+            ignore: [
+                // `$saveKey = ...`
+                // The order in which the save key is build doesn't matter as long as its unique. Doesn't make to test
+                // against this.
+                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::40",
+            ],
+        },
     },
 }

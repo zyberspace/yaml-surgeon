@@ -112,6 +112,16 @@ final class YamlStringParserTest extends TestCase
         ];
 
         yield [
+            'yaml' => '\'String with non-matching quotes."',
+            'expectedData' => '\'String with non-matching quotes."',
+        ];
+
+        yield [
+            'yaml' => '"String with non-matching quotes.\'',
+            'expectedData' => '"String with non-matching quotes.\'',
+        ];
+
+        yield [
             'yaml' => '"foo"',
             'expectedData' => 'foo',
         ];
@@ -134,6 +144,16 @@ final class YamlStringParserTest extends TestCase
         yield [
             'yaml' => "'foo'\n",
             'expectedData' => 'foo',
+        ];
+
+        yield [
+            'yaml' => "'foo\\\\'bar'",
+            'expectedData' => 'foo\\\\\'bar',
+        ];
+
+        yield [
+            'yaml' => "'foo\\'bar'",
+            'expectedData' => 'foo\'bar',
         ];
 
         yield [
