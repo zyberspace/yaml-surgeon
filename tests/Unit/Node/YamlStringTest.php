@@ -17,9 +17,9 @@ final class YamlStringTest extends TestCase
 {
     public function testDataCanBeAString(): void
     {
-        $yamLString = new YamlString('This is a string', null);
+        $yamlString = new YamlString('This is a string', null);
 
-        $this->assertSame('This is a string', $yamLString->data);
+        $this->assertSame('This is a string', $yamlString->data);
     }
 
     #[DataProvider('provideNonStringDataThrowsExceptionCases')]

@@ -17,16 +17,16 @@ final class YamlNumberTest extends TestCase
 {
     public function testDataCanBeAnInteger(): void
     {
-        $yamLString = new YamlNumber(23, null);
+        $yamlNumber = new YamlNumber(23, null);
 
-        $this->assertSame(23, $yamLString->data);
+        $this->assertSame(23, $yamlNumber->data);
     }
 
     public function testDataCanBeAFloat(): void
     {
-        $yamLString = new YamlNumber(24.0, null);
+        $yamlNumber = new YamlNumber(24.0, null);
 
-        $this->assertSame(24.0, $yamLString->data);
+        $this->assertSame(24.0, $yamlNumber->data);
     }
 
     #[DataProvider('provideNonNumberDataThrowsExceptionCases')]
