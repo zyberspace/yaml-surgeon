@@ -7,13 +7,12 @@ namespace YamlSurgeon\Node;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template T
+ * @template-covariant T
+ *
+ * @property T $data
  */
 abstract class YamlNode
 {
-    /**
-     * @var T
-     */
     public mixed $data {
         set {
             $this->data = $value;

@@ -1,0 +1,324 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Tests\Unit\Node;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlString;
+
+/**
+ * @internal
+ */
+#[CoversClass(YamlMapping::class)]
+#[UsesClass(YamlMappingKeyValuePair::class)]
+final class YamlMappingTest extends TestCase
+{
+    public function testValidDataGetsAccepted(): void
+    {
+        $keyValuePairs = [
+            $this->createMock(YamlMappingKeyValuePair::class),
+            $this->createMock(YamlMappingKeyValuePair::class),
+            $this->createMock(YamlMappingKeyValuePair::class),
+        ];
+
+        $yamlMapping1 = new YamlMapping($keyValuePairs, null);
+        $this->assertSame($keyValuePairs, $yamlMapping1->data);
+
+        $yamlMapping2 = new YamlMapping([], null);
+        $this->assertSame([], $yamlMapping2->data);
+    }
+
+    /**
+     * @param array<mixed> $data
+     */
+    #[DataProvider('provideInvalidDataThrowsErrorCases')]
+    public function testInvalidDataThrowsError(array $data): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlMapping data must be an array of YamlMappingKeyValuePair elements.');
+
+        // @phpstan-ignore argument.type
+        new YamlMapping($data, null);
+    }
+
+    /**
+     * @return iterable<array{0: array<mixed>}>
+     */
+    public static function provideInvalidDataThrowsErrorCases(): iterable
+    {
+        yield [[
+            'foo' => 'bar',
+        ]];
+
+        yield [[
+            'foo',
+            'bar',
+        ]];
+    }
+
+    public function testDataWithInvalidNodeTypeThrowsError(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlMapping data must be an array of YamlMappingKeyValuePair elements.');
+
+        // @phpstan-ignore argument.type
+        new YamlMapping([
+            $this->createMock(YamlMappingKeyValuePair::class),
+            $this->createMock(YamlMappingKeyValuePair::class),
+            $this->createMock(YamlMappingKeyValuePair::class),
+            $this->createMock(YamlString::class),
+        ], null);
+    }
+
+    public function testMethodMarkKeyToIndexMapAsOutdatedResetsKeyToIndexMap(): void
+    {
+        $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
+        $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+
+        $yamlMappingReflection = new \ReflectionClass(YamlMapping::class);
+        $keyToIndexMapReflection = $yamlMappingReflection->getProperty('keyToIndexMap');
+
+        $yamlMapping = new YamlMapping([
+            $fooKeyValuePair,
+            $barKeyValuePair,
+        ], null);
+
+        $this->assertNull($keyToIndexMapReflection->getValue($yamlMapping));
+
+        isset($yamlMapping['foo']); // @phpstan-ignore expr.resultUnused
+        $this->assertSame(['foo' => 0, 'bar' => 1], $keyToIndexMapReflection->getValue($yamlMapping));
+
+        $yamlMapping->markKeyToIndexMapAsOutdated();
+        $this->assertNull($keyToIndexMapReflection->getValue($yamlMapping));
+    }
+
+    public function testOffsetExistsBuildsKeyToIndexMap(): void
+    {
+        $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
+        $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+
+        $yamlMappingReflection = new \ReflectionClass(YamlMapping::class);
+        $keyToIndexMapReflection = $yamlMappingReflection->getProperty('keyToIndexMap');
+
+        $yamlMapping = new YamlMapping([
+            $fooKeyValuePair,
+            $barKeyValuePair,
+        ], null);
+
+        $this->assertNull($keyToIndexMapReflection->getValue($yamlMapping));
+
+        $this->assertArrayHasKey('foo', $yamlMapping); // @phpstan-ignore argument.type
+        $this->assertArrayHasKey('bar', $yamlMapping); // @phpstan-ignore argument.type
+        $this->assertArrayNotHasKey('doesnotexist', $yamlMapping); // @phpstan-ignore argument.type
+        $this->assertSame(['foo' => 0, 'bar' => 1], $keyToIndexMapReflection->getValue($yamlMapping));
+    }
+
+    public function testOffsetExistsThrowsErrorOnWrongOffsetType(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlMapping keys have to be either integers or strings.');
+
+        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping[56.3]; // @phpstan-ignore expr.resultUnused,  offsetAccess.notFound
+    }
+
+    public function testOffsetGetThrowsErrorOnInvalidOffset(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlMapping with keys foo, bar.');
+
+        $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
+        $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+
+        $yamlMapping = new YamlMapping([
+            $fooKeyValuePair,
+            $barKeyValuePair,
+        ], null);
+
+        $yamlMapping['doesnotexist']; // @phpstan-ignore expr.resultUnused
+    }
+
+    public function testOffsetGetReturnsCorrectEntry(): void
+    {
+        $foorValue = $this->createMock(YamlNode::class);
+        $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
+        $fooKeyValuePair->expects($this->once())->method('getValue')->willReturn($foorValue);
+
+        $barValue = $this->createMock(YamlNode::class);
+        $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+        $barKeyValuePair->expects($this->once())->method('getValue')->willReturn($barValue);
+
+        $yamlMapping = new YamlMapping([
+            $fooKeyValuePair,
+            $barKeyValuePair,
+        ], null);
+
+        $this->assertSame($foorValue, $yamlMapping['foo']);
+        $this->assertSame($barValue, $yamlMapping['bar']);
+    }
+
+    public function testAddingArrayValueViaShorthandThrowsError(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlMapping requires setting a key when adding new key value pairs.');
+
+        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping[] = $this->createMock(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
+    }
+
+    public function testValueHasToBeAYamlNodeInstance(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlMapping only allows YamlNodes as value.');
+
+        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping['foo'] = 'bar'; // @phpstan-ignore offsetAssign.valueType
+    }
+
+    public function testOffsetSetUpdatesExistingValue(): void
+    {
+        $fooValue = $this->createMock(YamlNode::class);
+        $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
+        $fooKeyValuePair->expects($this->never())->method('setKey');
+        $fooKeyValuePair->expects($this->exactly(2))->method('getValue')->willReturn($fooValue);
+        $fooKeyValuePair->expects($this->never())->method('setValue');
+
+        $barValue1 = $this->createMock(YamlNode::class);
+        $barValue2 = $this->createMock(YamlNode::class);
+        $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+        $barKeyValuePair->expects($this->never())->method('setKey');
+        $barKeyValuePair->expects($this->exactly(2))->method('getValue')->willReturnOnConsecutiveCalls(
+            $barValue1,
+            $barValue2,
+        );
+        $barKeyValuePair->expects($this->once())->method('setValue')->with($barValue2);
+
+        $yamlMapping = new YamlMapping([
+            $fooKeyValuePair,
+            $barKeyValuePair,
+        ], null);
+
+        $this->assertSame($fooValue, $yamlMapping['foo']);
+        $this->assertSame($barValue1, $yamlMapping['bar']);
+
+        $yamlMapping['bar'] = $barValue2; // @phpstan-ignore offsetAssign.valueType
+
+        $this->assertSame($fooValue, $yamlMapping['foo']);
+        $this->assertSame($barValue2, $yamlMapping['bar']);
+    }
+
+    public function testOffsetSetAddsNewValue(): void
+    {
+        $fooValue = $this->createMock(YamlNode::class);
+        $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $fooKeyValuePair->expects($this->exactly(2))->method('getKey')->willReturn('foo');
+        $fooKeyValuePair->expects($this->never())->method('setKey');
+        $fooKeyValuePair->expects($this->exactly(2))->method('getValue')->willReturn($fooValue);
+        $fooKeyValuePair->expects($this->never())->method('setValue');
+
+        $barValue = $this->createMock(YamlNode::class);
+        $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $barKeyValuePair->expects($this->exactly(2))->method('getKey')->willReturn('bar');
+        $barKeyValuePair->expects($this->never())->method('setKey');
+        $barKeyValuePair->expects($this->exactly(2))->method('getValue')->willReturn($barValue);
+        $barKeyValuePair->expects($this->never())->method('setValue');
+
+        $newValue = $this->createMock(YamlNode::class);
+
+        $yamlMapping = new YamlMapping([
+            $fooKeyValuePair,
+            $barKeyValuePair,
+        ], null);
+
+        $this->assertCount(2, $yamlMapping->data);
+        $this->assertSame($fooValue, $yamlMapping['foo']);
+        $this->assertSame($barValue, $yamlMapping['bar']);
+        $this->assertArrayNotHasKey('anewkey', $yamlMapping); // @phpstan-ignore argument.type
+
+        $yamlMapping['anewkey'] = $newValue; // @phpstan-ignore offsetAssign.valueType
+
+        $this->assertCount(3, $yamlMapping->data);
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $yamlMapping->data[2]);
+        $this->assertSame($fooValue, $yamlMapping['foo']);
+        $this->assertSame($barValue, $yamlMapping['bar']);
+        $this->assertArrayHasKey('anewkey', $yamlMapping); // @phpstan-ignore argument.type
+        $this->assertSame($yamlMapping['anewkey'], $newValue);
+    }
+
+    public function testRemovingInvalidOffsetThrowsError(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlMapping with keys foo, bar.');
+
+        $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
+        $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+
+        $yamlMapping = new YamlMapping([
+            $fooKeyValuePair,
+            $barKeyValuePair,
+        ], null);
+
+        unset($yamlMapping['doesnotexist']);
+    }
+
+    public function testUnsetRemovesCorrectKeyValuePair(): void
+    {
+        $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $fooKeyValuePair->expects($this->exactly(2))->method('getKey')->willReturn('foo');
+        $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+        $anotherKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $anotherKeyValuePair->expects($this->exactly(2))->method('getKey')->willReturn('another');
+
+        $yamlMapping = new YamlMapping([
+            $fooKeyValuePair,
+            $barKeyValuePair,
+            $anotherKeyValuePair,
+        ], null);
+
+        $this->assertCount(3, $yamlMapping);
+        $this->assertArrayHasKey('foo', $yamlMapping); // @phpstan-ignore argument.type
+        $this->assertArrayHasKey('bar', $yamlMapping); // @phpstan-ignore argument.type
+        $this->assertArrayHasKey('another', $yamlMapping); // @phpstan-ignore argument.type
+
+        unset($yamlMapping['bar']);
+
+        $this->assertCount(2, $yamlMapping);
+        $this->assertArrayHasKey('foo', $yamlMapping); // @phpstan-ignore argument.type
+        $this->assertArrayHasKey('another', $yamlMapping); // @phpstan-ignore argument.type
+        $this->assertArrayNotHasKey('bar', $yamlMapping); // @phpstan-ignore argument.type
+    }
+
+    public function testCount(): void
+    {
+        $yamlMapping = new YamlMapping([], null);
+
+        $this->assertCount(0, $yamlMapping);
+        $this->assertCount(0, $yamlMapping->data);
+
+        $yamlMapping['foo'] = $this->createMock(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
+        $yamlMapping['bar'] = $this->createMock(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
+
+        $this->assertCount(2, $yamlMapping);
+        $this->assertCount(2, $yamlMapping->data);
+    }
+}
