@@ -8,7 +8,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlNode;
-use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -28,10 +27,9 @@ final class YamlDocumentTest extends TestCase
 
     public function testChangingDocumentHeaderMarksDocumentAsChanged(): void
     {
-        $yaml = $this->createMock(YamlReference::class);
         $innerNode = $this->createMock(YamlNode::class);
 
-        $document = new YamlDocument($yaml, "Initial Header\n---\n", $innerNode);
+        $document = new YamlDocument("Initial Header\n---\n", $innerNode);
 
         $this->assertSame("Initial Header\n---\n", $document->documentHeader);
         $this->assertFalse($document->wasChanged);

@@ -58,7 +58,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
             length: $blocksWithoutDocumentHeader->length,
         ));
 
-        $document = new YamlDocument($yaml, $documentHeader, $childNode);
+        $document = new YamlDocument($documentHeader, $childNode, $yaml);
         $setChildNodeParent($document);
 
         return $document;

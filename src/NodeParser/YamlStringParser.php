@@ -44,6 +44,6 @@ class YamlStringParser implements NodeParserInterface
             $string = str_replace($saveKey, '\\\\', $string);
         }
 
-        return new YamlString($yaml, $string, $parent);
+        return new YamlString($string, $parent, $yaml);
     }
 }

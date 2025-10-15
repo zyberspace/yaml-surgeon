@@ -23,12 +23,12 @@ class YamlDocument extends YamlNode
      * @param YamlNode<mixed> $data
      */
     public function __construct(
-        YamlReference $yaml,
         string $documentHeader,
         YamlNode $data,
+        ?YamlReference $yaml = null,
     ) {
         // Prevent setting the parent, as yaml documents are the root element and have no parent element
-        parent::__construct($yaml, $data, null);
+        parent::__construct($data, null, $yaml);
 
         // Set initial document header without marking the node as changed
         $reflection = new \ReflectionClass($this);

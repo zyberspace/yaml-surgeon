@@ -11,13 +11,13 @@ use YamlSurgeon\YamlReference;
  */
 class YamlString extends YamlNode
 {
-    public function __construct(YamlReference $yaml, mixed $data, ?YamlNode $parent)
+    public function __construct(mixed $data, ?YamlNode $parent, ?YamlReference $yaml = null)
     {
         // @phpstan-ignore-next-line
         if (!\is_string($data)) {
             throw new \InvalidArgumentException('YamlString data must be a string');
         }
 
-        parent::__construct($yaml, $data, $parent);
+        parent::__construct($data, $parent, $yaml);
     }
 }

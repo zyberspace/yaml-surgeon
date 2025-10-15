@@ -11,13 +11,13 @@ use YamlSurgeon\YamlReference;
  */
 class YamlNumber extends YamlNode
 {
-    public function __construct(YamlReference $yaml, mixed $data, ?YamlNode $parent)
+    public function __construct(mixed $data, ?YamlNode $parent, ?YamlReference $yaml = null)
     {
         // @phpstan-ignore-next-line
         if (!\is_int($data) && !\is_float($data)) {
             throw new \InvalidArgumentException('YamlNumber data must be an integer or a float');
         }
 
-        parent::__construct($yaml, $data, $parent);
+        parent::__construct($data, $parent, $yaml);
     }
 }

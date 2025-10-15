@@ -29,9 +29,9 @@ abstract class YamlNode
      * @param null|YamlNode<mixed> $parent
      */
     public function __construct(
-        public readonly YamlReference $yaml,
         mixed $data,
         public readonly ?self $parent,
+        public readonly ?YamlReference $yaml = null,
     ) {
         // Set initial data without marking the node as changed
         $reflection = new \ReflectionClass($this);

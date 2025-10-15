@@ -35,10 +35,10 @@ class YamlNumberParser implements NodeParserInterface
 
         // If float
         if (preg_match('/^[+-]?\d*\.\d+ *$/', $value)) {
-            return new YamlNumber($yaml, (float) $value, $parent);
+            return new YamlNumber((float) $value, $parent, $yaml);
         }
 
         // Else the number is an integer (we don't match any other YAML number types yet)
-        return new YamlNumber($yaml, (int) $value, $parent);
+        return new YamlNumber((int) $value, $parent, $yaml);
     }
 }

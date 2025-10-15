@@ -8,7 +8,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\YamlNumber;
-use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -18,14 +17,14 @@ final class YamlNumberTest extends TestCase
 {
     public function testDataCanBeAnInteger(): void
     {
-        $yamLString = new YamlNumber($this->createMock(YamlReference::class), 23, null);
+        $yamLString = new YamlNumber(23, null);
 
         $this->assertSame(23, $yamLString->data);
     }
 
     public function testDataCanBeAFloat(): void
     {
-        $yamLString = new YamlNumber($this->createMock(YamlReference::class), 24.0, null);
+        $yamLString = new YamlNumber(24.0, null);
 
         $this->assertSame(24.0, $yamLString->data);
     }
@@ -37,7 +36,7 @@ final class YamlNumberTest extends TestCase
         $this->expectExceptionMessage('YamlNumber data must be an integer or a float');
 
         // @phpstan-ignore argument.type
-        new YamlNumber($this->createMock(YamlReference::class), $nonNumberValue, null);
+        new YamlNumber($nonNumberValue, null);
     }
 
     /**
