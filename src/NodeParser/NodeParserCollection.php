@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\BlockParser\BlockParserInterface;
+use YamlSurgeon\Exception\NodeParserCollectionException;
 use YamlSurgeon\Node\YamlNode;
 
 /**
@@ -61,7 +62,7 @@ class NodeParserCollection implements \IteratorAggregate
     public function getParser(string $shouldReturn): NodeParserInterface
     {
         if (!$this->hasParser($shouldReturn)) {
-            throw new \RuntimeException(\sprintf('No parser for %s registered', $shouldReturn));
+            throw new NodeParserCollectionException(\sprintf('No parser registered for %s.', $shouldReturn));
         }
 
         return $this->parsers[$shouldReturn];

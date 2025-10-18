@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\BlockParserInterface;
+use YamlSurgeon\Exception\NodeParserCollectionException;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -19,6 +20,7 @@ use YamlSurgeon\NodeParser\YamlStringParser;
  * @internal
  */
 #[CoversClass(NodeParserCollection::class)]
+#[CoversClass(NodeParserCollectionException::class)]
 #[UsesClass(YamlDocumentParser::class)]
 #[UsesClass(YamlNumberParser::class)]
 #[UsesClass(YamlStringParser::class)]
@@ -99,8 +101,8 @@ final class NodeParserCollectionTest extends TestCase
     {
         $collection = new NodeParserCollection();
 
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('No parser for Not\Existing\Parser registered');
+        $this->expectException(NodeParserCollectionException::class);
+        $this->expectExceptionMessage('No parser registered for Not\Existing\Parser.');
 
         // @phpstan-ignore argument.type
         $collection->getParser('Not\Existing\Parser');
