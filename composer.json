@@ -19,6 +19,7 @@
         "infection/infection": "^0.31.1",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^12.0",
+        "symfony/var-dumper": "^7.3",
         "symfony/yaml": "^7.3"
     },
     "autoload": {
