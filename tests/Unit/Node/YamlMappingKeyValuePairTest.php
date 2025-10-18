@@ -21,27 +21,44 @@ final class YamlMappingKeyValuePairTest extends TestCase
     {
         $yamlString = $this->createMock(YamlString::class);
 
-        $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair(['foo', $yamlString], null);
+        $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair('foo', $yamlString, null);
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair1->data);
 
-        $yamlMappingKeyValuePair2 = new YamlMappingKeyValuePair([39, $yamlString], null);
+        $yamlMappingKeyValuePair2 = new YamlMappingKeyValuePair(39, $yamlString, null);
         $this->assertSame([39, $yamlString], $yamlMappingKeyValuePair2->data);
     }
 
-    #[DataProvider('provideInvalidDataThrowsErrorCases')]
-    public function testInvalidDataThrowsError(mixed $data, string $errorMessage): void
+    public function testSettingDataWithValidData(): void
     {
+        $yamlString1 = $this->createMock(YamlString::class);
+        $yamlString2 = $this->createMock(YamlString::class);
+
+        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString1, null);
+        $this->assertSame(['foo', $yamlString1], $yamlMappingKeyValuePair->data);
+
+        $yamlMappingKeyValuePair->data = ['bar', $yamlString2];
+        $this->assertSame(['bar', $yamlString2], $yamlMappingKeyValuePair->data);
+    }
+
+    #[DataProvider('provideSettingDataWithInvalidDataThrowsErrorCases')]
+    public function testSettingDataWithInvalidDataThrowsError(mixed $data, string $errorMessage): void
+    {
+        $yamlString = $this->createMock(YamlString::class);
+
+        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString, null);
+        $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair->data);
+
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($errorMessage);
 
-        // @phpstan-ignore argument.type
-        new YamlMappingKeyValuePair($data, null);
+        // @phpstan-ignore assign.propertyType
+        $yamlMappingKeyValuePair->data = $data;
     }
 
     /**
      * @return iterable<array{data: mixed, errorMessage: string}>
      */
-    public static function provideInvalidDataThrowsErrorCases(): iterable
+    public static function provideSettingDataWithInvalidDataThrowsErrorCases(): iterable
     {
         yield [
             'data' => 'A string',
@@ -91,33 +108,6 @@ final class YamlMappingKeyValuePairTest extends TestCase
         ];
     }
 
-    public function testSettingDataWithValidData(): void
-    {
-        $yamlString1 = $this->createMock(YamlString::class);
-        $yamlString2 = $this->createMock(YamlString::class);
-
-        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(['foo', $yamlString1], null);
-        $this->assertSame(['foo', $yamlString1], $yamlMappingKeyValuePair->data);
-
-        $yamlMappingKeyValuePair->data = ['bar', $yamlString2];
-        $this->assertSame(['bar', $yamlString2], $yamlMappingKeyValuePair->data);
-    }
-
-    #[DataProvider('provideInvalidDataThrowsErrorCases')]
-    public function testSettingDataWithInvalidDataThrowsError(mixed $data, string $errorMessage): void
-    {
-        $yamlString = $this->createMock(YamlString::class);
-
-        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(['foo', $yamlString], null);
-        $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair->data);
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($errorMessage);
-
-        // @phpstan-ignore assign.propertyType
-        $yamlMappingKeyValuePair->data = $data;
-    }
-
     /**
      * We override the data set property hook, so we test that updating the data still marks the node as changed.
      */
@@ -126,7 +116,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $yamlString1 = $this->createMock(YamlString::class);
         $yamlString2 = $this->createMock(YamlString::class);
 
-        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(['foo', $yamlString1], null);
+        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString1, null);
 
         $this->assertSame(['foo', $yamlString1], $yamlMappingKeyValuePair->data);
         $this->assertFalse($yamlMappingKeyValuePair->wasChanged);
@@ -148,71 +138,71 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $yamlMappingReflection->getProperty('parent')->setValue($yamlMapping2, null);
 
         // By directly setting the data property
-        $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair(['foo', $yamlString], $yamlMapping1);
+        $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair('foo', $yamlString, $yamlMapping1);
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair1->data);
         $yamlMappingKeyValuePair1->data = ['bar', $yamlString];
         $this->assertSame(['bar', $yamlString], $yamlMappingKeyValuePair1->data);
 
-        // And by using the setKey() method
-        $yamlMappingKeyValuePair2 = new YamlMappingKeyValuePair(['foo', $yamlString], $yamlMapping2);
-        $this->assertSame('foo', $yamlMappingKeyValuePair2->getKey());
-        $yamlMappingKeyValuePair2->setKey('bar');
-        $this->assertSame('bar', $yamlMappingKeyValuePair2->getKey());
+        // And by using the key variable
+        $yamlMappingKeyValuePair2 = new YamlMappingKeyValuePair('foo', $yamlString, $yamlMapping2);
+        $this->assertSame('foo', $yamlMappingKeyValuePair2->key);
+        $yamlMappingKeyValuePair2->key = 'bar';
+        $this->assertSame('bar', $yamlMappingKeyValuePair2->key);
     }
 
-    public function testGetKeyReturnsKey(): void
+    public function testKeyVariableReturnsKey(): void
     {
         $yamlString = $this->createMock(YamlString::class);
 
-        $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair(['foo', $yamlString], null);
+        $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair('foo', $yamlString, null);
 
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair1->data);
-        $this->assertSame('foo', $yamlMappingKeyValuePair1->getKey());
+        $this->assertSame('foo', $yamlMappingKeyValuePair1->key);
 
-        $yamlMappingKeyValuePair2 = new YamlMappingKeyValuePair([33, $yamlString], null);
+        $yamlMappingKeyValuePair2 = new YamlMappingKeyValuePair(33, $yamlString, null);
 
         $this->assertSame([33, $yamlString], $yamlMappingKeyValuePair2->data);
-        $this->assertSame(33, $yamlMappingKeyValuePair2->getKey());
+        $this->assertSame(33, $yamlMappingKeyValuePair2->key);
     }
 
-    public function testSetKeyUpdatesKey(): void
+    public function testKeyVariableUpdatesKey(): void
     {
         $yamlString = $this->createMock(YamlString::class);
 
-        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(['foo', $yamlString], null);
+        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString, null);
 
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair->data);
-        $this->assertSame('foo', $yamlMappingKeyValuePair->getKey());
+        $this->assertSame('foo', $yamlMappingKeyValuePair->key);
 
-        $yamlMappingKeyValuePair->setKey('bar');
+        $yamlMappingKeyValuePair->key = 'bar';
 
         $this->assertSame(['bar', $yamlString], $yamlMappingKeyValuePair->data);
-        $this->assertSame('bar', $yamlMappingKeyValuePair->getKey());
+        $this->assertSame('bar', $yamlMappingKeyValuePair->key);
     }
 
-    public function testGetValueReturnsValue(): void
+    public function testValueVariableReturnsValue(): void
     {
         $yamlString = $this->createMock(YamlString::class);
 
-        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(['foo', $yamlString], null);
+        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString, null);
 
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair->data);
-        $this->assertSame($yamlString, $yamlMappingKeyValuePair->getValue());
+        $this->assertSame($yamlString, $yamlMappingKeyValuePair->value);
     }
 
-    public function testSetValueUpdatesValue(): void
+    public function testValueVariableUpdatesValue(): void
     {
         $yamlString1 = $this->createMock(YamlString::class);
         $yamlString2 = $this->createMock(YamlString::class);
 
-        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(['foo', $yamlString1], null);
+        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString1, null);
 
         $this->assertSame(['foo', $yamlString1], $yamlMappingKeyValuePair->data);
-        $this->assertSame($yamlString1, $yamlMappingKeyValuePair->getValue());
+        $this->assertSame($yamlString1, $yamlMappingKeyValuePair->value);
 
-        $yamlMappingKeyValuePair->setValue($yamlString2);
+        $yamlMappingKeyValuePair->value = $yamlString2;
 
         $this->assertSame(['foo', $yamlString2], $yamlMappingKeyValuePair->data);
-        $this->assertSame($yamlString2, $yamlMappingKeyValuePair->getValue());
+        $this->assertSame($yamlString2, $yamlMappingKeyValuePair->value);
     }
 }

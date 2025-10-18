@@ -87,7 +87,7 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
             ));
         }
 
-        return $this->data[$this->getKeyToIndexMap()[$offset]]->getValue();
+        return $this->data[$this->getKeyToIndexMap()[$offset]]->value;
     }
 
     /**
@@ -106,14 +106,15 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
 
         // Update existing key value pair?
         if ($this->offsetExists($offset)) {
-            $this->data[$this->getKeyToIndexMap()[$offset]]->setValue($value);
+            $keyValuePair = $this->data[$this->getKeyToIndexMap()[$offset]];
+            $keyValuePair->value = $value;
 
             return;
         }
 
         // Else add a new entry
         $data = $this->data;
-        $data[] = new YamlMappingKeyValuePair([$offset, $value], $this);
+        $data[] = new YamlMappingKeyValuePair($offset, $value, $this);
         $this->data = $data;
     }
 
@@ -160,7 +161,7 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
 
         $this->keyToIndexMap = [];
         foreach ($this->data as $index => $keyValuePair) {
-            $this->keyToIndexMap[$keyValuePair->getKey()] = $index;
+            $this->keyToIndexMap[$keyValuePair->key] = $index;
         }
 
         return $this->keyToIndexMap;

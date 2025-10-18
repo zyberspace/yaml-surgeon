@@ -50,55 +50,32 @@ class YamlMappingKeyValuePair extends YamlNode
         }
     }
 
-    public function __construct(mixed $data, ?YamlMapping $parent, ?YamlReference $yaml = null)
-    {
-        // @phpstan-ignore-next-line
-        if (!\is_array($data) || !array_is_list($data) || \count($data) !== 2) {
-            throw new \InvalidArgumentException(
-                'YamlMappingKeyValuePair data must be an array with the key at index 0 and the value at index 1.',
-            );
+    public int|string $key {
+        get {
+            return $this->data[0];
         }
-
-        // @phpstan-ignore booleanNot.alwaysFalse,  booleanAnd.alwaysFalse
-        if (!\is_int($data[0]) && !\is_string($data[0])) {
-            throw new \InvalidArgumentException('YamlMappingKeyValuePair key must be either an integer or a string.');
+        set(int|string $key) {
+            $this->data = [$key, $this->value];
         }
-
-        // @phpstan-ignore instanceof.alwaysTrue
-        if (!$data[1] instanceof YamlNode) {
-            throw new \InvalidArgumentException('YamlMappingKeyValuePair value must be a YamlNode.');
-        }
-
-        parent::__construct($data, $parent, $yaml);
-    }
-
-    public function getKey(): int|string
-    {
-        return $this->data[0];
-    }
-
-    public function setKey(int|string $key): static
-    {
-        $this->data = [$key, $this->data[1]];
-
-        return $this;
     }
 
     /**
-     * @return YamlNode<mixed>
+     * @var YamlNode<int|mixed|string>
      */
-    public function getValue(): YamlNode
-    {
-        return $this->data[1];
+    public YamlNode $value {
+        get {
+            return $this->data[1];
+        }
+        set {
+            $this->data = [$this->key, $value];
+        }
     }
 
     /**
-     * @param YamlNode<mixed> $value
+     * @param YamlNode<int|mixed|string> $value
      */
-    public function setValue(YamlNode $value): static
+    public function __construct(int|string $key, YamlNode $value, ?YamlMapping $parent, ?YamlReference $yaml = null)
     {
-        $this->data = [$this->data[0], $value];
-
-        return $this;
+        parent::__construct([$key, $value], $parent, $yaml);
     }
 }

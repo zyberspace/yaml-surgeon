@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\Node;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
@@ -80,9 +81,9 @@ final class YamlMappingTest extends TestCase
     public function testMethodMarkKeyToIndexMapAsOutdatedResetsKeyToIndexMap(): void
     {
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
 
         $yamlMappingReflection = new \ReflectionClass(YamlMapping::class);
         $keyToIndexMapReflection = $yamlMappingReflection->getProperty('keyToIndexMap');
@@ -104,9 +105,9 @@ final class YamlMappingTest extends TestCase
     public function testOffsetExistsBuildsKeyToIndexMap(): void
     {
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
 
         $yamlMappingReflection = new \ReflectionClass(YamlMapping::class);
         $keyToIndexMapReflection = $yamlMappingReflection->getProperty('keyToIndexMap');
@@ -139,9 +140,9 @@ final class YamlMappingTest extends TestCase
         $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlMapping with keys foo, bar.');
 
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
 
         $yamlMapping = new YamlMapping([
             $fooKeyValuePair,
@@ -155,13 +156,13 @@ final class YamlMappingTest extends TestCase
     {
         $foorValue = $this->createMock(YamlNode::class);
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
-        $fooKeyValuePair->expects($this->once())->method('getValue')->willReturn($foorValue);
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($foorValue);
 
         $barValue = $this->createMock(YamlNode::class);
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
-        $barKeyValuePair->expects($this->once())->method('getValue')->willReturn($barValue);
+        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($barValue);
 
         $yamlMapping = new YamlMapping([
             $fooKeyValuePair,
@@ -194,21 +195,21 @@ final class YamlMappingTest extends TestCase
     {
         $fooValue = $this->createMock(YamlNode::class);
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
-        $fooKeyValuePair->expects($this->never())->method('setKey');
-        $fooKeyValuePair->expects($this->exactly(2))->method('getValue')->willReturn($fooValue);
-        $fooKeyValuePair->expects($this->never())->method('setValue');
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
+        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturn($fooValue);
+        $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('value'));
 
         $barValue1 = $this->createMock(YamlNode::class);
         $barValue2 = $this->createMock(YamlNode::class);
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
-        $barKeyValuePair->expects($this->never())->method('setKey');
-        $barKeyValuePair->expects($this->exactly(2))->method('getValue')->willReturnOnConsecutiveCalls(
+        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
+        $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturnOnConsecutiveCalls(
             $barValue1,
             $barValue2,
         );
-        $barKeyValuePair->expects($this->once())->method('setValue')->with($barValue2);
+        $barKeyValuePair->expects($this->once())->method(PropertyHook::set('value'))->with($barValue2);
 
         $yamlMapping = new YamlMapping([
             $fooKeyValuePair,
@@ -228,17 +229,17 @@ final class YamlMappingTest extends TestCase
     {
         $fooValue = $this->createMock(YamlNode::class);
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->exactly(2))->method('getKey')->willReturn('foo');
-        $fooKeyValuePair->expects($this->never())->method('setKey');
-        $fooKeyValuePair->expects($this->exactly(2))->method('getValue')->willReturn($fooValue);
-        $fooKeyValuePair->expects($this->never())->method('setValue');
+        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
+        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturn($fooValue);
+        $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('value'));
 
         $barValue = $this->createMock(YamlNode::class);
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->exactly(2))->method('getKey')->willReturn('bar');
-        $barKeyValuePair->expects($this->never())->method('setKey');
-        $barKeyValuePair->expects($this->exactly(2))->method('getValue')->willReturn($barValue);
-        $barKeyValuePair->expects($this->never())->method('setValue');
+        $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
+        $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturn($barValue);
+        $barKeyValuePair->expects($this->never())->method(PropertyHook::set('value'));
 
         $newValue = $this->createMock(YamlNode::class);
 
@@ -268,9 +269,9 @@ final class YamlMappingTest extends TestCase
         $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlMapping with keys foo, bar.');
 
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method('getKey')->willReturn('foo');
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
 
         $yamlMapping = new YamlMapping([
             $fooKeyValuePair,
@@ -283,11 +284,11 @@ final class YamlMappingTest extends TestCase
     public function testUnsetRemovesCorrectKeyValuePair(): void
     {
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->exactly(2))->method('getKey')->willReturn('foo');
+        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('foo');
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method('getKey')->willReturn('bar');
+        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
         $anotherKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
-        $anotherKeyValuePair->expects($this->exactly(2))->method('getKey')->willReturn('another');
+        $anotherKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('another');
 
         $yamlMapping = new YamlMapping([
             $fooKeyValuePair,
