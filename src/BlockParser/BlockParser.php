@@ -78,8 +78,11 @@ class BlockParser implements BlockParserInterface
             // Add to current block if current line is still in the same block (bigger indent means same block in
             // yaml).
             // If previous lines were empty, also add them to the block as we are still in the same block.
-            // TODO: Allow same indent if in JSON block until end of block (`{` or `[`)
-            if ($currentBlock !== null && $lineIndent > $currentBlock->indent) {
+            if ($currentBlock !== null && (
+                $lineIndent > $currentBlock->indent
+                // Lines that mark the end of a flow style format are allowed to have the same indent
+                || ($lineIndent === $currentBlock->indent && \in_array(ltrim($line)[0], [']', '}'], true))
+            )) {
                 $currentBlock->length += $emptyLinesForNextBlockLength + $lineLength;
                 $emptyLinesForNextBlockStart = null;
                 $emptyLinesForNextBlockLength = 0;

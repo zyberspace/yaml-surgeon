@@ -174,6 +174,37 @@ final class BlockParserTest extends TestCase
                 ['      first:\n        second:\n          third:\n            fourth: 4\n' => ['start' => 0, 'length' => 68, 'indent' => 6]],
             ],
         ];
+
+        yield 'Flow style endings can have the same intent as the block starting line' => [
+            [
+                "  flow_sequence_indented: [\n",
+                "      23, 27, 28\n",
+                "    ]\n",
+                "  flow_sequence_same_intent: [\n",
+                "    23, 27, 28\n",
+                "  ]\n",
+                "  flow_sequence_same_intent_with_comment: [\n",
+                "    23, 27, 28\n",
+                "  ] # Foo\n",
+                "  flow_mapping_indented: {\n",
+                "      foo: bar\n",
+                "    }\n",
+                "  flow_mapping_same_intent: {\n",
+                "    foo: bar\n",
+                "  }\n",
+                "  flow_mapping_same_intent_with_comment: {\n",
+                "    foo: bar\n",
+                "  } # Foo\n",
+            ],
+            [
+                ['  flow_sequence_indented: [\n      23, 27, 28\n    ]\n' => ['start' => 0, 'length' => 51, 'indent' => 2]],
+                ['  flow_sequence_same_intent: [\n    23, 27, 28\n  ]\n' => ['start' => 51, 'length' => 50, 'indent' => 2]],
+                ['  flow_sequence_same_intent_with_comment: [\n    23, 27, 28\n  ] # Foo\n' => ['start' => 101, 'length' => 69, 'indent' => 2]],
+                ['  flow_mapping_indented: {\n      foo: bar\n    }\n' => ['start' => 170, 'length' => 48, 'indent' => 2]],
+                ['  flow_mapping_same_intent: {\n    foo: bar\n  }\n' => ['start' => 218, 'length' => 47, 'indent' => 2]],
+                ['  flow_mapping_same_intent_with_comment: {\n    foo: bar\n  } # Foo\n' => ['start' => 265, 'length' => 66, 'indent' => 2]],
+            ],
+        ];
     }
 
     private function createMessage(int $blockNumber, string $blockContent, string $type, int $expected): string
