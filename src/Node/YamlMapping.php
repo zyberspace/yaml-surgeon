@@ -39,6 +39,17 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
     }
 
     /**
+     * @var iterable<int|string>
+     */
+    public iterable $keys {
+        get {
+            foreach ($this->data as $keyValuePair) {
+                yield $keyValuePair->key;
+            }
+        }
+    }
+
+    /**
      * @var null|array<int|string, int>
      */
     private ?array $keyToIndexMap = null;

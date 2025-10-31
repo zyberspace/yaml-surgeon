@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\NodeParser;
+
+use YamlSurgeon\BlockParser\BlockParserInterface;
+use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @template-implements NodeParserInterface<YamlMapping>
+ */
+class YamlMappingParser extends AbstractNodeParser implements NodeParserInterface
+{
+    public function __construct(
+        private readonly BlockParserInterface $blockParser,
+    ) {
+    }
+
+    public function getPriority(): int
+    {
+        return DefaultPriority::MAPPING_PARSER;
+    }
+
+    public function supports(YamlReference $yaml): bool
+    {
+        return preg_match('/^[\w"\':-]+:/', trim($yaml->firstLine ?? '')) === 1;
+    }
+
+    public function willReturn(): string
+    {
+        return YamlMapping::class;
+    }
+
+    public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
+    {
+        if ($this->nodeParsers === null) {
+            throw new ParserException('YamlMappingParser requires the node parser collection to be set.');
+        }
+
+        $keyValuePairs = [];
+        $setParentCallbacks = [];
+        foreach ($this->blockParser->parseBlocks($yaml) as $block) {
+            [$keyValuePair, $setParent] = $this->createLazyYamlNode($yaml->newFromSelf(
+                start: $block->start,
+                length: $block->length,
+            ), $this->nodeParsers->getParser(YamlMappingKeyValuePair::class));
+
+            $keyValuePairs[] = $keyValuePair;
+            $setParentCallbacks[] = $setParent;
+        }
+
+        $mapping = new YamlMapping($keyValuePairs, $parent, $yaml);
+        foreach ($setParentCallbacks as $setParent) {
+            $setParent($mapping);
+        }
+
+        return $mapping;
+    }
+}

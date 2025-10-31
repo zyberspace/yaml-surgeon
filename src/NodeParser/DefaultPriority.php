@@ -11,13 +11,23 @@ namespace YamlSurgeon\NodeParser;
  */
 interface DefaultPriority
 {
-    public const int NUMBER_PARSER = 200;
+    public const int NUMBER_PARSER = 300;
 
     /**
      * String parser has to be after the number parser, because it doesn't check if the value is a number and instead
      * relies on the number parser to have already parsed the value as a number if it is one.
      */
-    public const int STRING_PARSER = 100;
+    public const int STRING_PARSER = 200;
+
+    public const int MAPPING_PARSER = 100;
+
+    /**
+     * Priority doesn't matter for the key value pair parser, as it is only used directly by the
+     * {@see YamlMappingParser} and never considered for automatic detection.
+     *
+     * As with the {@see YamlDocumentParser}, {@see YamlMappingKeyValuePairParser::supports()} will always return false.
+     */
+    public const int MAPPING_KEY_VALUE_PAIR_PARSER = 0;
 
     /**
      * Priority doesn't matter for the document parser, as it is never considered when detecting a child node type,
