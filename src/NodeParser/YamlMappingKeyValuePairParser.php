@@ -34,7 +34,7 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
     {
-        // We trust the parent YamlMappingParser to provide the correct yaml snippet and expect the key on the first
+        // We trust the parent YamlMappingParser to provide the correct YAML snippet and expect the key on the first
         // line. Everything after the key is our mapping entry "value" and doesn't have to be parsed by us.
         $firstLine = $yaml->firstLine;
         $firstLineLength = \strlen($firstLine);
