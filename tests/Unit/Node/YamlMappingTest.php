@@ -78,6 +78,65 @@ final class YamlMappingTest extends TestCase
         ], null);
     }
 
+    public function testUpdatingDataMarksNodeAsChanged(): void
+    {
+        $keyValuePairs = [
+            $this->createMock(YamlMappingKeyValuePair::class),
+            $this->createMock(YamlMappingKeyValuePair::class),
+            $this->createMock(YamlMappingKeyValuePair::class),
+        ];
+
+        $yamlMapping1 = new YamlMapping([], null);
+        $this->assertSame([], $yamlMapping1->data);
+        $this->assertFalse($yamlMapping1->wasChanged, 'Data should not be marked as changed after node initiation.');
+        $yamlMapping1->data = $keyValuePairs;
+        $this->assertSame($keyValuePairs, $yamlMapping1->data);
+        $this->assertTrue($yamlMapping1->wasChanged, 'Data should be marked as changed after node initiation.');
+
+        $yamlMapping2 = new YamlMapping($keyValuePairs, null);
+        $this->assertSame($keyValuePairs, $yamlMapping2->data);
+        $this->assertFalse($yamlMapping2->wasChanged, 'Data should not be marked as changed after node initiation.');
+        $yamlMapping2->data = [];
+        $this->assertSame([], $yamlMapping2->data);
+        $this->assertTrue($yamlMapping2->wasChanged, 'Data should be marked as changed after node initiation.');
+    }
+
+    /**
+     * @param array<mixed> $data
+     */
+    #[DataProvider('provideInvalidDataThrowsErrorCases')]
+    public function testUpdatingDataWithInvalidDataThrowsError(array $data): void
+    {
+        $yamlMapping = new YamlMapping([], null);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlMapping data must be an array of YamlMappingKeyValuePair elements.');
+
+        // @phpstan-ignore assign.propertyType
+        $yamlMapping->data = $data;
+    }
+
+    public function testUpdatingDataResetsKeyToIndexMap(): void
+    {
+        $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
+
+        $yamlMappingReflection = new \ReflectionClass(YamlMapping::class);
+        $keyToIndexMapReflection = $yamlMappingReflection->getProperty('keyToIndexMap');
+
+        $yamlMapping = new YamlMapping([
+            $fooKeyValuePair,
+            $barKeyValuePair,
+        ], null);
+        isset($yamlMapping['foo']); // @phpstan-ignore expr.resultUnused
+        $this->assertSame(['foo' => 0, 'bar' => 1], $keyToIndexMapReflection->getValue($yamlMapping));
+
+        $yamlMapping->data = [$fooKeyValuePair];
+        $this->assertNull($keyToIndexMapReflection->getValue($yamlMapping));
+    }
+
     public function testMethodMarkKeyToIndexMapAsOutdatedResetsKeyToIndexMap(): void
     {
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);

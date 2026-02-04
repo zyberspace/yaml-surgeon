@@ -18,18 +18,7 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
      */
     public mixed $data {
         set {
-            if (
-                !array_is_list($value)
-                || !array_all(
-                    $value,
-                    // @phpstan-ignore instanceof.alwaysTrue
-                    static fn (mixed $keyValuePair) => $keyValuePair instanceof YamlMappingKeyValuePair,
-                )
-            ) {
-                throw new \InvalidArgumentException(
-                    'YamlMapping data must be an array of YamlMappingKeyValuePair elements',
-                );
-            }
+            $this->guardData($value);
 
             $this->data = $value;
 
@@ -59,15 +48,7 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
      */
     public function __construct(array $data, ?YamlNode $parent, ?YamlReference $yaml = null)
     {
-        if (
-            !array_is_list($data)
-            // @phpstan-ignore instanceof.alwaysTrue
-            || !array_all($data, static fn (mixed $keyValuePair) => $keyValuePair instanceof YamlMappingKeyValuePair)
-        ) {
-            throw new \InvalidArgumentException(
-                'YamlMapping data must be an array of YamlMappingKeyValuePair elements.',
-            );
-        }
+        $this->guardData($data);
 
         parent::__construct($data, $parent, $yaml);
     }
@@ -147,6 +128,21 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
     public function count(): int
     {
         return \count($this->data);
+    }
+
+    /**
+     * @param array<mixed> $data
+     */
+    private function guardData(array $data): void
+    {
+        if (
+            !array_is_list($data)
+            || !array_all($data, static fn (mixed $keyValuePair) => $keyValuePair instanceof YamlMappingKeyValuePair)
+        ) {
+            throw new \InvalidArgumentException(
+                'YamlMapping data must be an array of YamlMappingKeyValuePair elements.',
+            );
+        }
     }
 
     /**
