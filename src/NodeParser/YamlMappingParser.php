@@ -45,6 +45,7 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
         $keyValuePairs = [];
         $setParentCallbacks = [];
         foreach ($this->blockParser->parseBlocks($yaml) as $block) {
+            /** @var YamlMappingKeyValuePair $keyValuePair */
             [$keyValuePair, $setParent] = $this->createLazyYamlNode($yaml->newFromSelf(
                 start: $block->start,
                 length: $block->length,

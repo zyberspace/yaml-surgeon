@@ -25,8 +25,8 @@ abstract class AbstractNodeParser
      *     [$childNode, $setChildNodeParent] = $this->createLazyYamlNode($yaml);
      *     $setParent($parent);
      *
-     * @param ?NodeParserInterface $parser The parser to use. If null, a parser that supports the provided YAMl will be
-     *                                     chosen automatically.
+     * @param ?NodeParserInterface<YamlNode<mixed>> $parser The parser to use. If null, a parser that supports the
+     *                                                      provided YAML will be chosen automatically.
      *
      * @return array{0: YamlNode<mixed>, 1: callable}
      */
