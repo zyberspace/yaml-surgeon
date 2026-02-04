@@ -50,14 +50,14 @@
             "composer validate --strict"
         ],
         "infection": [
-            "rm -rf quality/infection/",
+            "rm -rf quality/infection/ @no_additional_args",
             "infection --threads=max"
         ],
         "phpstan": [
             "phpstan analyse"
         ],
         "phpunit": [
-            "rm -rf quality/coverage/",
+            "rm -rf quality/coverage/ @no_additional_args",
             "XDEBUG_MODE=coverage phpunit --log-junit quality/coverage/junit.xml --coverage-xml quality/coverage/coverage-xml --coverage-html quality/coverage/"
         ],
         "testall": [
