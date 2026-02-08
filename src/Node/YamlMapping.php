@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
-use YamlSurgeon\YamlReference;
-
 /**
  * @template-extends YamlNode<YamlMappingKeyValuePair[]>
  *
@@ -13,20 +11,6 @@ use YamlSurgeon\YamlReference;
  */
 class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
 {
-    /**
-     * @var YamlMappingKeyValuePair[]
-     */
-    public mixed $data {
-        set {
-            $this->guardData($value);
-
-            $this->data = $value;
-
-            $this->markAsChanged();
-            $this->markKeyToIndexMapAsOutdated();
-        }
-    }
-
     /**
      * @var iterable<int|string>
      */
@@ -42,16 +26,6 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
      * @var null|array<int|string, int>
      */
     private ?array $keyToIndexMap = null;
-
-    /**
-     * @param YamlMappingKeyValuePair[] $data
-     */
-    public function __construct(array $data, ?YamlNode $parent, ?YamlReference $yaml = null)
-    {
-        $this->guardData($data);
-
-        parent::__construct($data, $parent, $yaml);
-    }
 
     /**
      * @internal
@@ -130,19 +104,22 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
         return \count($this->data);
     }
 
-    /**
-     * @param array<mixed> $data
-     */
-    private function guardData(array $data): void
+    protected function guardData(mixed $data): void
     {
         if (
-            !array_is_list($data)
+            !\is_array($data)
+            || !array_is_list($data)
             || !array_all($data, static fn (mixed $keyValuePair) => $keyValuePair instanceof YamlMappingKeyValuePair)
         ) {
             throw new \InvalidArgumentException(
                 'YamlMapping data must be an array of YamlMappingKeyValuePair elements.',
             );
         }
+    }
+
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        $this->markKeyToIndexMapAsOutdated();
     }
 
     /**

@@ -13,43 +13,6 @@ use YamlSurgeon\YamlReference;
  */
 class YamlMappingKeyValuePair extends YamlNode
 {
-    /**
-     * @var array{0: int|string, 1: YamlNode<int|mixed|string>}
-     */
-    public mixed $data {
-        set(mixed $newData) {
-            $previousKey = $this->data[0];
-
-            // @phpstan-ignore-next-line
-            if (!\is_array($newData) || !array_is_list($newData) || \count($newData) !== 2) {
-                throw new \InvalidArgumentException(
-                    'YamlMappingKeyValuePair data must be an array with the key at index 0 and the value at index 1.',
-                );
-            }
-
-            $newKey = $newData[0];
-            // @phpstan-ignore function.alreadyNarrowedType,  booleanAnd.alwaysFalse
-            if (!\is_int($newKey) && !\is_string($newKey)) {
-                throw new \InvalidArgumentException('YamlMappingKeyValuePair key must be either an integer or a string.');
-            }
-
-            $newValue = $newData[1];
-            // @phpstan-ignore instanceof.alwaysTrue
-            if (!$newValue instanceof YamlNode) {
-                throw new \InvalidArgumentException('YamlMappingKeyValuePair value must be a YamlNode.');
-            }
-
-            $this->data = [$newKey, $newValue];
-
-            $this->markAsChanged();
-
-            // If key changed, force a rebuild of the key to index map on the next access
-            if ($newKey !== $previousKey) {
-                $this->parent?->markKeyToIndexMapAsOutdated();
-            }
-        }
-    }
-
     public int|string $key {
         get {
             return $this->data[0];
@@ -77,5 +40,32 @@ class YamlMappingKeyValuePair extends YamlNode
     public function __construct(int|string $key, YamlNode $value, ?YamlMapping $parent, ?YamlReference $yaml = null)
     {
         parent::__construct([$key, $value], $parent, $yaml);
+    }
+
+    protected function guardData(mixed $data): void
+    {
+        if (!\is_array($data) || !array_is_list($data) || \count($data) !== 2) {
+            throw new \InvalidArgumentException(
+                'YamlMappingKeyValuePair data must be an array with the key at index 0 and the value at index 1.',
+            );
+        }
+
+        $newKey = $data[0];
+        if (!\is_int($newKey) && !\is_string($newKey)) {
+            throw new \InvalidArgumentException('YamlMappingKeyValuePair key must be either an integer or a string.');
+        }
+
+        $newValue = $data[1];
+        if (!$newValue instanceof YamlNode) {
+            throw new \InvalidArgumentException('YamlMappingKeyValuePair value must be a YamlNode.');
+        }
+    }
+
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        // If key changed, force a rebuild of the key to index map on the next access
+        if ($oldData[0] !== $newData[0]) {
+            $this->parent?->markKeyToIndexMapAsOutdated();
+        }
     }
 }
