@@ -27,7 +27,7 @@ final class YamlDocumentTest extends TestCase
 
     public function testChangingDocumentHeaderMarksDocumentAsChanged(): void
     {
-        $innerNode = $this->createMock(YamlNode::class);
+        $innerNode = $this->createStub(YamlNode::class);
 
         $document = new YamlDocument("Initial Header\n---\n", $innerNode);
 

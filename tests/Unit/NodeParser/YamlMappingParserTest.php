@@ -33,7 +33,7 @@ final class YamlMappingParserTest extends TestCase
 
     public function testImplementsNodeParserInterface(): void
     {
-        $parser = new YamlMappingParser($this->createMock(BlockParserInterface::class));
+        $parser = new YamlMappingParser($this->createStub(BlockParserInterface::class));
 
         $this->assertInstanceOf(NodeParserInterface::class, $parser);
     }
@@ -42,13 +42,13 @@ final class YamlMappingParserTest extends TestCase
     {
         $this->assertSame(
             DefaultPriority::MAPPING_PARSER,
-            new YamlMappingParser($this->createMock(BlockParserInterface::class))->getPriority(),
+            new YamlMappingParser($this->createStub(BlockParserInterface::class))->getPriority(),
         );
     }
 
     public function testSupports(): void
     {
-        $parser = new YamlMappingParser($this->createMock(BlockParserInterface::class));
+        $parser = new YamlMappingParser($this->createStub(BlockParserInterface::class));
 
         $this->assertTrue(
             $parser->supports($this->createYaml('foo: bar')),
@@ -91,7 +91,7 @@ final class YamlMappingParserTest extends TestCase
     {
         $this->assertSame(
             YamlMapping::class,
-            new YamlMappingParser($this->createMock(BlockParserInterface::class))->willReturn(),
+            new YamlMappingParser($this->createStub(BlockParserInterface::class))->willReturn(),
         );
     }
 

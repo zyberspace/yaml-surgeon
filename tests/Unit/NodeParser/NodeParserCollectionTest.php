@@ -40,7 +40,7 @@ final class NodeParserCollectionTest extends TestCase
             'Parser list should be empty by default',
         );
 
-        $sameInstance = $collection->addDefaultParsers($this->createMock(BlockParserInterface::class));
+        $sameInstance = $collection->addDefaultParsers($this->createStub(BlockParserInterface::class));
 
         $this->assertSame($collection, $sameInstance, 'addDefaultParsers() should return the same instance');
 
@@ -55,7 +55,7 @@ final class NodeParserCollectionTest extends TestCase
 
     public function testAddParser(): void
     {
-        $parser = $this->createMock(NodeParserInterface::class);
+        $parser = $this->createStub(NodeParserInterface::class);
 
         $collection = new NodeParserCollection();
         $reflection = new \ReflectionClass(NodeParserCollection::class);
@@ -77,7 +77,7 @@ final class NodeParserCollectionTest extends TestCase
 
     public function testHasParser(): void
     {
-        $parser = $this->createMock(NodeParserInterface::class);
+        $parser = $this->createStub(NodeParserInterface::class);
 
         $collection = new NodeParserCollection();
 
@@ -93,7 +93,7 @@ final class NodeParserCollectionTest extends TestCase
 
     public function testGetParser(): void
     {
-        $parser = $this->createMock(NodeParserInterface::class);
+        $parser = $this->createStub(NodeParserInterface::class);
 
         $collection = new NodeParserCollection();
         $collection->addParser($parser);
@@ -137,13 +137,13 @@ final class NodeParserCollectionTest extends TestCase
 
     public function testParsersAreSortedByPriority(): void
     {
-        $parser1 = $this->createMock(NodeParserInterface::class);
+        $parser1 = $this->createStub(NodeParserInterface::class);
         $parser1->method('getPriority')->willReturn(100);
         $parser1->method('willReturn')->willReturn('App\Parser\Parser1');
-        $parser2 = $this->createMock(NodeParserInterface::class);
+        $parser2 = $this->createStub(NodeParserInterface::class);
         $parser2->method('getPriority')->willReturn(-50);
         $parser2->method('willReturn')->willReturn('App\Parser\Parser2');
-        $parser3 = $this->createMock(NodeParserInterface::class);
+        $parser3 = $this->createStub(NodeParserInterface::class);
         $parser3->method('getPriority')->willReturn(200);
         $parser3->method('willReturn')->willReturn('App\Parser\Parser3');
 
@@ -162,13 +162,13 @@ final class NodeParserCollectionTest extends TestCase
 
     public function testParsersShouldOnlyBeSortedOnce(): void
     {
-        $parser1 = $this->createMock(NodeParserInterface::class);
+        $parser1 = $this->createStub(NodeParserInterface::class);
         $parser1->method('getPriority')->willReturn(100);
         $parser1->method('willReturn')->willReturn('App\Parser\Parser1');
-        $parser2 = $this->createMock(NodeParserInterface::class);
+        $parser2 = $this->createStub(NodeParserInterface::class);
         $parser2->method('getPriority')->willReturn(200);
         $parser2->method('willReturn')->willReturn('App\Parser\Parser2');
-        $parser3 = $this->createMock(NodeParserInterface::class);
+        $parser3 = $this->createStub(NodeParserInterface::class);
         $parser3->method('getPriority')->willReturn(-50);
         $parser3->method('willReturn')->willReturn('App\Parser\Parser3');
 

@@ -19,7 +19,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
 {
     public function testValidDataGetsAccepted(): void
     {
-        $yamlString = $this->createMock(YamlString::class);
+        $yamlString = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair('foo', $yamlString, null);
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair1->data);
@@ -30,8 +30,8 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
     public function testSettingDataWithValidData(): void
     {
-        $yamlString1 = $this->createMock(YamlString::class);
-        $yamlString2 = $this->createMock(YamlString::class);
+        $yamlString1 = $this->createStub(YamlString::class);
+        $yamlString2 = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString1, null);
         $this->assertSame(['foo', $yamlString1], $yamlMappingKeyValuePair->data);
@@ -43,7 +43,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
     #[DataProvider('provideSettingDataWithInvalidDataThrowsErrorCases')]
     public function testSettingDataWithInvalidDataThrowsError(mixed $data, string $errorMessage): void
     {
-        $yamlString = $this->createMock(YamlString::class);
+        $yamlString = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString, null);
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair->data);
@@ -113,8 +113,8 @@ final class YamlMappingKeyValuePairTest extends TestCase
      */
     public function testChangingDataMarksNodeAsChanged(): void
     {
-        $yamlString1 = $this->createMock(YamlString::class);
-        $yamlString2 = $this->createMock(YamlString::class);
+        $yamlString1 = $this->createStub(YamlString::class);
+        $yamlString2 = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString1, null);
 
@@ -128,7 +128,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
     public function testChangingTheKeyMarksParentKeyToIndexMapAsOutdated(): void
     {
-        $yamlString = $this->createMock(YamlString::class);
+        $yamlString = $this->createStub(YamlString::class);
         $yamlMappingReflection = new \ReflectionClass(YamlMapping::class);
         $yamlMapping1 = $this->createMock(YamlMapping::class);
         $yamlMapping1->expects($this->once())->method('markKeyToIndexMapAsOutdated');
@@ -152,7 +152,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
     public function testKeyVariableReturnsKey(): void
     {
-        $yamlString = $this->createMock(YamlString::class);
+        $yamlString = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair('foo', $yamlString, null);
 
@@ -167,7 +167,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
     public function testKeyVariableUpdatesKey(): void
     {
-        $yamlString = $this->createMock(YamlString::class);
+        $yamlString = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString, null);
 
@@ -182,7 +182,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
     public function testValueVariableReturnsValue(): void
     {
-        $yamlString = $this->createMock(YamlString::class);
+        $yamlString = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString, null);
 
@@ -192,8 +192,8 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
     public function testValueVariableUpdatesValue(): void
     {
-        $yamlString1 = $this->createMock(YamlString::class);
-        $yamlString2 = $this->createMock(YamlString::class);
+        $yamlString1 = $this->createStub(YamlString::class);
+        $yamlString2 = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString1, null);
 

@@ -24,9 +24,9 @@ final class YamlMappingTest extends TestCase
     public function testValidDataGetsAccepted(): void
     {
         $keyValuePairs = [
-            $this->createMock(YamlMappingKeyValuePair::class),
-            $this->createMock(YamlMappingKeyValuePair::class),
-            $this->createMock(YamlMappingKeyValuePair::class),
+            $this->createStub(YamlMappingKeyValuePair::class),
+            $this->createStub(YamlMappingKeyValuePair::class),
+            $this->createStub(YamlMappingKeyValuePair::class),
         ];
 
         $yamlMapping1 = new YamlMapping($keyValuePairs, null);
@@ -71,19 +71,19 @@ final class YamlMappingTest extends TestCase
 
         // @phpstan-ignore argument.type
         new YamlMapping([
-            $this->createMock(YamlMappingKeyValuePair::class),
-            $this->createMock(YamlMappingKeyValuePair::class),
-            $this->createMock(YamlMappingKeyValuePair::class),
-            $this->createMock(YamlString::class),
+            $this->createStub(YamlMappingKeyValuePair::class),
+            $this->createStub(YamlMappingKeyValuePair::class),
+            $this->createStub(YamlMappingKeyValuePair::class),
+            $this->createStub(YamlString::class),
         ], null);
     }
 
     public function testUpdatingDataMarksNodeAsChanged(): void
     {
         $keyValuePairs = [
-            $this->createMock(YamlMappingKeyValuePair::class),
-            $this->createMock(YamlMappingKeyValuePair::class),
-            $this->createMock(YamlMappingKeyValuePair::class),
+            $this->createStub(YamlMappingKeyValuePair::class),
+            $this->createStub(YamlMappingKeyValuePair::class),
+            $this->createStub(YamlMappingKeyValuePair::class),
         ];
 
         $yamlMapping1 = new YamlMapping([], null);
@@ -213,12 +213,12 @@ final class YamlMappingTest extends TestCase
 
     public function testOffsetGetReturnsCorrectEntry(): void
     {
-        $foorValue = $this->createMock(YamlNode::class);
+        $fooValue = $this->createStub(YamlNode::class);
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
         $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
-        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($foorValue);
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($fooValue);
 
-        $barValue = $this->createMock(YamlNode::class);
+        $barValue = $this->createStub(YamlNode::class);
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
         $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
         $barKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($barValue);
@@ -228,7 +228,7 @@ final class YamlMappingTest extends TestCase
             $barKeyValuePair,
         ], null);
 
-        $this->assertSame($foorValue, $yamlMapping['foo']);
+        $this->assertSame($fooValue, $yamlMapping['foo']);
         $this->assertSame($barValue, $yamlMapping['bar']);
     }
 
@@ -238,7 +238,7 @@ final class YamlMappingTest extends TestCase
         $this->expectExceptionMessage('YamlMapping requires setting a key when adding new key value pairs.');
 
         $yamlMapping = new YamlMapping([], null);
-        $yamlMapping[] = $this->createMock(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
+        $yamlMapping[] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
     }
 
     public function testValueHasToBeAYamlNodeInstance(): void
@@ -252,15 +252,15 @@ final class YamlMappingTest extends TestCase
 
     public function testOffsetSetUpdatesExistingValue(): void
     {
-        $fooValue = $this->createMock(YamlNode::class);
+        $fooValue = $this->createStub(YamlNode::class);
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
         $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
         $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
         $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturn($fooValue);
         $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('value'));
 
-        $barValue1 = $this->createMock(YamlNode::class);
-        $barValue2 = $this->createMock(YamlNode::class);
+        $barValue1 = $this->createStub(YamlNode::class);
+        $barValue2 = $this->createStub(YamlNode::class);
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
         $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
         $barKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
@@ -286,21 +286,21 @@ final class YamlMappingTest extends TestCase
 
     public function testOffsetSetAddsNewValue(): void
     {
-        $fooValue = $this->createMock(YamlNode::class);
+        $fooValue = $this->createStub(YamlNode::class);
         $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
         $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('foo');
         $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
         $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturn($fooValue);
         $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('value'));
 
-        $barValue = $this->createMock(YamlNode::class);
+        $barValue = $this->createStub(YamlNode::class);
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
         $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('bar');
         $barKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
         $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturn($barValue);
         $barKeyValuePair->expects($this->never())->method(PropertyHook::set('value'));
 
-        $newValue = $this->createMock(YamlNode::class);
+        $newValue = $this->createStub(YamlNode::class);
 
         $yamlMapping = new YamlMapping([
             $fooKeyValuePair,
@@ -375,8 +375,8 @@ final class YamlMappingTest extends TestCase
         $this->assertCount(0, $yamlMapping);
         $this->assertCount(0, $yamlMapping->data);
 
-        $yamlMapping['foo'] = $this->createMock(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
-        $yamlMapping['bar'] = $this->createMock(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
+        $yamlMapping['foo'] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
+        $yamlMapping['bar'] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
 
         $this->assertCount(2, $yamlMapping);
         $this->assertCount(2, $yamlMapping->data);

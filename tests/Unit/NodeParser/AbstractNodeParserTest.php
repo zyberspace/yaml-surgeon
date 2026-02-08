@@ -23,10 +23,10 @@ final class AbstractNodeParserTest extends TestCase
 {
     public function testCreateLazyYamlNodeReturnsLazyNode(): void
     {
-        $testYaml = $this->createMock(YamlReference::class);
+        $testYaml = $this->createStub(YamlReference::class);
 
-        $node = $this->createMock(YamlNode::class);
-        $parentNode = $this->createMock(YamlNode::class);
+        $node = $this->createStub(YamlNode::class);
+        $parentNode = $this->createStub(YamlNode::class);
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->expects($this->once())->method('supports')->with($testYaml)->willReturn(true);
@@ -88,7 +88,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testFindParserForYaml(): void
     {
-        $testYaml = $this->createMock(YamlReference::class);
+        $testYaml = $this->createStub(YamlReference::class);
 
         $nodeParserNotSupport = $this->createMock(NodeParserInterface::class);
         $nodeParserNotSupport->expects($this->once())->method('supports')->with($testYaml)->willReturn(false);
@@ -132,7 +132,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testFindParserForYamlThrowsParserException(): void
     {
-        $testYaml = $this->createMock(YamlReference::class);
+        $testYaml = $this->createStub(YamlReference::class);
 
         $incompleteParser = new class extends AbstractNodeParser {
         };
