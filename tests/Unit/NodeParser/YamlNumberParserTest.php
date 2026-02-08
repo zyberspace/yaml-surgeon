@@ -72,14 +72,15 @@ final class YamlNumberParserTest extends TestCase
             'Float value with mor than one decimal pont and  trailing spaces should be interpreted as number'
         );
 
-        $this->assertFalse(
-            $parser->supports($this->createYaml('   23')),
-            'Integer value with leading spaces should not be interpreted as number',
+        $yamlTest = $this->createYaml('   23');
+        $this->assertTrue(
+            $parser->supports($yamlTest),
+            'Integer value with leading spaces should be interpreted as number',
         );
 
-        $this->assertFalse(
+        $this->assertTrue(
             $parser->supports($this->createYaml('   24.0')),
-            'Float value with leading spaces should not be interpreted as number',
+            'Float value with leading spaces should be interpreted as number',
         );
 
         $this->assertFalse(

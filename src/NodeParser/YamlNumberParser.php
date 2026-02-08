@@ -21,8 +21,7 @@ class YamlNumberParser implements NodeParserInterface
     public function supports(YamlReference $yaml): bool
     {
         // Allow integers and floats with optional leading sign and trailing spaces
-        // TODO: Add tests for trim
-        return preg_match('/^[+-]?(\d+|\d*\.\d+) *$/', trim($yaml->firstLine ?? '')) === 1;
+        return preg_match('/^[+-]?(\d+|\d*\.\d+)$/', trim($yaml->firstLine ?? '')) === 1;
     }
 
     public function willReturn(): string
