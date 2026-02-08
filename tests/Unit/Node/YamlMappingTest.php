@@ -112,7 +112,6 @@ final class YamlMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlMapping data must be an array of YamlMappingKeyValuePair elements.');
 
-        // @phpstan-ignore assign.propertyType
         $yamlMapping->data = $data;
     }
 

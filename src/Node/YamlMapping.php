@@ -117,6 +117,10 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
         }
     }
 
+    /**
+     * @param YamlMappingKeyValuePair[] $oldData
+     * @param YamlMappingKeyValuePair[] $newData
+     */
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
         $this->markKeyToIndexMapAsOutdated();

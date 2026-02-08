@@ -116,7 +116,15 @@ final class YamlNodeTest extends TestCase
     {
         $node = new class('initial data', null) extends YamlNode {
             public int $_hookCalls = 0;
+
+            /**
+             * @var mixed[]
+             */
             public array $_oldData = [];
+
+            /**
+             * @var mixed[]
+             */
             public array $_newData = [];
 
             protected function guardData(mixed $data): void

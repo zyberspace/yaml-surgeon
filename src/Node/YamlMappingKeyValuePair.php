@@ -61,6 +61,10 @@ class YamlMappingKeyValuePair extends YamlNode
         }
     }
 
+    /**
+     * @param array{0: int|string, 1: YamlNode<mixed>} $oldData
+     * @param array{0: int|string, 1: YamlNode<mixed>} $newData
+     */
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
         // If key changed, force a rebuild of the key to index map on the next access

@@ -70,9 +70,6 @@ abstract class YamlNode
      *
      * Use this if you need to build some type of cache or the node has other side effects that need to be handled when
      * updating the data.
-     *
-     * @param T $oldData
-     * @param T $newData
      */
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNumber;
@@ -34,9 +35,19 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
     {
+        if (!$parent instanceof YamlMapping) {
+            throw new \InvalidArgumentException(
+                'YamlMappingKeyValuePairParser can only be parsed with a parent of type YamlMapping.',
+            );
+        }
+
+        if ($this->nodeParsers === null) {
+            throw new ParserException('YamlMappingKeyValuePairParser requires the node parser collection to be set.');
+        }
+
         // We trust the parent YamlMappingParser to provide the correct YAML snippet and expect the key on the first
         // line. Everything after the key is our mapping entry "value" and doesn't have to be parsed by us.
-        $firstLine = $yaml->firstLine;
+        $firstLine = $yaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
         $quotes = 'none';
         for ($i = 0; $i <= $firstLineLength; $i++) {
@@ -80,6 +91,19 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
             $stringParser->supports($keyYaml) => $stringParser->parse($keyYaml)->data,
             default => throw new ParserException('Can not parse mapping key "'.addslashes($keyYaml->read()).'".'),
         };
+
+        if (!\is_string($key) && !\is_int($key)) {
+            $type = \gettype($key);
+
+            throw new ParserException(\sprintf(
+                'Can not parse mapping key "%s". Key has to either be a string or an integer, but was parsed to %s',
+                addslashes($keyYaml->read()),
+                match ($type) {
+                    'double' => 'float',
+                    default => $type,
+                },
+            ));
+        }
 
         // Next skip all whitespace to find the position of the value
         while ($i <= $firstLineLength) {

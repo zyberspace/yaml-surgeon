@@ -51,7 +51,6 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($errorMessage);
 
-        // @phpstan-ignore assign.propertyType
         $yamlMappingKeyValuePair->data = $data;
     }
 
