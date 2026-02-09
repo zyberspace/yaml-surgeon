@@ -28,7 +28,7 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
 
     public function supports(YamlReference $yaml): bool
     {
-        return preg_match('/^[\w"\':-]+:/', trim($yaml->firstLine ?? '')) === 1;
+        return preg_match('/^[\w"\'\\\:-]+:/', trim($yaml->firstLine ?? '')) === 1;
     }
 
     public function willReturn(): string

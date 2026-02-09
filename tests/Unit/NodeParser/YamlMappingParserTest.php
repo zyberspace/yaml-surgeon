@@ -61,7 +61,7 @@ final class YamlMappingParserTest extends TestCase
         );
 
         $this->assertTrue(
-            $parser->supports($this->createYaml('\'f\\\'o"o\': bar')),
+            $parser->supports($this->createYaml("'f\\'o\"o': bar")),
             'YAML mapping with key in single quotes should be interpreted as mapping.'
         );
 
