@@ -36,9 +36,7 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
     public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
     {
         if (!$parent instanceof YamlMapping) {
-            throw new \InvalidArgumentException(
-                'YamlMappingKeyValuePairParser can only be parsed with a parent of type YamlMapping.',
-            );
+            throw new \InvalidArgumentException('YamlMappingKeyValuePairParser can only be parsed with a parent of t must be an a YamlNode.');
         }
 
         if ($this->nodeParsers === null) {
@@ -82,8 +80,7 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         }
 
         // Key found, parse it with the number or string parser
-        $keyYaml = $yaml->newFromSelf(0, $i);
-        dump($keyYaml->read()); // TODO
+        $keyYaml = $yaml->newFromSelf($yaml->start, $i);
         $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
         $stringParser = $this->nodeParsers->getParser(YamlString::class);
         $key = match (true) {
@@ -106,14 +103,14 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         }
 
         // Next skip all whitespace to find the position of the value
-        while ($i <= $firstLineLength) {
-            if ($firstLine[++$i] !== ' ' && $firstLine[$i] !== "\n") {
+        while (++$i <= $firstLineLength - 1) {
+            if ($firstLine[$i] !== ' ' && $firstLine[$i] !== "\n") {
                 break;
             }
         }
 
         // Rest of the yaml string is the value
-        $valueYaml = $yaml->newFromSelf($i, $yaml->length - $i);
+        $valueYaml = $yaml->newFromSelf($yaml->start + $i, $yaml->length - $i);
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml);
 
         $keyValuePair = new YamlMappingKeyValuePair($key, $value, $parent, $yaml);
