@@ -8,14 +8,21 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\BlockParser\Block;
+use YamlSurgeon\BlockParser\BlockCollection;
 use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
+use YamlSurgeon\NodeParser\YamlDocumentParser;
 use YamlSurgeon\NodeParser\YamlMappingKeyValuePairParser;
 use YamlSurgeon\NodeParser\YamlMappingParser;
+use YamlSurgeon\NodeParser\YamlNumberParser;
+use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -26,7 +33,17 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlMapping::class)]
+// TODO: Remove as much use clauses as possible
+#[UsesClass(YamlMappingKeyValuePair::class)]
 #[UsesClass(YamlMappingKeyValuePairParser::class)]
+#[UsesClass(Block::class)]
+#[UsesClass(BlockCollection::class)]
+#[UsesClass(BlockParser::class)]
+#[UsesClass(NodeParserCollection::class)]
+#[UsesClass(YamlDocumentParser::class)]
+#[UsesClass(YamlNumberParser::class)]
+#[UsesClass(YamlStringParser::class)]
+#[UsesClass(YamlString::class)]
 final class YamlMappingParserTest extends TestCase
 {
     use CreateYamlTrait;
