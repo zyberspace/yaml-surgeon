@@ -15,14 +15,14 @@ use YamlSurgeon\Node\YamlNode;
 #[CoversClass(YamlDocument::class)]
 final class YamlDocumentTest extends TestCase
 {
-    public function testMustExtendYamlNode(): void
+    public function testInvalidDataThrowsError(): void
     {
-        // Ensure that we cover the basic data functionality via the extension of the base YamlNode
-        $this->assertTrue(
-            // @phpstan-ignore-next-line
-            is_a(YamlDocument::class, YamlNode::class, true),
-            'YamlDocument must extend YamlNode',
-        );
+        $document = new YamlDocument('', $this->createStub(YamlNode::class));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlDocument data must be an a YamlNode.');
+
+        $document->data = '';
     }
 
     public function testChangingDocumentHeaderMarksDocumentAsChanged(): void

@@ -27,7 +27,7 @@ final class YamlNodeTest extends TestCase
         };
     }
 
-    public function testDataPropertyGuardDataType(): void
+    public function testDataPropertyGuardsDataType(): void
     {
         $node = new class('initial data', null) extends YamlNode {
             protected function guardData(mixed $data): void
