@@ -116,12 +116,8 @@ final class YamlMappingParserTest extends TestCase
      * @param string[] $expectedKeys
      */
     #[DataProvider('provideParseCases')]
-    public function testParse(string $yaml, array $expectedKeys, bool $todo = false): void
+    public function testParse(string $yaml, array $expectedKeys): void
     {
-        if ($todo) {
-            $this->markTestIncomplete();
-        }
-
         // TODO: Replace with mocks once everything works
         $blockParser = new BlockParser(); // $this->createMock(BlockParserInterface::class);
         // $nodeParsers = $this->createMock(NodeParserCollection::class);
@@ -148,15 +144,13 @@ final class YamlMappingParserTest extends TestCase
     public static function provideParseCases(): iterable
     {
         yield [
-            'todo' => true, // TODO
             'yaml' => '\'f:oo\': bar',
-            'expectedKeys' => ['foo'],
+            'expectedKeys' => ['f:oo'],
         ];
 
         yield [
-            'todo' => true, // TODO
-            'yaml' => '"foo":    bar',
-            'expectedKeys' => ['foo'],
+            'yaml' => '"fo:o":    bar',
+            'expectedKeys' => ['fo:o'],
         ];
 
         yield [
