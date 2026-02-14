@@ -31,10 +31,10 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlMappingParser::class)]
-#[UsesClass(YamlDataHolder::class)]
-#[UsesClass(YamlReference::class)]
 #[UsesClass(YamlMapping::class)]
 #[UsesClass(ParserException::class)]
+#[UsesClass(YamlDataHolder::class)]
+#[UsesClass(YamlReference::class)]
 // TODO: Remove as much use clauses as possible
 #[UsesClass(YamlMappingKeyValuePair::class)]
 #[UsesClass(YamlMappingKeyValuePairParser::class)]

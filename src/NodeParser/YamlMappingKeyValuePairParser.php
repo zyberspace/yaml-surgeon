@@ -36,7 +36,9 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
     public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
     {
         if (!$parent instanceof YamlMapping) {
-            throw new \InvalidArgumentException('YamlMappingKeyValuePairParser can only be parsed with a parent of t must be an a YamlNode.');
+            throw new \InvalidArgumentException(
+                'YamlMappingKeyValuePairParser can only be parsed with a parent of type YamlMapping.',
+            );
         }
 
         if ($this->nodeParsers === null) {
