@@ -12,6 +12,7 @@ use YamlSurgeon\BlockParser\Block;
 use YamlSurgeon\BlockParser\BlockCollection;
 use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\BlockParser\BlockParserInterface;
+use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlString;
@@ -33,6 +34,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlMapping::class)]
+#[UsesClass(ParserException::class)]
 // TODO: Remove as much use clauses as possible
 #[UsesClass(YamlMappingKeyValuePair::class)]
 #[UsesClass(YamlMappingKeyValuePairParser::class)]
@@ -110,6 +112,16 @@ final class YamlMappingParserTest extends TestCase
             YamlMapping::class,
             new YamlMappingParser($this->createStub(BlockParserInterface::class))->willReturn(),
         );
+    }
+
+    public function testParseThrowsErrorIfNodeParsersAreNotSet(): void
+    {
+        $parser = new YamlMappingParser($this->createStub(BlockParserInterface::class));
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('YamlMappingParser requires the node parser collection to be set.');
+
+        $parser->parse($this->createStub(YamlReference::class));
     }
 
     /**
