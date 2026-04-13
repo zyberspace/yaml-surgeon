@@ -48,6 +48,22 @@ final class YamlNumberParserTest extends TestCase
         );
 
         $this->assertTrue(
+            $parser->supports($this->createYaml('23   ')),
+            'Integer value with trailing spaces should be interpreted as number'
+        );
+
+        $yamlTest = $this->createYaml('   23');
+        $this->assertTrue(
+            $parser->supports($yamlTest),
+            'Integer value with leading spaces should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('12_3_4')),
+            'Integer value with underscores should be interpreted as number',
+        );
+
+        $this->assertTrue(
             $parser->supports($this->createYaml('24.0')),
             'Float value should be interpreted as number',
         );
@@ -55,11 +71,6 @@ final class YamlNumberParserTest extends TestCase
         $this->assertTrue(
             $parser->supports($this->createYaml('24.021')),
             'Float value with more than one decimal point should be interpreted as number',
-        );
-
-        $this->assertTrue(
-            $parser->supports($this->createYaml('23   ')),
-            'Integer value with trailing spaces should be interpreted as number'
         );
 
         $this->assertTrue(
@@ -72,15 +83,14 @@ final class YamlNumberParserTest extends TestCase
             'Float value with mor than one decimal pont and  trailing spaces should be interpreted as number'
         );
 
-        $yamlTest = $this->createYaml('   23');
-        $this->assertTrue(
-            $parser->supports($yamlTest),
-            'Integer value with leading spaces should be interpreted as number',
-        );
-
         $this->assertTrue(
             $parser->supports($this->createYaml('   24.0')),
             'Float value with leading spaces should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('1_2.03_4_5')),
+            'Float value with underscores should be interpreted as number',
         );
 
         $this->assertFalse(
@@ -164,6 +174,11 @@ final class YamlNumberParserTest extends TestCase
         ];
 
         yield [
+            'yaml' => '12_3_4',
+            'expectedData' => 1234,
+        ];
+
+        yield [
             'yaml' => '24.0',
             'expectedData' => 24.0,
         ];
@@ -201,6 +216,11 @@ final class YamlNumberParserTest extends TestCase
         yield [
             'yaml' => '   24.021',
             'expectedData' => 24.021,
+        ];
+
+        yield [
+            'yaml' => '1_2.03_4_5',
+            'expectedData' => 12.0345,
         ];
     }
 }

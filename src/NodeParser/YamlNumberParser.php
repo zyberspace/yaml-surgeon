@@ -20,8 +20,11 @@ class YamlNumberParser implements NodeParserInterface
 
     public function supports(YamlReference $yaml): bool
     {
-        // Allow integers and floats with optional leading sign and trailing spaces
-        return preg_match('/^[+-]?(\d+|\d*\.\d+)$/', trim($yaml->firstLine ?? '')) === 1;
+        // Allow integers and floats with optional leading sign, trailing spaces and underscores.
+        // There is some confusion if underscores are actually part of the YAML 1.2 spec, but we want to stay close to
+        // the symfony YAML parser, and it still supports the underscores.
+        // See discussion at https://github.com/symfony/symfony/issues/27120.
+        return preg_match('/^[+-]?([0-9_]+|[0-9_]*\.[0-9_]+)$/', trim($yaml->firstLine ?? '')) === 1;
     }
 
     public function willReturn(): string
@@ -31,7 +34,7 @@ class YamlNumberParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
     {
-        $value = trim((string) $yaml);
+        $value = trim(str_replace('_', '', (string) $yaml));
 
         // If float
         if (preg_match('/^[+-]?\d*\.\d+ *$/', $value)) {

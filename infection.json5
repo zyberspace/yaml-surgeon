@@ -46,14 +46,14 @@
             ignore: [
                 // We expect only valid numbers to be passed to the parse function, protected by the supports() method.
                 // Testing again this would make no sense.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::parse::37"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::parse::40"
             ],
         },
         "PregMatchRemoveDollar": {
             ignore: [
                 // We expect only valid numbers to be passed to the parse function, protected by the supports() method.
                 // Testing again this would make no sense.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::parse::37"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::parse::40"
             ],
         },
     },
