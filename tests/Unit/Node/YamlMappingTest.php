@@ -40,7 +40,7 @@ final class YamlMappingTest extends TestCase
      * @param array<mixed> $data
      */
     #[DataProvider('provideInvalidDataThrowsErrorCases')]
-    public function testInvalidDataThrowsError(array $data): void
+    public function testInvalidDataThrowsError(mixed $data): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlMapping data must be an array of YamlMappingKeyValuePair elements.');
@@ -50,17 +50,29 @@ final class YamlMappingTest extends TestCase
     }
 
     /**
-     * @return iterable<array{0: array<mixed>}>
+     * @return iterable<array{0: mixed}>
      */
     public static function provideInvalidDataThrowsErrorCases(): iterable
     {
+        // No array
+        yield ['String'];
+
+        // No indexed array
         yield [[
             'foo' => 'bar',
         ]];
 
+        // All elements must be an instance of YamlMappingKeyValuePair
         yield [[
             'foo',
             'bar',
+        ]];
+
+        yield [[
+            self::createStub(YamlMappingKeyValuePair::class),
+            self::createStub(YamlMappingKeyValuePair::class),
+            'foo',
+            self::createStub(YamlMappingKeyValuePair::class),
         ]];
     }
 
@@ -105,7 +117,7 @@ final class YamlMappingTest extends TestCase
      * @param array<mixed> $data
      */
     #[DataProvider('provideInvalidDataThrowsErrorCases')]
-    public function testUpdatingDataWithInvalidDataThrowsError(array $data): void
+    public function testUpdatingDataWithInvalidDataThrowsError(mixed $data): void
     {
         $yamlMapping = new YamlMapping([], null);
 

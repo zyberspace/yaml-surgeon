@@ -52,6 +52,11 @@ final class YamlMappingParserTest extends TestCase
     {
         $parser = new YamlMappingParser($this->createStub(BlockParserInterface::class));
 
+        $this->assertFalse(
+            $parser->supports($this->createYaml('- foo: bar')),
+            'YAML mapping in sequence items (`- key: value`) should not be interpreted as mapping.',
+        );
+
         $this->assertTrue(
             $parser->supports($this->createYaml('foo: bar')),
             'A simple YAML `key: value` pair should be interpreted as mapping.',
@@ -60,6 +65,11 @@ final class YamlMappingParserTest extends TestCase
         $this->assertTrue(
             $parser->supports($this->createYaml('foo:    bar')),
             'YAML `key:   value` pairs can have more than one space in between them.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('  foo: bar')),
+            'YAML `  key: value` pairs can have spaces in front of them.',
         );
 
         $this->assertTrue(

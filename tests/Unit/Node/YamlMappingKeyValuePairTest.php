@@ -149,6 +149,21 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $this->assertSame('bar', $yamlMappingKeyValuePair2->key);
     }
 
+    public function testChangingDataButKeepingTheSameKeysDoesNotMarkParentKeyToIndexMapAsOutdated(): void
+    {
+        $yamlString1 = $this->createStub(YamlString::class);
+        $yamlString2 = $this->createStub(YamlString::class);
+        $yamlMappingReflection = new \ReflectionClass(YamlMapping::class);
+        $yamlMapping = $this->createMock(YamlMapping::class);
+        $yamlMapping->expects($this->never())->method('markKeyToIndexMapAsOutdated');
+        $yamlMappingReflection->getProperty('parent')->setValue($yamlMapping, null);
+
+        $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair('foo', $yamlString1, $yamlMapping);
+        $this->assertSame(['foo', $yamlString1], $yamlMappingKeyValuePair1->data);
+        $yamlMappingKeyValuePair1->data = ['foo', $yamlString2];
+        $this->assertSame(['foo', $yamlString2], $yamlMappingKeyValuePair1->data);
+    }
+
     public function testKeyVariableReturnsKey(): void
     {
         $yamlString = $this->createStub(YamlString::class);
