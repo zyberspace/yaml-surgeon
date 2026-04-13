@@ -159,6 +159,11 @@ final class YamlNumberParserTest extends TestCase
         ];
 
         yield [
+            'yaml' => '   23',
+            'expectedData' => 23,
+        ];
+
+        yield [
             'yaml' => '24.0',
             'expectedData' => 24.0,
         ];
@@ -174,6 +179,11 @@ final class YamlNumberParserTest extends TestCase
         ];
 
         yield [
+            'yaml' => '   24.0',
+            'expectedData' => 24.0,
+        ];
+
+        yield [
             'yaml' => '24.021',
             'expectedData' => 24.021,
         ];
@@ -185,6 +195,11 @@ final class YamlNumberParserTest extends TestCase
 
         yield [
             'yaml' => '24.021    ',
+            'expectedData' => 24.021,
+        ];
+
+        yield [
+            'yaml' => '   24.021',
             'expectedData' => 24.021,
         ];
     }

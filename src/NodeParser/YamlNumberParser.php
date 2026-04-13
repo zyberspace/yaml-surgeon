@@ -31,7 +31,6 @@ class YamlNumberParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
     {
-        // TODO: Add tests for trim
         $value = trim((string) $yaml);
 
         // If float
