@@ -344,6 +344,30 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         ];
 
         yield [
+            'yaml' => 'key with spaces: bar',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 15,
+            'expectedValueStartIndex' => 17,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => 'key with spaces  : bar',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 17,
+            'expectedValueStartIndex' => 19,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => "key\twith\ttabs: bar",
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 13,
+            'expectedValueStartIndex' => 15,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
             'yaml' => '\'f:oo\': bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 6,
