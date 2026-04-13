@@ -24,7 +24,7 @@
                 // `$saveKey = ...`
                 // The order in which the save key is build doesn't matter as long as its unique. Doesn't make sense to
                 // test against this.
-                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::41",
+                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::40",
             ],
         },
         "ConcatOperandRemoval": {
@@ -32,7 +32,7 @@
                 // `$saveKey = ...`
                 // The order in which the save key is build doesn't matter as long as its unique. Doesn't make sense to
                 // test against this.
-                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::41",
+                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::40",
             ],
         },
     },

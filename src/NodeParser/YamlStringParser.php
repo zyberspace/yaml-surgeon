@@ -22,7 +22,6 @@ class YamlStringParser implements NodeParserInterface
     {
         // The YamlNumberParser has a higher priority than this parser and checks first, so we don't need to check if
         // the value is possibly a number instead of a string.
-        // TODO: Add tests for trim
         return preg_match('/^(?!-\s)([^:]*(:[^:\s])?[^:]+)+?$/', trim($yaml->firstLine ?? '')) === 1;
     }
 
