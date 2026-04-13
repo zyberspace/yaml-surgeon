@@ -57,6 +57,12 @@ final class YamlMappingParserTest extends TestCase
             'YAML mapping in sequence items (`- key: value`) should not be interpreted as mapping.',
         );
 
+        $this->assertFalse(
+            $parser->supports($this->createYaml('  - foo: bar')),
+            'YAML mapping in sequence items (`  - key: value`) with leading spaces should not be interpreted as'
+                .' mapping.',
+        );
+
         $this->assertTrue(
             $parser->supports($this->createYaml('foo: bar')),
             'A simple YAML `key: value` pair should be interpreted as mapping.',
@@ -73,18 +79,38 @@ final class YamlMappingParserTest extends TestCase
         );
 
         $this->assertTrue(
+            $parser->supports($this->createYaml('key with spaces: bar')),
+            'YAML `key: value` pairs can have spaces in the unquoted key.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('key with spaces  : bar')),
+            'YAML `key: value` pairs can have trailing spaces in the unquoted key.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml("key\twith\ttabs: bar")),
+            'YAML `key: value` pairs can have tabs in the unquoted key.',
+        );
+
+        $this->assertTrue(
             $parser->supports($this->createYaml("'f\\'o\"o': bar")),
-            'YAML mapping with key in single quotes should be interpreted as mapping.'
+            'YAML mapping with key in single quotes should be interpreted as mapping.',
         );
 
         $this->assertTrue(
             $parser->supports($this->createYaml('"f\"o\'o": bar')),
-            'YAML mapping with key in double quotes should be interpreted as mapping.'
+            'YAML mapping with key in double quotes should be interpreted as mapping.',
         );
 
         $this->assertTrue(
             $parser->supports($this->createYaml('\'foo: test\': bar')),
-            'YAML mapping with key in quotes containing a colon.'
+            'YAML mapping with key in quotes containing a colon.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('\'foo: test\'  : bar')),
+            'YAML mapping with key in quotes can have trailing spaces.',
         );
 
         $this->assertTrue(

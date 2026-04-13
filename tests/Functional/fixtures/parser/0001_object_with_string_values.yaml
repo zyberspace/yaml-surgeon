@@ -1,3 +1,5 @@
 akey: stringvalue
 anotherKey: anotherStringValue
 a_key_with_underscores: String value With Spaces
+a key with spaces  :    String value
+a	key	with	tabs:   String value
