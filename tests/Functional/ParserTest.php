@@ -71,8 +71,8 @@ final class ParserTest extends TestCase
 
         if ($node instanceof YamlMapping/* || $node instanceof YamlSequence */) {
             $data = [];
-            foreach ($node->keys as $key) {
-                $data[$key] = $this->toPlainData($node[$key]);
+            foreach ($node as $key => $value) {
+                $data[$key] = $this->toPlainData($value);
             }
 
             return $data;

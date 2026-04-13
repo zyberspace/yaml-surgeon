@@ -392,4 +392,23 @@ final class YamlMappingTest extends TestCase
         $this->assertCount(2, $yamlMapping);
         $this->assertCount(2, $yamlMapping->data);
     }
+
+    public function testIterator(): void
+    {
+        $yamlMapping = new YamlMapping([], null);
+        $this->assertCount(0, iterator_to_array($yamlMapping));
+
+        $node1 = $this->createStub(YamlNode::class);
+        $node2 = $this->createStub(YamlNode::class);
+
+        $yamlMapping['foo'] = $node1; // @phpstan-ignore offsetAssign.valueType
+        $this->assertCount(1, iterator_to_array($yamlMapping));
+        $yamlMapping['bar'] = $node2; // @phpstan-ignore offsetAssign.valueType
+        $this->assertCount(2, iterator_to_array($yamlMapping));
+
+        $this->assertSame([
+            'foo' => $node1,
+            'bar' => $node2,
+        ], iterator_to_array($yamlMapping));
+    }
 }

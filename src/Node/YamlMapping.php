@@ -8,8 +8,9 @@ namespace YamlSurgeon\Node;
  * @template-extends YamlNode<YamlMappingKeyValuePair[]>
  *
  * @template-implements \ArrayAccess<int|string, YamlNode<mixed>>
+ * @template-implements \IteratorAggregate<int|string, YamlNode<mixed>>
  */
-class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
+class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \IteratorAggregate
 {
     /**
      * @var iterable<int|string>
@@ -102,6 +103,13 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable
     public function count(): int
     {
         return \count($this->data);
+    }
+
+    public function getIterator(): \Traversable
+    {
+        foreach ($this->data as $keyValuePair) {
+            yield $keyValuePair->key => $keyValuePair->value;
+        }
     }
 
     protected function guardData(mixed $data): void
