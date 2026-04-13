@@ -13,6 +13,8 @@ use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlDocumentParser;
+use YamlSurgeon\NodeParser\YamlMappingKeyValuePairParser;
+use YamlSurgeon\NodeParser\YamlMappingParser;
 use YamlSurgeon\NodeParser\YamlNumberParser;
 use YamlSurgeon\NodeParser\YamlStringParser;
 
@@ -24,6 +26,8 @@ use YamlSurgeon\NodeParser\YamlStringParser;
 #[UsesClass(YamlDocumentParser::class)]
 #[UsesClass(YamlNumberParser::class)]
 #[UsesClass(YamlStringParser::class)]
+#[UsesClass(YamlMappingParser::class)]
+#[UsesClass(YamlMappingKeyValuePairParser::class)]
 final class NodeParserCollectionTest extends TestCase
 {
     public function testAddDefaultParsersAddsAtLeastOneParser(): void
@@ -36,7 +40,7 @@ final class NodeParserCollectionTest extends TestCase
             'Parser list should be empty by default',
         );
 
-        $sameInstance = $collection->addDefaultParsers($this->createMock(BlockParserInterface::class));
+        $sameInstance = $collection->addDefaultParsers($this->createStub(BlockParserInterface::class));
 
         $this->assertSame($collection, $sameInstance, 'addDefaultParsers() should return the same instance');
 
@@ -46,12 +50,12 @@ final class NodeParserCollectionTest extends TestCase
         );
 
         // Check actual parser count for infection test
-        $this->assertCount(3, $collection, 'Parser list should contain 3 parsers after adding default parsers');
+        $this->assertCount(5, $collection, 'Parser list should contain 5 parsers after adding default parsers');
     }
 
     public function testAddParser(): void
     {
-        $parser = $this->createMock(NodeParserInterface::class);
+        $parser = $this->createStub(NodeParserInterface::class);
 
         $collection = new NodeParserCollection();
         $reflection = new \ReflectionClass(NodeParserCollection::class);
@@ -73,7 +77,7 @@ final class NodeParserCollectionTest extends TestCase
 
     public function testHasParser(): void
     {
-        $parser = $this->createMock(NodeParserInterface::class);
+        $parser = $this->createStub(NodeParserInterface::class);
 
         $collection = new NodeParserCollection();
 
@@ -89,7 +93,7 @@ final class NodeParserCollectionTest extends TestCase
 
     public function testGetParser(): void
     {
-        $parser = $this->createMock(NodeParserInterface::class);
+        $parser = $this->createStub(NodeParserInterface::class);
 
         $collection = new NodeParserCollection();
         $collection->addParser($parser);
@@ -133,13 +137,13 @@ final class NodeParserCollectionTest extends TestCase
 
     public function testParsersAreSortedByPriority(): void
     {
-        $parser1 = $this->createMock(NodeParserInterface::class);
+        $parser1 = $this->createStub(NodeParserInterface::class);
         $parser1->method('getPriority')->willReturn(100);
         $parser1->method('willReturn')->willReturn('App\Parser\Parser1');
-        $parser2 = $this->createMock(NodeParserInterface::class);
+        $parser2 = $this->createStub(NodeParserInterface::class);
         $parser2->method('getPriority')->willReturn(-50);
         $parser2->method('willReturn')->willReturn('App\Parser\Parser2');
-        $parser3 = $this->createMock(NodeParserInterface::class);
+        $parser3 = $this->createStub(NodeParserInterface::class);
         $parser3->method('getPriority')->willReturn(200);
         $parser3->method('willReturn')->willReturn('App\Parser\Parser3');
 
@@ -158,13 +162,13 @@ final class NodeParserCollectionTest extends TestCase
 
     public function testParsersShouldOnlyBeSortedOnce(): void
     {
-        $parser1 = $this->createMock(NodeParserInterface::class);
+        $parser1 = $this->createStub(NodeParserInterface::class);
         $parser1->method('getPriority')->willReturn(100);
         $parser1->method('willReturn')->willReturn('App\Parser\Parser1');
-        $parser2 = $this->createMock(NodeParserInterface::class);
+        $parser2 = $this->createStub(NodeParserInterface::class);
         $parser2->method('getPriority')->willReturn(200);
         $parser2->method('willReturn')->willReturn('App\Parser\Parser2');
-        $parser3 = $this->createMock(NodeParserInterface::class);
+        $parser3 = $this->createStub(NodeParserInterface::class);
         $parser3->method('getPriority')->willReturn(-50);
         $parser3->method('willReturn')->willReturn('App\Parser\Parser3');
 
@@ -238,6 +242,60 @@ final class NodeParserCollectionTest extends TestCase
             2,
             $collection->sortCount,
             'Collection should have been resorted after adding a new parser and retrieving the new list.',
+        );
+    }
+
+    public function testSortShouldBeSkippedIfNoSortingIsRequired(): void
+    {
+        $parser1 = $this->createStub(NodeParserInterface::class);
+        $parser1->method('getPriority')->willReturn(100);
+        $parser1->method('willReturn')->willReturn('App\Parser\Parser1');
+        $parser2 = $this->createStub(NodeParserInterface::class);
+        $parser2->method('getPriority')->willReturn(200);
+        $parser2->method('willReturn')->willReturn('App\Parser\Parser2');
+        $parser3 = $this->createStub(NodeParserInterface::class);
+        $parser3->method('getPriority')->willReturn(-50);
+        $parser3->method('willReturn')->willReturn('App\Parser\Parser3');
+
+        $collection = new NodeParserCollection();
+        $collection
+            ->addParser($parser1)
+            ->addParser($parser2)
+            ->addParser($parser3)
+        ;
+        $reflection = new \ReflectionObject($collection);
+
+        $this->assertSame(
+            [
+                $parser1->willReturn() => $parser1,
+                $parser2->willReturn() => $parser2,
+                $parser3->willReturn() => $parser3,
+            ],
+            $reflection->getProperty('parsers')->getValue($collection),
+            'Parsers should not be sorted.'
+        );
+        $this->assertTrue(
+            $reflection->getProperty('requiresSorting')->getValue($collection),
+            'Parsers should require sorting.',
+        );
+
+        // Manually set requires sorting to false
+        $reflection->getProperty('requiresSorting')->setValue($collection, false);
+        $this->assertFalse(
+            $reflection->getProperty('requiresSorting')->getValue($collection),
+            'Parsers should not require sorting.',
+        );
+
+        // Even calling sort manually should not sort the parsers now
+        $reflection->getMethod('sort')->getClosure($collection)();
+        $this->assertSame(
+            [
+                $parser1->willReturn() => $parser1,
+                $parser2->willReturn() => $parser2,
+                $parser3->willReturn() => $parser3,
+            ],
+            $reflection->getProperty('parsers')->getValue($collection),
+            'Parsers should not be sorted.'
         );
     }
 }

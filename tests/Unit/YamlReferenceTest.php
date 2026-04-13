@@ -17,7 +17,7 @@ final class YamlReferenceTest extends TestCase
 {
     public function testConstructorDefaultValues(): void
     {
-        $reference = new YamlReference($this->createMock(YamlDataHolder::class));
+        $reference = new YamlReference($this->createStub(YamlDataHolder::class));
 
         $this->assertSame(0, $reference->start);
         $this->assertNull($reference->length);
@@ -25,7 +25,7 @@ final class YamlReferenceTest extends TestCase
 
     public function testConstructorArgumentsAreApplied(): void
     {
-        $reference = new YamlReference($this->createMock(YamlDataHolder::class), 5, 10);
+        $reference = new YamlReference($this->createStub(YamlDataHolder::class), 5, 10);
 
         $this->assertSame(5, $reference->start);
         $this->assertSame(10, $reference->length);
@@ -56,7 +56,7 @@ final class YamlReferenceTest extends TestCase
 
     public function testNewFromSelfReturnsNewInstance(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml = $this->createStub(YamlDataHolder::class);
 
         $reflection = new \ReflectionClass(YamlReference::class);
 
@@ -74,7 +74,7 @@ final class YamlReferenceTest extends TestCase
 
     public function testNewFromSelfWithDefaultValues(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml = $this->createStub(YamlDataHolder::class);
 
         $reflection = new \ReflectionClass(YamlReference::class);
 

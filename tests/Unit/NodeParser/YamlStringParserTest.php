@@ -62,6 +62,11 @@ final class YamlStringParserTest extends TestCase
             'String with spaces and an ending newline should be interpreted as a string',
         );
 
+        $this->assertTrue(
+            $parser->supports($this->createYaml('  This is a string')),
+            'String with leading spaces should be interpreted as a string',
+        );
+
         $this->assertFalse(
             $parser->supports($this->createYaml('foo: bar\n')),
             'YAML `key: value` pairs should not be interpreted as strings',
@@ -69,7 +74,12 @@ final class YamlStringParserTest extends TestCase
 
         $this->assertFalse(
             $parser->supports($this->createYaml('- value')),
-            'YAML array `- value` pairs should not be interpreted as strings',
+            'YAML sequence `- value` items should not be interpreted as strings',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('  - value')),
+            'YAML sequence `- value` items with leading space should not be interpreted as strings',
         );
     }
 

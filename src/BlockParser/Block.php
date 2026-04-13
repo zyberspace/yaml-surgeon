@@ -46,10 +46,6 @@ class Block implements BlockInterface
 
                 $this->indent = $value;
             }
-            get {
-                // TODO: Check if needed
-                return $this->indent;
-            }
         },
     ) {
         if ($this->yaml->length === null) {

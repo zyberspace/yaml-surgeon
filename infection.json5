@@ -13,7 +13,7 @@
         //     "report": "main",
         // },
     },
-    "minCoveredMsi": 97,
+    "minCoveredMsi": 98,
     "mutators": {
         "@default": true,
         // Don't test if protected methods could also be private, as this is a library, and we want to be extendable
@@ -22,17 +22,38 @@
         "Concat": {
             ignore: [
                 // `$saveKey = ...`
-                // The order in which the save key is build doesn't matter as long as its unique. Doesn't make to test
-                // against this.
+                // The order in which the save key is build doesn't matter as long as its unique. Doesn't make sense to
+                // test against this.
                 "YamlSurgeon\\NodeParser\\YamlStringParser::parse::40",
             ],
         },
         "ConcatOperandRemoval": {
             ignore: [
                 // `$saveKey = ...`
-                // The order in which the save key is build doesn't matter as long as its unique. Doesn't make to test
-                // against this.
+                // The order in which the save key is build doesn't matter as long as its unique. Doesn't make sense to
+                // test against this.
                 "YamlSurgeon\\NodeParser\\YamlStringParser::parse::40",
+            ],
+        },
+        "Increment": {
+            ignore: [
+                // Don't switch $i++ for $i-- in this case. It would require unnecessary code in the actual parser (not
+                // the test) to test against this.
+                "YamlSurgeon\\NodeParser\\YamlMappingKeyValuePairParser::parse::78"
+            ]
+        },
+        "PregMatchRemoveCaret": {
+            ignore: [
+                // We expect only valid numbers to be passed to the parse function, protected by the supports() method.
+                // Testing again this would make no sense.
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::parse::37"
+            ],
+        },
+        "PregMatchRemoveDollar": {
+            ignore: [
+                // We expect only valid numbers to be passed to the parse function, protected by the supports() method.
+                // Testing again this would make no sense.
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::parse::37"
             ],
         },
     },

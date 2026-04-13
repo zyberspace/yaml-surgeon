@@ -11,8 +11,11 @@
          beStrictAboutOutputDuringTests="true"
          displayDetailsOnPhpunitDeprecations="true"
          failOnPhpunitDeprecation="true"
+         failOnPhpunitNotice="true"
          failOnRisky="true"
+         failOnDeprecation="true"
          failOnWarning="true"
+         failOnNotice="true"
 >
     <testsuites>
         <testsuite name="Unit Tests">

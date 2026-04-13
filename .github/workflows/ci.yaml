@@ -150,4 +150,4 @@ jobs:
         uses: ramsey/composer-install@v3
 
       - name: Run Infection
-        run: vendor/bin/infection --threads=max
+        run: vendor/bin/infection

@@ -34,4 +34,11 @@ class YamlDocument extends YamlNode
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('documentHeader')->setRawValue($this, $documentHeader);
     }
+
+    protected function guardData(mixed $data): void
+    {
+        if (!$data instanceof YamlNode) {
+            throw new \InvalidArgumentException('YamlDocument data must be an a YamlNode.');
+        }
+    }
 }

@@ -25,8 +25,8 @@ final class BlockCollectionTest extends TestCase
     public function testAddAndRetrieveBlocks(): void
     {
         $collection = new BlockCollection();
-        $block1 = $this->createMock(BlockInterface::class);
-        $block2 = $this->createMock(BlockInterface::class);
+        $block1 = $this->createStub(BlockInterface::class);
+        $block2 = $this->createStub(BlockInterface::class);
 
         $this->assertSame(0, \count($collection));
 
@@ -42,7 +42,7 @@ final class BlockCollectionTest extends TestCase
 
     public function testComputedProperties(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml = $this->createStub(YamlDataHolder::class);
 
         $collection = new BlockCollection();
         $block1 = new Block(new YamlReference(yaml: $yaml, start: 5, length: 10), indent: 0);
@@ -86,8 +86,8 @@ final class BlockCollectionTest extends TestCase
     public function testAddIncreasesLastIndex(): void
     {
         $collection = new BlockCollection();
-        $block1 = $this->createMock(BlockInterface::class);
-        $block2 = $this->createMock(BlockInterface::class);
+        $block1 = $this->createStub(BlockInterface::class);
+        $block2 = $this->createStub(BlockInterface::class);
 
         $reflection = new \ReflectionClass($collection);
         $lastIndexProperty = $reflection->getProperty('lastIndex');
@@ -167,8 +167,8 @@ final class BlockCollectionTest extends TestCase
     public function testOffsetExists(): void
     {
         $collection = new BlockCollection();
-        $block1 = $this->createMock(BlockInterface::class);
-        $block2 = $this->createMock(BlockInterface::class);
+        $block1 = $this->createStub(BlockInterface::class);
+        $block2 = $this->createStub(BlockInterface::class);
 
         $this->assertFalse(isset($collection[0]));
 
@@ -183,8 +183,8 @@ final class BlockCollectionTest extends TestCase
     public function testArrayAccess(): void
     {
         $collection = new BlockCollection();
-        $block1 = $this->createMock(BlockInterface::class);
-        $block2 = $this->createMock(BlockInterface::class);
+        $block1 = $this->createStub(BlockInterface::class);
+        $block2 = $this->createStub(BlockInterface::class);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -205,7 +205,7 @@ final class BlockCollectionTest extends TestCase
     public function testSetIsNotSupported(): void
     {
         $collection = new BlockCollection();
-        $block = $this->createMock(BlockInterface::class);
+        $block = $this->createStub(BlockInterface::class);
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('offsetSet is not supported. Use add() instead.');
@@ -215,7 +215,7 @@ final class BlockCollectionTest extends TestCase
     public function testUnsetIsNotSupported(): void
     {
         $collection = new BlockCollection();
-        $collection->add($this->createMock(BlockInterface::class));
+        $collection->add($this->createStub(BlockInterface::class));
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('offsetUnset is not supported. Added blocks cannot be removed.');
@@ -225,8 +225,8 @@ final class BlockCollectionTest extends TestCase
     public function testSeek(): void
     {
         $collection = new BlockCollection();
-        $block1 = $this->createMock(BlockInterface::class);
-        $block2 = $this->createMock(BlockInterface::class);
+        $block1 = $this->createStub(BlockInterface::class);
+        $block2 = $this->createStub(BlockInterface::class);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -245,8 +245,8 @@ final class BlockCollectionTest extends TestCase
     public function testCurrentThrowsErrorOnInvalidPosition(): void
     {
         $collection = new BlockCollection();
-        $block1 = $this->createMock(BlockInterface::class);
-        $block2 = $this->createMock(BlockInterface::class);
+        $block1 = $this->createStub(BlockInterface::class);
+        $block2 = $this->createStub(BlockInterface::class);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -266,8 +266,8 @@ final class BlockCollectionTest extends TestCase
     public function testRewindSetsCurrentPositionToZero(): void
     {
         $collection = new BlockCollection();
-        $block1 = $this->createMock(BlockInterface::class);
-        $block2 = $this->createMock(BlockInterface::class);
+        $block1 = $this->createStub(BlockInterface::class);
+        $block2 = $this->createStub(BlockInterface::class);
 
         $collection->add($block1);
         $collection->add($block2);
@@ -283,8 +283,8 @@ final class BlockCollectionTest extends TestCase
     {
         $collection = new BlockCollection();
         $blocks = [
-            $this->createMock(BlockInterface::class),
-            $this->createMock(BlockInterface::class),
+            $this->createStub(BlockInterface::class),
+            $this->createStub(BlockInterface::class),
         ];
 
         foreach ($blocks as $block) {

@@ -28,7 +28,7 @@ final class ParserTest extends TestCase
         $testYamlFile = tempnam(sys_get_temp_dir(), 'test').'.yaml';
         file_put_contents($testYamlFile, "foo: bar\n");
 
-        $document = $this->createMock(YamlDocument::class);
+        $document = $this->createStub(YamlDocument::class);
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->expects($this->once())->method('parse')->willReturn($document);
@@ -46,7 +46,7 @@ final class ParserTest extends TestCase
 
     public function testParseStringCreatesYamlDocument(): void
     {
-        $document = $this->createMock(YamlDocument::class);
+        $document = $this->createStub(YamlDocument::class);
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->expects($this->once())->method('parse')->willReturn($document);
@@ -62,7 +62,7 @@ final class ParserTest extends TestCase
 
     public function testParseThrowsErrorIfYamlDocumentParserDoesNotReturnYamlDocument(): void
     {
-        $notDocument = $this->createMock(YamlString::class);
+        $notDocument = $this->createStub(YamlString::class);
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->expects($this->once())->method('parse')->willReturn($notDocument);

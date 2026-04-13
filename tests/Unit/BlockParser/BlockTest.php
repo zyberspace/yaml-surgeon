@@ -23,7 +23,7 @@ final class BlockTest extends TestCase
     #[DataProvider('provideConstructorCases')]
     public function testConstructor(int $start, int $length, int $indent): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml = $this->createStub(YamlDataHolder::class);
 
         $reference = new YamlReference(yaml: $yaml, start: $start, length: $length);
         $block = new Block($reference, indent: $indent);
@@ -59,7 +59,7 @@ final class BlockTest extends TestCase
 
     public function testConstructorRequiresYamlReferenceLengthToBeSet(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml = $this->createStub(YamlDataHolder::class);
 
         $this->expectException(\InvalidArgumentException::class);
         new Block(new YamlReference(yaml: $yaml, start: 1), indent: 2);
@@ -67,7 +67,7 @@ final class BlockTest extends TestCase
 
     public function testLengthCanBeModifiedWhenNotLocked(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml = $this->createStub(YamlDataHolder::class);
 
         $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->length = 20;
@@ -79,7 +79,7 @@ final class BlockTest extends TestCase
 
     public function testIndentCanBeModifiedWhenNotLocked(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml = $this->createStub(YamlDataHolder::class);
 
         $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->indent = 4;
@@ -91,7 +91,7 @@ final class BlockTest extends TestCase
 
     public function testLockPreventsModifications(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml = $this->createStub(YamlDataHolder::class);
 
         $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->lock();
@@ -103,7 +103,7 @@ final class BlockTest extends TestCase
 
     public function testLockedBlockCannotChangeIndent(): void
     {
-        $yaml = $this->createMock(YamlDataHolder::class);
+        $yaml = $this->createStub(YamlDataHolder::class);
 
         $block = new Block(new YamlReference(yaml: $yaml, start: 1, length: 10), indent: 2);
         $block->lock();

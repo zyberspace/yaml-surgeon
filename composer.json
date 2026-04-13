@@ -16,11 +16,11 @@
         "ext-yaml": "*",
         "ergebnis/composer-normalize": "^2.45",
         "friendsofphp/php-cs-fixer": "^3.69",
-        "infection/infection": "^0.31.1",
+        "infection/infection": "^0.32.3",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^12.0",
-        "symfony/var-dumper": "^7.3",
-        "symfony/yaml": "^7.3"
+        "symfony/var-dumper": "^8.0",
+        "symfony/yaml": "^8.0"
     },
     "autoload": {
         "psr-4": {
@@ -50,14 +50,14 @@
             "composer validate --strict"
         ],
         "infection": [
-            "rm -rf quality/infection/",
-            "infection --threads=max"
+            "rm -rf quality/infection/ @no_additional_args",
+            "infection"
         ],
         "phpstan": [
             "phpstan analyse"
         ],
         "phpunit": [
-            "rm -rf quality/coverage/",
+            "rm -rf quality/coverage/ @no_additional_args",
             "XDEBUG_MODE=coverage phpunit --log-junit quality/coverage/junit.xml --coverage-xml quality/coverage/coverage-xml --coverage-html quality/coverage/"
         ],
         "testall": [

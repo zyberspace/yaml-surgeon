@@ -21,7 +21,7 @@ class YamlNumberParser implements NodeParserInterface
     public function supports(YamlReference $yaml): bool
     {
         // Allow integers and floats with optional leading sign and trailing spaces
-        return preg_match('/^[+-]?(\d+|\d*\.\d+) *$/', $yaml->firstLine ?? '') === 1;
+        return preg_match('/^[+-]?(\d+|\d*\.\d+)$/', trim($yaml->firstLine ?? '')) === 1;
     }
 
     public function willReturn(): string
@@ -31,7 +31,7 @@ class YamlNumberParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
     {
-        $value = (string) $yaml;
+        $value = trim((string) $yaml);
 
         // If float
         if (preg_match('/^[+-]?\d*\.\d+ *$/', $value)) {

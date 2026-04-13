@@ -36,7 +36,7 @@ final class BlockParserTest extends TestCase
         // Mock YamlReference
         $yaml = $this->getMockBuilder(YamlReference::class)
             ->setConstructorArgs([
-                'yaml' => $this->createMock(YamlDataHolder::class),
+                'yaml' => $this->createStub(YamlDataHolder::class),
                 'start' => 0,
                 'length' => null,
             ])
