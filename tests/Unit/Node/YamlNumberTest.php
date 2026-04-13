@@ -29,8 +29,8 @@ final class YamlNumberTest extends TestCase
         $this->assertSame(24.0, $yamlNumber->data);
     }
 
-    #[DataProvider('provideNonNumberDataThrowsExceptionCases')]
-    public function testNonNumberDataThrowsException(mixed $nonNumberValue): void
+    #[DataProvider('provideNonNumberDataThrowsErrorCases')]
+    public function testNonNumberDataThrowsError(mixed $nonNumberValue): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlNumber data must be an integer or a float');
@@ -42,7 +42,7 @@ final class YamlNumberTest extends TestCase
     /**
      * @return iterable<array{0: mixed}>
      */
-    public static function provideNonNumberDataThrowsExceptionCases(): iterable
+    public static function provideNonNumberDataThrowsErrorCases(): iterable
     {
         yield ['This is a string'];
 

@@ -56,7 +56,7 @@ final class BlockCollectionTest extends TestCase
         $this->assertSame(15, $collection->length);
     }
 
-    public function testEmptyCollectionThrowsExceptionOnLastProperty(): void
+    public function testEmptyCollectionThrowsErrorOnLastProperty(): void
     {
         $collection = new BlockCollection();
 
@@ -65,7 +65,7 @@ final class BlockCollectionTest extends TestCase
         $last = $collection->last;
     }
 
-    public function testEmptyCollectionThrowsExceptionOnStartProperty(): void
+    public function testEmptyCollectionThrowsErrorOnStartProperty(): void
     {
         $collection = new BlockCollection();
 
@@ -74,7 +74,7 @@ final class BlockCollectionTest extends TestCase
         $start = $collection->start;
     }
 
-    public function testEmptyCollectionThrowsExceptionOnLengthProperty(): void
+    public function testEmptyCollectionThrowsErrorOnLengthProperty(): void
     {
         $collection = new BlockCollection();
 
@@ -193,7 +193,7 @@ final class BlockCollectionTest extends TestCase
         $this->assertSame($block2, $collection[1]);
     }
 
-    public function testInvalidOffsetThrowsException(): void
+    public function testInvalidOffsetThrowsError(): void
     {
         $collection = new BlockCollection();
 
