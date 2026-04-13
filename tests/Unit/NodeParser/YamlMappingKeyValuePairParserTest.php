@@ -166,6 +166,47 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $parser->parse($this->createYaml('foo: bar', setLength: true), $this->createStub(YamlMapping::class));
     }
 
+    #[DataProvider('provideParseThrowsErrorOnInvalidKeyTypeCases')]
+    public function testParseThrowsErrorOnInvalidKeyType(mixed $notAllowedKeyValue, string $expectedType): void
+    {
+        $keyNode = $this->createStub(YamlNumber::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, $notAllowedKeyValue);
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(true);
+        $yamlNumberParser->method('parse')->willReturn($keyNode);
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection($yamlNumberParser, $this->createStub(YamlStringParser::class)),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(\sprintf(
+            'Can not parse mapping key "foo". Key has to either be a string or an integer, but was parsed to %s',
+            $expectedType,
+        ));
+
+        $parser->parse($this->createYaml('foo: bar', setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    /**
+     * @return iterable<array{
+     *     notAllowedKeyValue: mixed,
+     *     expectedType: string,
+     * }>
+     */
+    public static function provideParseThrowsErrorOnInvalidKeyTypeCases(): iterable
+    {
+        yield [
+            'notAllowedKeyValue' => null,
+            'expectedType' => 'NULL', // \gettype(null);
+        ];
+
+        yield [
+            'notAllowedKeyValue' => 24.0,
+            'expectedType' => 'float', // Special case for \gettype(24.0) === 'double'
+        ];
+    }
+
     public function testParseSelectsStringParser(): void
     {
         $notAllowedKeyValue = null; // Used to early exit the parse method
@@ -253,6 +294,11 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $this->assertSame('Not part of this test', $keyValuePair->key, 'Key should be parsed.');
 
         $value = $keyValuePair->value;
+        $this->assertSame(
+            $keyValuePair,
+            $value->parent,
+            'Value node should have the mapping key value pair as parent',
+        );
         $this->assertTrue(
             new \ReflectionObject($value)->isUninitializedLazyObject($value),
             'Value should not be parsed yet.',
@@ -281,6 +327,14 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
      */
     public static function provideParseCases(): iterable
     {
+        yield [
+            'yaml' => 'foo: ',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 3,
+            'expectedValueStartIndex' => 5,
+            'expectedValueLength' => 0,
+        ];
+
         yield [
             'yaml' => 'foo: bar',
             'expectedKeyStartIndex' => 0,
