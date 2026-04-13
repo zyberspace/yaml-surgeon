@@ -7,15 +7,21 @@ namespace Unit\NodeParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNumber;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
+use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlMappingKeyValuePairParser;
+use YamlSurgeon\NodeParser\YamlNumberParser;
+use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\Tests\Unit\NodeParser\CreateYamlTrait;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
@@ -63,6 +69,18 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
     }
 
+    public function testParseThrowsErrorIfProvidedYamlReferenceHasNoLength(): void
+    {
+        $parser = new YamlMappingKeyValuePairParser();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'YamlMappingKeyValuePairParser requires the length of yaml reference to be set.',
+        );
+
+        $parser->parse($this->createYaml('Not tested', setLength: false), $this->createStub(YamlMapping::class));
+    }
+
     /**
      * @param null|YamlNode<mixed> $parent
      */
@@ -76,7 +94,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'YamlMappingKeyValuePairParser can only be parsed with a parent of type YamlMapping.',
         );
 
-        $parser->parse($this->createStub(YamlReference::class), $parent);
+        $parser->parse($this->createYaml('Not tested', setLength: true), $parent);
     }
 
     /**
@@ -104,6 +122,127 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('YamlMappingKeyValuePairParser requires the node parser collection to be set.');
 
-        $parser->parse($this->createStub(YamlReference::class), $this->createStub(YamlMapping::class));
+        $parser->parse($this->createYaml('Not tested', setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    #[DataProvider('provideParseCases')]
+    public function testParse(string $yaml, int $expectedValueStartIndex, int $expectedValueLength): void
+    {
+        // For our tests, we will always use the string parser for parsing the key
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+
+        // Mock the string parser for parsing the YAML key. We don't care about the result. The YAML string parser has
+        // its own tests for this. We only want to test if the key detection (start and end index) works correctly.
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'Not part of this test');
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+
+        // We use a different parser for the value to make sure the value is not actually parsed but only lazily
+        // instantiated.
+        // This works because for the key, the key value parser is directly requesting the number and string parser via
+        // the `getParser` method (mocked by the `createNodeParserCollection` method), while, for the value, it
+        // iterates over all available parsers via the `getIterator` method, which we then mock here.
+        $valueParser = $this->createMock(YamlStringParser::class);
+        $valueParser->expects($this->once())->method('supports')->willReturn(true);
+        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->never())->method('parse');
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([
+            $valueParser,
+        ]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+
+        $yamlReference = $this->createYaml($yaml, setLength: true);
+        $keyValuePair = $parser->parse($yamlReference, $this->createStub(YamlMapping::class));
+
+        $this->assertSame('Not part of this test', $keyValuePair->key, 'Key should be parsed.');
+
+        $value = $keyValuePair->value;
+        $this->assertTrue(
+            new \ReflectionObject($value)->isUninitializedLazyObject($value),
+            'Value should not be parsed yet.',
+        );
+        $this->assertSame(
+            $expectedValueStartIndex,
+            $value->yaml?->start,
+            'Value YAMl should have the expected start index.',
+        );
+        $this->assertSame(
+            $expectedValueLength,
+            $value->yaml->length,
+            'Value YAMl should have the expected length.',
+        );
+    }
+
+    /**
+     * @return iterable<array{yaml: string, expectedValueStartIndex: int, expectedValueLength: int}>
+     */
+    public static function provideParseCases(): iterable
+    {
+        yield [
+            'yaml' => 'foo: bar',
+            'expectedValueStartIndex' => 5,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => '\'f:oo\': bar',
+            'expectedValueStartIndex' => 8,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => '"fo:o":    bar',
+            'expectedValueStartIndex' => 11,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => 'fo\\\o:    bar',
+            'expectedValueStartIndex' => 10,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => '"fo\\\:o":    bar',
+            'expectedValueStartIndex' => 13,
+            'expectedValueLength' => 3,
+        ];
+    }
+
+    private function createNodeParserCollection(
+        YamlNumberParser $yamlNumberParser,
+        YamlStringParser $yamlStringParser
+    ): MockObject&NodeParserCollection {
+        $getParserInvokedCount = $this->exactly(2);
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($getParserInvokedCount)->method('getParser')->willReturnCallback(
+            function (...$parameters) use ($getParserInvokedCount, $yamlNumberParser, $yamlStringParser) {
+                // First invocation should request the number parser
+                if ($getParserInvokedCount->numberOfInvocations() === 1) {
+                    $this->assertCount(1, $parameters);
+                    $this->assertSame(YamlNumber::class, $parameters[0]);
+
+                    return $yamlNumberParser;
+                }
+
+                // Second invocation should request the string parser
+                if ($getParserInvokedCount->numberOfInvocations() === 2) {
+                    $this->assertCount(1, $parameters);
+                    $this->assertSame(YamlString::class, $parameters[0]);
+
+                    return $yamlStringParser;
+                }
+
+                throw new \RuntimeException('Wrong invocation count');
+            },
+        );
+
+        return $nodeParsers;
     }
 }

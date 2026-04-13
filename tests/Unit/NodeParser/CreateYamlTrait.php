@@ -9,8 +9,8 @@ use YamlSurgeon\YamlReference;
 
 trait CreateYamlTrait
 {
-    private function createYaml(string $yaml): YamlReference
+    private function createYaml(string $yaml, bool $setLength = false): YamlReference
     {
-        return new YamlReference(new YamlDataHolder($yaml));
+        return new YamlReference(new YamlDataHolder($yaml), length: $setLength ? mb_strlen($yaml) : null);
     }
 }
