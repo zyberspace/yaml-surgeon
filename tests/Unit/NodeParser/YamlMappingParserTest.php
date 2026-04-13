@@ -5,25 +5,19 @@ declare(strict_types=1);
 namespace YamlSurgeon\Tests\Unit\NodeParser;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\BlockParser\Block;
-use YamlSurgeon\BlockParser\BlockCollection;
-use YamlSurgeon\BlockParser\BlockParser;
+use YamlSurgeon\BlockParser\BlockCollectionInterface;
+use YamlSurgeon\BlockParser\BlockInterface;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
-use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
-use YamlSurgeon\NodeParser\YamlDocumentParser;
 use YamlSurgeon\NodeParser\YamlMappingKeyValuePairParser;
 use YamlSurgeon\NodeParser\YamlMappingParser;
-use YamlSurgeon\NodeParser\YamlNumberParser;
-use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -35,17 +29,6 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
-// TODO: Remove as much use clauses as possible
-#[UsesClass(YamlMappingKeyValuePair::class)]
-#[UsesClass(YamlMappingKeyValuePairParser::class)]
-#[UsesClass(Block::class)]
-#[UsesClass(BlockCollection::class)]
-#[UsesClass(BlockParser::class)]
-#[UsesClass(NodeParserCollection::class)]
-#[UsesClass(YamlDocumentParser::class)]
-#[UsesClass(YamlNumberParser::class)]
-#[UsesClass(YamlStringParser::class)]
-#[UsesClass(YamlString::class)]
 final class YamlMappingParserTest extends TestCase
 {
     use CreateYamlTrait;
@@ -104,6 +87,17 @@ final class YamlMappingParserTest extends TestCase
             ),
             'Multiple YAML `key: value` separated by a newline should be interpreted as mapping.',
         );
+
+        $this->assertTrue(
+            $parser->supports(
+                $this->createYaml(<<<'EOF'
+                    foo:
+                      test1: test2
+                      test4: test4
+                    EOF),
+            ),
+            'A nested YAML mapping should be interpreted as mapping.',
+        );
     }
 
     public function testWillReturn(): void
@@ -124,56 +118,87 @@ final class YamlMappingParserTest extends TestCase
         $parser->parse($this->createStub(YamlReference::class));
     }
 
-    /**
-     * @param string[] $expectedKeys
-     */
-    #[DataProvider('provideParseCases')]
-    public function testParse(string $yaml, array $expectedKeys): void
+    public function testParse(): void
     {
-        // TODO: Replace with mocks once everything works
-        $blockParser = new BlockParser(); // $this->createMock(BlockParserInterface::class);
-        // $nodeParsers = $this->createMock(NodeParserCollection::class);
-        // $nodeParsers->expects($this->once())->method('getParser')->willReturn(new YamlMappingKeyValuePairParser())
-        $nodeParsers = new NodeParserCollection()->addDefaultParsers($blockParser);
+        $blocks = [];
+        foreach ([
+            ['yaml' => 'foo: bar\n', 'start' => 0, 'length' => 9, 'indent' => 0],
+            ['yaml' => 'fuz: baz\n', 'start' => 9, 'length' => 9, 'indent' => 0],
+            ['yaml' => 'deep:\n  dup: 1\n', 'start' => 18, 'length' => 15, 'indent' => 0],
+        ] as $blockConfig) {
+            $blocks[] = new class(...$blockConfig) implements BlockInterface {
+                public bool $locked = true;
+
+                public function __construct(
+                    public string $yaml,
+                    public int $start,
+                    public int $length,
+                    public int $indent,
+                ) {
+                }
+
+                public function read(?int $limit = null): string
+                {
+                    return $this->yaml;
+                }
+
+                public function lock(): never
+                {
+                    throw new \BadMethodCallException('Not implemented');
+                }
+            };
+        }
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->exactly(4))->method('valid')->willReturnOnConsecutiveCalls(
+            true,
+            true,
+            true,
+            false,
+        );
+        $blockCollection->expects($this->exactly(3))->method('current')->willReturnOnConsecutiveCalls(
+            $blocks[0],
+            $blocks[1],
+            $blocks[2],
+        );
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
+
+        $yamlMappingKeyValueParser = $this->createStub(YamlMappingKeyValuePairParser::class);
+        $yamlMappingKeyValueParser->method('willReturn')->willReturn(YamlMappingKeyValuePair::class);
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->exactly(3))->method('getParser')->willReturn(
+            $yamlMappingKeyValueParser,
+        );
+
         $parser = new YamlMappingParser($blockParser)->setNodeParsers($nodeParsers);
 
-        $yamlReference = $this->createYaml($yaml);
+        $yamlReference = $this->createYaml(<<<'YAML'
+            foo: bar
+            fuz: baz
+            deep:
+              dup: 1
+
+            YAML);
         $this->assertTrue($parser->supports($yamlReference), 'Mapping parser should support the given YAML.');
 
-        $mappingNode = $parser->parse($yamlReference);
+        $mapping = $parser->parse($yamlReference);
 
-        $this->assertInstanceOf(YamlMapping::class, $mappingNode);
+        $this->assertInstanceOf(YamlMapping::class, $mapping);
+        $this->assertCount(3, $mapping->data);
         $this->assertSame(
-            $expectedKeys,
-            iterator_to_array($mappingNode->keys),
-            'Mapping parser should parse the correct keys.',
+            $mapping,
+            $mapping->data[0]->parent,
+            'Mapping should be the parent of the produced key value pair.',
         );
-    }
-
-    /**
-     * @return iterable<array{yaml: string, expectedKeys: string[]}>
-     */
-    public static function provideParseCases(): iterable
-    {
-        yield [
-            'yaml' => '\'f:oo\': bar',
-            'expectedKeys' => ['f:oo'],
-        ];
-
-        yield [
-            'yaml' => '"fo:o":    bar',
-            'expectedKeys' => ['fo:o'],
-        ];
-
-        yield [
-            'yaml' => <<<'YAML'
-                foo: bar
-                test1:
-                    test2: test3
-                    test4: test5
-                test6: test7
-                YAML,
-            'expectedKeys' => ['foo', 'test1', 'test6'],
-        ];
+        $this->assertSame(
+            $mapping,
+            $mapping->data[1]->parent,
+            'Mapping should be the parent of the produced key value pair.',
+        );
+        $this->assertSame(
+            $mapping,
+            $mapping->data[2]->parent,
+            'Mapping should be the parent of the produced key value pair.',
+        );
     }
 }
