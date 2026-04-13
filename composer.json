@@ -51,7 +51,7 @@
         ],
         "infection": [
             "rm -rf quality/infection/ @no_additional_args",
-            "infection --threads=max"
+            "infection"
         ],
         "phpstan": [
             "phpstan analyse"
