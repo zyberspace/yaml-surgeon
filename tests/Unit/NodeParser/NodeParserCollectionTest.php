@@ -244,4 +244,58 @@ final class NodeParserCollectionTest extends TestCase
             'Collection should have been resorted after adding a new parser and retrieving the new list.',
         );
     }
+
+    public function testSortShouldBeSkippedIfNoSortingIsRequired(): void
+    {
+        $parser1 = $this->createStub(NodeParserInterface::class);
+        $parser1->method('getPriority')->willReturn(100);
+        $parser1->method('willReturn')->willReturn('App\Parser\Parser1');
+        $parser2 = $this->createStub(NodeParserInterface::class);
+        $parser2->method('getPriority')->willReturn(200);
+        $parser2->method('willReturn')->willReturn('App\Parser\Parser2');
+        $parser3 = $this->createStub(NodeParserInterface::class);
+        $parser3->method('getPriority')->willReturn(-50);
+        $parser3->method('willReturn')->willReturn('App\Parser\Parser3');
+
+        $collection = new NodeParserCollection();
+        $collection
+            ->addParser($parser1)
+            ->addParser($parser2)
+            ->addParser($parser3)
+        ;
+        $reflection = new \ReflectionObject($collection);
+
+        $this->assertSame(
+            [
+                $parser1->willReturn() => $parser1,
+                $parser2->willReturn() => $parser2,
+                $parser3->willReturn() => $parser3,
+            ],
+            $reflection->getProperty('parsers')->getValue($collection),
+            'Parsers should not be sorted.'
+        );
+        $this->assertTrue(
+            $reflection->getProperty('requiresSorting')->getValue($collection),
+            'Parsers should require sorting.',
+        );
+
+        // Manually set requires sorting to false
+        $reflection->getProperty('requiresSorting')->setValue($collection, false);
+        $this->assertFalse(
+            $reflection->getProperty('requiresSorting')->getValue($collection),
+            'Parsers should not require sorting.',
+        );
+
+        // Even calling sort manually should not sort the parsers now
+        $reflection->getMethod('sort')->getClosure($collection)();
+        $this->assertSame(
+            [
+                $parser1->willReturn() => $parser1,
+                $parser2->willReturn() => $parser2,
+                $parser3->willReturn() => $parser3,
+            ],
+            $reflection->getProperty('parsers')->getValue($collection),
+            'Parsers should not be sorted.'
+        );
+    }
 }
