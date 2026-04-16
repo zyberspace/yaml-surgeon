@@ -120,7 +120,7 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
             || !array_all($data, static fn (mixed $keyValuePair) => $keyValuePair instanceof YamlMappingKeyValuePair)
         ) {
             throw new \InvalidArgumentException(
-                'YamlMapping data must be an array of YamlMappingKeyValuePair elements.',
+                'YamlMapping data must be a non-associative array of YamlMappingKeyValuePair elements.',
             );
         }
     }

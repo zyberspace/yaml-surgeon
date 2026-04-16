@@ -43,7 +43,9 @@ final class YamlMappingTest extends TestCase
     public function testInvalidDataThrowsError(mixed $data): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlMapping data must be an array of YamlMappingKeyValuePair elements.');
+        $this->expectExceptionMessage(
+            'YamlMapping data must be a non-associative array of YamlMappingKeyValuePair elements.',
+        );
 
         // @phpstan-ignore argument.type
         new YamlMapping($data, null);
@@ -79,7 +81,9 @@ final class YamlMappingTest extends TestCase
     public function testDataWithInvalidNodeTypeThrowsError(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlMapping data must be an array of YamlMappingKeyValuePair elements.');
+        $this->expectExceptionMessage(
+            'YamlMapping data must be a non-associative array of YamlMappingKeyValuePair elements.',
+        );
 
         // @phpstan-ignore argument.type
         new YamlMapping([
@@ -122,7 +126,9 @@ final class YamlMappingTest extends TestCase
         $yamlMapping = new YamlMapping([], null);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlMapping data must be an array of YamlMappingKeyValuePair elements.');
+        $this->expectExceptionMessage(
+            'YamlMapping data must be a non-associative array of YamlMappingKeyValuePair elements.',
+        );
 
         $yamlMapping->data = $data;
     }
