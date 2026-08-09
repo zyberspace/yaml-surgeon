@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon;
 
 use YamlSurgeon\BlockParser\BlockParser;
-use YamlSurgeon\Node\YamlDocument;
+use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 
 readonly class Parser
@@ -18,28 +18,29 @@ readonly class Parser
         $this->nodeParsers = $nodeParsers ?? new NodeParserCollection()->addDefaultParsers(new BlockParser());
     }
 
-    public function parseFile(string $filename): YamlDocument
+    public function parseFile(string $filename): YamlDocumentCollection
     {
         return $this->doParse(new YamlDataHolder(filepath: $filename));
     }
 
-    public function parse(string $yaml): YamlDocument
+    public function parse(string $yaml): YamlDocumentCollection
     {
         return $this->doParse(new YamlDataHolder(yamlString: $yaml));
     }
 
-    protected function doParse(YamlDataHolder $yaml): YamlDocument
+    protected function doParse(YamlDataHolder $yaml): YamlDocumentCollection
     {
-        // Init YamlDocument as the most parent object
-        $document = $this->nodeParsers
-            ->getParser(YamlDocument::class)
+        // Init YamlDocumentCollection as the most parent object. A YAML file can hold multiple documents, so the
+        // collection is the root even when the file only contains a single one.
+        $documents = $this->nodeParsers
+            ->getParser(YamlDocumentCollection::class)
             ->parse(new YamlReference($yaml))
         ;
 
-        if (!$document instanceof YamlDocument) {
-            throw new \RuntimeException('YamlDocument parser did not return a YamlDocument');
+        if (!$documents instanceof YamlDocumentCollection) {
+            throw new \RuntimeException('YamlDocumentCollection parser did not return a YamlDocumentCollection');
         }
 
-        return $document;
+        return $documents;
     }
 }

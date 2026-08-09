@@ -7,7 +7,7 @@ namespace YamlSurgeon\Tests\Unit;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Node\YamlDocument;
+use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -23,55 +23,67 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlReference::class)]
 final class ParserTest extends TestCase
 {
-    public function testParseFileCreatesYamlDocument(): void
+    public function testParseFileCreatesYamlDocumentCollection(): void
     {
         $testYamlFile = tempnam(sys_get_temp_dir(), 'test').'.yaml';
         file_put_contents($testYamlFile, "foo: bar\n");
 
-        $document = $this->createStub(YamlDocument::class);
+        $documents = $this->createStub(YamlDocumentCollection::class);
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
-        $nodeParser->expects($this->once())->method('parse')->willReturn($document);
+        $nodeParser->expects($this->once())->method('parse')->willReturn($documents);
 
         $nodeParsers = $this->createMock(NodeParserCollection::class);
-        $nodeParsers->expects($this->once())->method('getParser')->with(YamlDocument::class)->willReturn($nodeParser);
+        $nodeParsers->expects($this->once())
+            ->method('getParser')
+            ->with(YamlDocumentCollection::class)
+            ->willReturn($nodeParser)
+        ;
 
         $parser = new Parser($nodeParsers);
         $result = $parser->parseFile($testYamlFile);
 
-        $this->assertSame($document, $result);
+        $this->assertSame($documents, $result);
 
         unlink($testYamlFile);
     }
 
-    public function testParseStringCreatesYamlDocument(): void
+    public function testParseStringCreatesYamlDocumentCollection(): void
     {
-        $document = $this->createStub(YamlDocument::class);
+        $documents = $this->createStub(YamlDocumentCollection::class);
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
-        $nodeParser->expects($this->once())->method('parse')->willReturn($document);
+        $nodeParser->expects($this->once())->method('parse')->willReturn($documents);
 
         $nodeParsers = $this->createMock(NodeParserCollection::class);
-        $nodeParsers->expects($this->once())->method('getParser')->with(YamlDocument::class)->willReturn($nodeParser);
+        $nodeParsers->expects($this->once())
+            ->method('getParser')
+            ->with(YamlDocumentCollection::class)
+            ->willReturn($nodeParser)
+        ;
 
         $parser = new Parser($nodeParsers);
         $result = $parser->parse("foo: bar\n");
 
-        $this->assertSame($document, $result);
+        $this->assertSame($documents, $result);
     }
 
-    public function testParseThrowsErrorIfYamlDocumentParserDoesNotReturnYamlDocument(): void
+    public function testParseThrowsErrorIfYamlDocumentCollectionParserDoesNotReturnYamlDocumentCollection(): void
     {
-        $notDocument = $this->createStub(YamlString::class);
+        $notACollection = $this->createStub(YamlString::class);
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
-        $nodeParser->expects($this->once())->method('parse')->willReturn($notDocument);
+        $nodeParser->expects($this->once())->method('parse')->willReturn($notACollection);
 
         $nodeParsers = $this->createMock(NodeParserCollection::class);
-        $nodeParsers->expects($this->once())->method('getParser')->with(YamlDocument::class)->willReturn($nodeParser);
+        $nodeParsers->expects($this->once())
+            ->method('getParser')
+            ->with(YamlDocumentCollection::class)
+            ->willReturn($nodeParser)
+        ;
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('YamlDocument parser did not return a YamlDocument');
+        $this->expectExceptionMessage('YamlDocumentCollection parser did not return a YamlDocumentCollection');
 
         $parser = new Parser($nodeParsers);
         $parser->parse("foo: bar\n");

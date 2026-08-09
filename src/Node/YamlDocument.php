@@ -19,20 +19,34 @@ class YamlDocument extends YamlNode
         }
     }
 
+    public string $documentFooter {
+        set {
+            $this->documentFooter = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    public string $raw {
+        get => (string) $this->yaml;
+    }
+
     /**
      * @param YamlNode<mixed> $data
      */
     public function __construct(
         string $documentHeader,
+        string $documentFooter,
         YamlNode $data,
+        YamlDocumentCollection $parent,
         ?YamlReference $yaml = null,
     ) {
-        // Prevent setting the parent, as yaml documents are the root element and have no parent element
-        parent::__construct($data, null, $yaml);
+        parent::__construct($data, $parent, $yaml);
 
-        // Set initial document header without marking the node as changed
+        // Set initial document header and footer without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('documentHeader')->setRawValue($this, $documentHeader);
+        $reflection->getProperty('documentFooter')->setRawValue($this, $documentFooter);
     }
 
     protected function guardData(mixed $data): void

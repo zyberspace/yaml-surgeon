@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Parser;
+
 /**
  * The priorities of the default parsers.
  *
@@ -34,4 +36,10 @@ interface DefaultPriority
      * because {@see YamlDocumentParser::supports()} always returns false.
      */
     public const int DOCUMENT_PARSER = 0;
+
+    /**
+     * Priority doesn't matter for the document collection parser. It is the root element, called directly by
+     * {@see Parser::doParse()}, and {@see YamlDocumentCollectionParser::supports()} always returns false.
+     */
+    public const int DOCUMENT_COLLECTION_PARSER = 0;
 }

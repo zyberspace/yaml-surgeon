@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
-use YamlSurgeon\BlockParser\BlockCollection;
-use YamlSurgeon\BlockParser\BlockCollectionInterface;
-use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\YamlDocument;
+use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\YamlReference;
 
@@ -17,10 +15,9 @@ use YamlSurgeon\YamlReference;
  */
 class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterface
 {
-    public function __construct(
-        private readonly BlockParserInterface $blockParser,
-    ) {
-    }
+    public const string OPTION_DOCUMENT_HEADER = 'documentHeader';
+
+    public const string OPTION_DOCUMENT_FOOTER = 'documentFooter';
 
     public function getPriority(): int
     {
@@ -29,8 +26,8 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
 
     public function supports(YamlReference $yaml): false
     {
-        // The YamlDocumentParser gets called manually on the root element. It should never be used for any child
-        // elements.
+        // The YamlDocumentParser gets called by the YamlDocumentCollectionParser. It should never be used for any
+        // child elements.
         return false;
     }
 
@@ -40,91 +37,56 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
     }
 
     /**
-     * @throws ParserException If a parent is provided. While the interface allows a parent, a YamlDocument can never
-     *                         have a parent.
+     * @param array<string, mixed> $options {@see self::OPTION_DOCUMENT_HEADER}, {@see self::OPTION_DOCUMENT_FOOTER}
+     *
+     * @throws ParserException If the parent is not a YamlDocumentCollection, or an option has the wrong type.
      */
-    public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
+    public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        if ($parent !== null) {
-            throw new ParserException('YamlDocument can not have a parent but parser was given one.');
+        if ($yaml->length === null) {
+            // YamlDocumentCollectionParser will always pass the yaml reference with a defined length
+            throw new \InvalidArgumentException(
+                'YamlDocumentParser requires the length of yaml reference to be set.',
+            );
         }
 
-        // Find possible document header
-        [$documentHeader, $blocksWithoutDocumentHeader] = $this->parseDocumentHeader($yaml);
+        if (!$parent instanceof YamlDocumentCollection) {
+            throw new ParserException('YamlDocument can only be parsed with a parent of type YamlDocumentCollection.');
+        }
 
-        // Everything below the document header is a child of the YAML document node and becomes its own node
+        $documentHeader = $this->readStringOption($options, self::OPTION_DOCUMENT_HEADER);
+        $documentFooter = $this->readStringOption($options, self::OPTION_DOCUMENT_FOOTER);
+
+        // Everything between the header and the footer is the document data and becomes its own node
         [$childNode, $setChildNodeParent] = $this->createLazyYamlNode($yaml->newFromSelf(
-            start: $blocksWithoutDocumentHeader->start,
-            length: $blocksWithoutDocumentHeader->length,
+            start: $yaml->start + \strlen($documentHeader),
+            length: $yaml->length - \strlen($documentHeader) - \strlen($documentFooter),
         ));
 
-        $document = new YamlDocument($documentHeader, $childNode, $yaml);
+        $document = new YamlDocument($documentHeader, $documentFooter, $childNode, $parent, $yaml);
         $setChildNodeParent($document);
 
         return $document;
     }
 
     /**
-     * @return array{0: string, 1: BlockCollectionInterface}
+     * @param array<string, mixed> $options
      *
-     * @throws ParserException If the document header is invalid
+     * @throws ParserException If the option is set but not a string.
      */
-    private function parseDocumentHeader(YamlReference $yaml): array
+    private function readStringOption(array $options, string $name): string
     {
-        $blocks = $this->blockParser->parseBlocks($yaml);
-        foreach ($blocks as $blockIndex => $block) {
-            // Document header has to start at start of the line
-            if ($block->indent !== 0) {
-                continue;
-            }
+        // A document without that marker simply has none of it
+        $value = $options[$name] ?? '';
 
-            $documentStartMarker = $block->read(4);
-            if (
-                str_starts_with($documentStartMarker, '---')
-                && \in_array(substr($documentStartMarker, 3, 1), [
-                    "\n",
-                    "\r\n",
-                    "\r",
-                    ' ',
-                ], true)
-            ) {
-                // Load the whole block after the initial check
-                $documentStartMarker = $block->read();
-
-                // Make sure the rest of the line only contains whitespaces or a comment
-                if (\strlen($documentStartMarker) > 4) {
-                    if (!preg_match('/^\s+#/', substr($documentStartMarker, 4))) {
-                        throw new ParserException('Invalid YAML document marker');
-                    }
-                }
-
-                // Document header found, split it from the rest of the document
-                $documentHeaderBlocks = new BlockCollection();
-                for ($i = 0; $i <= $blockIndex; $i++) {
-                    $documentHeaderBlocks->add($blocks[$i]);
-                }
-
-                $blocksWithoutDocumentHeader = new BlockCollection();
-                foreach ($blocks as $useIndex => $useBlock) {
-                    // Skip document header
-                    if ($useIndex <= $blockIndex) {
-                        continue;
-                    }
-
-                    // Add block to new collection
-                    $blocksWithoutDocumentHeader->add($useBlock);
-                }
-
-                return [
-                    $documentHeaderBlocks->read(),
-                    $blocksWithoutDocumentHeader,
-                ];
-            }
+        if (!\is_string($value)) {
+            throw new ParserException(\sprintf(
+                'Option "%s" of the YamlDocumentParser has to be a string, %s given.',
+                $name,
+                get_debug_type($value),
+            ));
         }
 
-        return [
-            '',
-            $blocks,
-        ];
+        return $value;
     }
 }

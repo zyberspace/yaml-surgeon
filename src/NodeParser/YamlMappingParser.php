@@ -36,7 +36,7 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
         return YamlMapping::class;
     }
 
-    public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
+    public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
         if ($this->nodeParsers === null) {
             throw new ParserException('YamlMappingParser requires the node parser collection to be set.');

@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\NodeParser;
+
+use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\YamlDocument;
+use YamlSurgeon\Node\YamlDocumentCollection;
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @template-implements NodeParserInterface<YamlDocumentCollection>
+ */
+class YamlDocumentCollectionParser extends AbstractNodeParser implements NodeParserInterface
+{
+    public function getPriority(): int
+    {
+        return DefaultPriority::DOCUMENT_COLLECTION_PARSER;
+    }
+
+    public function supports(YamlReference $yaml): false
+    {
+        // The YamlDocumentCollectionParser gets called manually on the root element. It should never be used for any
+        // child elements.
+        return false;
+    }
+
+    public function willReturn(): string
+    {
+        return YamlDocumentCollection::class;
+    }
+
+    /**
+     * @throws ParserException If a parent is provided. While the interface allows a parent, a YamlDocumentCollection
+     *                         is the root element and can never have one.
+     */
+    public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
+    {
+        if ($parent !== null) {
+            throw new ParserException('YamlDocumentCollection can not have a parent but parser was given one.');
+        }
+
+        if ($this->nodeParsers === null) {
+            throw new ParserException('YamlDocumentCollectionParser requires the node parser collection to be set.');
+        }
+
+        $documentParser = $this->nodeParsers->getParser(YamlDocument::class);
+
+        /** @var YamlDocument[] $documents */
+        $documents = [];
+
+        /** @var callable[] $setParentCallbacks */
+        $setParentCallbacks = [];
+
+        $addDocument = function (int $start, int $end, string $header, string $footer) use (
+            $yaml,
+            $documentParser,
+            &$documents,
+            &$setParentCallbacks,
+        ): void {
+            // A region without any bytes is not a document. Happens before a leading marker and after a trailing end
+            // marker. A region that only holds a "---" line is a document though: an empty document is a valid null
+            // document and its bytes have to survive for dumping.
+            if ($end <= $start) {
+                return;
+            }
+
+            /** @var YamlDocument $document */
+            [$document, $setParent] = $this->createLazyYamlNode(
+                $yaml->newFromSelf(start: $start, length: $end - $start),
+                $documentParser,
+                [
+                    YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header,
+                    YamlDocumentParser::OPTION_DOCUMENT_FOOTER => $footer,
+                ],
+            );
+
+            $documents[] = $document;
+            $setParentCallbacks[] = $setParent;
+        };
+
+        $position = $yaml->start;
+        $regionStart = $yaml->start;
+        $regionHeader = '';
+        $directiveRunStart = null;
+        $directiveRunText = '';
+
+        foreach ($yaml->lines() as $line) {
+            $lineStart = $position;
+            $position += \strlen($line);
+
+            // Directives introduce the document that follows them, so hold them back until we know where that is.
+            // Their scope is that single document; they are never inherited by later ones.
+            if ($this->isDirective($line)) {
+                $directiveRunStart ??= $lineStart;
+                $directiveRunText .= $line;
+
+                continue;
+            }
+
+            if ($this->isDocumentMarker($line)) {
+                $cut = $directiveRunStart ?? $lineStart;
+
+                $addDocument($regionStart, $cut, $regionHeader, '');
+
+                $regionStart = $cut;
+                $regionHeader = $directiveRunText.$line;
+                $directiveRunStart = null;
+                $directiveRunText = '';
+
+                continue;
+            }
+
+            if ($this->isDocumentEndMarker($line)) {
+                // An end marker closes the document it belongs to, so it stays part of the region it ends
+                $addDocument($regionStart, $position, $regionHeader, $line);
+
+                $regionStart = $position;
+                $regionHeader = '';
+                $directiveRunStart = null;
+                $directiveRunText = '';
+
+                continue;
+            }
+
+            // Ordinary content. Any directive lines above it were not followed by a marker, so they are content too.
+            $directiveRunStart = null;
+            $directiveRunText = '';
+        }
+
+        $addDocument($regionStart, $position, $regionHeader, '');
+
+        $collection = new YamlDocumentCollection($documents, $yaml);
+        foreach ($setParentCallbacks as $setParent) {
+            $setParent($collection);
+        }
+
+        return $collection;
+    }
+
+    private function isDirective(string $line): bool
+    {
+        return str_starts_with($line, '%');
+    }
+
+    /**
+     * @throws ParserException If the line starts a marker but the rest of it is neither whitespace nor a comment.
+     */
+    private function isDocumentMarker(string $line): bool
+    {
+        return $this->matchesMarker($line, '---');
+    }
+
+    /**
+     * @throws ParserException If the line starts a marker but the rest of it is neither whitespace nor a comment.
+     */
+    private function isDocumentEndMarker(string $line): bool
+    {
+        return $this->matchesMarker($line, '...');
+    }
+
+    /**
+     * @throws ParserException If the line starts a marker but the rest of it is neither whitespace nor a comment.
+     */
+    private function matchesMarker(string $line, string $marker): bool
+    {
+        $line = rtrim($line, "\r\n");
+
+        if (!str_starts_with($line, $marker)) {
+            return false;
+        }
+
+        // YAML requires whitespace or the end of the line after a marker, so "---foo" and "---# comment" are plain
+        // scalars and not markers at all.
+        $rest = substr($line, \strlen($marker));
+        if ($rest === '') {
+            return true;
+        }
+
+        if (!str_starts_with($rest, ' ')) {
+            return false;
+        }
+
+        // Only a comment is allowed to share the line with a marker
+        $rest = trim($rest);
+        if ($rest === '' || str_starts_with($rest, '#')) {
+            return true;
+        }
+
+        throw new ParserException(\sprintf('Invalid YAML document marker "%s".', $line));
+    }
+}

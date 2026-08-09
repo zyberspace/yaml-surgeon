@@ -25,18 +25,24 @@ abstract class AbstractNodeParser
      *     [$childNode, $setChildNodeParent] = $this->createLazyYamlNode($yaml);
      *     $setParent($parent);
      *
-     * @param ?NodeParserInterface<YamlNode<mixed>> $parser The parser to use. If null, a parser that supports the
-     *                                                      provided YAML will be chosen automatically.
+     * @param ?NodeParserInterface<YamlNode<mixed>> $parser        The parser to use. If null, a parser that supports
+     *                                                             the provided YAML will be chosen automatically.
+     * @param array<string, mixed>                  $parserOptions Passed on to {@see NodeParserInterface::parse()}.
      *
      * @return array{0: YamlNode<mixed>, 1: callable}
      */
-    protected function createLazyYamlNode(YamlReference $yaml, ?NodeParserInterface $parser = null): array
-    {
+    protected function createLazyYamlNode(
+        YamlReference $yaml,
+        ?NodeParserInterface $parser = null,
+        array $parserOptions = [],
+    ): array {
         $parser ??= $this->findParserForYaml($yaml);
         $reflection = new \ReflectionClass($parser->willReturn());
 
         /** @var YamlNode<mixed> $lazy */
-        $lazy = $reflection->newLazyProxy(static fn (YamlNode $lazy): YamlNode => $parser->parse($yaml, $lazy->parent));
+        $lazy = $reflection->newLazyProxy(
+            static fn (YamlNode $lazy): YamlNode => $parser->parse($yaml, $lazy->parent, $parserOptions),
+        );
         $reflection->getProperty('yaml')->setRawValueWithoutLazyInitialization($lazy, $yaml);
         $reflection->getProperty('wasChanged')->setRawValueWithoutLazyInitialization($lazy, false);
 

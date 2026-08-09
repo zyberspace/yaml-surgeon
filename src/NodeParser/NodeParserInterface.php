@@ -42,10 +42,11 @@ interface NodeParserInterface
 
     /**
      * @param null|YamlNode<mixed> $parent
+     * @param array<string, mixed> $options
      *
      * @return T
      *
      * @throws ParserException
      */
-    public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode;
+    public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode;
 }

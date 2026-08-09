@@ -86,6 +86,50 @@ final class AbstractNodeParserTest extends TestCase
         );
     }
 
+    public function testCreateLazyYamlNodePassesParserOptionsOnToTheParser(): void
+    {
+        $testYaml = $this->createStub(YamlReference::class);
+        $node = $this->createStub(YamlNode::class);
+        $parentNode = $this->createStub(YamlNode::class);
+        $options = ['documentHeader' => "---\n"];
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->expects($this->once())->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($testYaml, $parentNode, $options)
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode($incompleteParser, $testYaml, $nodeParser, $parentNode, $options);
+
+        // Initializing the node is when the options reach the parser
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    public function testCreateLazyYamlNodeDefaultsToNoParserOptions(): void
+    {
+        $testYaml = $this->createStub(YamlReference::class);
+        $node = $this->createStub(YamlNode::class);
+        $parentNode = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->expects($this->once())->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($testYaml, $parentNode, [])
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode($incompleteParser, $testYaml, $nodeParser, $parentNode);
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
     public function testFindParserForYaml(): void
     {
         $testYaml = $this->createStub(YamlReference::class);
@@ -151,6 +195,38 @@ final class AbstractNodeParserTest extends TestCase
 
             throw $e;
         }
+    }
+
+    /**
+     * Calls the protected `createLazyYamlNode()` and returns the lazy node with its parent already set.
+     *
+     * @param NodeParserInterface<YamlNode<mixed>> $nodeParser
+     * @param YamlNode<mixed>                      $parentNode
+     * @param array<string, mixed>                 $parserOptions
+     *
+     * @return YamlNode<mixed>
+     */
+    private function createLazyYamlNode(
+        AbstractNodeParser $parser,
+        YamlReference $yaml,
+        NodeParserInterface $nodeParser,
+        YamlNode $parentNode,
+        array $parserOptions = [],
+    ): YamlNode {
+        $returnValues = new \ReflectionClass($parser)->getMethod('createLazyYamlNode')
+            ->invoke($parser, $yaml, $nodeParser, $parserOptions)
+        ;
+
+        $this->assertIsArray($returnValues);
+        $this->assertCount(2, $returnValues);
+
+        [$lazyNode, $setParent] = $returnValues;
+        $this->assertInstanceOf(YamlNode::class, $lazyNode);
+        $this->assertIsCallable($setParent);
+
+        $setParent($parentNode);
+
+        return $lazyNode;
     }
 
     /**

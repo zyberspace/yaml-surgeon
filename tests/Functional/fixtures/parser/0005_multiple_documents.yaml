@@ -1,0 +1,6 @@
+---
+first: document
+shared_key: value of the first document
+---
+second: document
+shared_key: value of the second document

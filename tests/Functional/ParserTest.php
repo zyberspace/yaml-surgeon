@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml as SymfonyYaml;
 use YamlSurgeon\Node\YamlDocument;
+use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Parser;
@@ -19,11 +20,23 @@ use YamlSurgeon\Parser;
 #[CoversNothing]
 final class ParserTest extends TestCase
 {
+    /**
+     * Fixtures that the Symfony YAML component can not parse, so there is nothing to diff against.
+     *
+     * @var string[]
+     */
+    private const array SKIP_SYMFONY = [
+        // Symfony throws `ParseException: Multiple documents are not supported`
+        '0005_multiple_documents.yaml',
+        // Symfony throws `ParseException: Unable to parse … near "..."`
+        '0006_documents_with_directives.yaml',
+    ];
+
     #[DataProvider('yamlFilesProvider')]
     public function testParseAgainstYamlExtension(string $yamlFile): void
     {
         $this->assertEquals(
-            yaml_parse_file($yamlFile),
+            yaml_parse_file($yamlFile, -1),
             $this->toPlainData(new Parser()->parseFile($yamlFile)),
             \sprintf('Parsed data of `%s` does not match data returned from the PHP YAML extension.', basename($yamlFile)),
         );
@@ -32,9 +45,14 @@ final class ParserTest extends TestCase
     #[DataProvider('yamlFilesProvider')]
     public function testParseAgainstSymfonyYaml(string $yamlFile): void
     {
+        if (\in_array(basename($yamlFile), self::SKIP_SYMFONY, true)) {
+            $this->markTestSkipped(basename($yamlFile).' can not be parsed by the Symfony YAML component.');
+        }
+
+        // Symfony only ever returns a single document, so compare it against the first one
         $this->assertEquals(
             SymfonyYaml::parseFile($yamlFile),
-            $this->toPlainData(new Parser()->parseFile($yamlFile)),
+            $this->toPlainData(new Parser()->parseFile($yamlFile)[0]),
             \sprintf('Parsed data of `%s` does not match data returned from the Symfony YAML component.', basename($yamlFile)),
         );
     }
@@ -64,6 +82,15 @@ final class ParserTest extends TestCase
      */
     private function toPlainData(YamlNode $node): mixed
     {
+        if ($node instanceof YamlDocumentCollection) {
+            $data = [];
+            foreach ($node as $document) {
+                $data[] = $this->toPlainData($document);
+            }
+
+            return $data;
+        }
+
         if ($node instanceof YamlDocument) {
             // YAML documents hold no plain data
             return $this->toPlainData($node->data);

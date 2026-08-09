@@ -32,7 +32,7 @@ class YamlNumberParser implements NodeParserInterface
         return YamlNumber::class;
     }
 
-    public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
+    public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
         $value = trim(str_replace('_', '', (string) $yaml));
 

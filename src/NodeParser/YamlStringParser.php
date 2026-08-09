@@ -30,7 +30,7 @@ class YamlStringParser implements NodeParserInterface
         return YamlString::class;
     }
 
-    public function parse(YamlReference $yaml, ?YamlNode $parent = null): YamlNode
+    public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
         $string = trim((string) $yaml);
 

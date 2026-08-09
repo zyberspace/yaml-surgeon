@@ -1,0 +1,7 @@
+%YAML 1.2
+---
+directive: scoped to the following document only
+...
+%YAML 1.2
+---
+second: document with its own directive
