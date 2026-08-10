@@ -89,7 +89,7 @@ class NodeParserCollection implements \IteratorAggregate
 
         uasort(
             $this->parsers,
-            static fn (NodeParserInterface $a, NodeParserInterface $b) => $b->getPriority() - $a->getPriority(),
+            static fn (NodeParserInterface $a, NodeParserInterface $b) => $b->getPriority() <=> $a->getPriority(),
         );
 
         $this->requiresSorting = false;

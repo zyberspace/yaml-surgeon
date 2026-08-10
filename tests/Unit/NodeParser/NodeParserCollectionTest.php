@@ -162,6 +162,36 @@ final class NodeParserCollectionTest extends TestCase
         ], iterator_to_array($collection));
     }
 
+    public function testParsersAreSortedByPriorityEvenForTheMostExtremePriorities(): void
+    {
+        $parser1 = $this->createStub(NodeParserInterface::class);
+        $parser1->method('getPriority')->willReturn(PHP_INT_MAX);
+        $parser1->method('willReturn')->willReturn('App\Parser\Parser1');
+        $parser2 = $this->createStub(NodeParserInterface::class);
+        $parser2->method('getPriority')->willReturn(PHP_INT_MIN);
+        $parser2->method('willReturn')->willReturn('App\Parser\Parser2');
+        $parser3 = $this->createStub(NodeParserInterface::class);
+        $parser3->method('getPriority')->willReturn(0);
+        $parser3->method('willReturn')->willReturn('App\Parser\Parser3');
+        $parser4 = $this->createStub(NodeParserInterface::class);
+        $parser4->method('getPriority')->willReturn(100);
+        $parser4->method('willReturn')->willReturn('App\Parser\Parser4');
+
+        $collection = new NodeParserCollection()
+            ->addParser($parser1)
+            ->addParser($parser2)
+            ->addParser($parser3)
+            ->addParser($parser4)
+        ;
+
+        $this->assertSame([
+            $parser1->willReturn() => $parser1,
+            $parser4->willReturn() => $parser4,
+            $parser3->willReturn() => $parser3,
+            $parser2->willReturn() => $parser2,
+        ], iterator_to_array($collection), 'Priorities far apart must not overflow the comparison.');
+    }
+
     public function testParsersShouldOnlyBeSortedOnce(): void
     {
         $parser1 = $this->createStub(NodeParserInterface::class);
