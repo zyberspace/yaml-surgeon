@@ -113,6 +113,71 @@ final class YamlNumberParserTest extends TestCase
             'Float value with an underscore right after the dot should be interpreted as number',
         );
 
+        $this->assertTrue(
+            $parser->supports($this->createYaml('0')),
+            'A lone zero should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('-0')),
+            'A signed lone zero should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('0.5')),
+            'Float value with a single leading zero should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('00.5')),
+            'Float value with repeated leading zeros should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('0755.5')),
+            'Float value with a leading zero and further digits should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('0755')),
+            'Integer value with a leading zero should not be interpreted as number, it is an ambiguous octal',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('-0755')),
+            'Negative integer value with a leading zero should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('+0755')),
+            'Positive signed integer value with a leading zero should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('01')),
+            'Integer value with a leading zero and a single digit should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('09')),
+            'Integer value with a leading zero and a non-octal digit should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('00')),
+            'Integer value of repeated zeros should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('0_1')),
+            'Integer value with a leading zero followed by an underscore should not be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('0_')),
+            'A zero with a trailing underscore should be interpreted as number',
+        );
+
         $this->assertFalse(
             $parser->supports($this->createYaml('_')),
             'A lone underscore should not be interpreted as number',
@@ -291,6 +356,31 @@ final class YamlNumberParserTest extends TestCase
         yield [
             'yaml' => '1._5',
             'expectedData' => 1.5,
+        ];
+
+        yield [
+            'yaml' => '0',
+            'expectedData' => 0,
+        ];
+
+        yield [
+            'yaml' => '-0',
+            'expectedData' => 0,
+        ];
+
+        yield [
+            'yaml' => '0.5',
+            'expectedData' => 0.5,
+        ];
+
+        yield [
+            'yaml' => '00.5',
+            'expectedData' => 0.5,
+        ];
+
+        yield [
+            'yaml' => '0755.5',
+            'expectedData' => 755.5,
         ];
     }
 }

@@ -32,9 +32,25 @@ final class ParserTest extends TestCase
         '0006_documents_with_directives.yaml',
     ];
 
+    /**
+     * Fixtures the PHP YAML extension reads differently because it implements YAML 1.1, so there is nothing to diff
+     * against.
+     *
+     * @var string[]
+     */
+    private const array SKIP_YAML_EXTENSION = [
+        // YAML 1.1 reads a leading zero as octal, so the extension returns 493 for `0755` where YAML 1.2 (and symfony)
+        // keep the ambiguous value a string. See the leading zero rule in YamlNumberParser::supports().
+        '0007_numbers_with_leading_zeros.yaml',
+    ];
+
     #[DataProvider('yamlFilesProvider')]
     public function testParseAgainstYamlExtension(string $yamlFile): void
     {
+        if (\in_array(basename($yamlFile), self::SKIP_YAML_EXTENSION, true)) {
+            $this->markTestSkipped(basename($yamlFile).' is parsed differently by the PHP YAML extension.');
+        }
+
         $this->assertEquals(
             yaml_parse_file($yamlFile, -1),
             $this->toPlainData(new Parser()->parseFile($yamlFile)),

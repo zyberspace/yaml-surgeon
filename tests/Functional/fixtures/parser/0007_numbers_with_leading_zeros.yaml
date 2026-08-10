@@ -1,0 +1,10 @@
+Zero: 0
+Zero float: 0.5
+Integer with leading zero: 0755
+Negative integer with leading zero: -0755
+Only zeros: 00
+Small integer with leading zero: 01
+Integer with leading zero and non-octal digit: 09
+Padded integer: 007
+Float with leading zero: 00.5
+Float with several leading digits: 0755.5
