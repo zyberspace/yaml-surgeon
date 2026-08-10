@@ -77,6 +77,38 @@ final class NodeParserCollectionTest extends TestCase
         $this->assertSame($parser, array_values($parsers)[0]);
     }
 
+    public function testAddParserReplacesAPreviouslyAddedParserForTheSameNodeClass(): void
+    {
+        $parser = $this->createStub(NodeParserInterface::class);
+        $parser->method('getPriority')->willReturn(100);
+        $parser->method('willReturn')->willReturn('App\Parser\Parser1');
+        $replacement = $this->createStub(NodeParserInterface::class);
+        $replacement->method('getPriority')->willReturn(210);
+        $replacement->method('willReturn')->willReturn('App\Parser\Parser1');
+
+        $collection = new NodeParserCollection()->addParser($parser);
+
+        $this->assertCount(1, $collection, 'The collection holds the first parser.');
+        $this->assertSame(
+            $parser,
+            $collection->getParser($parser->willReturn()),
+            'The first parser is the one registered for the node class.',
+        );
+
+        $collection->addParser($replacement);
+
+        $this->assertCount(
+            1,
+            $collection,
+            'A parser for an already registered node class replaces the previous one instead of being added.',
+        );
+        $this->assertSame(
+            $replacement,
+            $collection->getParser($parser->willReturn()),
+            'The parser added last is the one kept for a node class.',
+        );
+    }
+
     public function testHasParser(): void
     {
         $parser = $this->createStub(NodeParserInterface::class);
