@@ -93,6 +93,56 @@ final class YamlNumberParserTest extends TestCase
             'Float value with underscores should be interpreted as number',
         );
 
+        $this->assertTrue(
+            $parser->supports($this->createYaml('1_')),
+            'Integer value with a trailing underscore should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('1__2')),
+            'Integer value with repeated underscores should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('.5')),
+            'Float value without a leading digit should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('1._5')),
+            'Float value with an underscore right after the dot should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('_')),
+            'A lone underscore should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('__')),
+            'Underscores without any digit should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('_1')),
+            'Integer value with a leading underscore should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('+_1')),
+            'Signed integer value with a leading underscore should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('_1.5')),
+            'Float value with a leading underscore should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('._5')),
+            'Float value without a leading digit and an underscore after the dot should not be interpreted as number',
+        );
+
         $this->assertFalse(
             $parser->supports($this->createYaml('This is a string')),
             'Non-number value should be interpreted as number',
@@ -221,6 +271,26 @@ final class YamlNumberParserTest extends TestCase
         yield [
             'yaml' => '1_2.03_4_5',
             'expectedData' => 12.0345,
+        ];
+
+        yield [
+            'yaml' => '1_',
+            'expectedData' => 1,
+        ];
+
+        yield [
+            'yaml' => '1__2',
+            'expectedData' => 12,
+        ];
+
+        yield [
+            'yaml' => '.5',
+            'expectedData' => 0.5,
+        ];
+
+        yield [
+            'yaml' => '1._5',
+            'expectedData' => 1.5,
         ];
     }
 }

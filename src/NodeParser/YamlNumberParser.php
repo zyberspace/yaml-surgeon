@@ -24,7 +24,9 @@ class YamlNumberParser implements NodeParserInterface
         // There is some confusion if underscores are actually part of the YAML 1.2 spec, but we want to stay close to
         // the symfony YAML parser, and it still supports the underscores.
         // See discussion at https://github.com/symfony/symfony/issues/27120.
-        return preg_match('/^[+-]?([0-9_]+|[0-9_]*\.[0-9_]+)$/', trim($yaml->firstLine ?? '')) === 1;
+        // Matches: 1 | 1_000 | 1__2 | 1_ | 1.5 | 1._5 (digit first, underscores anywhere after it)
+        //          .5 (no integer part — then a digit has to follow the dot, so "._5" stays a string, same as symfony)
+        return preg_match('/^[+-]?([0-9][0-9_]*(\.[0-9_]+)?|\.[0-9][0-9_]*)$/', trim($yaml->firstLine ?? '')) === 1;
     }
 
     public function willReturn(): string
