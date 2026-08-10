@@ -20,9 +20,21 @@ class YamlStringParser implements NodeParserInterface
 
     public function supports(YamlReference $yaml): bool
     {
+        $firstLine = trim($yaml->firstLine ?? '');
+
+        // General:
         // The YamlNumberParser has a higher priority than this parser and checks first, so we don't need to check if
         // the value is possibly a number instead of a string.
-        return preg_match('/^(?!-\s)([^:]*(:[^:\s])?[^:]+)+?$/', trim($yaml->firstLine ?? '')) === 1;
+
+        // A line that is nothing but one quoted scalar, escapes included. Its colons belong to the scalar.
+        // Easier to read variant: /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/
+        if (preg_match('/^(?:"(?:[^"\\\]|\\\.)*"|\'(?:[^\']|\'\')*\')$/', $firstLine) === 1) {
+            return true;
+        }
+
+        // Any run of characters in which no colon is followed by whitespace or the end of the line.
+        // The YamlMappingParser runs after this, so we have to explicitly exclude any possible YAML mapping keys.
+        return preg_match('/^(?!-\s)(?:[^:]|:(?!\s|$))+$/', $firstLine) === 1;
     }
 
     public function willReturn(): string

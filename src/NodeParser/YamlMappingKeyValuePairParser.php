@@ -57,7 +57,8 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         $firstLine = $yaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
         $quotes = 'none';
-        for ($i = 0; $i <= $firstLineLength; $i++) {
+        $keyLength = null;
+        for ($i = 0; $i < $firstLineLength; $i++) {
             $char = $firstLine[$i];
 
             if ($quotes === 'none' && ($char === '\'' || $char === '"')) {
@@ -69,7 +70,14 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
                 continue;
             }
 
-            if ($char === ':' && $quotes === 'none') {
+            if (
+                $char === ':'
+                && $quotes === 'none'
+                // Require whitespace or end of line after colon to count it as key end
+                && ($i + 1 === $firstLineLength || ctype_space($firstLine[$i + 1]))
+            ) {
+                $keyLength = $i;
+
                 break;
             }
 
@@ -88,8 +96,17 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
             }
         }
 
+        // Error on `"foo: bar" baz` (Line that looks like a mapping to YamlMappingParser::supports(), due to the
+        // colon, but is not.
+        // TODO: Fix YamlMappingParser::supports() ?
+        if ($keyLength === null) {
+            throw new ParserException(
+                'Can not parse mapping key of "'.addslashes($firstLine).'". No unquoted colon found.',
+            );
+        }
+
         // Key found, parse it with the number or string parser
-        $keyYaml = $yaml->newFromSelf($yaml->start, $i);
+        $keyYaml = $yaml->newFromSelf($yaml->start, $keyLength);
         $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
         $stringParser = $this->nodeParsers->getParser(YamlString::class);
         $key = match (true) {
@@ -113,7 +130,7 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
 
         // Next skip all whitespace to find the position of the value
         while (++$i <= $firstLineLength - 1) {
-            if ($firstLine[$i] !== ' ' && $firstLine[$i] !== "\n") {
+            if (!ctype_space($firstLine[$i])) {
                 break;
             }
         }

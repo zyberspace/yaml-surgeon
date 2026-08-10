@@ -24,7 +24,7 @@
                 // `$saveKey = ...`
                 // The order in which the save key is build doesn't matter as long as its unique. Doesn't make sense to
                 // test against this.
-                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::40",
+                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::52",
             ],
         },
         "ConcatOperandRemoval": {
@@ -32,14 +32,14 @@
                 // `$saveKey = ...`
                 // The order in which the save key is build doesn't matter as long as its unique. Doesn't make sense to
                 // test against this.
-                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::40",
+                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::52",
             ],
         },
         "Increment": {
             ignore: [
                 // Don't switch $i++ for $i-- in this case. It would require unnecessary code in the actual parser (not
                 // the test) to test against this.
-                "YamlSurgeon\\NodeParser\\YamlMappingKeyValuePairParser::parse::78"
+                "YamlSurgeon\\NodeParser\\YamlMappingKeyValuePairParser::parse::88"
             ]
         },
         "PregMatchRemoveCaret": {

@@ -125,6 +125,18 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $parser->parse($this->createYaml('Not relevant', setLength: true), $this->createStub(YamlMapping::class));
     }
 
+    public function testParseThrowsErrorIfTheFirstLineHasNoUnquotedColon(): void
+    {
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers(
+            $this->createStub(NodeParserCollection::class),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Can not parse mapping key of "\"foo: bar\" baz". No unquoted colon found.');
+
+        $parser->parse($this->createYaml('"foo: bar" baz', setLength: true), $this->createStub(YamlMapping::class));
+    }
+
     public function testParseThrowsErrorIfNoKeyParserAcceptsTheKey(): void
     {
         $yamlNumberParser = $this->createMock(YamlNumberParser::class);
@@ -343,6 +355,24 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
+        // The colon is the last character of the first line, so there is no following character to look at
+        yield [
+            'yaml' => 'foo:',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 3,
+            'expectedValueStartIndex' => 4,
+            'expectedValueLength' => 0,
+        ];
+
+        // The first line ends on a quote, which must not be read as the start of a quoted key
+        yield [
+            'yaml' => "foo: 'bar'",
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 3,
+            'expectedValueStartIndex' => 5,
+            'expectedValueLength' => 5,
+        ];
+
         yield [
             'yaml' => 'key with spaces: bar',
             'expectedKeyStartIndex' => 0,
@@ -396,6 +426,22 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 8,
             'expectedValueStartIndex' => 13,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => 'http://example.com/path: bar',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 23,
+            'expectedValueStartIndex' => 25,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => "foo:\tbar",
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 3,
+            'expectedValueStartIndex' => 5,
             'expectedValueLength' => 3,
         ];
     }

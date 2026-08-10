@@ -1,0 +1,15 @@
+foo.bar: dotted key
+foo/bar: slashed key
+foo@bar+baz: special characters in the key
+ä: non-ascii key
+http://example.com/path: an url as the key
+url: http://example.com/path
+glued: a:b:c
+port: db:3306
+quoted value: "contains: a colon"
+'quoted: key': single quoted key containing a colon
+"another: key": double quoted key containing a colon
+tabbed:	a tab separates the key from the value
+nested:
+  foo.bar: dotted key
+  url: http://example.com/path

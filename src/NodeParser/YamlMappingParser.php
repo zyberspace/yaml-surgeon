@@ -28,7 +28,11 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
 
     public function supports(YamlReference $yaml): bool
     {
-        return preg_match('/^(?!- )[\w \t"\'\\\:-]+:/', trim($yaml->firstLine ?? '')) === 1;
+        // A line only gets here after the number and the string parser declined it, and the string parser declines
+        // exactly the lines whose colon opens a mapping. All that is left to reject are the two shapes that look like
+        // `key: value` but are not: A block sequence entry and a flow collection.
+        // Regex: A key of any shape, then a colon that is followed by whitespace or the end of the line.
+        return preg_match('/^(?!-\s|[{\[]).+?:(?:\s|$)/', trim($yaml->firstLine ?? '')) === 1;
     }
 
     public function willReturn(): string

@@ -63,9 +63,64 @@ final class YamlMappingParserTest extends TestCase
                 .' mapping.',
         );
 
+        $this->assertFalse(
+            $parser->supports($this->createYaml("-\tfoo: bar")),
+            'YAML mapping in sequence items separated by a tab should not be interpreted as mapping.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('{foo: bar}')),
+            'A flow mapping should not be interpreted as a block mapping.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('[foo: bar]')),
+            'A flow sequence should not be interpreted as a mapping.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('foo:bar')),
+            'A colon without following whitespace does not open a mapping.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml(': bar')),
+            'A mapping needs a key in front of the colon.',
+        );
+
         $this->assertTrue(
             $parser->supports($this->createYaml('foo: bar')),
             'A simple YAML `key: value` pair should be interpreted as mapping.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('foo:')),
+            'A YAML key without a value should be interpreted as mapping.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('foo.bar: baz')),
+            'A dotted key should be interpreted as mapping.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('foo/bar: baz')),
+            'A slashed key should be interpreted as mapping.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('foo@bar+baz: qux')),
+            'A key is not restricted to a set of allowed characters.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('ä: baz')),
+            'A non-ASCII key should be interpreted as mapping.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('http://example.com/path: baz')),
+            'Only the colon followed by whitespace ends the key, so a URL can be one.',
         );
 
         $this->assertTrue(
