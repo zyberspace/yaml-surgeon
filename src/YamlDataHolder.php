@@ -139,6 +139,18 @@ readonly class YamlDataHolder
      */
     public function read(int $length): string
     {
+        if ($length < 0) {
+            throw new \InvalidArgumentException(\sprintf(
+                'Can\'t read less than 0 bytes. Given length was %s.',
+                $length,
+            ));
+        }
+
+        // Support reading zero bytes for NULL values. fread() throws when passed 0 as length.
+        if ($length === 0) {
+            return '';
+        }
+
         $content = fread($this->stream, $length);
         if ($content === false) {
             throw new ReadException(\sprintf('Error while reading %d bytes from yaml stream.', $length));

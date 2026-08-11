@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\NodeParser;
+
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @template-implements NodeParserInterface<YamlNull>
+ */
+class YamlNullParser implements NodeParserInterface
+{
+    public function getPriority(): int
+    {
+        return DefaultPriority::NULL_PARSER;
+    }
+
+    public function supports(YamlReference $yaml): bool
+    {
+        $value = trim($yaml->firstLine ?? '');
+
+        // An empty region is a null value, and this is the only parser that claims one. It covers a key without a
+        // value (`n:`) and an empty document (`---\n---\n`), both of which have no bytes left to detect anything
+        // from and would otherwise end in "No parser found for the given YAML".
+        if ($value === '') {
+            return true;
+        }
+
+        // `null` is matched case-insensitively, same as symfony (see Inline::evaluateScalar()). The YAML 1.2 core
+        // schema only lists `null | Null | NULL`, so reading `nUlL` as null is a deliberate divergence from the spec
+        // to stay compatible with our benchmark.
+        return $value === '~' || strtolower($value) === 'null';
+    }
+
+    public function willReturn(): string
+    {
+        return YamlNull::class;
+    }
+
+    public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
+    {
+        // Every spelling this parser supports means the same thing, so there is nothing to read out of the YAML
+        return new YamlNull(null, $parent, $yaml);
+    }
+}

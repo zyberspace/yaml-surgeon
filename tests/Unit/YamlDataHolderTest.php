@@ -278,6 +278,41 @@ final class YamlDataHolderTest extends TestCase
         $this->assertSame($yamlString, $yaml->read(\strlen($yamlString)));
     }
 
+    public function testReadOfNoBytes(): void
+    {
+        $yamlString = <<<'YAML'
+            foo: bar
+            baz:
+                - lorem
+                - ipsum
+
+            YAML;
+
+        $yaml = new YamlDataHolder(yamlString: $yamlString);
+
+        $this->assertSame('b', $yaml->seekAndRead(9, 1), 'Reading a single byte returns that byte.');
+        $this->assertSame('', $yaml->seekAndRead(9, 0), 'Reading zero bytes returns the empty string.');
+        $this->assertSame('baz:', $yaml->seekAndRead(9, 4), 'A read of no bytes leaves the stream usable.');
+    }
+
+    public function testReadWithNegativeLengthThrowsError(): void
+    {
+        $yamlString = <<<'YAML'
+            foo: bar
+            baz:
+                - lorem
+                - ipsum
+
+            YAML;
+
+        $yaml = new YamlDataHolder(yamlString: $yamlString);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Can\'t read less than 0 bytes. Given length was -1.');
+
+        $yaml->seekAndRead(9, -1);
+    }
+
     public function testFailedReadThrowsError(): void
     {
         $filepath = 'fakefile://test.yaml?size=30M&fail_to_read=true';

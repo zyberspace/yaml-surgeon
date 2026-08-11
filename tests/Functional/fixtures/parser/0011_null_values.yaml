@@ -1,0 +1,8 @@
+Lowercase: null
+Capitalized: Null
+Uppercase: NULL
+Tilde: ~
+Empty value:
+Double quoted stays a string: "null"
+Single quoted stays a string: 'null'
+Part of a longer string: null and more

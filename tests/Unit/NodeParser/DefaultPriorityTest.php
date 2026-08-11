@@ -14,6 +14,26 @@ use YamlSurgeon\NodeParser\DefaultPriority;
 #[CoversNothing]
 final class DefaultPriorityTest extends TestCase
 {
+    public function testNullParserOutranksStringParser(): void
+    {
+        $this->assertGreaterThan(
+            DefaultPriority::STRING_PARSER,
+            DefaultPriority::NULL_PARSER,
+            'The null parser has to be asked before the string parser, which matches "null" and "~" as plain strings '
+            .'and would claim every null value as a string.',
+        );
+    }
+
+    public function testBooleanParserOutranksStringParser(): void
+    {
+        $this->assertGreaterThan(
+            DefaultPriority::STRING_PARSER,
+            DefaultPriority::BOOLEAN_PARSER,
+            'The boolean parser has to be asked before the string parser, which matches "true" and "false" as plain '
+            .'strings and would claim every boolean as a string.',
+        );
+    }
+
     public function testNumberParserOutranksStringParser(): void
     {
         $this->assertGreaterThan(

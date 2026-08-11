@@ -30,6 +30,8 @@ final class ParserTest extends TestCase
         '0005_multiple_documents.yaml',
         // Symfony throws `ParseException: Unable to parse … near "..."`
         '0006_documents_with_directives.yaml',
+        // Symfony throws `ParseException: Multiple documents are not supported`
+        '0015_empty_documents.yaml',
     ];
 
     /**
@@ -42,6 +44,12 @@ final class ParserTest extends TestCase
         // YAML 1.1 reads a leading zero as octal, so the extension returns 493 for `0755` where YAML 1.2 (and symfony)
         // keep the ambiguous value a string. See the leading zero rule in YamlNumberParser::supports().
         '0007_numbers_with_leading_zeros.yaml',
+        // YAML 1.1 has `yes`, `no`, `on`, `off`, `y` and `n` as booleans, so the extension returns booleans where
+        // YAML 1.2 (and symfony) keep them strings. See YamlBooleanParser::supports().
+        '0013_yaml_1_1_booleans_stay_strings.yaml',
+        // YAML 1.1 spells the null and boolean literals in three casings only, so the extension returns the strings
+        // `nUlL`, `tRuE` and `fAlSe` where symfony resolves them. See YamlNullParser::supports().
+        '0014_mixed_case_null_and_booleans.yaml',
     ];
 
     #[DataProvider('yamlFilesProvider')]

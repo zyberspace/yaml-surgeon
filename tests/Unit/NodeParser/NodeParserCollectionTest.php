@@ -12,10 +12,12 @@ use YamlSurgeon\Exception\NodeParserCollectionException;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
+use YamlSurgeon\NodeParser\YamlBooleanParser;
 use YamlSurgeon\NodeParser\YamlDocumentCollectionParser;
 use YamlSurgeon\NodeParser\YamlDocumentParser;
 use YamlSurgeon\NodeParser\YamlMappingKeyValuePairParser;
 use YamlSurgeon\NodeParser\YamlMappingParser;
+use YamlSurgeon\NodeParser\YamlNullParser;
 use YamlSurgeon\NodeParser\YamlNumberParser;
 use YamlSurgeon\NodeParser\YamlStringParser;
 
@@ -26,6 +28,8 @@ use YamlSurgeon\NodeParser\YamlStringParser;
 #[CoversClass(NodeParserCollectionException::class)]
 #[UsesClass(YamlDocumentCollectionParser::class)]
 #[UsesClass(YamlDocumentParser::class)]
+#[UsesClass(YamlNullParser::class)]
+#[UsesClass(YamlBooleanParser::class)]
 #[UsesClass(YamlNumberParser::class)]
 #[UsesClass(YamlStringParser::class)]
 #[UsesClass(YamlMappingParser::class)]
@@ -52,7 +56,7 @@ final class NodeParserCollectionTest extends TestCase
         );
 
         // Check actual parser count for infection test
-        $this->assertCount(6, $collection, 'Parser list should contain 6 parsers after adding default parsers');
+        $this->assertCount(8, $collection, 'Parser list should contain 8 parsers after adding default parsers');
     }
 
     public function testAddParser(): void

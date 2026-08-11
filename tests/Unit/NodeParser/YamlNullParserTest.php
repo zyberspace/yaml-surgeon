@@ -1,0 +1,229 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Tests\Unit\NodeParser;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Node\YamlNull;
+use YamlSurgeon\NodeParser\DefaultPriority;
+use YamlSurgeon\NodeParser\NodeParserInterface;
+use YamlSurgeon\NodeParser\YamlNullParser;
+use YamlSurgeon\YamlDataHolder;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @internal
+ */
+#[CoversClass(YamlNullParser::class)]
+#[UsesClass(YamlDataHolder::class)]
+#[UsesClass(YamlReference::class)]
+#[UsesClass(YamlNull::class)]
+final class YamlNullParserTest extends TestCase
+{
+    use CreateYamlTrait;
+
+    public function testImplementsNodeParserInterface(): void
+    {
+        $parser = new YamlNullParser();
+
+        $this->assertInstanceOf(NodeParserInterface::class, $parser);
+    }
+
+    public function testGetPriority(): void
+    {
+        $this->assertSame(DefaultPriority::NULL_PARSER, new YamlNullParser()->getPriority());
+    }
+
+    #[DataProvider('provideSupportsCases')]
+    public function testSupports(string $yaml, bool $expectedSupport, string $message): void
+    {
+        $parser = new YamlNullParser();
+
+        $this->assertSame($expectedSupport, $parser->supports($this->createYaml($yaml)), $message);
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedSupport: bool, message: string}>
+     */
+    public static function provideSupportsCases(): iterable
+    {
+        yield 'empty value' => [
+            'yaml' => '',
+            'expectedSupport' => true,
+            'message' => 'A value region without any bytes is a null value.',
+        ];
+
+        yield 'only whitespace' => [
+            'yaml' => '   ',
+            'expectedSupport' => true,
+            'message' => 'A value region of nothing but whitespace is a null value.',
+        ];
+
+        yield 'only a newline' => [
+            'yaml' => "\n",
+            'expectedSupport' => true,
+            'message' => 'A value region of nothing but a newline is a null value.',
+        ];
+
+        yield 'tilde' => [
+            'yaml' => '~',
+            'expectedSupport' => true,
+            'message' => 'A tilde is a null value.',
+        ];
+
+        yield 'tilde with surrounding whitespace' => [
+            'yaml' => '  ~  ',
+            'expectedSupport' => true,
+            'message' => 'A tilde with surrounding whitespace is a null value.',
+        ];
+
+        yield 'lowercase null' => [
+            'yaml' => 'null',
+            'expectedSupport' => true,
+            'message' => 'A lowercase "null" is a null value.',
+        ];
+
+        yield 'null with a trailing newline' => [
+            'yaml' => "null\n",
+            'expectedSupport' => true,
+            'message' => 'A "null" with a trailing newline is a null value.',
+        ];
+
+        yield 'capitalized null' => [
+            'yaml' => 'Null',
+            'expectedSupport' => true,
+            'message' => 'A capitalized "Null" is a null value, as listed in the YAML 1.2 core schema.',
+        ];
+
+        yield 'uppercase null' => [
+            'yaml' => 'NULL',
+            'expectedSupport' => true,
+            'message' => 'An uppercase "NULL" is a null value, as listed in the YAML 1.2 core schema.',
+        ];
+
+        yield 'mixed case null' => [
+            'yaml' => 'nUlL',
+            'expectedSupport' => true,
+            'message' => 'A mixed case "nUlL" is a null value for symfony, which is our benchmark, even though the '
+                .'YAML 1.2 core schema only lists three spellings.',
+        ];
+
+        yield 'repeated tilde' => [
+            'yaml' => '~~',
+            'expectedSupport' => false,
+            'message' => 'Only a single tilde is a null value.',
+        ];
+
+        yield 'null missing its last character' => [
+            'yaml' => 'nul',
+            'expectedSupport' => false,
+            'message' => 'A truncated "nul" is not a null value.',
+        ];
+
+        yield 'null with a trailing character' => [
+            'yaml' => 'nullx',
+            'expectedSupport' => false,
+            'message' => 'A "null" with a trailing character is not a null value.',
+        ];
+
+        yield 'null with a leading character' => [
+            'yaml' => 'xnull',
+            'expectedSupport' => false,
+            'message' => 'A "null" with a leading character is not a null value.',
+        ];
+
+        yield 'null twice' => [
+            'yaml' => 'null null',
+            'expectedSupport' => false,
+            'message' => 'A line that merely starts with "null" is not a null value.',
+        ];
+
+        yield 'double quoted null' => [
+            'yaml' => '"null"',
+            'expectedSupport' => false,
+            'message' => 'A double quoted "null" is the string, not a null value.',
+        ];
+
+        yield 'single quoted null' => [
+            'yaml' => '\'null\'',
+            'expectedSupport' => false,
+            'message' => 'A single quoted "null" is the string, not a null value.',
+        ];
+
+        yield 'null as a mapping key' => [
+            'yaml' => 'null: 1',
+            'expectedSupport' => false,
+            'message' => 'A mapping whose key is spelled "null" is not a null value.',
+        ];
+
+        yield 'tilde as a mapping key' => [
+            'yaml' => '~: 1',
+            'expectedSupport' => false,
+            'message' => 'A mapping whose key is a tilde is not a null value.',
+        ];
+
+        yield 'null as a sequence entry' => [
+            'yaml' => '- null',
+            'expectedSupport' => false,
+            'message' => 'A sequence entry holding null is not a null value itself.',
+        ];
+    }
+
+    public function testWillReturn(): void
+    {
+        $this->assertSame(YamlNull::class, new YamlNullParser()->willReturn());
+    }
+
+    #[DataProvider('provideParseCases')]
+    public function testParse(string $yaml): void
+    {
+        $parser = new YamlNullParser();
+
+        $yamlReference = $this->createYaml($yaml);
+        $this->assertTrue($parser->supports($yamlReference), 'Null parser should support the given YAML.');
+
+        $nullNode = $parser->parse($yamlReference);
+
+        $this->assertInstanceOf(YamlNull::class, $nullNode);
+        // @phpstan-ignore method.alreadyNarrowedType
+        $this->assertNull($nullNode->data, 'Null parser should parse the YAML to null.');
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string}>
+     */
+    public static function provideParseCases(): iterable
+    {
+        yield 'empty value' => [
+            'yaml' => '',
+        ];
+
+        yield 'only whitespace' => [
+            'yaml' => '  ',
+        ];
+
+        yield 'tilde' => [
+            'yaml' => '~',
+        ];
+
+        yield 'lowercase null' => [
+            'yaml' => 'null',
+        ];
+
+        yield 'uppercase null' => [
+            'yaml' => 'NULL',
+        ];
+
+        yield 'mixed case null' => [
+            'yaml' => 'nUlL',
+        ];
+
+        yield 'null with surrounding whitespace' => [
+            'yaml' => "  null \n",
+        ];
+    }
+}

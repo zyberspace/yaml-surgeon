@@ -13,6 +13,16 @@ use YamlSurgeon\Parser;
  */
 interface DefaultPriority
 {
+    /**
+     * Null parser has to be before the string parser, which would match `null` and `~` as plain strings.
+     */
+    public const int NULL_PARSER = 500;
+
+    /**
+     * Boolean parser has to be before the string parser, which would matches `true` and `false` as plain strings.
+     */
+    public const int BOOLEAN_PARSER = 400;
+
     public const int NUMBER_PARSER = 300;
 
     /**

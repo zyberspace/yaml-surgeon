@@ -1,0 +1,9 @@
+Lowercase true: true
+Capitalized true: True
+Uppercase true: TRUE
+Lowercase false: false
+Capitalized false: False
+Uppercase false: FALSE
+Double quoted stays a string: "true"
+Single quoted stays a string: 'false'
+Part of a longer string: true and more
