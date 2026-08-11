@@ -13,35 +13,12 @@
         //     "report": "main",
         // },
     },
-    "minCoveredMsi": 98,
+    "minCoveredMsi": 99,
     "mutators": {
         "@default": true,
         // Don't test if protected methods could also be private, as this is a library, and we want to be extendable
         "ProtectedVisibility": false,
         // Specific ignores
-        "Concat": {
-            ignore: [
-                // `$saveKey = ...`
-                // The order in which the save key is build doesn't matter as long as its unique. Doesn't make sense to
-                // test against this.
-                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::52",
-            ],
-        },
-        "ConcatOperandRemoval": {
-            ignore: [
-                // `$saveKey = ...`
-                // The order in which the save key is build doesn't matter as long as its unique. Doesn't make sense to
-                // test against this.
-                "YamlSurgeon\\NodeParser\\YamlStringParser::parse::52",
-            ],
-        },
-        "Increment": {
-            ignore: [
-                // Don't switch $i++ for $i-- in this case. It would require unnecessary code in the actual parser (not
-                // the test) to test against this.
-                "YamlSurgeon\\NodeParser\\YamlMappingKeyValuePairParser::parse::88"
-            ]
-        },
         "PregMatchRemoveCaret": {
             ignore: [
                 // We expect only valid numbers to be passed to the parse function, protected by the supports() method.

@@ -17,6 +17,15 @@ use YamlSurgeon\YamlReference;
  */
 class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodeParserInterface
 {
+    /**
+     * A leading quoted key — everything up to the closing quote belongs to the key, colons included. A double-quoted
+     * key escapes with a backslash, a single-quoted one by doubling the quote. A quote that never closes is caught by
+     * the `unclosed` group instead.
+     *
+     * Easier to read variant: /^\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?<unclosed>['"]))/
+     */
+    private const string QUOTED_KEY_PATTERN = '/^\s*(?:"(?:[^"\\\]|\\\.)*"|\'(?:[^\']|\'\')*\'|(?<unclosed>[\'"]))/';
+
     public function getPriority(): int
     {
         return DefaultPriority::MAPPING_KEY_VALUE_PAIR_PARSER;
@@ -56,23 +65,24 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         // line. Everything after the key is our mapping entry "value" and doesn't have to be parsed by us.
         $firstLine = $yaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
-        $quotes = 'none';
-        $keyLength = null;
-        for ($i = 0; $i < $firstLineLength; $i++) {
-            $char = $firstLine[$i];
 
-            if ($quotes === 'none' && ($char === '\'' || $char === '"')) {
-                $quotes = match ($char) {
-                    '\'' => 'single',
-                    '"' => 'double',
-                };
-
-                continue;
+        // A quote opens a quoted key only as the first non-whitespace character of the line. Anywhere else it is an
+        // ordinary character, which is why the key of `it's: value` is `it's` and not an unterminated quote.
+        $i = 0;
+        if (preg_match(self::QUOTED_KEY_PATTERN, $firstLine, $matches) === 1) {
+            if (isset($matches['unclosed'])) {
+                throw new ParserException(
+                    'Can not parse mapping key of "'.addslashes($firstLine).'". Quoted key is never closed.',
+                );
             }
 
+            $i = \strlen($matches[0]);
+        }
+
+        $keyLength = null;
+        for (; $i < $firstLineLength; $i++) {
             if (
-                $char === ':'
-                && $quotes === 'none'
+                $firstLine[$i] === ':'
                 // Require whitespace or end of line after colon to count it as key end
                 && ($i + 1 === $firstLineLength || ctype_space($firstLine[$i + 1]))
             ) {
@@ -80,28 +90,14 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
 
                 break;
             }
-
-            // Ignore escape characters and their following character
-            if ($char === '\\') {
-                $i++;
-
-                continue;
-            }
-
-            if (
-                ($quotes === 'single' && $char === '\'')
-                || ($quotes === 'double' && $char === '"')
-            ) {
-                $quotes = 'none';
-            }
         }
 
-        // Error on `"foo: bar" baz` (Line that looks like a mapping to YamlMappingParser::supports(), due to the
-        // colon, but is not.
-        // TODO: Fix YamlMappingParser::supports() ?
+        // Error on `"foo: bar" baz`: a line that looks like a mapping to YamlMappingParser::supports(), due to the
+        // colon, but is not. Symfony reads it as the string `foo: bar` and drops the trailing ` baz`; we throw
+        // instead of silently losing bytes.
         if ($keyLength === null) {
             throw new ParserException(
-                'Can not parse mapping key of "'.addslashes($firstLine).'". No unquoted colon found.',
+                'Can not parse mapping key of "'.addslashes($firstLine).'". Not valid YAML.',
             );
         }
 

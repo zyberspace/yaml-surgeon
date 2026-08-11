@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -19,6 +20,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlStringParser::class)]
+#[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlString::class)]
@@ -232,17 +234,187 @@ final class YamlStringParserTest extends TestCase
 
         yield [
             'yaml' => "'foo\\\\'bar'",
-            'expectedData' => 'foo\\\\\'bar',
+            'expectedData' => "'foo\\\\'bar'",
         ];
 
         yield [
             'yaml' => "'foo\\'bar'",
-            'expectedData' => 'foo\'bar',
+            'expectedData' => "'foo\\'bar'",
         ];
 
         yield [
             'yaml' => "'This is a multiline string\\nwith a newline'",
             'expectedData' => 'This is a multiline string\nwith a newline',
+        ];
+
+        yield [
+            'yaml' => "'it''s'",
+            'expectedData' => "it's",
+        ];
+
+        yield [
+            'yaml' => "''''",
+            'expectedData' => "'",
+        ];
+
+        yield [
+            'yaml' => "''",
+            'expectedData' => '',
+        ];
+
+        yield [
+            'yaml' => "'C:\\path\\to'",
+            'expectedData' => 'C:\path\to',
+        ];
+
+        yield [
+            'yaml' => "'a\\\\b'",
+            'expectedData' => 'a\\\b',
+        ];
+
+        yield [
+            'yaml' => '"a\0b"',
+            'expectedData' => "a\0b",
+        ];
+
+        yield [
+            'yaml' => '"a\ab"',
+            'expectedData' => "a\x07b",
+        ];
+
+        yield [
+            'yaml' => '"a\bb"',
+            'expectedData' => "a\x08b",
+        ];
+
+        yield [
+            'yaml' => '"a\tb"',
+            'expectedData' => "a\tb",
+        ];
+
+        yield [
+            'yaml' => "\"a\\\tb\"",
+            'expectedData' => "a\tb",
+        ];
+
+        yield [
+            'yaml' => '"a\nb"',
+            'expectedData' => "a\nb",
+        ];
+
+        yield [
+            'yaml' => '"a\vb"',
+            'expectedData' => "a\x0Bb",
+        ];
+
+        yield [
+            'yaml' => '"a\fb"',
+            'expectedData' => "a\x0Cb",
+        ];
+
+        yield [
+            'yaml' => '"a\rb"',
+            'expectedData' => "a\rb",
+        ];
+
+        yield [
+            'yaml' => '"a\eb"',
+            'expectedData' => "a\x1Bb",
+        ];
+
+        yield [
+            'yaml' => '"a\ b"',
+            'expectedData' => 'a b',
+        ];
+
+        yield [
+            'yaml' => '"a\"b"',
+            'expectedData' => 'a"b',
+        ];
+
+        yield [
+            'yaml' => '"a\/b"',
+            'expectedData' => 'a/b',
+        ];
+
+        yield [
+            'yaml' => '"a\\\b"',
+            'expectedData' => 'a\b',
+        ];
+
+        yield [
+            'yaml' => '"a\Nb"',
+            'expectedData' => "a\u{0085}b",
+        ];
+
+        yield [
+            'yaml' => '"a\_b"',
+            'expectedData' => "a\u{00A0}b",
+        ];
+
+        yield [
+            'yaml' => '"a\Lb"',
+            'expectedData' => "a\u{2028}b",
+        ];
+
+        yield [
+            'yaml' => '"a\Pb"',
+            'expectedData' => "a\u{2029}b",
+        ];
+
+        yield [
+            'yaml' => '"a\x41b"',
+            'expectedData' => 'aAb',
+        ];
+
+        yield [
+            'yaml' => '"a\u00e4b"',
+            'expectedData' => "a\u{00E4}b",
+        ];
+
+        yield [
+            'yaml' => '"aäb"',
+            'expectedData' => "a\u{00E4}b",
+        ];
+
+        yield [
+            'yaml' => '"a\U0001F600b"',
+            'expectedData' => "a\u{1F600}b",
+        ];
+
+        yield [
+            'yaml' => '"a\uD7FFb"',
+            'expectedData' => "a\u{D7FF}b",
+        ];
+
+        yield [
+            'yaml' => '"a\uE000b"',
+            'expectedData' => "a\u{E000}b",
+        ];
+
+        yield [
+            'yaml' => '"a\U0010FFFFb"',
+            'expectedData' => "a\u{10FFFF}b",
+        ];
+
+        yield [
+            'yaml' => '"a" "b"',
+            'expectedData' => '"a" "b"',
+        ];
+
+        yield [
+            'yaml' => "'a' 'b'",
+            'expectedData' => "'a' 'b'",
+        ];
+
+        yield [
+            'yaml' => '"unclosed',
+            'expectedData' => '"unclosed',
+        ];
+
+        yield [
+            'yaml' => '"a\"',
+            'expectedData' => '"a\"',
         ];
 
         yield [
@@ -267,6 +439,61 @@ final class YamlStringParserTest extends TestCase
             'yaml' => "|-\nThis is a multiline string\nwith a newline\n",
             'expectedData' => "This is a multiline\nstring with a newline",
             'notImplementedYet' => true,
+        ];
+    }
+
+    #[DataProvider('provideParseThrowsOnUnusableEscapeSequenceCases')]
+    public function testParseThrowsOnUnusableEscapeSequence(string $yaml, string $expectedMessage): void
+    {
+        $parser = new YamlStringParser();
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $parser->parse($this->createYaml($yaml));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideParseThrowsOnUnusableEscapeSequenceCases(): iterable
+    {
+        yield 'unknown escape character' => [
+            'yaml' => '"a\qb"',
+            'expectedMessage' => 'Can not parse string. Found unknown escape character "\q".',
+        ];
+
+        // `\'` is an escape in neither quoting style, however common the habit is
+        yield 'escaped single quote' => [
+            'yaml' => '"a\\\'b"',
+            'expectedMessage' => 'Can not parse string. Found unknown escape character "\\\'".',
+        ];
+
+        // C has octal escapes, YAML does not, so only the leading `\1` is read as a sequence
+        yield 'c style octal escape' => [
+            'yaml' => '"a\101b"',
+            'expectedMessage' => 'Can not parse string. Found unknown escape character "\1".',
+        ];
+
+        yield 'first surrogate' => [
+            'yaml' => '"a\uD800b"',
+            'expectedMessage' => 'Can not parse string. Escape sequence "\uD800" is not a valid unicode code point.',
+        ];
+
+        yield 'last surrogate' => [
+            'yaml' => '"a\uDFFFb"',
+            'expectedMessage' => 'Can not parse string. Escape sequence "\uDFFF" is not a valid unicode code point.',
+        ];
+
+        yield 'first code point past U+10FFFF' => [
+            'yaml' => '"a\U00110000b"',
+            'expectedMessage' => 'Can not parse string.'
+                .' Escape sequence "\U00110000" is not a valid unicode code point.',
+        ];
+
+        yield 'invalid utf-8 in the scalar' => [
+            'yaml' => "\"a\xFFb\"",
+            'expectedMessage' => 'Can not parse string. It is not valid UTF-8.',
         ];
     }
 }

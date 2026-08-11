@@ -1,0 +1,25 @@
+nul: "a\0b"
+bell: "a\ab"
+backspace: "a\bb"
+tab: "a\tb"
+newline: "a\nb"
+vertical tab: "a\vb"
+form feed: "a\fb"
+carriage return: "a\rb"
+escape: "a\eb"
+space: "a\ b"
+double quote: "a\"b"
+slash: "a\/b"
+backslash: "a\\b"
+next line: "a\Nb"
+non breaking space: "a\_b"
+line separator: "a\Lb"
+paragraph separator: "a\Pb"
+hex: "a\x41b"
+unicode 16 bit: "a\u00e4b"
+unicode 32 bit: "a\U0001F600b"
+unescaped non ascii: "aäb"
+escapes in a quoted key: 1
+"a\tb": an escape sequence inside a double quoted key
+'it''s': a doubled quote inside a single quoted key
+'C:\path\to': a backslash is literal inside single quotes

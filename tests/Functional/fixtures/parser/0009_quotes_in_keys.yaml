@@ -1,0 +1,12 @@
+it's: an apostrophe in a plain key
+don't panic: apostrophes and spaces
+say "hi": double quotes in a plain key
+5' 6": both quote characters in one key
+a"b: a quote glued into the key
+back\slash: a backslash in a plain key
+esc\: a backslash does not escape the colon outside of quotes
+"esc\": still the same key": an escaped quote inside a double quoted key
+'it''s not': a doubled quote inside a single quoted key
+nested:
+  it's: an apostrophe in a nested key
+  'q: x': a quoted nested key

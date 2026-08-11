@@ -132,9 +132,45 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse mapping key of "\"foo: bar\" baz". No unquoted colon found.');
+        $this->expectExceptionMessage('Can not parse mapping key of "\"foo: bar\" baz". Not valid YAML.');
 
         $parser->parse($this->createYaml('"foo: bar" baz', setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    #[DataProvider('provideParseThrowsErrorIfTheQuotedKeyIsNeverClosedCases')]
+    public function testParseThrowsErrorIfTheQuotedKeyIsNeverClosed(string $yaml, string $expectedMessage): void
+    {
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers(
+            $this->createStub(NodeParserCollection::class),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideParseThrowsErrorIfTheQuotedKeyIsNeverClosedCases(): iterable
+    {
+        yield 'single quote' => [
+            'yaml' => "'foo: bar",
+            'expectedMessage' => 'Can not parse mapping key of "\\\'foo: bar". Quoted key is never closed.',
+        ];
+
+        yield 'double quote' => [
+            'yaml' => '"foo: bar',
+            'expectedMessage' => 'Can not parse mapping key of "\"foo: bar". Quoted key is never closed.',
+        ];
+
+        yield 'closed quote later on the line' => [
+            'yaml' => '"foo: \'bar: baz\': qux',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping key of "\"foo: \'bar: baz\': qux". Quoted key is never closed.
+                MESSAGE,
+        ];
     }
 
     public function testParseThrowsErrorIfNoKeyParserAcceptsTheKey(): void
@@ -398,10 +434,50 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         ];
 
         yield [
+            'yaml' => 'it\'s: bar',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 4,
+            'expectedValueStartIndex' => 6,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => 'a"b: c"d',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 3,
+            'expectedValueStartIndex' => 5,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => '  foo:',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 5,
+            'expectedValueStartIndex' => 6,
+            'expectedValueLength' => 0,
+        ];
+
+        yield [
+            'yaml' => '  \'f:oo\': bar',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 8,
+            'expectedValueStartIndex' => 10,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
             'yaml' => '\'f:oo\': bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 6,
             'expectedValueStartIndex' => 8,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => '\'f\'\'oo: bar\': baz',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 12,
+            'expectedValueStartIndex' => 14,
             'expectedValueLength' => 3,
         ];
 
@@ -418,6 +494,14 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 5,
             'expectedValueStartIndex' => 10,
+            'expectedValueLength' => 3,
+        ];
+
+        yield [
+            'yaml' => 'fo\: bar',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 3,
+            'expectedValueStartIndex' => 5,
             'expectedValueLength' => 3,
         ];
 
