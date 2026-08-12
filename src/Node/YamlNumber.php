@@ -4,11 +4,35 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
+use YamlSurgeon\Format\NumberFormat;
+use YamlSurgeon\YamlReference;
+
 /**
  * @template-extends YamlNode<int|float>
  */
 class YamlNumber extends YamlNode
 {
+    public NumberFormat $format {
+        set {
+            $this->format = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    public function __construct(
+        NumberFormat $format,
+        float|int $data,
+        ?YamlNode $parent,
+        ?YamlReference $yaml = null,
+    ) {
+        parent::__construct($data, $parent, $yaml);
+
+        // Set the initial format without marking the node as changed
+        $reflection = new \ReflectionClass($this);
+        $reflection->getProperty('format')->setRawValue($this, $format);
+    }
+
     protected function guardData(mixed $data): void
     {
         if (!\is_int($data) && !\is_float($data)) {

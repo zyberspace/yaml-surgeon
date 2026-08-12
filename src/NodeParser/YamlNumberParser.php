@@ -4,15 +4,68 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Enum\NumberSign;
+use YamlSurgeon\Enum\NumberType;
+use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\YamlReference;
 
 /**
+ * YAML spec v1.2 number parser. Parses integers, floats, octals, hexadecimals and even exponential notations like
+ * `1e3`. Also handles `.inf` and `.nan`.
+ *
+ * Quirks for better compatibility with the Symfony YAML parser:
+ *   1. Underscores, even though not in the v1.2 spec, are supported and still parsed as number. E.g. 1_000 or 1_000.3
+ *   2. `0755` is not parsed as integer as per spec, but as string "0755".
+ *
  * @template-implements NodeParserInterface<YamlNumber>
  */
 class YamlNumberParser implements NodeParserInterface
 {
+    /**
+     * The characters an unsigned number can begin with: a digit, or the dot of ".5", ".inf" and ".nan". Nothing the
+     * core schema spells as a number begins with anything else, so this single character rejects the vast majority of
+     * the scalars {@see self::supports()} is handed, before one pattern runs.
+     */
+    private const string START_CHARACTERS = '.0123456789';
+
+    /**
+     * Parse '0755' as string and not as an integer. We follow symfony behavior here, for maximum compatibility.
+     *
+     * Rejects: 00 | 007 | 0755 | -0755 | 01 | 09 | 0_1
+     */
+    private const string LEADING_ZERO_PATTERN = '/^[-+]?0[0-9_]*[0-9][0-9_]*$/';
+
+    /**
+     * Matches: 1 | -1 | +1 | 0 | 1_000 | 1__2 | 1_ | 0_ (digit first, underscores anywhere after it).
+     */
+    private const string INTEGER_PATTERN = '/^[-+]?[0-9][0-9_]*$/';
+
+    /**
+     * Matches: 0o14 | 0o1_4 | 0o_14. The prefix is lowercase only and takes no sign, so "0O14" and "+0o14" are
+     * strings.
+     */
+    private const string OCTAL_PATTERN = '/^0o[0-7_]+$/';
+
+    /**
+     * Matches: 0x1A | 0x1_A | 0x_1A. The prefix is lowercase only and takes no sign, so "0X1A" and "-0x1A" are
+     * strings.
+     */
+    private const string HEXADECIMAL_PATTERN = '/^0x[0-9a-fA-F_]+$/';
+
+    /**
+     * Matches: 1.5 | .5 | 1. | 1e3 | 1E+3 | 1.5e-3 | 1_0e3 | 1e1_0 | .5_.
+     */
+    private const string FLOAT_PATTERN = '/^[-+]?(?:\.[0-9][0-9_]*|[0-9][0-9_]*(?:\.[0-9_]*)?)(?:[eE][-+]?[0-9][0-9_]*)?$/';
+
+    /**
+     * Special pattern to determine if numbers matching the {@see self::FLOAT_PATTERN} above should be marked as type
+     * "float" or type "exponential". Also used to read the exponent sign.
+     */
+    private const string EXPONENT_PATTERN = '/[eE]([-+]?)/';
+
     public function getPriority(): int
     {
         return DefaultPriority::NUMBER_PARSER;
@@ -22,22 +75,18 @@ class YamlNumberParser implements NodeParserInterface
     {
         $number = trim($yaml->firstLine ?? '');
 
-        // An integer must not carry a redundant leading zero: "0755" is not the decimal 755. YAML 1.1 read it as the
-        // octal 493 (ext-yaml still does), YAML 1.2 spells that "0o755", so the value is ambiguous and stays a string,
-        // same as symfony. Only a zero followed by a further digit is rejected, so "0" and "0_" keep their meaning and
-        // floats are untouched — "00.5" is 0.5 and "0755.5" is 755.5 for symfony too.
-        // Rejects: 00 | 007 | 0755 | -0755 | 01 | 09 | 0_1
-        if (preg_match('/^[+-]?0[0-9_]*[0-9][0-9_]*$/', $number) === 1) {
+        // Quick check if value can be a number at all. Saves us some CPU cycles, as parseNumberType() runs quite a few
+        // regex checks which we can avoid if the first letter can't be a number at all.
+        $numberWithoutSign = match ($number[0] ?? '') {
+            '-', '+' => substr($number, 1),
+            default => $number,
+        };
+        if ($numberWithoutSign === '' || !str_contains(self::START_CHARACTERS, $numberWithoutSign[0])) {
             return false;
         }
 
-        // Allow integers and floats with optional leading sign, trailing spaces and underscores.
-        // There is some confusion if underscores are actually part of the YAML 1.2 spec, but we want to stay close to
-        // the symfony YAML parser, and it still supports the underscores.
-        // See discussion at https://github.com/symfony/symfony/issues/27120.
-        // Matches: 1 | 1_000 | 1__2 | 1_ | 1.5 | 1._5 (digit first, underscores anywhere after it)
-        //          .5 (no integer part — then a digit has to follow the dot, so "._5" stays a string, same as symfony)
-        return preg_match('/^[+-]?([0-9][0-9_]*(\.[0-9_]+)?|\.[0-9][0-9_]*)$/', $number) === 1;
+        // Could be a number. Do detail inspection.
+        return $this->parseNumberType($number) !== null;
     }
 
     public function willReturn(): string
@@ -47,14 +96,135 @@ class YamlNumberParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        $value = trim(str_replace('_', '', (string) $yaml));
-
-        // If float
-        if (preg_match('/^[+-]?\d*\.\d+ *$/', $value)) {
-            return new YamlNumber((float) $value, $parent, $yaml);
+        $source = trim((string) $yaml);
+        $type = $this->parseNumberType($source);
+        if ($type === null) {
+            throw new ParserException(\sprintf('Can not parse "%s" as a number.', addslashes($source)), $yaml);
         }
 
-        // Else the number is an integer (we don't match any other YAML number types yet)
-        return new YamlNumber((int) $value, $parent, $yaml);
+        // + / - / none?
+        $sign = $this->readSign(substr($source, 0, 1));
+
+        $format = new NumberFormat(
+            type: $type,
+            sign: $sign,
+            splitByUnderscore: str_contains($source, '_'),
+            lettersUseUppercase: match ($type) {
+                NumberType::INTEGER, NumberType::FLOAT, NumberType::OCTAL => null,
+                // The `x` is required to be lowercase, so the casing is the one of the first hex digit that is a
+                // letter. False when there is none, like in "0x123".
+                NumberType::HEXADECIMAL => $this->firstLetterIsUppercase(substr($source, 2)),
+                NumberType::EXPONENTIAL,
+                NumberType::INFINITY,
+                NumberType::NOT_A_NUMBER => $this->firstLetterIsUppercase($source),
+            },
+            exponentSign: $type === NumberType::EXPONENTIAL ? $this->readExponentSign($source) : null,
+        );
+
+        return new YamlNumber($format, $this->readData($source, $type, $sign), $parent, $yaml);
+    }
+
+    private function parseNumberType(string $number): ?NumberType
+    {
+        // .inf and .nan are the easiest types to check.
+        if (\in_array($number, [
+            '.inf',
+            '.Inf',
+            '.INF',
+            // .inf allows an optional + / - sign.
+            '+.inf',
+            '+.Inf',
+            '+.INF',
+            '-.inf',
+            '-.Inf',
+            '-.INF',
+        ], true)) {
+            return NumberType::INFINITY;
+        }
+
+        if (\in_array($number, [
+            '.nan',
+            '.NaN',
+            '.NAN',
+        ], true)) {
+            return NumberType::NOT_A_NUMBER;
+        }
+
+        // Octals and hexadecimals need a specific prefix.
+        if (str_starts_with($number, '0o') && preg_match(self::OCTAL_PATTERN, $number) === 1) {
+            return NumberType::OCTAL;
+        }
+
+        if (str_starts_with($number, '0x') && preg_match(self::HEXADECIMAL_PATTERN, $number) === 1) {
+            return NumberType::HEXADECIMAL;
+        }
+
+        // For integers and floats, we perform a full regex match.
+        if (preg_match(self::INTEGER_PATTERN, $number) === 1) {
+            return preg_match(self::LEADING_ZERO_PATTERN, $number) === 1 ? null : NumberType::INTEGER;
+        }
+
+        if (preg_match(self::FLOAT_PATTERN, $number) === 1) {
+            return preg_match(self::EXPONENT_PATTERN, $number) === 1 ? NumberType::EXPONENTIAL : NumberType::FLOAT;
+        }
+
+        return null;
+    }
+
+    private function readSign(string $character): NumberSign
+    {
+        return match ($character) {
+            '+' => NumberSign::POSITIVE,
+            '-' => NumberSign::NEGATIVE,
+            default => NumberSign::NONE,
+        };
+    }
+
+    /**
+     * The casing of the first cased letter, and false when there is no letter at all. Mixed casing is not preserved.
+     */
+    private function firstLetterIsUppercase(string $text): bool
+    {
+        for ($i = 0, $length = \strlen($text); $i < $length; $i++) {
+            if (ctype_upper($text[$i])) {
+                return true;
+            }
+
+            if (ctype_lower($text[$i])) {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    private function readExponentSign(string $source): NumberSign
+    {
+        preg_match(self::EXPONENT_PATTERN, $source, $matches);
+
+        return $this->readSign($matches[1]);
+    }
+
+    private function readData(string $source, NumberType $type, NumberSign $sign): float|int
+    {
+        $number = str_replace('_', '', $source);
+
+        return match ($type) {
+            NumberType::INTEGER => $this->readInteger($number),
+            NumberType::OCTAL => octdec(substr($number, 2)),
+            NumberType::HEXADECIMAL => hexdec(substr($number, 2)),
+            NumberType::FLOAT, NumberType::EXPONENTIAL => (float) $number,
+            NumberType::INFINITY => $sign === NumberSign::NEGATIVE ? -INF : INF,
+            NumberType::NOT_A_NUMBER => NAN,
+        };
+    }
+
+    private function readInteger(string $number): float|int
+    {
+        $integer = filter_var($number, FILTER_VALIDATE_INT);
+
+        // If base 10 integer is out if PHP's integer range, use float instead. Else the number would get clamped to
+        // PHP_INT_MAX.
+        return $integer === false ? (float) $number : $integer;
     }
 }

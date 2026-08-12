@@ -19,18 +19,23 @@
         // Don't test if protected methods could also be private, as this is a library, and we want to be extendable
         "ProtectedVisibility": false,
         // Specific ignores
-        "PregMatchRemoveCaret": {
+        "ReturnRemoval": {
             ignore: [
-                // We expect only valid numbers to be passed to the parse function, protected by the supports() method.
-                // Testing again this would make no sense.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::parse::53"
+                // We check the first character early in supports(), which runs for every node of the tree, si it
+                // rejects the scalars that are not clearly numbers without running all the regex patterns that we
+                // would otherwise need to run. As this is for performance improvement only, dropping its return does
+                // not change the output of the supports() method at all, so this is hardly testable.
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::supports::85"
             ],
         },
-        "PregMatchRemoveDollar": {
+        "UnwrapSubstr": {
             ignore: [
-                // We expect only valid numbers to be passed to the parse function, protected by the supports() method.
-                // Testing again this would make no sense.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::parse::53"
+                // substr() strips the "0o" / "0x" prefix before the conversion. Without it hexdec() and octdec()
+                // return the very same value, because they ignore the "x" / "o" an simply read the leading zero as a
+                // leading zero. So same result, only with a deprecation notice. We could test against the deprecation
+                // notice, but that's overkill.
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::214",
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::215"
             ],
         },
     },

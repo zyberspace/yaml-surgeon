@@ -44,6 +44,12 @@ final class ParserTest extends TestCase
         // YAML 1.1 reads a leading zero as octal, so the extension returns 493 for `0755` where YAML 1.2 (and symfony)
         // keep the ambiguous value a string. See the leading zero rule in YamlNumberParser::supports().
         '0007_numbers_with_leading_zeros.yaml',
+        // YAML 1.1 requires a dot in the mantissa and a sign on the exponent, so the extension keeps `1e3` and friends
+        // strings where YAML 1.2 (and symfony) read them as floats. See YamlNumberParser::FLOAT_PATTERN.
+        '0016_exponential_numbers.yaml',
+        // YAML 1.1 has no `0o` prefix, so the extension returns the string `0o14` where YAML 1.2 (and symfony) read
+        // the octal 12. See YamlNumberParser::OCTAL_PATTERN.
+        '0018_octal_numbers.yaml',
         // YAML 1.1 has `yes`, `no`, `on`, `off`, `y` and `n` as booleans, so the extension returns booleans where
         // YAML 1.2 (and symfony) keep them strings. See YamlBooleanParser::supports().
         '0013_yaml_1_1_booleans_stay_strings.yaml',

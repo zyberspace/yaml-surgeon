@@ -2,3 +2,4 @@ Integer: 123
 Integer with underscores: 123_456
 Float: 12.3
 Float with underscores: 1_2.3_4
+Float with a trailing dot: 1.

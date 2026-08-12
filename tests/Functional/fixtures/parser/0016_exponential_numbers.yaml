@@ -1,0 +1,6 @@
+Exponent: 1e3
+Uppercase exponent: 1E3
+Signed exponent: 1E+3
+Negative exponent: 1e-3
+Exponent with a fraction: 1.5e3
+Negative exponential: -1.5e-3

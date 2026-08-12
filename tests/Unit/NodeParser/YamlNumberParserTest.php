@@ -8,6 +8,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\NumberSign;
+use YamlSurgeon\Enum\NumberType;
+use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -22,6 +26,8 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlNumber::class)]
+#[UsesClass(NumberFormat::class)]
+#[UsesClass(ParserException::class)]
 final class YamlNumberParserTest extends TestCase
 {
     use CreateYamlTrait;
@@ -109,8 +115,18 @@ final class YamlNumberParserTest extends TestCase
         );
 
         $this->assertTrue(
+            $parser->supports($this->createYaml('.5_')),
+            'Float value without a leading digit and a trailing underscore should be interpreted as number',
+        );
+
+        $this->assertTrue(
             $parser->supports($this->createYaml('1._5')),
             'Float value with an underscore right after the dot should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('1.')),
+            'Float value with a trailing dot should be interpreted as number',
         );
 
         $this->assertTrue(
@@ -208,6 +224,141 @@ final class YamlNumberParserTest extends TestCase
             'Float value without a leading digit and an underscore after the dot should not be interpreted as number',
         );
 
+        $this->assertTrue(
+            $parser->supports($this->createYaml('1e3')),
+            'Exponential value should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('1E+3')),
+            'Exponential value with an uppercase marker and a signed exponent should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('-1.5e-3')),
+            'Signed exponential value with a fraction should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('1_0e1_0')),
+            'Exponential value with underscores in mantissa and exponent should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('1e_10')),
+            'Exponential value with an underscore right after the marker should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('1e')),
+            'Exponential value without an exponent should not be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('0x1A')),
+            'Hexadecimal value should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('0x_1A')),
+            'Hexadecimal value with an underscore right after the prefix should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('0X1A')),
+            'Hexadecimal value with an uppercase prefix should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('-0x1A')),
+            'Signed hexadecimal value should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('0x1G')),
+            'Hexadecimal value with a non-hexadecimal digit should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('0b101')),
+            'Binary value is not part of the core schema and should not be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('0o14')),
+            'Octal value should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('0o_14')),
+            'Octal value with an underscore right after the prefix should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('0O14')),
+            'Octal value with an uppercase prefix should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('+0o14')),
+            'Signed octal value should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('0o18')),
+            'Octal value with a non-octal digit should not be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('.inf')),
+            'Infinity should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('-.INF')),
+            'Signed uppercase infinity should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('.iNf')),
+            'Infinity in a casing outside of the three the schema lists should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('.infinity')),
+            'A value that only starts with infinity should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('an.inf')),
+            'A value that only ends with infinity should not be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('.nan')),
+            'Not a number should be interpreted as number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('.NaN')),
+            'Not a number in mixed casing should be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('-.nan')),
+            'Signed not a number should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('.nano')),
+            'A value that only starts with not a number should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('a.nan')),
+            'A value that only ends with not a number should not be interpreted as number',
+        );
+
         $this->assertFalse(
             $parser->supports($this->createYaml('This is a string')),
             'Non-number value should be interpreted as number',
@@ -242,6 +393,21 @@ final class YamlNumberParserTest extends TestCase
             $parser->supports($this->createYaml('- 23')),
             'YAML array `- value` pairs should not be interpreted as numbers',
         );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('a0o14')),
+            'A value that only ends with an octal should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('')),
+            'An empty value should not be interpreted as number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('-')),
+            'A lone sign should not be interpreted as number',
+        );
     }
 
     public function testWillReturn(): void
@@ -264,123 +430,649 @@ final class YamlNumberParserTest extends TestCase
     }
 
     /**
-     * @return iterable<array{yaml: string, expectedData: float|int}>
+     * @return iterable<string, array{yaml: string, expectedData: float|int}>
      */
     public static function provideParseCases(): iterable
     {
-        yield [
+        yield 'integer' => [
             'yaml' => '23',
             'expectedData' => 23,
         ];
 
-        yield [
+        yield 'integer with a trailing space' => [
             'yaml' => '23 ',
             'expectedData' => 23,
         ];
 
-        yield [
+        yield 'integer with trailing spaces' => [
             'yaml' => '23   ',
             'expectedData' => 23,
         ];
 
-        yield [
+        yield 'integer with leading spaces' => [
             'yaml' => '   23',
             'expectedData' => 23,
         ];
 
-        yield [
+        yield 'integer with underscores' => [
             'yaml' => '12_3_4',
             'expectedData' => 1234,
         ];
 
-        yield [
+        yield 'positive integer' => [
+            'yaml' => '+1',
+            'expectedData' => 1,
+        ];
+
+        yield 'float' => [
             'yaml' => '24.0',
             'expectedData' => 24.0,
         ];
 
-        yield [
+        yield 'float with a trailing space' => [
             'yaml' => '24.0 ',
             'expectedData' => 24.0,
         ];
 
-        yield [
+        yield 'float with trailing spaces' => [
             'yaml' => '24.0   ',
             'expectedData' => 24.0,
         ];
 
-        yield [
+        yield 'float with leading spaces' => [
             'yaml' => '   24.0',
             'expectedData' => 24.0,
         ];
 
-        yield [
+        yield 'float with several fraction digits' => [
             'yaml' => '24.021',
             'expectedData' => 24.021,
         ];
 
-        yield [
+        yield 'float with several fraction digits and a trailing space' => [
             'yaml' => '24.021 ',
             'expectedData' => 24.021,
         ];
 
-        yield [
+        yield 'float with several fraction digits and trailing spaces' => [
             'yaml' => '24.021    ',
             'expectedData' => 24.021,
         ];
 
-        yield [
+        yield 'float with several fraction digits and leading spaces' => [
             'yaml' => '   24.021',
             'expectedData' => 24.021,
         ];
 
-        yield [
+        yield 'float with underscores' => [
             'yaml' => '1_2.03_4_5',
             'expectedData' => 12.0345,
         ];
 
-        yield [
+        yield 'integer with a trailing underscore' => [
             'yaml' => '1_',
             'expectedData' => 1,
         ];
 
-        yield [
+        yield 'integer with repeated underscores' => [
             'yaml' => '1__2',
             'expectedData' => 12,
         ];
 
-        yield [
+        yield 'float without an integer part' => [
             'yaml' => '.5',
             'expectedData' => 0.5,
         ];
 
-        yield [
+        yield 'float without an integer part and a trailing underscore' => [
+            'yaml' => '.5_',
+            'expectedData' => 0.5,
+        ];
+
+        yield 'float with an underscore after the dot' => [
             'yaml' => '1._5',
             'expectedData' => 1.5,
         ];
 
-        yield [
+        yield 'float with a trailing dot' => [
+            'yaml' => '1.',
+            'expectedData' => 1.0,
+        ];
+
+        yield 'negative float with a trailing dot' => [
+            'yaml' => '-1.',
+            'expectedData' => -1.0,
+        ];
+
+        yield 'zero' => [
             'yaml' => '0',
             'expectedData' => 0,
         ];
 
-        yield [
+        yield 'negative zero' => [
             'yaml' => '-0',
             'expectedData' => 0,
         ];
 
-        yield [
+        yield 'zero with a trailing underscore' => [
+            'yaml' => '0_',
+            'expectedData' => 0,
+        ];
+
+        yield 'float with a leading zero' => [
             'yaml' => '0.5',
             'expectedData' => 0.5,
         ];
 
-        yield [
+        yield 'float with repeated leading zeros' => [
             'yaml' => '00.5',
             'expectedData' => 0.5,
         ];
 
-        yield [
+        yield 'float with a leading zero and further digits' => [
             'yaml' => '0755.5',
             'expectedData' => 755.5,
         ];
+
+        yield 'exponential' => [
+            'yaml' => '1e3',
+            'expectedData' => 1000.0,
+        ];
+
+        yield 'exponential with an uppercase marker' => [
+            'yaml' => '1E3',
+            'expectedData' => 1000.0,
+        ];
+
+        yield 'positive exponential' => [
+            'yaml' => '+1e3',
+            'expectedData' => 1000.0,
+        ];
+
+        yield 'negative exponential' => [
+            'yaml' => '-1e3',
+            'expectedData' => -1000.0,
+        ];
+
+        yield 'exponential with a negative exponent' => [
+            'yaml' => '1e-3',
+            'expectedData' => 0.001,
+        ];
+
+        yield 'exponential with a fraction' => [
+            'yaml' => '1.5e3',
+            'expectedData' => 1500.0,
+        ];
+
+        yield 'exponential with an underscore in the exponent' => [
+            'yaml' => '1e1_0',
+            'expectedData' => 1.0E+10,
+        ];
+
+        yield 'exponential with an underscore in the mantissa' => [
+            'yaml' => '1_0e3',
+            'expectedData' => 10000.0,
+        ];
+
+        yield 'hexadecimal' => [
+            'yaml' => '0x1A',
+            'expectedData' => 26,
+        ];
+
+        yield 'hexadecimal with an underscore' => [
+            'yaml' => '0x1_A',
+            'expectedData' => 26,
+        ];
+
+        yield 'hexadecimal with an underscore after the prefix' => [
+            'yaml' => '0x_1A',
+            'expectedData' => 26,
+        ];
+
+        yield 'hexadecimal without a letter digit' => [
+            'yaml' => '0x123',
+            'expectedData' => 291,
+        ];
+
+        yield 'octal' => [
+            'yaml' => '0o14',
+            'expectedData' => 12,
+        ];
+
+        yield 'octal with an underscore' => [
+            'yaml' => '0o1_4',
+            'expectedData' => 12,
+        ];
+
+        yield 'octal with an underscore after the prefix' => [
+            'yaml' => '0o_14',
+            'expectedData' => 12,
+        ];
+
+        yield 'infinity' => [
+            'yaml' => '.inf',
+            'expectedData' => INF,
+        ];
+
+        yield 'capitalized infinity' => [
+            'yaml' => '.Inf',
+            'expectedData' => INF,
+        ];
+
+        yield 'uppercase infinity' => [
+            'yaml' => '.INF',
+            'expectedData' => INF,
+        ];
+
+        yield 'negative infinity' => [
+            'yaml' => '-.inf',
+            'expectedData' => -INF,
+        ];
+
+        yield 'positive infinity' => [
+            'yaml' => '+.inf',
+            'expectedData' => INF,
+        ];
+
+        yield 'largest integer' => [
+            'yaml' => '9223372036854775807',
+            'expectedData' => PHP_INT_MAX,
+        ];
+
+        yield 'integer above the integer range' => [
+            'yaml' => '9223372036854775808',
+            'expectedData' => 9223372036854775808.0,
+        ];
+
+        yield 'integer far above the integer range' => [
+            'yaml' => '99999999999999999999',
+            'expectedData' => 1.0E+20,
+        ];
+
+        yield 'integer below the integer range' => [
+            'yaml' => '-9223372036854775809',
+            'expectedData' => -9223372036854775809.0,
+        ];
+    }
+
+    #[DataProvider('provideParseNotANumberCases')]
+    public function testParseNotANumber(string $yaml): void
+    {
+        $parser = new YamlNumberParser();
+
+        $numberNode = $parser->parse($this->createYaml($yaml));
+
+        $this->assertInstanceOf(YamlNumber::class, $numberNode);
+        $this->assertNan($numberNode->data, 'Not a number should be parsed to NAN, not to INF like symfony does.');
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string}>
+     */
+    public static function provideParseNotANumberCases(): iterable
+    {
+        yield 'lowercase' => ['yaml' => '.nan'];
+
+        yield 'mixed case' => ['yaml' => '.NaN'];
+
+        yield 'uppercase' => ['yaml' => '.NAN'];
+    }
+
+    #[DataProvider('provideParseFillsTheFormatCases')]
+    public function testParseFillsTheFormat(
+        string $yaml,
+        NumberType $expectedType,
+        NumberSign $expectedSign,
+        bool $expectedSplitByUnderscore,
+        ?bool $expectedLettersUseUppercase,
+        ?NumberSign $expectedExponentSign,
+    ): void {
+        $parser = new YamlNumberParser();
+
+        $numberNode = $parser->parse($this->createYaml($yaml));
+
+        $this->assertInstanceOf(YamlNumber::class, $numberNode);
+        $format = $numberNode->format;
+
+        $this->assertSame(
+            $expectedSign,
+            $format->sign,
+            'The format should record the sign of the source.',
+        );
+        $this->assertSame(
+            $expectedType,
+            $format->type,
+            'The format should record the type of the source.',
+        );
+        $this->assertSame(
+            $expectedSplitByUnderscore,
+            $format->splitByUnderscore,
+            'The format should record whether the source is split by underscores.',
+        );
+        $this->assertSame(
+            $expectedLettersUseUppercase,
+            $format->lettersUseUppercase,
+            'The format should record the casing of the first cased letter of the source.',
+        );
+        $this->assertSame(
+            $expectedExponentSign,
+            $format->exponentSign,
+            'The format should record the sign of the exponent.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedType: NumberType, expectedSign: NumberSign, expectedSplitByUnderscore: bool, expectedLettersUseUppercase: null|bool, expectedExponentSign: null|NumberSign}>
+     */
+    public static function provideParseFillsTheFormatCases(): iterable
+    {
+        yield 'integer' => [
+            'yaml' => '1',
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'positive integer' => [
+            'yaml' => '+1',
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::POSITIVE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'negative integer' => [
+            'yaml' => '-1',
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NEGATIVE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        // The sign of a zero is not recoverable from the parsed data, which is why both spellings are pinned here
+        yield 'positive zero' => [
+            'yaml' => '+0',
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::POSITIVE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'negative zero' => [
+            'yaml' => '-0',
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NEGATIVE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'integer split by an underscore' => [
+            'yaml' => '1_000',
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => true,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'integer with a trailing underscore' => [
+            'yaml' => '1_',
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => true,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'integer with repeated underscores' => [
+            'yaml' => '1__2',
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => true,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'float' => [
+            'yaml' => '1.5',
+            'expectedType' => NumberType::FLOAT,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'positive float' => [
+            'yaml' => '+1.5',
+            'expectedType' => NumberType::FLOAT,
+            'expectedSign' => NumberSign::POSITIVE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'negative float' => [
+            'yaml' => '-1.5',
+            'expectedType' => NumberType::FLOAT,
+            'expectedSign' => NumberSign::NEGATIVE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'float split by an underscore in the fraction' => [
+            'yaml' => '1.5_5',
+            'expectedType' => NumberType::FLOAT,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => true,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'float split by an underscore in the integer part' => [
+            'yaml' => '1_0.5',
+            'expectedType' => NumberType::FLOAT,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => true,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'exponential' => [
+            'yaml' => '1e3',
+            'expectedType' => NumberType::EXPONENTIAL,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => false,
+            'expectedExponentSign' => NumberSign::NONE,
+        ];
+
+        yield 'exponential with an uppercase marker and a positive exponent' => [
+            'yaml' => '1E+3',
+            'expectedType' => NumberType::EXPONENTIAL,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => true,
+            'expectedExponentSign' => NumberSign::POSITIVE,
+        ];
+
+        yield 'negative exponential with a negative exponent' => [
+            'yaml' => '-1.5e-3',
+            'expectedType' => NumberType::EXPONENTIAL,
+            'expectedSign' => NumberSign::NEGATIVE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => false,
+            'expectedExponentSign' => NumberSign::NEGATIVE,
+        ];
+
+        yield 'positive exponential' => [
+            'yaml' => '+1e3',
+            'expectedType' => NumberType::EXPONENTIAL,
+            'expectedSign' => NumberSign::POSITIVE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => false,
+            'expectedExponentSign' => NumberSign::NONE,
+        ];
+
+        yield 'exponential split by an underscore in the exponent' => [
+            'yaml' => '1e1_0',
+            'expectedType' => NumberType::EXPONENTIAL,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => true,
+            'expectedLettersUseUppercase' => false,
+            'expectedExponentSign' => NumberSign::NONE,
+        ];
+
+        yield 'hexadecimal' => [
+            'yaml' => '0x1A',
+            'expectedType' => NumberType::HEXADECIMAL,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => true,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'lowercase hexadecimal' => [
+            'yaml' => '0x1a2',
+            'expectedType' => NumberType::HEXADECIMAL,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => false,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'hexadecimal whose first digit is an uppercase letter' => [
+            'yaml' => '0xAb',
+            'expectedType' => NumberType::HEXADECIMAL,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => true,
+            'expectedExponentSign' => null,
+        ];
+
+        // The casing is decided by the first cased letter, so a mixed case source keeps only what that one said
+        yield 'mixed case hexadecimal' => [
+            'yaml' => '0x1a2B',
+            'expectedType' => NumberType::HEXADECIMAL,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => false,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'hexadecimal without a letter digit' => [
+            'yaml' => '0x123',
+            'expectedType' => NumberType::HEXADECIMAL,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => false,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'hexadecimal split by an underscore' => [
+            'yaml' => '0x1_A',
+            'expectedType' => NumberType::HEXADECIMAL,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => true,
+            'expectedLettersUseUppercase' => true,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'octal' => [
+            'yaml' => '0o14',
+            'expectedType' => NumberType::OCTAL,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'octal split by an underscore' => [
+            'yaml' => '0o1_4',
+            'expectedType' => NumberType::OCTAL,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => true,
+            'expectedLettersUseUppercase' => null,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'infinity' => [
+            'yaml' => '.inf',
+            'expectedType' => NumberType::INFINITY,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => false,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'capitalized infinity' => [
+            'yaml' => '.Inf',
+            'expectedType' => NumberType::INFINITY,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => true,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'uppercase infinity' => [
+            'yaml' => '.INF',
+            'expectedType' => NumberType::INFINITY,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => true,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'negative infinity' => [
+            'yaml' => '-.inf',
+            'expectedType' => NumberType::INFINITY,
+            'expectedSign' => NumberSign::NEGATIVE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => false,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'positive infinity' => [
+            'yaml' => '+.INF',
+            'expectedType' => NumberType::INFINITY,
+            'expectedSign' => NumberSign::POSITIVE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => true,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'not a number' => [
+            'yaml' => '.nan',
+            'expectedType' => NumberType::NOT_A_NUMBER,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => false,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'uppercase not a number' => [
+            'yaml' => '.NAN',
+            'expectedType' => NumberType::NOT_A_NUMBER,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLettersUseUppercase' => true,
+            'expectedExponentSign' => null,
+        ];
+    }
+
+    public function testParseThrowsOnAValueThatIsNotANumber(): void
+    {
+        $parser = new YamlNumberParser();
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Can not parse "This is a string" as a number.');
+
+        $parser->parse($this->createYaml('This is a string'));
     }
 }
