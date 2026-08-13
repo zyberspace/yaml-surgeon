@@ -279,6 +279,197 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $parser->parse($this->createYaml('foo: bar', setLength: true), $this->createStub(YamlMapping::class));
     }
 
+    #[DataProvider('provideParseThrowsErrorIfASequenceEntryFollowsAScalarValueCases')]
+    public function testParseThrowsErrorIfASequenceEntryFollowsAScalarValue(
+        string $yaml,
+        string $expectedMessage,
+    ): void {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideParseThrowsErrorIfASequenceEntryFollowsAScalarValueCases(): iterable
+    {
+        yield 'entry on the line below the value' => [
+            'yaml' => <<<'YAML'
+                foo: bar
+                - baz
+
+                YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping value. Invalid mixing of scalar value with block sequence start indicator.
+                """
+                foo: bar
+                - baz
+                """
+                MESSAGE,
+        ];
+
+        yield 'entry without a value of its own' => [
+            'yaml' => <<<'YAML'
+                foo: bar
+                -
+
+                YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping value. Invalid mixing of scalar value with block sequence start indicator.
+                """
+                foo: bar
+                -
+                """
+                MESSAGE,
+        ];
+
+        yield 'entry further down the block' => [
+            'yaml' => <<<'YAML'
+                foo: bar
+                  more of the value
+                - baz
+
+                YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping value. Invalid mixing of scalar value with block sequence start indicator.
+                """
+                foo: bar
+                  more of the value
+                - baz
+                """
+                MESSAGE,
+        ];
+
+        yield 'indented key and entry' => [
+            'yaml' => <<<'YAML'
+                    foo: bar
+                    - baz
+
+                YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping value. Invalid mixing of scalar value with block sequence start indicator.
+                """
+                    foo: bar
+                    - baz
+                """
+                MESSAGE,
+        ];
+    }
+
+    #[DataProvider('provideParsePassesTheCorrectValueYamlOnBlockSequenceValuesCases')]
+    public function testParsePassesTheCorrectValueYamlOnBlockSequenceValues(
+        string $yaml,
+        string $expectedValue,
+    ): void {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createMock(YamlStringParser::class);
+        $valueParser->expects($this->once())->method('supports')->willReturnCallback(
+            function (YamlReference $yaml) use ($expectedValue): bool {
+                $this->assertSame(
+                    $expectedValue,
+                    (string) $yaml,
+                    'The value parser should be passed the correct value YAML.',
+                );
+
+                return true;
+            }
+        );
+        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->never())->method('parse');
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+
+        $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedValue: string}>
+     */
+    public static function provideParsePassesTheCorrectValueYamlOnBlockSequenceValuesCases(): iterable
+    {
+        yield 'key without a value' => [
+            'yaml' => <<<'YAML'
+                foo:
+                - baz
+
+                YAML,
+            'expectedValue' => "- baz\n",
+        ];
+
+        yield 'key with a trailing comment' => [
+            'yaml' => <<<'YAML'
+                foo: # A comment is no value
+                - baz
+
+                YAML,
+            'expectedValue' => "# A comment is no value\n- baz\n",
+        ];
+
+        yield 'value on a single line' => [
+            'yaml' => 'foo: bar',
+            'expectedValue' => 'bar',
+        ];
+
+        yield 'dash without whitespace behind it' => [
+            'yaml' => <<<'YAML'
+                foo: bar
+                -1
+
+                YAML,
+            'expectedValue' => "bar\n-1\n",
+        ];
+
+        yield 'entry indented deeper than the key' => [
+            'yaml' => <<<'YAML'
+                foo: bar
+                  - baz
+
+                YAML,
+            'expectedValue' => "bar\n  - baz\n",
+        ];
+
+        yield 'line that is no dash at all' => [
+            'yaml' => <<<'YAML'
+                foo: bar
+                b
+
+                YAML,
+            'expectedValue' => "bar\nb\n",
+        ];
+
+        yield 'key line that looks like a sequence entry itself' => [
+            'yaml' => <<<'YAML'
+                - foo: bar
+                b
+
+                YAML,
+            'expectedValue' => "bar\nb\n",
+        ];
+    }
+
     #[DataProvider('provideParseCases')]
     public function testParse(
         string $yaml,

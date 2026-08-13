@@ -205,6 +205,80 @@ final class BlockParserTest extends TestCase
                 ['  flow_mapping_same_intent_with_comment: {\n    foo: bar\n  } # Foo\n' => ['start' => 265, 'length' => 66, 'indent' => 2]],
             ],
         ];
+
+        yield 'Sequence entries with the same indent as the mapping key above them belong to that key' => [
+            [
+                "containers:\n",
+                "- name: nginx\n",
+                "  image: nginx\n",
+                "- name: foo\n",
+                "other: 1\n",
+            ],
+            [
+                ['containers:\n- name: nginx\n  image: nginx\n- name: foo\n' => ['start' => 0, 'length' => 53, 'indent' => 0]],
+                ['other: 1\n' => ['start' => 53, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'Sequence entries with the same indent as a sequence entry block start a new block' => [
+            [
+                "- name: a\n",
+                "  image: b\n",
+                "- name: c\n",
+            ],
+            [
+                ['- name: a\n  image: b\n' => ['start' => 0, 'length' => 21, 'indent' => 0]],
+                ['- name: c\n' => ['start' => 21, 'length' => 10, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A dash that is not followed by whitespace is no sequence entry' => [
+            [
+                "a: 1\n",
+                "-1\n",
+                "-foo\n",
+            ],
+            [
+                ['a: 1\n' => ['start' => 0, 'length' => 5, 'indent' => 0]],
+                ['-1\n' => ['start' => 5, 'length' => 3, 'indent' => 0]],
+                ['-foo\n' => ['start' => 8, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A dash without a value is a sequence entry, at the end of a line as well as at the end of the yaml' => [
+            [
+                "n:\n",
+                "-\n",
+                "m:\n",
+                '-',
+            ],
+            [
+                ['n:\n-\n' => ['start' => 0, 'length' => 5, 'indent' => 0]],
+                ['m:\n-' => ['start' => 5, 'length' => 4, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A sequence entry with a smaller indent than the block starts a new block' => [
+            [
+                "    a:\n",
+                "  - x\n",
+            ],
+            [
+                ['    a:\n' => ['start' => 0, 'length' => 7, 'indent' => 4]],
+                ['  - x\n' => ['start' => 7, 'length' => 6, 'indent' => 2]],
+            ],
+        ];
+
+        yield 'Comment lines in front of a sequence entry stay in the block of the key above it' => [
+            [
+                "n:\n",
+                "# c\n",
+                "- a\n",
+            ],
+            [
+                ['n:\n# c\n- a\n' => ['start' => 0, 'length' => 11, 'indent' => 0]],
+            ],
+        ];
     }
 
     private function createMessage(int $blockNumber, string $blockContent, string $type, int $expected): string

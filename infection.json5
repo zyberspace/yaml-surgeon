@@ -19,6 +19,14 @@
         // Don't test if protected methods could also be private, as this is a library, and we want to be extendable
         "ProtectedVisibility": false,
         // Specific ignores
+        "FalseValue": {
+            ignore: [
+                // The flag remembers whether the current block was started by a block sequence entry, and is only
+                // ever read behind a `$currentBlock !== null` check. Creating a block always assigns it first, so
+                // there is no way to observe its initial value and no test can kill this mutant.
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::60"
+            ],
+        },
         "ReturnRemoval": {
             ignore: [
                 // We check the first character early in supports(), which runs for every node of the tree, si it

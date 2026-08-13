@@ -131,6 +131,15 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
             }
         }
 
+        // Throw error on "bar: value\n- foo" invalid YAML, that the block parser may pass us.
+        // The block parser adds "-" sequences to the current block, even if they are on the same indention as the
+        // following is valid YAML:
+        //   bar:
+        //   - inner first value
+        //   - inner second value
+        //   foo: third value
+        $this->guardAgainstSequenceEntryAfterValue($yaml, $firstLine, $i);
+
         // Rest of the yaml string is the value
         $valueYaml = $yaml->newFromSelf($yaml->start + $i, $yaml->length - $i);
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml);
@@ -139,5 +148,56 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         $setValueParent($keyValuePair);
 
         return $keyValuePair;
+    }
+
+    /**
+     * Throw error on "bar: value\n- foo" invalid YAML, that the block parser may pass us.
+     *
+     * The block parser adds "-" sequences to the current block, even if they are on the same indention as the
+     * following is valid YAML:
+     *
+     *   bar:
+     *   - inner first value
+     *   - inner second value
+     *   foo: third value
+     *
+     * Hence, why we need to check against the following invalid YAML or else it would be parsed as string:
+     *
+     *   bar: value
+     *   - foo
+     *
+     * Symfony errors on the same YAML with "You cannot define a sequence item when in a mapping".
+     *
+     * @throws ParserException
+     */
+    private function guardAgainstSequenceEntryAfterValue(YamlReference $yaml, string $firstLine, int $valueStart): void
+    {
+        // If value start is already at next line or first line only contains a comment
+        if ($valueStart >= \strlen($firstLine) || $firstLine[$valueStart] === '#') {
+            return;
+        }
+
+        $keyIndent = strspn($firstLine, ' ');
+        $isFirstLine = true;
+        foreach ($yaml->lines() as $line) {
+            if ($isFirstLine) {
+                $isFirstLine = false;
+
+                continue;
+            }
+
+            if (
+                // If line starts at the same indent as the mapping key
+                strspn($line, ' ') === $keyIndent
+                // And is a "- " / "-\n" block sequence start
+                && ($line[$keyIndent] ?? '') === '-'
+                && ctype_space($line[$keyIndent + 1] ?? "\n")
+            ) {
+                throw new ParserException(
+                    'Can not parse mapping value. Invalid mixing of scalar value with block sequence start indicator.',
+                    $yaml,
+                );
+            }
+        }
     }
 }

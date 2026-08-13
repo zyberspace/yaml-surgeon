@@ -26,13 +26,38 @@ class BlockParser implements BlockParserInterface
      *       new Block(start: 33, length: 11, indent: 0), // "nothing: 2\n"
      *     ]
      *
-     * Note that empty lines, lines with only whitespace and comment lines are ignored when checking the indentation,
+     * Note that empty lines, lines with only whitespace, and comment lines are ignored when checking the indentation,
      * but are still included as part of the next block.
+     * Lines that close a flow style ("}", "]") may have the same indentation as the current block, and so may a block
+     * sequence entry ("- "). E.g.:
+     *
+     *     foo:
+     *     - first value
+     *     - second value
+     *     bar: [
+     *       1, 2,
+     *     ]
+     *
+     * would result in
+     *
+     *     [
+     *       new Block(start: 0, length: 34, indent: 0),  // "foo:\n- first value\n- second value\n"
+     *       new Block(start: 34, length: 17, indent: 0), // "bar: [\n  1, 2,\n]\n"
+     *     ]
+     *
+     * A sequence entry only joins a block that was not started by an entry itself, so the entries of one sequence
+     * still split into one block each. Parsing the value of "foo" from the example above on its own gives
+     *
+     *     [
+     *       new Block(start: 0, length: 14, indent: 0),  // "- first value\n"
+     *       new Block(start: 14, length: 15, indent: 0), // "- second value\n"
+     *     ]
      */
     public function parseBlocks(YamlReference $yaml): BlockCollectionInterface
     {
         $blocks = new BlockCollection();
         $currentBlock = null;
+        $currentBlockIsSequenceEntry = false;
         $position = $yaml->start;
         $emptyLinesForNextBlockStart = null;
         $emptyLinesForNextBlockLength = 0;
@@ -75,14 +100,30 @@ class BlockParser implements BlockParserInterface
                 continue;
             }
 
+            // Cheap detect sequence entries
+            $isSequenceEntry = $line[$lineIndent] === '-' && ctype_space($line[$lineIndent + 1] ?? "\n");
+
             // Add to current block if current line is still in the same block (bigger indent means same block in
-            // yaml).
+            // YAML).
             // If previous lines were empty, also add them to the block as we are still in the same block.
-            if ($currentBlock !== null && (
-                $lineIndent > $currentBlock->indent
-                // Lines that mark the end of a flow style format are allowed to have the same indent
-                || ($lineIndent === $currentBlock->indent && \in_array(ltrim($line)[0], [']', '}'], true))
-            )) {
+            if (
+                $currentBlock !== null
+                && (
+                    $lineIndent > $currentBlock->indent
+                    || ($lineIndent === $currentBlock->indent && (
+                        // Lines that mark the end of a flow style format are allowed to have the same indent
+                        \in_array(ltrim($line)[0], [']', '}'], true)
+                        // Sequence entries ("- ") are also allowed to have the same indent. But only if the current
+                        // block was not started by a sequence entry itself, so a sequence is still split into multiple
+                        // blocks.
+                        //   foo:             <- First block
+                        //   - first value    <- First block
+                        //   - second value   <- First block
+                        //   bar: third value <- Second block
+                        || ($isSequenceEntry && !$currentBlockIsSequenceEntry)
+                    ))
+                )
+            ) {
                 $currentBlock->length += $emptyLinesForNextBlockLength + $lineLength;
                 $emptyLinesForNextBlockStart = null;
                 $emptyLinesForNextBlockLength = 0;
@@ -99,6 +140,7 @@ class BlockParser implements BlockParserInterface
                 ),
                 indent: $lineIndent,
             );
+            $currentBlockIsSequenceEntry = $isSequenceEntry;
             $emptyLinesForNextBlockStart = null;
             $emptyLinesForNextBlockLength = 0;
             $blocks->add($currentBlock);
