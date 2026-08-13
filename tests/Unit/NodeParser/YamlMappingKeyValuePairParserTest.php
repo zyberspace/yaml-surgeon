@@ -10,16 +10,20 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
+use YamlSurgeon\NodeParser\YamlBooleanParser;
 use YamlSurgeon\NodeParser\YamlMappingKeyValuePairParser;
+use YamlSurgeon\NodeParser\YamlNullParser;
 use YamlSurgeon\NodeParser\YamlNumberParser;
 use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\Tests\Unit\NodeParser\CreateYamlTrait;
@@ -277,6 +281,175 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $parser->parse($this->createYaml('foo: bar', setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    #[DataProvider('provideParseThrowsErrorOnNonStringAndNonIntegerKeyCases')]
+    public function testParseThrowsErrorOnNonStringAndNonIntegerKey(
+        string $yaml,
+        bool $nullParserSupportsKey,
+        string $expectedMessage,
+    ): void {
+        $yamlNullParser = $this->createMock(YamlNullParser::class);
+        $yamlNullParser->expects($this->once())->method('supports')->willReturn($nullParserSupportsKey);
+
+        // The match arm stops at the first parser that claims the key, so the boolean parser is only asked once the
+        // null parser has declined
+        $yamlBooleanParser = $this->createMock(YamlBooleanParser::class);
+        $yamlBooleanParser
+            ->expects($nullParserSupportsKey ? $this->never() : $this->once())
+            ->method('supports')
+            ->willReturn(true)
+        ;
+
+        $yamlNumberParser = $this->createMock(YamlNumberParser::class);
+        $yamlNumberParser->expects($this->never())->method('supports');
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->never())->method('supports');
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection(
+            $yamlNumberParser,
+            $yamlStringParser,
+            $yamlNullParser,
+            $yamlBooleanParser,
+        ));
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, nullParserSupportsKey: bool, expectedMessage: string}>
+     */
+    public static function provideParseThrowsErrorOnNonStringAndNonIntegerKeyCases(): iterable
+    {
+        yield 'null key' => [
+            'yaml' => "null: 1\n",
+            'nullParserSupportsKey' => true,
+            'expectedMessage' => <<<'MESSAGE'
+                Non-string keys are not supported. Quote your evaluable mapping keys instead.
+                """
+                null: 1
+                """
+                MESSAGE,
+        ];
+
+        yield 'true key' => [
+            'yaml' => "true: 1\n",
+            'nullParserSupportsKey' => false,
+            'expectedMessage' => <<<'MESSAGE'
+                Non-string keys are not supported. Quote your evaluable mapping keys instead.
+                """
+                true: 1
+                """
+                MESSAGE,
+        ];
+
+        yield 'false key' => [
+            'yaml' => "false: 1\n",
+            'nullParserSupportsKey' => false,
+            'expectedMessage' => <<<'MESSAGE'
+                Non-string keys are not supported. Quote your evaluable mapping keys instead.
+                """
+                false: 1
+                """
+                MESSAGE,
+        ];
+    }
+
+    public function testParseSelectsStringParserForAKeyThatOpensWithTheExplicitKeyIndicator(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, '? a');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(false);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createMock(YamlStringParser::class);
+        $valueParser->expects($this->once())->method('supports')->willReturn(true);
+        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+
+        $keyValuePair = $parser->parse(
+            $this->createYaml('? a: b', setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertSame(
+            '? a',
+            $keyValuePair->key,
+            'A "? " in front of a key is an ordinary character, so the string parser has to parse it even though it '
+            .'declines the key itself.',
+        );
+    }
+
+    public function testParseSelectsStringParserForAValueThatOpensWithTheExplicitKeyIndicatorOnTheKeysLine(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+        $yamlStringParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $nodeParsers->expects($this->never())->method('getIterator');
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+
+        $keyValuePair = $parser->parse(
+            $this->createYaml('foo: ? bar', setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertNotNull($keyValuePair->value->yaml);
+        $this->assertSame(
+            '? bar',
+            (string) $keyValuePair->value->yaml,
+            'A value that shares the line of its key can not open a complex mapping, so the string parser is picked '
+            .'for it without asking the detection.',
+        );
+    }
+
+    public function testParseDetectsTheValueParserForAnExplicitKeyIndicatorOnItsOwnLine(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+        $yamlStringParser->expects($this->never())->method('willReturn');
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createMock(YamlStringParser::class);
+        $valueParser->expects($this->once())->method('supports')->willReturn(true);
+        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+
+        $keyValuePair = $parser->parse(
+            $this->createYaml("foo:\n? bar\n", setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertNotNull($keyValuePair->value->yaml);
+        $this->assertSame(
+            "? bar\n",
+            (string) $keyValuePair->value->yaml,
+            'A value that starts its own line goes through the detection, which routes an explicit key indicator to '
+            .'the mapping parser.',
+        );
     }
 
     #[DataProvider('provideParseThrowsErrorIfASequenceEntryFollowsAScalarValueCases')]
@@ -723,22 +896,47 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
     private function createNodeParserCollection(
         YamlNumberParser $yamlNumberParser,
-        YamlStringParser $yamlStringParser
+        YamlStringParser $yamlStringParser,
+        ?YamlNullParser $yamlNullParser = null,
+        ?YamlBooleanParser $yamlBooleanParser = null,
     ): MockObject&NodeParserCollection {
-        $getParserInvokedCount = $this->exactly(2);
+        // Only the tests about evaluable keys care about these two, so they decline by default
+        $yamlNullParser ??= $this->createStub(YamlNullParser::class);
+        $yamlBooleanParser ??= $this->createStub(YamlBooleanParser::class);
+
+        $getParserInvokedCount = $this->exactly(4);
         $nodeParsers = $this->createMock(NodeParserCollection::class);
         $nodeParsers->expects($getParserInvokedCount)->method('getParser')->willReturnCallback(
-            function (...$parameters) use ($getParserInvokedCount, $yamlNumberParser, $yamlStringParser) {
-                // First invocation should request the number parser
+            function (...$parameters) use (
+                $getParserInvokedCount,
+                $yamlNullParser,
+                $yamlBooleanParser,
+                $yamlNumberParser,
+                $yamlStringParser,
+            ) {
+                // The parsers are requested in their detection priority order
                 if ($getParserInvokedCount->numberOfInvocations() === 1) {
+                    $this->assertCount(1, $parameters);
+                    $this->assertSame(YamlNull::class, $parameters[0]);
+
+                    return $yamlNullParser;
+                }
+
+                if ($getParserInvokedCount->numberOfInvocations() === 2) {
+                    $this->assertCount(1, $parameters);
+                    $this->assertSame(YamlBoolean::class, $parameters[0]);
+
+                    return $yamlBooleanParser;
+                }
+
+                if ($getParserInvokedCount->numberOfInvocations() === 3) {
                     $this->assertCount(1, $parameters);
                     $this->assertSame(YamlNumber::class, $parameters[0]);
 
                     return $yamlNumberParser;
                 }
 
-                // Second invocation should request the string parser
-                if ($getParserInvokedCount->numberOfInvocations() === 2) {
+                if ($getParserInvokedCount->numberOfInvocations() === 4) {
                     $this->assertCount(1, $parameters);
                     $this->assertSame(YamlString::class, $parameters[0]);
 

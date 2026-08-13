@@ -90,6 +90,36 @@ final class YamlStringParserTest extends TestCase
         );
 
         $this->assertFalse(
+            $parser->supports($this->createYaml('? value')),
+            'An explicit key indicator opens a complex mapping and should not be interpreted as a string.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('  ? value')),
+            'An indented explicit key indicator should not be interpreted as a string either.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml("?\tvalue")),
+            'A tab does not stand in for the space after a question mark, so this stays a string, same as symfony.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('?')),
+            'A lone question mark is a plain scalar.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('?value')),
+            'A question mark glued to the value is part of the string.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('value ? value')),
+            'A question mark inside a string does not open a complex mapping.',
+        );
+
+        $this->assertFalse(
             $parser->supports($this->createYaml('')),
             'An empty value should not be interpreted as a string.',
         );

@@ -54,7 +54,7 @@ class YamlStringParser implements NodeParserInterface
 
         // Any run of characters in which no colon is followed by whitespace or the end of the line.
         // The YamlMappingParser runs after this, so we have to explicitly exclude any possible YAML mapping keys.
-        return preg_match('/^(?!-\s)(?:[^:]|:(?!\s|$))+$/', $firstLine) === 1;
+        return preg_match('/^(?!-\s|\? )(?:[^:]|:(?!\s|$))+$/', $firstLine) === 1;
     }
 
     public function willReturn(): string

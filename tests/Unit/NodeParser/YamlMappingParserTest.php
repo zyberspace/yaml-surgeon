@@ -88,6 +88,31 @@ final class YamlMappingParserTest extends TestCase
             'A mapping needs a key in front of the colon.',
         );
 
+        $this->assertFalse(
+            $parser->supports($this->createYaml('?')),
+            'A lone question mark is a plain scalar and no explicit key indicator.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('?foo')),
+            'A question mark without a following space is part of the scalar.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml("?\tfoo")),
+            'A tab does not stand in for the space after the explicit key indicator, same as symfony.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('? foo')),
+            'An explicit key indicator opens a complex mapping, which is claimed here to be rejected in parse().',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('  ? foo')),
+            'An indented explicit key indicator is claimed as well.',
+        );
+
         $this->assertTrue(
             $parser->supports($this->createYaml('foo: bar')),
             'A simple YAML `key: value` pair should be interpreted as mapping.',
@@ -291,5 +316,113 @@ final class YamlMappingParserTest extends TestCase
             $mapping->data[2]->parent,
             'Mapping should be the parent of the produced key value pair.',
         );
+    }
+
+    public function testParseThrowsErrorOnAnExplicitKey(): void
+    {
+        $block = new class implements BlockInterface {
+            public bool $locked = true;
+
+            public int $start = 0;
+
+            public int $length = 4;
+
+            public int $indent = 0;
+
+            public function read(?int $limit = null): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+
+            public function lock(): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+        };
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->once())->method('valid')->willReturn(true);
+        $blockCollection->expects($this->once())->method('current')->willReturn($block);
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
+
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->never())->method('getParser');
+
+        $parser = new YamlMappingParser($blockParser)->setNodeParsers($nodeParsers);
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(<<<'MESSAGE'
+            Complex mappings are not supported.
+            """
+            ? a
+            """
+            MESSAGE);
+
+        $parser->parse($this->createYaml(<<<'YAML'
+            ? a
+            : b
+
+            YAML));
+    }
+
+    public function testParseThrowsErrorOnAnExplicitKeyInALaterBlock(): void
+    {
+        $blocks = [];
+        foreach ([
+            ['start' => 0, 'length' => 5],
+            ['start' => 5, 'length' => 4],
+        ] as $blockConfig) {
+            $blocks[] = new class(...$blockConfig) implements BlockInterface {
+                public bool $locked = true;
+
+                public int $indent = 0;
+
+                public function __construct(
+                    public int $start,
+                    public int $length,
+                ) {
+                }
+
+                public function read(?int $limit = null): never
+                {
+                    throw new \BadMethodCallException('Not implemented');
+                }
+
+                public function lock(): never
+                {
+                    throw new \BadMethodCallException('Not implemented');
+                }
+            };
+        }
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->exactly(2))->method('valid')->willReturn(true);
+        $blockCollection->expects($this->exactly(2))->method('current')->willReturnOnConsecutiveCalls(
+            $blocks[0],
+            $blocks[1],
+        );
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
+
+        $yamlMappingKeyValueParser = $this->createStub(YamlMappingKeyValuePairParser::class);
+        $yamlMappingKeyValueParser->method('willReturn')->willReturn(YamlMappingKeyValuePair::class);
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->once())->method('getParser')->willReturn($yamlMappingKeyValueParser);
+
+        $parser = new YamlMappingParser($blockParser)->setNodeParsers($nodeParsers);
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(<<<'MESSAGE'
+            Complex mappings are not supported.
+            """
+            ? b
+            """
+            MESSAGE);
+
+        $parser->parse($this->createYaml(<<<'YAML'
+            a: 1
+            ? b
+            : 2
+
+            YAML));
     }
 }

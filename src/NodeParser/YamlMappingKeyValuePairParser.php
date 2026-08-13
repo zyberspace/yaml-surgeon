@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\YamlReference;
@@ -101,13 +103,29 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
             );
         }
 
-        // Key found, parse it with the number or string parser
+        // Key found, parse it with the first of the scalar parsers that accepts it
+        // TODO: At which point do we just select against the whole node parsers selection?
+        //       Alternatively: $this->nodeParsers->withScalarParsersOnly() ?
         $keyYaml = $yaml->newFromSelf($yaml->start, $keyLength);
+        $nullParser = $this->nodeParsers->getParser(YamlNull::class);
+        $booleanParser = $this->nodeParsers->getParser(YamlBoolean::class);
         $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
         $stringParser = $this->nodeParsers->getParser(YamlString::class);
         $key = match (true) {
+            $nullParser->supports($keyYaml), $booleanParser->supports($keyYaml) => throw new ParserException(
+                'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
+                $yaml,
+            ),
             $numberParser->supports($keyYaml) => $numberParser->parse($keyYaml)->data,
             $stringParser->supports($keyYaml) => $stringParser->parse($keyYaml)->data,
+            // Explicitly select the string parser if the key matches the explicit key pattern (`? `). If this is
+            // passed here from the mapping parser, it's already determined to not be an explicit key but an ordinary
+            // string key, e.g. `? a: b`. Parse it as string to stay consistent with the symfony YAML parser.
+            // The supports() above would not work, because the string parser explicitly rejects that pattern.
+            preg_match(
+                YamlMappingParser::EXPLICIT_KEY_PATTERN,
+                $keyYaml->firstLine ?? '',
+            ) === 1 => $stringParser->parse($keyYaml)->data,
             default => throw new ParserException('Can not parse mapping key "'.addslashes($keyYaml->read()).'".'),
         };
 
@@ -142,7 +160,19 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
 
         // Rest of the yaml string is the value
         $valueYaml = $yaml->newFromSelf($yaml->start + $i, $yaml->length - $i);
-        [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml);
+
+        // Same for `foo: ? bar`, which is the string "? bar" for symfony: a value on its key's line can not open a
+        // complex mapping. Detection can not see that either, so we pick the string parser here instead of letting
+        // the value route to YamlMappingParser, which would reject it.
+        $valueParser = null;
+        if (
+            $i < $firstLineLength
+            && preg_match(YamlMappingParser::EXPLICIT_KEY_PATTERN, $valueYaml->firstLine ?? '') === 1
+        ) {
+            $valueParser = $stringParser;
+        }
+
+        [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser);
 
         $keyValuePair = new YamlMappingKeyValuePair($key, $value, $parent, $yaml);
         $setValueParent($keyValuePair);
