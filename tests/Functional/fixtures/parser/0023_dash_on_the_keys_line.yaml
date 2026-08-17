@@ -1,0 +1,4 @@
+Dash and a value stay a string: - foo
+Lone dash stays a string: -
+Dash without whitespace stays a string: -foo
+Negative number stays a number: -1

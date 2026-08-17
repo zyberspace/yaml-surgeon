@@ -419,6 +419,55 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
     }
 
+    #[DataProvider('provideParseSelectsStringParserForASequenceEntryIndicatorOnTheKeysLineCases')]
+    public function testParseSelectsStringParserForASequenceEntryIndicatorOnTheKeysLine(
+        string $yaml,
+        string $expectedValueYaml,
+    ): void {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+        $yamlStringParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $nodeParsers->expects($this->never())->method('getIterator');
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+
+        $keyValuePair = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertNotNull($keyValuePair->value->yaml);
+        $this->assertSame(
+            $expectedValueYaml,
+            (string) $keyValuePair->value->yaml,
+            'A value that shares the line of its key can not open a block sequence, so the string parser is picked '
+                .'for it without asking the detection.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedValueYaml: string}>
+     */
+    public static function provideParseSelectsStringParserForASequenceEntryIndicatorOnTheKeysLineCases(): iterable
+    {
+        yield 'value behind the indicator' => [
+            'yaml' => 'foo: - bar',
+            'expectedValueYaml' => '- bar',
+        ];
+
+        yield 'lone indicator' => [
+            'yaml' => 'foo: -',
+            'expectedValueYaml' => '-',
+        ];
+    }
+
     public function testParseDetectsTheValueParserForAnExplicitKeyIndicatorOnItsOwnLine(): void
     {
         $keyNode = $this->createStub(YamlString::class);

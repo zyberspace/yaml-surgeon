@@ -318,6 +318,65 @@ final class YamlMappingParserTest extends TestCase
         );
     }
 
+    public function testParsePassesTheFirstLineIndentOptionOnToTheBlockParser(): void
+    {
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->once())->method('valid')->willReturn(false);
+        $blockCollection->expects($this->never())->method('current');
+
+        $yamlReference = $this->createYaml("foo: bar\n");
+
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')
+            ->with($yamlReference, 2)
+            ->willReturn($blockCollection)
+        ;
+
+        $parser = new YamlMappingParser($blockParser)->setNodeParsers(
+            $this->createStub(NodeParserCollection::class),
+        );
+
+        $parser->parse($yamlReference, null, [YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2]);
+    }
+
+    public function testParseThrowsErrorOnAFirstLineIndentOptionOfTheWrongType(): void
+    {
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->never())->method('parseBlocks');
+
+        $parser = new YamlMappingParser($blockParser)->setNodeParsers(
+            $this->createStub(NodeParserCollection::class),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Option "firstLineIndent" of the YamlMappingParser has to be an integer, string given.',
+        );
+
+        $parser->parse($this->createYaml("foo: bar\n"), null, [YamlMappingParser::OPTION_FIRST_LINE_INDENT => '2']);
+    }
+
+    public function testParseDefaultsToNoFirstLineIndent(): void
+    {
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->once())->method('valid')->willReturn(false);
+        $blockCollection->expects($this->never())->method('current');
+
+        $yamlReference = $this->createYaml("foo: bar\n");
+
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')
+            ->with($yamlReference, 0)
+            ->willReturn($blockCollection)
+        ;
+
+        $parser = new YamlMappingParser($blockParser)->setNodeParsers(
+            $this->createStub(NodeParserCollection::class),
+        );
+
+        $parser->parse($yamlReference);
+    }
+
     public function testParseThrowsErrorOnAnExplicitKey(): void
     {
         $block = new class implements BlockInterface {

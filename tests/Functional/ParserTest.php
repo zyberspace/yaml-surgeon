@@ -12,6 +12,7 @@ use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Parser;
 
 /**
@@ -35,27 +36,31 @@ final class ParserTest extends TestCase
     ];
 
     /**
-     * Fixtures the PHP YAML extension reads differently because it implements YAML 1.1, so there is nothing to diff
-     * against.
+     * Fixtures the PHP YAML extension reads differently because it implements YAML 1.1, or refuses outright where
+     * Symfony is lenient, so there is nothing to diff against.
      *
      * @var string[]
      */
     private const array SKIP_YAML_EXTENSION = [
-        // YAML 1.1 reads a leading zero as octal, so the extension returns 493 for `0755` where YAML 1.2 (and symfony)
+        // YAML 1.1 reads a leading zero as octal, so the extension returns 493 for `0755` where YAML 1.2 (and Symfony)
         // keep the ambiguous value a string. See the leading zero rule in YamlNumberParser::supports().
         '0007_numbers_with_leading_zeros.yaml',
         // YAML 1.1 requires a dot in the mantissa and a sign on the exponent, so the extension keeps `1e3` and friends
-        // strings where YAML 1.2 (and symfony) read them as floats. See YamlNumberParser::FLOAT_PATTERN.
+        // strings where YAML 1.2 (and Symfony) read them as floats. See YamlNumberParser::FLOAT_PATTERN.
         '0016_exponential_numbers.yaml',
-        // YAML 1.1 has no `0o` prefix, so the extension returns the string `0o14` where YAML 1.2 (and symfony) read
+        // YAML 1.1 has no `0o` prefix, so the extension returns the string `0o14` where YAML 1.2 (and Symfony) read
         // the octal 12. See YamlNumberParser::OCTAL_PATTERN.
         '0018_octal_numbers.yaml',
         // YAML 1.1 has `yes`, `no`, `on`, `off`, `y` and `n` as booleans, so the extension returns booleans where
-        // YAML 1.2 (and symfony) keep them strings. See YamlBooleanParser::supports().
+        // YAML 1.2 (and Symfony) keep them strings. See YamlBooleanParser::supports().
         '0013_yaml_1_1_booleans_stay_strings.yaml',
         // YAML 1.1 spells the null and boolean literals in three casings only, so the extension returns the strings
-        // `nUlL`, `tRuE` and `fAlSe` where symfony resolves them. See YamlNullParser::supports().
+        // `nUlL`, `tRuE` and `fAlSe` where Symfony resolves them. See YamlNullParser::supports().
         '0014_mixed_case_null_and_booleans.yaml',
+        // The extension refuses a "-" on the key's line with "block sequence entries are not allowed in this
+        // context", where Symfony reads the value as the plain scalar it is. See
+        // YamlMappingKeyValuePairParser::parse(), which picks the string parser for exactly that spelling.
+        '0023_dash_on_the_keys_line.yaml',
     ];
 
     #[DataProvider('yamlFilesProvider')]
@@ -105,7 +110,7 @@ final class ParserTest extends TestCase
     }
 
     /**
-     * Takes a YAML node and converts it to plain PHP data, resulting in the same value that the PHP and symfony YAML
+     * Takes a YAML node and converts it to plain PHP data, resulting in the same value that the PHP and Symfony YAML
      * parsers would return.
      *
      * @param YamlNode<mixed> $node
@@ -126,7 +131,7 @@ final class ParserTest extends TestCase
             return $this->toPlainData($node->data);
         }
 
-        if ($node instanceof YamlMapping/* || $node instanceof YamlSequence */) {
+        if ($node instanceof YamlMapping || $node instanceof YamlSequence) {
             $data = [];
             foreach ($node as $key => $value) {
                 $data[$key] = $this->toPlainData($value);

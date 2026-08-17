@@ -52,8 +52,28 @@ class BlockParser implements BlockParserInterface
      *       new Block(start: 0, length: 14, indent: 0),  // "- first value\n"
      *       new Block(start: 14, length: 15, indent: 0), // "- second value\n"
      *     ]
+     *
+     * For sequences, the indentation of the first line can be overridden with the "$firstLineIndent" argument. The
+     * value of a sequence entry is handed over with the "- " indicator cut off, so the first line we get here begins
+     * in the middle of its line in the file and the indentation of that line can not be read correctly anymore. With
+     * $firstLineIndent this behavior can be fixed. Parsing the value of
+     *
+     *     - name: first
+     *       type: second
+     *
+     * means parsing "name: first\n  type: second\n" with a $firstLineIndent of 2, which gives
+     *
+     *     [
+     *       new Block(start: 0, length: 12, indent: 2),  // "name: first\n"
+     *       new Block(start: 12, length: 15, indent: 2), // "  type: second\n"
+     *     ]
+     *
+     * Without it the first line would sit at indent 0, the second one would be more indented than it, and both
+     * would fold into one block.
+     *
+     * @param int $firstLineIndent Override first line indentation detection. See above.
      */
-    public function parseBlocks(YamlReference $yaml): BlockCollectionInterface
+    public function parseBlocks(YamlReference $yaml, int $firstLineIndent = 0): BlockCollectionInterface
     {
         $blocks = new BlockCollection();
         $currentBlock = null;
@@ -61,10 +81,15 @@ class BlockParser implements BlockParserInterface
         $position = $yaml->start;
         $emptyLinesForNextBlockStart = null;
         $emptyLinesForNextBlockLength = 0;
+        $isFirstLine = true;
         foreach ($yaml->lines() as $line) {
             $lineStart = $position;
             $lineLength = \strlen($line);
             $position += $lineLength;
+
+            // Read and reset right away, so we don't have to set first line to false on every "continue" paths below
+            $isCurrentLineFirstLine = $isFirstLine;
+            $isFirstLine = false;
 
             // Find line indentation
             $lineIndent = 0;
@@ -75,6 +100,9 @@ class BlockParser implements BlockParserInterface
                     break;
                 }
             }
+
+            // Allow overriding the line indentation for the first line
+            $blockDetectionLineIndent = $lineIndent + ($isCurrentLineFirstLine ? $firstLineIndent : 0);
 
             // Empty lines, lines with only whitespace and comment lines are allowed to have a different indentation.
             // Save them so they can be assigned to the next block.
@@ -109,8 +137,8 @@ class BlockParser implements BlockParserInterface
             if (
                 $currentBlock !== null
                 && (
-                    $lineIndent > $currentBlock->indent
-                    || ($lineIndent === $currentBlock->indent && (
+                    $blockDetectionLineIndent > $currentBlock->indent
+                    || ($blockDetectionLineIndent === $currentBlock->indent && (
                         // Lines that mark the end of a flow style format are allowed to have the same indent
                         \in_array(ltrim($line)[0], [']', '}'], true)
                         // Sequence entries ("- ") are also allowed to have the same indent. But only if the current
@@ -138,7 +166,7 @@ class BlockParser implements BlockParserInterface
                     start: $emptyLinesForNextBlockStart ?? $lineStart,
                     length: $emptyLinesForNextBlockLength + $lineLength,
                 ),
-                indent: $lineIndent,
+                indent: $blockDetectionLineIndent,
             );
             $currentBlockIsSequenceEntry = $isSequenceEntry;
             $emptyLinesForNextBlockStart = null;

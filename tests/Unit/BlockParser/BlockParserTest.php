@@ -303,6 +303,127 @@ final class BlockParserTest extends TestCase
     }
 
     /**
+     * @param array<int, string>                                 $blocksContent
+     * @param array<array{start: int, length: int, indent: int}> $expectedBlocks
+     *
+     * @throws Exception
+     */
+    #[DataProvider('provideParseBlocksAddsTheFirstLineIndentToTheFirstLineOnlyCases')]
+    public function testParseBlocksAddsTheFirstLineIndentToTheFirstLineOnly(
+        array $blocksContent,
+        int $firstLineIndent,
+        array $expectedBlocks,
+    ): void {
+        // Mock YamlReference
+        $yaml = $this->getMockBuilder(YamlReference::class)
+            ->setConstructorArgs([
+                'yaml' => $this->createStub(YamlDataHolder::class),
+                'start' => 0,
+                'length' => null,
+            ])
+            ->onlyMethods(['__toString', 'read', 'lines'])
+            ->getMock()
+        ;
+        $yaml->expects($this->never())->method('__toString');
+        $yaml->expects($this->never())->method('read');
+        $yaml->expects($this->once())->method('lines')->with(0)->willReturn(new \ArrayIterator($blocksContent));
+
+        // Parse blocks
+        $blocks = new BlockParser()->parseBlocks($yaml, $firstLineIndent);
+
+        $this->assertCount(
+            \count($expectedBlocks),
+            $blocks,
+            \sprintf('The block parser should return exactly %s blocks.', \count($expectedBlocks)),
+        );
+
+        foreach ($expectedBlocks as $index => $expectedBlock) {
+            $this->assertSame(
+                $expectedBlock['start'],
+                $blocks[$index]->start,
+                \sprintf('Block %s should start at %s.', $index, $expectedBlock['start']),
+            );
+            $this->assertSame(
+                $expectedBlock['length'],
+                $blocks[$index]->length,
+                \sprintf('Block %s should be %s bytes long.', $index, $expectedBlock['length']),
+            );
+            $this->assertSame(
+                $expectedBlock['indent'],
+                $blocks[$index]->indent,
+                \sprintf('Block %s should have an indent of %s.', $index, $expectedBlock['indent']),
+            );
+        }
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     blocksContent: array<int, string>,
+     *     firstLineIndent: int,
+     *     expectedBlocks: array<array{start: int, length: int, indent: int}>
+     * }>
+     */
+    public static function provideParseBlocksAddsTheFirstLineIndentToTheFirstLineOnlyCases(): iterable
+    {
+        yield 'The de-indented first line of a sequence item keeps its siblings apart' => [
+            'blocksContent' => [
+                "name: first\n",
+                "  type: second\n",
+            ],
+            'firstLineIndent' => 2,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 12, 'indent' => 2],
+                ['start' => 12, 'length' => 15, 'indent' => 2],
+            ],
+        ];
+
+        yield 'The same lines fold into one block without a first line indent' => [
+            'blocksContent' => [
+                "name: first\n",
+                "  type: second\n",
+            ],
+            'firstLineIndent' => 0,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 27, 'indent' => 0],
+            ],
+        ];
+
+        yield 'A following line at the start of its line keeps its own indent' => [
+            'blocksContent' => [
+                "a: 1\n",
+                "b: 2\n",
+            ],
+            'firstLineIndent' => 2,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 5, 'indent' => 2],
+                ['start' => 5, 'length' => 5, 'indent' => 0],
+            ],
+        ];
+
+        yield 'A deeper following line still folds into the first line' => [
+            'blocksContent' => [
+                "a: 1\n",
+                "    b: 2\n",
+            ],
+            'firstLineIndent' => 2,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 14, 'indent' => 2],
+            ],
+        ];
+
+        yield 'A comment as the first line consumes the first line indent' => [
+            'blocksContent' => [
+                "# c\n",
+                "  a: 1\n",
+            ],
+            'firstLineIndent' => 2,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 11, 'indent' => 2],
+            ],
+        ];
+    }
+
+    /**
      * @throws Exception
      */
     public function testParseBlocksLocksEachBlockWhenTheNextOneStarts(): void

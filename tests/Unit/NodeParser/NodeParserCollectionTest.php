@@ -19,6 +19,8 @@ use YamlSurgeon\NodeParser\YamlMappingKeyValuePairParser;
 use YamlSurgeon\NodeParser\YamlMappingParser;
 use YamlSurgeon\NodeParser\YamlNullParser;
 use YamlSurgeon\NodeParser\YamlNumberParser;
+use YamlSurgeon\NodeParser\YamlSequenceItemParser;
+use YamlSurgeon\NodeParser\YamlSequenceParser;
 use YamlSurgeon\NodeParser\YamlStringParser;
 
 /**
@@ -34,6 +36,8 @@ use YamlSurgeon\NodeParser\YamlStringParser;
 #[UsesClass(YamlStringParser::class)]
 #[UsesClass(YamlMappingParser::class)]
 #[UsesClass(YamlMappingKeyValuePairParser::class)]
+#[UsesClass(YamlSequenceParser::class)]
+#[UsesClass(YamlSequenceItemParser::class)]
 final class NodeParserCollectionTest extends TestCase
 {
     public function testAddDefaultParsersAddsAtLeastOneParser(): void
@@ -56,7 +60,7 @@ final class NodeParserCollectionTest extends TestCase
         );
 
         // Check actual parser count for infection test
-        $this->assertCount(8, $collection, 'Parser list should contain 8 parsers after adding default parsers');
+        $this->assertCount(10, $collection, 'Parser list should contain 10 parsers after adding default parsers');
     }
 
     public function testAddParser(): void

@@ -161,13 +161,18 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         // Rest of the yaml string is the value
         $valueYaml = $yaml->newFromSelf($yaml->start + $i, $yaml->length - $i);
 
-        // Same for `foo: ? bar`, which is the string "? bar" for symfony: a value on its key's line can not open a
-        // complex mapping. Detection can not see that either, so we pick the string parser here instead of letting
-        // the value route to YamlMappingParser, which would reject it.
+        // Same for `foo: ? bar` and `foo: - bar`, which are the strings "? bar" and "- bar" for symfony: a value on
+        // its key's line can neither open a complex mapping nor a block sequence. Detection can not see that either,
+        // so we pick the string parser here instead of letting the value route to the YamlMappingParser, which would
+        // reject it, or to the YamlSequenceParser, which would read it as a sequence.
+        $valueFirstLine = $valueYaml->firstLine ?? '';
         $valueParser = null;
         if (
             $i < $firstLineLength
-            && preg_match(YamlMappingParser::EXPLICIT_KEY_PATTERN, $valueYaml->firstLine ?? '') === 1
+            && (
+                preg_match(YamlMappingParser::EXPLICIT_KEY_PATTERN, $valueFirstLine) === 1
+                || preg_match(YamlSequenceParser::SEQUENCE_ENTRY_PATTERN, $valueFirstLine) === 1
+            )
         ) {
             $valueParser = $stringParser;
         }

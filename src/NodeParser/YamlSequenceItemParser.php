@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\NodeParser;
+
+use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlSequenceItem;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @template-implements NodeParserInterface<YamlSequenceItem>
+ */
+class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInterface
+{
+    public function getPriority(): int
+    {
+        return DefaultPriority::SEQUENCE_ITEM_PARSER;
+    }
+
+    public function supports(YamlReference $yaml): false
+    {
+        // This parser can only be used in conjunction with the YamlSequence parser. It is never selected
+        // automatically.
+        return false;
+    }
+
+    public function willReturn(): string
+    {
+        return YamlSequenceItem::class;
+    }
+
+    public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
+    {
+        if ($yaml->length === null) {
+            // YamlSequence will always pass the yaml reference with a defined length
+            throw new \InvalidArgumentException(
+                'YamlSequenceItemParser requires the length of yaml reference to be set.',
+            );
+        }
+
+        if (!$parent instanceof YamlSequence) {
+            throw new \InvalidArgumentException(
+                'YamlSequenceItemParser can only be parsed with a parent of type YamlSequence.',
+            );
+        }
+
+        $firstLine = $yaml->firstLine ?? '';
+        $firstLineLength = \strlen($firstLine);
+
+        // The indicator is the first character of the line. Everything the block parser hands over starts with one,
+        // except for a line that is no entry at all, like the "b: 2" of "- a\nb: 2".
+        $indicatorPosition = strspn($firstLine, ' ');
+        if (($firstLine[$indicatorPosition] ?? '') !== '-') {
+            throw new ParserException(
+                'Can not parse sequence item "'.addslashes($firstLine).'". It has to start with a "-" indicator.',
+                $yaml,
+            );
+        }
+
+        // Skip the whitespace between the indicator and its value. Walking past the end of the first line is
+        // intentional: for "-\n  foo: bar" the value starts on the next line, and for a lone "-" there is no value
+        // at all, which leaves an empty region for the YamlNullParser to claim.
+        $valuePosition = $indicatorPosition + 1;
+        while ($valuePosition < $firstLineLength && ctype_space($firstLine[$valuePosition])) {
+            $valuePosition++;
+        }
+
+        // A value on the indicator's line begins in the middle of that line, so its indentation can not be read from
+        // the value region itself anymore and has to be passed on. A value on one of the following lines starts at
+        // the beginning of its line and keeps its indentation.
+        $firstLineIndent = $valuePosition < $firstLineLength ? $valuePosition : 0;
+
+        $valueYaml = $yaml->newFromSelf($yaml->start + $valuePosition, $yaml->length - $valuePosition);
+        $valueParser = $this->findParserForYaml($valueYaml);
+        $valueParserOptions = match ($valueParser->willReturn()) {
+            YamlMapping::class => [YamlMappingParser::OPTION_FIRST_LINE_INDENT => $firstLineIndent],
+            YamlSequence::class => [YamlSequenceParser::OPTION_FIRST_LINE_INDENT => $firstLineIndent],
+            default => [],
+        };
+
+        [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, $valueParserOptions);
+
+        $sequenceItem = new YamlSequenceItem($value, $parent, $yaml);
+        $setValueParent($sequenceItem);
+
+        return $sequenceItem;
+    }
+}

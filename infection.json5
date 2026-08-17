@@ -23,7 +23,7 @@
             ignore: [
                 // The loop only ever sets $isCommentOnlyLine to false and never back to true, so continuing instead
                 // of breaking merely walks the rest of the line and ends with the very same result.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::88"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::116"
             ],
         },
         "FalseValue": {
@@ -31,7 +31,7 @@
                 // The flag remembers whether the current block was started by a block sequence entry, and is only
                 // ever read behind a `$currentBlock !== null` check. Creating a block always assigns it first, so
                 // there is no way to observe its initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::60"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::80"
             ],
         },
         "LessThan": {
@@ -40,7 +40,7 @@
                 // the last character of a line that consists of spaces from its indentation onwards. Such a line is
                 // all spaces, which makes it an empty line, and empty lines never reach this loop. Reading one
                 // character too far is therefore unreachable and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::84"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::112"
             ],
         },
         "ReturnRemoval": {

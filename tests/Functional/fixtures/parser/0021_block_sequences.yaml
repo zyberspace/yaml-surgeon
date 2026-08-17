@@ -1,0 +1,27 @@
+Zero indent entries:
+- first
+- second
+Indented entries:
+  - first
+  - second
+Entry behind more than one space:
+-   spaced
+Empty entry:
+-
+Empty entry in front of a value:
+-
+- second
+Nested sequences:
+- - deep first
+  - deep second
+Sequence of mappings:
+- name: first
+  value: 1
+- name: second
+  value: 2
+Value on the line behind the indicator:
+-
+  name: first
+  value: 1
+Dash without whitespace stays a string: -foo
+Negative number stays a number: -1

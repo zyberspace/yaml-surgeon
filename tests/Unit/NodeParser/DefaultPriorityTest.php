@@ -44,6 +44,16 @@ final class DefaultPriorityTest extends TestCase
         );
     }
 
+    public function testSequenceParserOutranksStringParser(): void
+    {
+        $this->assertGreaterThan(
+            DefaultPriority::STRING_PARSER,
+            DefaultPriority::SEQUENCE_PARSER,
+            'The sequence parser has to be asked before the string parser, which matches a lone "-" as a plain string '
+            .'and would claim a sequence entry with an empty value as a string.',
+        );
+    }
+
     public function testStringParserOutranksMappingParser(): void
     {
         $this->assertGreaterThan(

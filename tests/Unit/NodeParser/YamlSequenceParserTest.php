@@ -1,0 +1,286 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Tests\Unit\NodeParser;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\TestCase;
+use YamlSurgeon\BlockParser\BlockCollectionInterface;
+use YamlSurgeon\BlockParser\BlockInterface;
+use YamlSurgeon\BlockParser\BlockParserInterface;
+use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlSequenceItem;
+use YamlSurgeon\NodeParser\DefaultPriority;
+use YamlSurgeon\NodeParser\NodeParserCollection;
+use YamlSurgeon\NodeParser\NodeParserInterface;
+use YamlSurgeon\NodeParser\YamlSequenceItemParser;
+use YamlSurgeon\NodeParser\YamlSequenceParser;
+use YamlSurgeon\YamlDataHolder;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @internal
+ */
+#[CoversClass(YamlSequenceParser::class)]
+#[UsesClass(YamlSequence::class)]
+#[UsesClass(ParserException::class)]
+#[UsesClass(YamlDataHolder::class)]
+#[UsesClass(YamlReference::class)]
+final class YamlSequenceParserTest extends TestCase
+{
+    use CreateYamlTrait;
+
+    public function testImplementsNodeParserInterface(): void
+    {
+        $parser = new YamlSequenceParser($this->createStub(BlockParserInterface::class));
+
+        $this->assertInstanceOf(NodeParserInterface::class, $parser);
+    }
+
+    public function testGetPriority(): void
+    {
+        $this->assertSame(
+            DefaultPriority::SEQUENCE_PARSER,
+            new YamlSequenceParser($this->createStub(BlockParserInterface::class))->getPriority(),
+        );
+    }
+
+    public function testSupports(): void
+    {
+        $parser = new YamlSequenceParser($this->createStub(BlockParserInterface::class));
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('- foo')),
+            'An indicator followed by a space opens a block sequence.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml("-\tfoo")),
+            'A tab separates the indicator from its value as well, same as symfony.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('  - foo')),
+            'An indented sequence entry is a sequence as well.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('- foo: bar')),
+            'An entry can hold a mapping.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('-')),
+            'A lone indicator is an entry with an empty value.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml("-\n")),
+            'A lone indicator followed by a line break is an entry with an empty value.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('- ')),
+            'A lone indicator followed by a space is an entry with an empty value.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('-foo')),
+            'An indicator needs whitespace or the line end behind it, so "-foo" is a plain scalar.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('-1')),
+            'A negative number is no sequence entry.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('-.5')),
+            'A negative float is no sequence entry.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('--- foo')),
+            'A document marker is no sequence entry.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('foo: bar')),
+            'A mapping is no sequence.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('[1, 2]')),
+            'A flow sequence is no block sequence.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('')),
+            'An empty region is no sequence.',
+        );
+
+        $this->assertTrue(
+            $parser->supports(
+                $this->createYaml(<<<'YAML'
+                    - first value
+                    - second value
+                    YAML),
+            ),
+            'A sequence of multiple entries is detected by its first line.',
+        );
+    }
+
+    public function testWillReturn(): void
+    {
+        $this->assertSame(
+            YamlSequence::class,
+            new YamlSequenceParser($this->createStub(BlockParserInterface::class))->willReturn(),
+        );
+    }
+
+    public function testParseThrowsErrorIfNodeParsersAreNotSet(): void
+    {
+        $parser = new YamlSequenceParser($this->createStub(BlockParserInterface::class));
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('YamlSequenceParser requires the node parser collection to be set.');
+
+        $parser->parse($this->createStub(YamlReference::class));
+    }
+
+    public function testParse(): void
+    {
+        $blocks = [];
+        foreach ([
+            ['start' => 0, 'length' => 14],
+            ['start' => 14, 'length' => 15],
+        ] as $blockConfig) {
+            $blocks[] = new class(...$blockConfig) implements BlockInterface {
+                public bool $locked = true;
+
+                public int $indent = 0;
+
+                public function __construct(
+                    public int $start,
+                    public int $length,
+                ) {
+                }
+
+                public function read(?int $limit = null): never
+                {
+                    throw new \BadMethodCallException('Not implemented');
+                }
+
+                public function lock(): never
+                {
+                    throw new \BadMethodCallException('Not implemented');
+                }
+            };
+        }
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->exactly(3))->method('valid')->willReturnOnConsecutiveCalls(
+            true,
+            true,
+            false,
+        );
+        $blockCollection->expects($this->exactly(2))->method('current')->willReturnOnConsecutiveCalls(
+            $blocks[0],
+            $blocks[1],
+        );
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
+
+        $itemParser = $this->createStub(YamlSequenceItemParser::class);
+        $itemParser->method('willReturn')->willReturn(YamlSequenceItem::class);
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->exactly(2))->method('getParser')->willReturn($itemParser);
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers($nodeParsers);
+
+        $yamlReference = $this->createYaml(<<<'YAML'
+            - first value
+            - second value
+
+            YAML);
+        $this->assertTrue($parser->supports($yamlReference), 'The sequence parser should support the given YAML.');
+
+        $sequence = $parser->parse($yamlReference);
+
+        $this->assertInstanceOf(YamlSequence::class, $sequence);
+        $this->assertCount(2, $sequence->data, 'Every block should have become one item of the sequence.');
+        $this->assertSame(
+            $sequence,
+            $sequence->data[0]->parent,
+            'The sequence should be the parent of the produced item.',
+        );
+        $this->assertSame(
+            $sequence,
+            $sequence->data[1]->parent,
+            'The sequence should be the parent of the produced item.',
+        );
+    }
+
+    public function testParsePassesTheFirstLineIndentOptionOnToTheBlockParser(): void
+    {
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->once())->method('valid')->willReturn(false);
+        $blockCollection->expects($this->never())->method('current');
+
+        $yamlReference = $this->createYaml("- first value\n");
+
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')
+            ->with($yamlReference, 4)
+            ->willReturn($blockCollection)
+        ;
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers(
+            $this->createStub(NodeParserCollection::class),
+        );
+
+        $parser->parse($yamlReference, null, [YamlSequenceParser::OPTION_FIRST_LINE_INDENT => 4]);
+    }
+
+    public function testParseThrowsErrorOnAFirstLineIndentOptionOfTheWrongType(): void
+    {
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->never())->method('parseBlocks');
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers(
+            $this->createStub(NodeParserCollection::class),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Option "firstLineIndent" of the YamlSequenceParser has to be an integer, string given.',
+        );
+
+        $parser->parse($this->createYaml("- first value\n"), null, [
+            YamlSequenceParser::OPTION_FIRST_LINE_INDENT => '4',
+        ]);
+    }
+
+    public function testParseDefaultsToNoFirstLineIndent(): void
+    {
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->once())->method('valid')->willReturn(false);
+        $blockCollection->expects($this->never())->method('current');
+
+        $yamlReference = $this->createYaml("- first value\n");
+
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')
+            ->with($yamlReference, 0)
+            ->willReturn($blockCollection)
+        ;
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers(
+            $this->createStub(NodeParserCollection::class),
+        );
+
+        $parser->parse($yamlReference);
+    }
+}
