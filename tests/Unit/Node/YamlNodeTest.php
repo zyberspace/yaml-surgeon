@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
 
 /**
  * @internal
  */
 #[CoversClass(YamlNode::class)]
+#[UsesClass(Comment::class)]
 final class YamlNodeTest extends TestCase
 {
     public function testConstructorGuardsDataType(): void
@@ -86,6 +89,108 @@ final class YamlNodeTest extends TestCase
         $this->assertSame('new data', $child->data);
         $this->assertTrue($child->wasChanged);
         $this->assertTrue($parent->wasChanged);
+    }
+
+    public function testCommentsDefaultToNull(): void
+    {
+        $node = new class('initial data', null) extends YamlNode {
+            protected function guardData(mixed $data): void
+            {
+                // Guard check is done in a separate test
+            }
+        };
+
+        $this->assertNull($node->lineComment, 'A node without a line comment has none.');
+        $this->assertNull($node->trailingComment, 'A node without a trailing comment has none.');
+    }
+
+    public function testConstructorTakesTheCommentsWithoutMarkingTheNodeAsChanged(): void
+    {
+        $lineComment = $this->createStub(Comment::class);
+        $trailingComment = $this->createStub(Comment::class);
+
+        $node = new class('initial data', null, null, $lineComment, $trailingComment) extends YamlNode {
+            protected function guardData(mixed $data): void
+            {
+                // Guard check is done in a separate test
+            }
+        };
+
+        $this->assertSame($lineComment, $node->lineComment, 'The line comment should be the one passed in.');
+        $this->assertSame($trailingComment, $node->trailingComment, 'The trailing comment should be the one passed in.');
+        $this->assertSame($node, $lineComment->parent, 'The constructor should set itself as the line comment parent.');
+        $this->assertSame(
+            $node,
+            $trailingComment->parent,
+            'The constructor should set itself as the trailing comment parent.',
+        );
+        $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
+    }
+
+    public function testSettingTheLineCommentMarksTheNodeAsChangedAndTakesTheComment(): void
+    {
+        $comment = $this->createStub(Comment::class);
+        $node = new class('initial data', null) extends YamlNode {
+            protected function guardData(mixed $data): void
+            {
+                // Guard check is done in a separate test
+            }
+        };
+
+        $node->lineComment = $comment;
+
+        $this->assertSame($comment, $node->lineComment, 'The line comment should hold the new value.');
+        $this->assertSame($node, $comment->parent, 'Setting a line comment should set the node as its parent.');
+        $this->assertTrue($node->wasChanged, 'Setting a line comment marks the node as changed.');
+    }
+
+    public function testSettingTheTrailingCommentMarksTheNodeAsChangedAndTakesTheComment(): void
+    {
+        $comment = $this->createStub(Comment::class);
+        $node = new class('initial data', null) extends YamlNode {
+            protected function guardData(mixed $data): void
+            {
+                // Guard check is done in a separate test
+            }
+        };
+
+        $node->trailingComment = $comment;
+
+        $this->assertSame($comment, $node->trailingComment, 'The trailing comment should hold the new value.');
+        $this->assertSame($node, $comment->parent, 'Setting a trailing comment should set the node as its parent.');
+        $this->assertTrue($node->wasChanged, 'Setting a trailing comment marks the node as changed.');
+    }
+
+    public function testChangingAnAttachedCommentMarksTheNodeAsChanged(): void
+    {
+        $comment = new Comment('A comment', 0, 1);
+        $node = new class('initial data', null, null, $comment) extends YamlNode {
+            protected function guardData(mixed $data): void
+            {
+                // Guard check is done in a separate test
+            }
+        };
+
+        $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
+
+        $comment->comment = 'Another comment';
+
+        $this->assertTrue($node->wasChanged, 'A comment reaches markAsChanged() from outside the node hierarchy.');
+    }
+
+    public function testRemovingACommentMarksTheNodeAsChanged(): void
+    {
+        $node = new class('initial data', null, null, $this->createStub(Comment::class)) extends YamlNode {
+            protected function guardData(mixed $data): void
+            {
+                // Guard check is done in a separate test
+            }
+        };
+
+        $node->lineComment = null;
+
+        $this->assertNull($node->lineComment, 'The line comment should be gone.');
+        $this->assertTrue($node->wasChanged, 'Removing a line comment marks the node as changed.');
     }
 
     public function testChangingDataCallsOnDataChangedHook(): void

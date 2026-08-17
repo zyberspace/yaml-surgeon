@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -19,6 +20,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlBooleanParser::class)]
+#[UsesClass(Comment::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlBoolean::class)]
@@ -254,5 +256,20 @@ final class YamlBooleanParserTest extends TestCase
             'yaml' => "  false \n",
             'expectedData' => false,
         ];
+    }
+
+    public function testParseReadsTheComments(): void
+    {
+        $booleanNode = new YamlBooleanParser()->parse($this->createYaml(<<<'YAML'
+            # Above
+            true  # Behind
+
+            YAML, setLength: true));
+
+        $this->assertInstanceOf(YamlBoolean::class, $booleanNode);
+        $this->assertTrue($booleanNode->data, 'The comments should not end up in the boolean.');
+        $this->assertSame('Above', $booleanNode->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertSame(2, $booleanNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
+        $this->assertSame('Behind', $booleanNode->trailingComment->comment, 'The comment behind should be read.');
     }
 }

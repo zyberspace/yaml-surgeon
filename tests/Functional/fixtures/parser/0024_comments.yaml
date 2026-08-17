@@ -1,0 +1,42 @@
+# A comment opening the document
+first: value
+
+# A comment between two keys, behind a blank line
+second: value # A trailing comment
+third: value  #A trailing comment without a space behind the number sign
+fourth: value#no space in front of the number sign keeps it in the value
+fifth: "a # b" # A number sign inside a quoted scalar is no comment
+fifth b: 'a # b'
+         # A comment aligned with a quoted number sign is not part of the value
+fifth c: 'not # a comment' # The real comment sits behind the quoted scalar
+                           # and continues below it
+fifth d: "no't # a comment" # An apostrophe inside a double quoted scalar closes nothing
+                            # so this line still belongs to the comment above
+fifth e: it's # An apostrophe in a plain scalar opens no quoted scalar
+              # so this one does too
+sixth: 1 # Comments do not stop a value from being a number
+seventh: true # ... or a boolean
+eighth: # A comment where the value would be
+
+ninth: value # A trailing comment that
+             # continues on the next line
+             # and the one after it
+tenth: value
+
+nested:
+  # An indented comment
+  key: value # An indented trailing comment
+             # continued below the first one
+
+sequence:
+  # A comment above the entries
+  - first
+  # A comment between two entries
+  - second # A trailing comment on an entry
+           # continued below it
+  -   # An entry whose value is only a comment
+
+zero indent sequence: # A comment behind the key
+# A comment at the zero indent of the entries
+- first
+- second

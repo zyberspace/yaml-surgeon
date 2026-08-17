@@ -11,6 +11,7 @@ use YamlSurgeon\BlockParser\BlockCollectionInterface;
 use YamlSurgeon\BlockParser\BlockInterface;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\NodeParser\DefaultPriority;
@@ -26,6 +27,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlMappingParser::class)]
 #[UsesClass(YamlMapping::class)]
+#[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
@@ -506,6 +508,55 @@ final class YamlMappingParserTest extends TestCase
             a: 1
             ? b
             : 2
+
+            YAML));
+    }
+
+    public function testParseThrowsErrorOnAnExplicitKeyBehindACommentLine(): void
+    {
+        $block = new class implements BlockInterface {
+            public bool $locked = true;
+
+            public int $start = 0;
+
+            public int $length = 16;
+
+            public int $indent = 0;
+
+            public function read(?int $limit = null): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+
+            public function lock(): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+        };
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->once())->method('valid')->willReturn(true);
+        $blockCollection->expects($this->once())->method('current')->willReturn($block);
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
+
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->never())->method('getParser');
+
+        $parser = new YamlMappingParser($blockParser)->setNodeParsers($nodeParsers);
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(<<<'MESSAGE'
+            Complex mappings are not supported.
+            """
+            # A comment
+            ? a
+            """
+            MESSAGE);
+
+        $parser->parse($this->createYaml(<<<'YAML'
+            # A comment
+            ? a
+            : b
 
             YAML));
     }

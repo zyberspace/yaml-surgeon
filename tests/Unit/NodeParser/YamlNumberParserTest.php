@@ -12,6 +12,7 @@ use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\NumberFormat;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -23,6 +24,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlNumberParser::class)]
+#[UsesClass(Comment::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlNumber::class)]
@@ -1074,5 +1076,21 @@ final class YamlNumberParserTest extends TestCase
         $this->expectExceptionMessage('Can not parse "This is a string" as a number.');
 
         $parser->parse($this->createYaml('This is a string'));
+    }
+
+    public function testParseReadsTheComments(): void
+    {
+        $numberNode = new YamlNumberParser()->parse($this->createYaml(<<<'YAML'
+            # Above
+            1_000  # Behind
+
+            YAML, setLength: true));
+
+        $this->assertInstanceOf(YamlNumber::class, $numberNode);
+        $this->assertSame(1000, $numberNode->data, 'The comments should not end up in the number.');
+        $this->assertTrue($numberNode->format->splitByUnderscore, 'The format should be read from the number alone.');
+        $this->assertSame('Above', $numberNode->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertSame(2, $numberNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
+        $this->assertSame('Behind', $numberNode->trailingComment->comment, 'The comment behind should be read.');
     }
 }

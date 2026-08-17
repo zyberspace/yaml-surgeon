@@ -37,9 +37,15 @@ class YamlMappingKeyValuePair extends YamlNode
     /**
      * @param YamlNode<int|mixed|string> $value
      */
-    public function __construct(int|string $key, YamlNode $value, ?YamlMapping $parent, ?YamlReference $yaml = null)
-    {
-        parent::__construct([$key, $value], $parent, $yaml);
+    public function __construct(
+        int|string $key,
+        YamlNode $value,
+        ?YamlMapping $parent,
+        ?YamlReference $yaml = null,
+        ?Comment $lineComment = null,
+        ?Comment $trailingComment = null,
+    ) {
+        parent::__construct([$key, $value], $parent, $yaml, $lineComment, $trailingComment);
     }
 
     protected function guardData(mixed $data): void

@@ -19,15 +19,6 @@ use YamlSurgeon\YamlReference;
  */
 class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodeParserInterface
 {
-    /**
-     * A leading quoted key — everything up to the closing quote belongs to the key, colons included. A double-quoted
-     * key escapes with a backslash, a single-quoted one by doubling the quote. A quote that never closes is caught by
-     * the `unclosed` group instead.
-     *
-     * Easier to read variant: /^\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?<unclosed>['"]))/
-     */
-    private const string QUOTED_KEY_PATTERN = '/^\s*(?:"(?:[^"\\\]|\\\.)*"|\'(?:[^\']|\'\')*\'|(?<unclosed>[\'"]))/';
-
     public function getPriority(): int
     {
         return DefaultPriority::MAPPING_KEY_VALUE_PAIR_PARSER;
@@ -64,14 +55,16 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         }
 
         // We trust the parent YamlMappingParser to provide the correct YAML snippet and expect the key on the first
-        // line. Everything after the key is our mapping entry "value" and doesn't have to be parsed by us.
-        $firstLine = $yaml->firstLine ?? '';
+        // line that carries content. Everything after the key is our mapping entry "value" and doesn't have to be
+        // parsed by us.
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 
         // A quote opens a quoted key only as the first non-whitespace character of the line. Anywhere else it is an
         // ordinary character, which is why the key of `it's: value` is `it's` and not an unterminated quote.
         $i = 0;
-        if (preg_match(self::QUOTED_KEY_PATTERN, $firstLine, $matches) === 1) {
+        if (preg_match(self::QUOTED_SCALAR_START_PATTERN, $firstLine, $matches) === 1) {
             if (isset($matches['unclosed'])) {
                 throw new ParserException(
                     'Can not parse mapping key of "'.addslashes($firstLine).'". Quoted key is never closed.',
@@ -106,7 +99,7 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         // Key found, parse it with the first of the scalar parsers that accepts it
         // TODO: At which point do we just select against the whole node parsers selection?
         //       Alternatively: $this->nodeParsers->withScalarParsersOnly() ?
-        $keyYaml = $yaml->newFromSelf($yaml->start, $keyLength);
+        $keyYaml = $contentYaml->newFromSelf($contentYaml->start, $keyLength);
         $nullParser = $this->nodeParsers->getParser(YamlNull::class);
         $booleanParser = $this->nodeParsers->getParser(YamlBoolean::class);
         $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
@@ -156,10 +149,11 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         //   - inner first value
         //   - inner second value
         //   foo: third value
-        $this->guardAgainstSequenceEntryAfterValue($yaml, $firstLine, $i);
+        $this->guardAgainstSequenceEntryAfterValue($contentYaml, $firstLine, $i);
 
         // Rest of the yaml string is the value
-        $valueYaml = $yaml->newFromSelf($yaml->start + $i, $yaml->length - $i);
+        $valueStart = $contentYaml->start + $i;
+        $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);
 
         // Same for `foo: ? bar` and `foo: - bar`, which are the strings "? bar" and "- bar" for symfony: a value on
         // its key's line can neither open a complex mapping nor a block sequence. Detection can not see that either,
@@ -177,9 +171,12 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
             $valueParser = $stringParser;
         }
 
-        [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser);
+        // A value on its key's line begins mid-line, which a multi-line trailing comment has to know about
+        [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, [
+            self::OPTION_FIRST_LINE_COLUMN => $i < $firstLineLength ? $i : 0,
+        ]);
 
-        $keyValuePair = new YamlMappingKeyValuePair($key, $value, $parent, $yaml);
+        $keyValuePair = new YamlMappingKeyValuePair($key, $value, $parent, $yaml, $lineComment);
         $setValueParent($keyValuePair);
 
         return $keyValuePair;

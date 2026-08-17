@@ -27,6 +27,30 @@ abstract class YamlNode
 
     public protected(set) bool $wasChanged = false;
 
+    public ?Comment $lineComment {
+        set {
+            if ($value !== null) {
+                $value->parent = $this;
+            }
+
+            $this->lineComment = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    public ?Comment $trailingComment {
+        set {
+            if ($value !== null) {
+                $value->parent = $this;
+            }
+
+            $this->trailingComment = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
     /**
      * @param T                    $data
      * @param null|YamlNode<mixed> $parent
@@ -35,12 +59,31 @@ abstract class YamlNode
         mixed $data,
         public readonly ?self $parent,
         public readonly ?YamlReference $yaml = null,
+        ?Comment $lineComment = null,
+        ?Comment $trailingComment = null,
     ) {
         $this->guardData($data);
 
-        // Set initial data without marking the node as changed
+        // Set initial data and comments without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('data')->setRawValue($this, $data);
+        $reflection->getProperty('lineComment')->setRawValue($this, $lineComment);
+        $reflection->getProperty('trailingComment')->setRawValue($this, $trailingComment);
+
+        if ($lineComment !== null) {
+            $lineComment->parent = $this;
+        }
+        if ($trailingComment !== null) {
+            $trailingComment->parent = $this;
+        }
+    }
+
+    final public function markAsChanged(): void
+    {
+        $this->wasChanged = true;
+
+        // If the current element has a parent, also mark the parent as changed
+        $this->parent?->markAsChanged();
     }
 
     /**
@@ -56,14 +99,6 @@ abstract class YamlNode
      * @throws \InvalidArgumentException On unsupported data.
      */
     abstract protected function guardData(mixed $data): void;
-
-    final protected function markAsChanged(): void
-    {
-        $this->wasChanged = true;
-
-        // If the current element has a parent, also mark the parent as changed
-        $this->parent?->markAsChanged();
-    }
 
     /**
      * Gets called every time the data is changed, after the initial construct of the node.

@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
@@ -26,6 +27,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlSequenceItemParser::class)]
+#[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlMapping::class)]
@@ -161,7 +163,10 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'expectedValueYaml' => "name: first\n  type: second\n",
             'valueNodeClass' => YamlMapping::class,
-            'expectedOptions' => [YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2],
+            'expectedOptions' => [
+                YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
+                YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2,
+            ],
         ];
 
         yield 'mapping behind more than one space' => [
@@ -172,14 +177,20 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'expectedValueYaml' => "name: first\n    type: second\n",
             'valueNodeClass' => YamlMapping::class,
-            'expectedOptions' => [YamlMappingParser::OPTION_FIRST_LINE_INDENT => 4],
+            'expectedOptions' => [
+                YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 4,
+                YamlMappingParser::OPTION_FIRST_LINE_INDENT => 4,
+            ],
         ];
 
         yield 'mapping behind a tab' => [
             'yaml' => "-\tname: first\n",
             'expectedValueYaml' => "name: first\n",
             'valueNodeClass' => YamlMapping::class,
-            'expectedOptions' => [YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2],
+            'expectedOptions' => [
+                YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
+                YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2,
+            ],
         ];
 
         yield 'indented entry' => [
@@ -190,7 +201,10 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'expectedValueYaml' => "name: first\n    type: second\n",
             'valueNodeClass' => YamlMapping::class,
-            'expectedOptions' => [YamlMappingParser::OPTION_FIRST_LINE_INDENT => 4],
+            'expectedOptions' => [
+                YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 4,
+                YamlMappingParser::OPTION_FIRST_LINE_INDENT => 4,
+            ],
         ];
 
         yield 'mapping on the next line keeps its own indent' => [
@@ -202,7 +216,10 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'expectedValueYaml' => "  name: first\n  type: second\n",
             'valueNodeClass' => YamlMapping::class,
-            'expectedOptions' => [YamlMappingParser::OPTION_FIRST_LINE_INDENT => 0],
+            'expectedOptions' => [
+                YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
+                YamlMappingParser::OPTION_FIRST_LINE_INDENT => 0,
+            ],
         ];
 
         yield 'sequence behind the indicator gets the option of the sequence parser' => [
@@ -213,35 +230,64 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'expectedValueYaml' => "- first\n  - second\n",
             'valueNodeClass' => YamlSequence::class,
-            'expectedOptions' => [YamlSequenceParser::OPTION_FIRST_LINE_INDENT => 2],
+            'expectedOptions' => [
+                YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
+                YamlSequenceParser::OPTION_FIRST_LINE_INDENT => 2,
+            ],
         ];
 
         yield 'scalar behind the indicator needs no option' => [
             'yaml' => "- foo\n",
             'expectedValueYaml' => "foo\n",
             'valueNodeClass' => YamlNode::class,
-            'expectedOptions' => [],
+            'expectedOptions' => [YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2],
         ];
 
         yield 'lone indicator' => [
             'yaml' => "-\n",
             'expectedValueYaml' => '',
             'valueNodeClass' => YamlNode::class,
-            'expectedOptions' => [],
+            'expectedOptions' => [YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0],
         ];
 
         yield 'lone indicator without a line break' => [
             'yaml' => '-',
             'expectedValueYaml' => '',
             'valueNodeClass' => YamlNode::class,
-            'expectedOptions' => [],
+            'expectedOptions' => [YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0],
         ];
 
         yield 'lone indicator with trailing whitespace' => [
             'yaml' => "-  \n",
             'expectedValueYaml' => '',
             'valueNodeClass' => YamlNode::class,
-            'expectedOptions' => [],
+            'expectedOptions' => [YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0],
         ];
+    }
+
+    public function testParseReadsTheLineCommentAndFindsTheIndicatorBehindIt(): void
+    {
+        $value = $this->createStub(YamlNode::class);
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($value::class);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                # A comment
+                - foo
+
+                YAML, setLength: true),
+            $this->createStub(YamlSequence::class),
+        );
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertSame('A comment', $item->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertNull($item->trailingComment, 'The trailing comment belongs to the value, not to the item.');
+        $this->assertSame("foo\n", (string) $item->value->yaml, 'The indicator should be cut off the content line.');
     }
 }

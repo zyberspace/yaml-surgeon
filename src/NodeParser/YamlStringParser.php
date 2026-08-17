@@ -14,6 +14,8 @@ use YamlSurgeon\YamlReference;
  */
 class YamlStringParser implements NodeParserInterface
 {
+    use CommentParserTrait;
+
     /**
      * A scalar that is nothing but one quoted scalar, escapes included. Its possible colons (":") belong to the
      * scalar.
@@ -67,7 +69,13 @@ class YamlStringParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        $string = trim((string) $yaml);
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        [$sourceYaml, $trailingComment] = $this->stripTrailingComment(
+            $contentYaml,
+            $this->readFirstLineColumnOption($options),
+        );
+
+        $string = trim((string) $sourceYaml);
 
         // Only a scalar that is quoted from end to end gets unquoted. One that merely starts and ends with a quote
         // (`"a" "b"`) is a plain scalar and keeps every byte it was written with.
@@ -81,7 +89,7 @@ class YamlStringParser implements NodeParserInterface
                 : $this->unescapeDoubleQuoted($content);
         }
 
-        return new YamlString($string, $parent, $yaml);
+        return new YamlString($string, $parent, $yaml, $lineComment, $trailingComment);
     }
 
     /**

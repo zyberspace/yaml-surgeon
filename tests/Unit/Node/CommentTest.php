@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Tests\Unit\Node;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\YamlNode;
+
+/**
+ * @internal
+ */
+#[CoversClass(Comment::class)]
+#[UsesClass(YamlNode::class)]
+final class CommentTest extends TestCase
+{
+    public function testConstructorSetsTheGivenValues(): void
+    {
+        $comment = new Comment('A comment', 2, 1);
+
+        $this->assertSame('A comment', $comment->comment, 'The comment should be the one passed to the constructor.');
+        $this->assertSame(2, $comment->spacesBefore, 'The spaces before should be the ones passed in.');
+        $this->assertSame(1, $comment->leadingSpaces, 'The leading spaces should be the ones passed in.');
+    }
+
+    public function testConstructorDoesNotMarkTheCommentAsChanged(): void
+    {
+        $comment = new Comment('A comment', 2, 1);
+
+        $this->assertFalse($comment->wasChanged, 'A freshly parsed comment is not changed.');
+    }
+
+    public function testConstructorLeavesTheParentUnset(): void
+    {
+        $comment = new Comment('A comment', 2, 1);
+
+        $this->assertNull($comment->parent, 'A comment has no parent before a node takes it.');
+    }
+
+    public function testChangingTheCommentMarksItAsChanged(): void
+    {
+        $comment = new Comment('A comment', 2, 1);
+
+        $comment->comment = 'Another comment';
+
+        $this->assertSame('Another comment', $comment->comment, 'The comment should hold the new value.');
+        $this->assertTrue($comment->wasChanged, 'Changing the comment marks it as changed.');
+    }
+
+    public function testChangingTheSpacesBeforeMarksItAsChanged(): void
+    {
+        $comment = new Comment('A comment', 2, 1);
+
+        $comment->spacesBefore = 4;
+
+        $this->assertSame(4, $comment->spacesBefore, 'The spaces before should hold the new value.');
+        $this->assertTrue($comment->wasChanged, 'Changing the spaces before marks the comment as changed.');
+    }
+
+    public function testChangingTheLeadingSpacesMarksItAsChanged(): void
+    {
+        $comment = new Comment('A comment', 2, 1);
+
+        $comment->leadingSpaces = 3;
+
+        $this->assertSame(3, $comment->leadingSpaces, 'The leading spaces should hold the new value.');
+        $this->assertTrue($comment->wasChanged, 'Changing the leading spaces marks the comment as changed.');
+    }
+
+    public function testChangingTheCommentMarksTheParentNodeAsChanged(): void
+    {
+        $parent = new class(null, null) extends YamlNode {
+            protected function guardData(mixed $data): void
+            {
+                // The node guards are tested in YamlNodeTest
+            }
+        };
+
+        $comment = new Comment('A comment', 2, 1);
+        $comment->parent = $parent;
+        $this->assertFalse($parent->wasChanged, 'Attaching a comment does not change the node.');
+
+        $comment->comment = 'Another comment';
+
+        $this->assertTrue($parent->wasChanged, 'Changing a comment marks the node holding it as changed.');
+    }
+}

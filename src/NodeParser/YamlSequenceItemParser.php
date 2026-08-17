@@ -48,7 +48,8 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
             );
         }
 
-        $firstLine = $yaml->firstLine ?? '';
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 
         // The indicator is the first character of the line. Everything the block parser hands over starts with one,
@@ -74,17 +75,27 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         // the beginning of its line and keeps its indentation.
         $firstLineIndent = $valuePosition < $firstLineLength ? $valuePosition : 0;
 
-        $valueYaml = $yaml->newFromSelf($yaml->start + $valuePosition, $yaml->length - $valuePosition);
+        $valueStart = $contentYaml->start + $valuePosition;
+        $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);
         $valueParser = $this->findParserForYaml($valueYaml);
-        $valueParserOptions = match ($valueParser->willReturn()) {
-            YamlMapping::class => [YamlMappingParser::OPTION_FIRST_LINE_INDENT => $firstLineIndent],
-            YamlSequence::class => [YamlSequenceParser::OPTION_FIRST_LINE_INDENT => $firstLineIndent],
-            default => [],
-        };
+        $valueParserOptions = array_merge(
+            [
+                self::OPTION_FIRST_LINE_COLUMN => $firstLineIndent,
+            ],
+            match ($valueParser->willReturn()) {
+                YamlMapping::class => [
+                    YamlMappingParser::OPTION_FIRST_LINE_INDENT => $firstLineIndent,
+                ],
+                YamlSequence::class => [
+                    YamlSequenceParser::OPTION_FIRST_LINE_INDENT => $firstLineIndent,
+                ],
+                default => [],
+            },
+        );
 
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, $valueParserOptions);
 
-        $sequenceItem = new YamlSequenceItem($value, $parent, $yaml);
+        $sequenceItem = new YamlSequenceItem($value, $parent, $yaml, $lineComment);
         $setValueParent($sequenceItem);
 
         return $sequenceItem;

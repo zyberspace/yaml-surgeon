@@ -23,7 +23,7 @@
             ignore: [
                 // The loop only ever sets $isCommentOnlyLine to false and never back to true, so continuing instead
                 // of breaking merely walks the rest of the line and ends with the very same result.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::116"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::120"
             ],
         },
         "FalseValue": {
@@ -31,7 +31,7 @@
                 // The flag remembers whether the current block was started by a block sequence entry, and is only
                 // ever read behind a `$currentBlock !== null` check. Creating a block always assigns it first, so
                 // there is no way to observe its initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::80"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::83"
             ],
         },
         "LessThan": {
@@ -40,7 +40,7 @@
                 // the last character of a line that consists of spaces from its indentation onwards. Such a line is
                 // all spaces, which makes it an empty line, and empty lines never reach this loop. Reading one
                 // character too far is therefore unreachable and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::112"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::116"
             ],
         },
         "ReturnRemoval": {
@@ -49,7 +49,7 @@
                 // rejects the scalars that are not clearly numbers without running all the regex patterns that we
                 // would otherwise need to run. As this is for performance improvement only, dropping its return does
                 // not change the output of the supports() method at all, so this is hardly testable.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::supports::85"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::supports::87"
             ],
         },
         "UnwrapSubstr": {
@@ -58,8 +58,8 @@
                 // return the very same value, because they ignore the "x" / "o" an simply read the leading zero as a
                 // leading zero. So same result, only with a deprecation notice. We could test against the deprecation
                 // notice, but that's overkill.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::214",
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::215"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::229",
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::230"
             ],
         },
     },

@@ -25,8 +25,10 @@ class YamlNumber extends YamlNode
         float|int $data,
         ?YamlNode $parent,
         ?YamlReference $yaml = null,
+        ?Comment $lineComment = null,
+        ?Comment $trailingComment = null,
     ) {
-        parent::__construct($data, $parent, $yaml);
+        parent::__construct($data, $parent, $yaml, $lineComment, $trailingComment);
 
         // Set the initial format without marking the node as changed
         $reflection = new \ReflectionClass($this);

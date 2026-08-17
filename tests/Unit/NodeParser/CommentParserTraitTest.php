@@ -1,0 +1,618 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Tests\Unit\NodeParser;
+
+use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\Comment;
+use YamlSurgeon\NodeParser\CommentParserTrait;
+use YamlSurgeon\YamlDataHolder;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @internal
+ */
+#[CoversTrait(CommentParserTrait::class)]
+#[UsesClass(Comment::class)]
+#[UsesClass(ParserException::class)]
+#[UsesClass(YamlDataHolder::class)]
+#[UsesClass(YamlReference::class)]
+final class CommentParserTraitTest extends TestCase
+{
+    use CreateYamlTrait;
+
+    /**
+     * @param array{comment: string, spacesBefore: int, leadingSpaces: int} $expectedComment
+     */
+    #[DataProvider('provideStripLineCommentsCases')]
+    public function testStripLineComments(string $yaml, string $expectedContent, ?array $expectedComment): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml): array
+            {
+                return $this->stripLineComments($yaml);
+            }
+        };
+
+        [$content, $comment] = $parser->strip($this->createYaml($yaml, setLength: true));
+
+        $this->assertSame($expectedContent, (string) $content, 'The content region should start at the first content line.');
+
+        if ($expectedComment === null) {
+            $this->assertNull($comment, 'There is no comment in front of the content.');
+
+            return;
+        }
+
+        $this->assertInstanceOf(Comment::class, $comment, 'The comment lines should be read into a comment.');
+        $this->assertSame($expectedComment['comment'], $comment->comment, 'The comment content should be read.');
+        $this->assertSame(
+            $expectedComment['spacesBefore'],
+            $comment->spacesBefore,
+            'The spaces in front of the number sign should be read.',
+        );
+        $this->assertSame(
+            $expectedComment['leadingSpaces'],
+            $comment->leadingSpaces,
+            'The spaces behind the number sign should be read.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedContent: string,
+     *     expectedComment: null|array{comment: string, spacesBefore: int, leadingSpaces: int},
+     * }>
+     */
+    public static function provideStripLineCommentsCases(): iterable
+    {
+        yield 'no comment at all' => [
+            'yaml' => <<<'YAML'
+                foo: bar
+
+                YAML,
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => null,
+        ];
+
+        yield 'a single comment line' => [
+            'yaml' => <<<'YAML'
+                # A comment
+                foo: bar
+
+                YAML,
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 1],
+        ];
+
+        yield 'several comment lines are joined' => [
+            'yaml' => <<<'YAML'
+                # First
+                # Second
+                foo: bar
+
+                YAML,
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => ['comment' => "First\nSecond", 'spacesBefore' => 0, 'leadingSpaces' => 1],
+        ];
+
+        yield 'the spacing is read from the first comment line, not from the last' => [
+            'yaml' => <<<'YAML'
+                #First
+                  #   Second
+                foo: bar
+
+                YAML,
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => ['comment' => "First\nSecond", 'spacesBefore' => 0, 'leadingSpaces' => 0],
+        ];
+
+        yield 'the indentation of the first comment line is the spaces before' => [
+            'yaml' => <<<'YAML'
+                  # A comment
+                  foo: bar
+
+                YAML,
+            'expectedContent' => "  foo: bar\n",
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 2, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a comment needs no space behind the number sign' => [
+            'yaml' => <<<'YAML'
+                #A comment
+                foo: bar
+
+                YAML,
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 0],
+        ];
+
+        yield 'the spaces behind the number sign are counted' => [
+            'yaml' => <<<'YAML'
+                #   A comment
+                foo: bar
+
+                YAML,
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 3],
+        ];
+
+        yield 'a comment without content' => [
+            'yaml' => <<<'YAML'
+                #
+                foo: bar
+
+                YAML,
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => ['comment' => '', 'spacesBefore' => 0, 'leadingSpaces' => 0],
+        ];
+
+        yield 'blank lines are skipped but not read as a comment' => [
+            'yaml' => <<<'YAML'
+
+
+                foo: bar
+
+                YAML,
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => null,
+        ];
+
+        yield 'blank lines around the comment lines are skipped' => [
+            'yaml' => <<<'YAML'
+
+                # A comment
+
+                foo: bar
+
+                YAML,
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a line of only whitespace is a blank line' => [
+            'yaml' => "   \nfoo: bar\n",
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => null,
+        ];
+
+        yield 'a region of only comments leaves no content' => [
+            'yaml' => "# A comment\n",
+            'expectedContent' => '',
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 1],
+        ];
+
+        yield 'an empty region' => [
+            'yaml' => '',
+            'expectedContent' => '',
+            'expectedComment' => null,
+        ];
+
+        yield 'a number sign behind content is no comment line' => [
+            'yaml' => "foo: bar # A comment\n",
+            'expectedContent' => "foo: bar # A comment\n",
+            'expectedComment' => null,
+        ];
+
+        yield 'comment lines below the content stay in the content' => [
+            'yaml' => <<<'YAML'
+                foo:
+                # A comment
+                  bar: 1
+
+                YAML,
+            'expectedContent' => "foo:\n# A comment\n  bar: 1\n",
+            'expectedComment' => null,
+        ];
+    }
+
+    public function testStripLineCommentKeepsAnUnboundedRegionUnbounded(): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml): array
+            {
+                return $this->stripLineComments($yaml);
+            }
+        };
+
+        [$content] = $parser->strip($this->createYaml(<<<'YAML'
+            # A comment
+            foo: bar
+
+            YAML));
+
+        $this->assertNull($content->length, 'A region without a length keeps reading to the end of the file.');
+        $this->assertSame("foo: bar\n", (string) $content, 'The content region should still start at the content.');
+    }
+
+    public function testStripLineCommentStaysInsideARegionThatIsAWindowIntoALargerDocument(): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml): array
+            {
+                return $this->stripLineComments($yaml);
+            }
+        };
+
+        // The window covers "# A comment\nb: 2\n" of a document that has bytes on both sides of it
+        $yaml = new YamlReference(
+            new YamlDataHolder(<<<'YAML'
+                a: 1
+                # A comment
+                b: 2
+                c: 3
+
+                YAML),
+            start: 5,
+            length: 17,
+        );
+
+        [$content] = $parser->strip($yaml);
+
+        $this->assertSame(17, $content->start, 'The content region should start at the line behind the comment.');
+        $this->assertSame(5, $content->length, 'The content region should end where the window ends.');
+        $this->assertSame("b: 2\n", (string) $content, 'The lines behind the window are none of the region\'s business.');
+    }
+
+    public function testStripLineCommentReturnsTheSameReferenceWhenThereIsNothingToStrip(): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml): array
+            {
+                return $this->stripLineComments($yaml);
+            }
+        };
+
+        $yaml = $this->createYaml("foo: bar\n", setLength: true);
+        [$content] = $parser->strip($yaml);
+
+        $this->assertSame($yaml, $content, 'A region without leading comments is handed back untouched.');
+    }
+
+    /**
+     * @param array{comment: string, spacesBefore: int, leadingSpaces: int} $expectedComment
+     */
+    #[DataProvider('provideStripTrailingCommentCases')]
+    public function testStripTrailingComment(string $yaml, string $expectedContent, ?array $expectedComment): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml): array
+            {
+                return $this->stripTrailingComment($yaml);
+            }
+        };
+
+        [$content, $comment] = $parser->strip($this->createYaml($yaml, setLength: true));
+
+        $this->assertSame($expectedContent, (string) $content, 'The content should end in front of the comment.');
+
+        if ($expectedComment === null) {
+            $this->assertNull($comment, 'There is no trailing comment behind the content.');
+
+            return;
+        }
+
+        $this->assertInstanceOf(Comment::class, $comment, 'The trailing comment should be read into a comment.');
+        $this->assertSame($expectedComment['comment'], $comment->comment, 'The comment content should be read.');
+        $this->assertSame(
+            $expectedComment['spacesBefore'],
+            $comment->spacesBefore,
+            'The spaces in front of the number sign should be read.',
+        );
+        $this->assertSame(
+            $expectedComment['leadingSpaces'],
+            $comment->leadingSpaces,
+            'The spaces behind the number sign should be read.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedContent: string,
+     *     expectedComment: null|array{comment: string, spacesBefore: int, leadingSpaces: int},
+     * }>
+     */
+    public static function provideStripTrailingCommentCases(): iterable
+    {
+        yield 'no comment at all' => [
+            'yaml' => 'bar',
+            'expectedContent' => 'bar',
+            'expectedComment' => null,
+        ];
+
+        yield 'a trailing comment' => [
+            'yaml' => "bar # A comment\n",
+            'expectedContent' => 'bar',
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'several spaces in front of the number sign' => [
+            'yaml' => 'bar   # A comment',
+            'expectedContent' => 'bar',
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 3, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a comment without content' => [
+            'yaml' => 'bar #',
+            'expectedContent' => 'bar',
+            'expectedComment' => ['comment' => '', 'spacesBefore' => 1, 'leadingSpaces' => 0],
+        ];
+
+        yield 'no space behind the number sign' => [
+            'yaml' => 'bar #A comment',
+            'expectedContent' => 'bar',
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 0],
+        ];
+
+        yield 'no space in front of the number sign' => [
+            'yaml' => 'bar#baz',
+            'expectedContent' => 'bar#baz',
+            'expectedComment' => null,
+        ];
+
+        yield 'an url fragment' => [
+            'yaml' => 'http://example.com/#anchor',
+            'expectedContent' => 'http://example.com/#anchor',
+            'expectedComment' => null,
+        ];
+
+        yield 'a number sign inside a double quoted scalar' => [
+            'yaml' => '"a # b"',
+            'expectedContent' => '"a # b"',
+            'expectedComment' => null,
+        ];
+
+        yield 'a number sign inside a single quoted scalar' => [
+            'yaml' => "'a # b'",
+            'expectedContent' => "'a # b'",
+            'expectedComment' => null,
+        ];
+
+        yield 'a comment behind a quoted scalar' => [
+            'yaml' => '"a # b" # A comment',
+            'expectedContent' => '"a # b"',
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a comment behind a quoted key' => [
+            'yaml' => '"a: b": c # A comment',
+            'expectedContent' => '"a: b": c',
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'an unclosed quote falls back to the space rule' => [
+            'yaml' => '"a # b',
+            'expectedContent' => '"a',
+            'expectedComment' => ['comment' => 'b', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a number sign opening the line is no trailing comment' => [
+            'yaml' => "# A comment\n",
+            'expectedContent' => "# A comment\n",
+            'expectedComment' => null,
+        ];
+
+        yield 'only the first line is looked at' => [
+            'yaml' => <<<'YAML'
+                bar
+                baz # A comment
+
+                YAML,
+            'expectedContent' => "bar\nbaz # A comment\n",
+            'expectedComment' => null,
+        ];
+
+        yield 'a comment on the first line cuts the following lines off' => [
+            'yaml' => <<<'YAML'
+                bar # A comment
+                baz
+
+                YAML,
+            'expectedContent' => 'bar',
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'an empty region' => [
+            'yaml' => '',
+            'expectedContent' => '',
+            'expectedComment' => null,
+        ];
+
+        yield 'a space that is followed by content is no comment' => [
+            'yaml' => 'a b # A comment',
+            'expectedContent' => 'a b',
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+    }
+
+    public function testStripTrailingCommentReturnsTheSameReferenceWhenThereIsNothingToStrip(): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml): array
+            {
+                return $this->stripTrailingComment($yaml);
+            }
+        };
+
+        $yaml = $this->createYaml("foo: bar\n", setLength: true);
+        [$content] = $parser->strip($yaml);
+
+        $this->assertSame($yaml, $content, 'A region without a trailing comment is handed back untouched.');
+    }
+
+    public function testStripTrailingCommentReadsAlignedCommentLinesBelowAsOneComment(): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml): array
+            {
+                return $this->stripTrailingComment($yaml);
+            }
+        };
+
+        [$content, $comment] = $parser->strip($this->createYaml(<<<'YAML'
+            bar # First
+                #Second
+                #   Third
+
+            YAML, setLength: true));
+
+        $this->assertSame('bar', (string) $content, 'The content ends in front of the first comment line.');
+        $this->assertInstanceOf(Comment::class, $comment);
+        $this->assertSame("First\nSecond\nThird", $comment->comment, 'Aligned comment lines below continue it.');
+        $this->assertSame(1, $comment->spacesBefore, 'The spacing comes from the first comment line.');
+    }
+
+    public function testStripTrailingCommentMeasuresTheAlignmentFromTheFirstLineColumn(): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml, int $firstLineColumn = 0): array
+            {
+                return $this->stripTrailingComment($yaml, $firstLineColumn);
+            }
+        };
+
+        // The region is the value of `foo: bar   # First`, so its first line begins at column 5
+        [, $comment] = $parser->strip($this->createYaml(<<<'YAML'
+            bar   # First
+                       # Second
+
+            YAML, setLength: true), 5);
+
+        $this->assertInstanceOf(Comment::class, $comment);
+        $this->assertSame("First\nSecond", $comment->comment, 'The number sign columns line up in the file.');
+    }
+
+    public function testStripTrailingCommentStopsAtACommentLineThatIsNotAligned(): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml): array
+            {
+                return $this->stripTrailingComment($yaml);
+            }
+        };
+
+        [, $comment] = $parser->strip($this->createYaml(<<<'YAML'
+            bar # First
+              # Not aligned
+                # Behind the one that ended it
+
+            YAML, setLength: true));
+
+        $this->assertInstanceOf(Comment::class, $comment);
+        $this->assertSame('First', $comment->comment, 'A comment line in another column ends the run for good.');
+    }
+
+    public function testStripTrailingCommentStopsAtAContentLine(): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml): array
+            {
+                return $this->stripTrailingComment($yaml);
+            }
+        };
+
+        [, $comment] = $parser->strip($this->createYaml(<<<'YAML'
+            bar # First
+                baz
+
+            YAML, setLength: true));
+
+        $this->assertInstanceOf(Comment::class, $comment);
+        $this->assertSame('First', $comment->comment, 'Content in the aligned column ends the comment.');
+    }
+
+    public function testReadFirstLineColumnOptionDefaultsToZero(): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @param array<string, mixed> $options
+             */
+            public function read(array $options): int
+            {
+                return $this->readFirstLineColumnOption($options);
+            }
+        };
+
+        $this->assertSame(0, $parser->read([]), 'A region without the option starts at the beginning of its line.');
+        $this->assertSame(5, $parser->read([$parser::OPTION_FIRST_LINE_COLUMN => 5]), 'The option should be read.');
+    }
+
+    public function testReadFirstLineColumnOptionThrowsOnANonInteger(): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @param array<string, mixed> $options
+             */
+            public function read(array $options): int
+            {
+                return $this->readFirstLineColumnOption($options);
+            }
+        };
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Option "firstLineColumn" has to be an integer, string given.');
+
+        $parser->read([$parser::OPTION_FIRST_LINE_COLUMN => 'five']);
+    }
+}

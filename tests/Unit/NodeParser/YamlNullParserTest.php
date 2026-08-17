@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -19,6 +20,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlNullParser::class)]
+#[UsesClass(Comment::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlNull::class)]
@@ -225,5 +227,32 @@ final class YamlNullParserTest extends TestCase
         yield 'null with surrounding whitespace' => [
             'yaml' => "  null \n",
         ];
+    }
+
+    public function testParseReadsTheComments(): void
+    {
+        $nullNode = new YamlNullParser()->parse($this->createYaml(<<<'YAML'
+            # Above
+            ~  # Behind
+
+            YAML, setLength: true));
+
+        $this->assertInstanceOf(YamlNull::class, $nullNode);
+        $this->assertSame('Above', $nullNode->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertSame(2, $nullNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
+        $this->assertSame('Behind', $nullNode->trailingComment->comment, 'The comment behind should be read.');
+    }
+
+    public function testParseReadsACommentOnTheKeysLineAsALineComment(): void
+    {
+        $nullNode = new YamlNullParser()->parse($this->createYaml("# A comment\n", setLength: true));
+
+        $this->assertInstanceOf(YamlNull::class, $nullNode);
+        $this->assertSame(
+            'A comment',
+            $nullNode->lineComment?->comment,
+            'A region that is nothing but a comment keeps it as its line comment.',
+        );
+        $this->assertNull($nullNode->trailingComment, 'There is no content the comment could trail.');
     }
 }

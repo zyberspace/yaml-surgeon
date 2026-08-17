@@ -147,6 +147,176 @@ final class BlockParserTest extends TestCase
             ],
         ];
 
+        yield 'A comment line below a trailing comment continues it and stays in its block' => [
+            'blocksContent' => [
+                "first: 1   # A comment\n",
+                "           # continued\n",
+                "           # continued again\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['first: 1   # A comment\n           # continued\n           # continued again\n' => ['start' => 0, 'length' => 75, 'indent' => 0]],
+                ['second: 2\n' => ['start' => 75, 'length' => 10, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A comment line in another column than the trailing comment above opens the next block' => [
+            'blocksContent' => [
+                "first: 1   # A comment\n",
+                "  # not aligned\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['first: 1   # A comment\n' => ['start' => 0, 'length' => 23, 'indent' => 0]],
+                ['  # not aligned\nsecond: 2\n' => ['start' => 23, 'length' => 26, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A blank line ends a trailing comment, so the aligned line below opens the next block' => [
+            'blocksContent' => [
+                "first: 1   # A comment\n",
+                "\n",
+                "           # no longer part of it\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['first: 1   # A comment\n' => ['start' => 0, 'length' => 23, 'indent' => 0]],
+                ['\n           # no longer part of it\nsecond: 2\n' => ['start' => 23, 'length' => 45, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A comment line below a line without a trailing comment opens the next block' => [
+            'blocksContent' => [
+                "first: 1\n",
+                "        # a comment\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['first: 1\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ['        # a comment\nsecond: 2\n' => ['start' => 9, 'length' => 30, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A number sign inside a quoted value opens no trailing comment to continue' => [
+            'blocksContent' => [
+                "first: 'a # b'\n",
+                "          # aligned with the quoted number sign\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["first: 'a # b'\n" => ['start' => 0, 'length' => 15, 'indent' => 0]],
+                ['          # aligned with the quoted number sign\nsecond: 2\n' => ['start' => 15, 'length' => 58, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'An apostrophe inside a double quoted scalar closes nothing' => [
+            'blocksContent' => [
+                "first: \"no'a # b\" # a comment\n",
+                "                  # continued\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["first: \"no'a # b\" # a comment\n                  # continued\n" => ['start' => 0, 'length' => 60, 'indent' => 0]],
+                ['second: 2\n' => ['start' => 60, 'length' => 10, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A double quote inside a single quoted scalar closes nothing' => [
+            'blocksContent' => [
+                "first: 'no\"a # b' # a comment\n",
+                "                  # continued\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["first: 'no\"a # b' # a comment\n                  # continued\n" => ['start' => 0, 'length' => 60, 'indent' => 0]],
+                ['second: 2\n' => ['start' => 60, 'length' => 10, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'An apostrophe in a plain scalar opens no quoted scalar' => [
+            'blocksContent' => [
+                "first: it's # a comment\n",
+                "            # continued\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["first: it's # a comment\n            # continued\n" => ['start' => 0, 'length' => 48, 'indent' => 0]],
+                ['second: 2\n' => ['start' => 48, 'length' => 10, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A quoted key opening the line counts as a quote as well' => [
+            'blocksContent' => [
+                "'a # b': 1\n",
+                "   # aligned with the quoted number sign\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["'a # b': 1\n" => ['start' => 0, 'length' => 11, 'indent' => 0]],
+                ['   # aligned with the quoted number sign\nsecond: 2\n' => ['start' => 11, 'length' => 51, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'The trailing comment behind a quoted number sign is the one that continues' => [
+            'blocksContent' => [
+                "first: 'a # b' # a comment\n",
+                "               # continued\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["first: 'a # b' # a comment\n               # continued\n" => ['start' => 0, 'length' => 54, 'indent' => 0]],
+                ['second: 2\n' => ['start' => 54, 'length' => 10, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A double quoted number sign is skipped the same way' => [
+            'blocksContent' => [
+                "first: \"a # b\" # a comment\n",
+                "               # continued\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["first: \"a # b\" # a comment\n               # continued\n" => ['start' => 0, 'length' => 54, 'indent' => 0]],
+                ['second: 2\n' => ['start' => 54, 'length' => 10, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A backslash escaped double quote does not close the quoted scalar' => [
+            'blocksContent' => [
+                "first: \"a\\\" # b\"\n",
+                "            # aligned with the quoted number sign\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["first: \"a\\\" # b\"\n" => ['start' => 0, 'length' => 17, 'indent' => 0]],
+                ['            # aligned with the quoted number sign\nsecond: 2\n' => ['start' => 17, 'length' => 60, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A doubled single quote does not close the quoted scalar' => [
+            'blocksContent' => [
+                "first: 'it''s # b'\n",
+                "              # aligned with the quoted number sign\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["first: 'it''s # b'\n" => ['start' => 0, 'length' => 19, 'indent' => 0]],
+                ['              # aligned with the quoted number sign\nsecond: 2\n' => ['start' => 19, 'length' => 62, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A quote behind the number sign is no reason to give up' => [
+            'blocksContent' => [
+                "first: 1 # it's fine\n",
+                "         # continued\n",
+                "second: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["first: 1 # it's fine\n         # continued\n" => ['start' => 0, 'length' => 42, 'indent' => 0]],
+                ['second: 2\n' => ['start' => 42, 'length' => 10, 'indent' => 0]],
+            ],
+        ];
+
         yield 'Indent can be any length of spaces, not just 2' => [
             'blocksContent' => [
                 "first:\n",

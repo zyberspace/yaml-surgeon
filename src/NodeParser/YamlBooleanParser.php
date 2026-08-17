@@ -13,6 +13,8 @@ use YamlSurgeon\YamlReference;
  */
 class YamlBooleanParser implements NodeParserInterface
 {
+    use CommentParserTrait;
+
     public function getPriority(): int
     {
         return DefaultPriority::BOOLEAN_PARSER;
@@ -36,7 +38,19 @@ class YamlBooleanParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        [$sourceYaml, $trailingComment] = $this->stripTrailingComment(
+            $contentYaml,
+            $this->readFirstLineColumnOption($options),
+        );
+
         // Only the two spellings accepted by supports() ever get here, so anything that is not `true` is `false`
-        return new YamlBoolean(strtolower(trim((string) $yaml)) === 'true', $parent, $yaml);
+        return new YamlBoolean(
+            strtolower(trim((string) $sourceYaml)) === 'true',
+            $parent,
+            $yaml,
+            $lineComment,
+            $trailingComment,
+        );
     }
 }

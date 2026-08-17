@@ -13,6 +13,8 @@ use YamlSurgeon\YamlReference;
  */
 class YamlNullParser implements NodeParserInterface
 {
+    use CommentParserTrait;
+
     public function getPriority(): int
     {
         return DefaultPriority::NULL_PARSER;
@@ -43,6 +45,9 @@ class YamlNullParser implements NodeParserInterface
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
         // Every spelling this parser supports means the same thing, so there is nothing to read out of the YAML
-        return new YamlNull(null, $parent, $yaml);
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        [, $trailingComment] = $this->stripTrailingComment($contentYaml, $this->readFirstLineColumnOption($options));
+
+        return new YamlNull(null, $parent, $yaml, $lineComment, $trailingComment);
     }
 }

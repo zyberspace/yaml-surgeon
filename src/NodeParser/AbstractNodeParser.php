@@ -10,6 +10,8 @@ use YamlSurgeon\YamlReference;
 
 abstract class AbstractNodeParser
 {
+    use CommentParserTrait;
+
     protected ?NodeParserCollection $nodeParsers = null;
 
     public function setNodeParsers(NodeParserCollection $nodeParsers): static
@@ -58,8 +60,13 @@ abstract class AbstractNodeParser
      */
     protected function findParserForYaml(YamlReference $yaml): NodeParserInterface
     {
+        // Detection reads the first line, so it has to be handed the first line that carries content, without its
+        // trailing comment
+        [$contentYaml] = $this->stripLineComments($yaml);
+        [$detectionYaml] = $this->stripTrailingComment($contentYaml);
+
         foreach ($this->nodeParsers ?? [] as $nodeParser) {
-            if ($nodeParser->supports($yaml)) {
+            if ($nodeParser->supports($detectionYaml)) {
                 return $nodeParser;
             }
         }

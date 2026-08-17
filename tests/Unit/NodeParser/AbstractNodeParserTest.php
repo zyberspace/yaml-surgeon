@@ -8,22 +8,29 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeParser\AbstractNodeParser;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
+use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
 /**
  * @internal
  */
 #[CoversClass(AbstractNodeParser::class)]
+#[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
+#[UsesClass(YamlDataHolder::class)]
+#[UsesClass(YamlReference::class)]
 final class AbstractNodeParserTest extends TestCase
 {
+    use CreateYamlTrait;
+
     public function testCreateLazyYamlNodeReturnsLazyNode(): void
     {
-        $testYaml = $this->createStub(YamlReference::class);
+        $testYaml = $this->createYaml('foo: bar', setLength: true);
 
         $node = $this->createStub(YamlNode::class);
         $parentNode = $this->createStub(YamlNode::class);
@@ -132,7 +139,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testFindParserForYaml(): void
     {
-        $testYaml = $this->createStub(YamlReference::class);
+        $testYaml = $this->createYaml('foo: bar', setLength: true);
 
         $nodeParserNotSupport = $this->createMock(NodeParserInterface::class);
         $nodeParserNotSupport->expects($this->once())->method('supports')->with($testYaml)->willReturn(false);
@@ -174,9 +181,44 @@ final class AbstractNodeParserTest extends TestCase
         $this->assertSame($nodeParserSupported, $parser);
     }
 
+    public function testFindParserForYamlDetectsOnTheFirstContentLineWithoutItsTrailingComment(): void
+    {
+        $testYaml = $this->createYaml(<<<'YAML'
+            # lead
+            foo: bar # trailing
+
+            YAML, setLength: true);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->expects($this->once())->method('supports')->willReturnCallback(
+            function (YamlReference $yaml): bool {
+                $this->assertSame(
+                    'foo: bar',
+                    (string) $yaml,
+                    'Detection should see the first content line without its trailing comment.',
+                );
+
+                return true;
+            }
+        );
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($this->createNodeParserCollectionMock([$nodeParser]));
+
+        $parser = new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
+            ->invoke($incompleteParser, $testYaml)
+        ;
+        $this->assertSame($nodeParser, $parser, 'The parser accepting the stripped line should be returned.');
+    }
+
     public function testFindParserForYamlThrowsParserException(): void
     {
-        $testYaml = $this->createStub(YamlReference::class);
+        $testYaml = $this->createYaml(<<<'YAML'
+            # lead
+            foo: bar # trailing
+
+            YAML, setLength: true);
 
         $incompleteParser = new class extends AbstractNodeParser {
         };
@@ -191,7 +233,11 @@ final class AbstractNodeParserTest extends TestCase
             // We check that the exception is thrown via the expectException() call above
             // @phpstan-ignore catch.neverThrown
         } catch (ParserException $e) {
-            $this->assertSame($testYaml, $e->yaml, 'ParserException should contain the passed yaml reference');
+            $this->assertSame(
+                $testYaml,
+                $e->yaml,
+                'ParserException should contain the whole passed yaml reference, not the stripped one',
+            );
 
             throw $e;
         }

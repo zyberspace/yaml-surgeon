@@ -24,6 +24,8 @@ use YamlSurgeon\YamlReference;
  */
 class YamlNumberParser implements NodeParserInterface
 {
+    use CommentParserTrait;
+
     /**
      * The characters an unsigned number can begin with: a digit, or the dot of ".5", ".inf" and ".nan". Nothing the
      * core schema spells as a number begins with anything else, so this single character rejects the vast majority of
@@ -96,7 +98,13 @@ class YamlNumberParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        $source = trim((string) $yaml);
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        [$sourceYaml, $trailingComment] = $this->stripTrailingComment(
+            $contentYaml,
+            $this->readFirstLineColumnOption($options),
+        );
+
+        $source = trim((string) $sourceYaml);
         $type = $this->parseNumberType($source);
         if ($type === null) {
             throw new ParserException(\sprintf('Can not parse "%s" as a number.', addslashes($source)), $yaml);
@@ -121,7 +129,14 @@ class YamlNumberParser implements NodeParserInterface
             exponentSign: $type === NumberType::EXPONENTIAL ? $this->readExponentSign($source) : null,
         );
 
-        return new YamlNumber($format, $this->readData($source, $type, $sign), $parent, $yaml);
+        return new YamlNumber(
+            $format,
+            $this->readData($source, $type, $sign),
+            $parent,
+            $yaml,
+            $lineComment,
+            $trailingComment,
+        );
     }
 
     private function parseNumberType(string $number): ?NumberType

@@ -28,9 +28,14 @@ class YamlSequenceItem extends YamlNode
     /**
      * @param YamlNode<mixed> $value
      */
-    public function __construct(YamlNode $value, ?YamlSequence $parent, ?YamlReference $yaml = null)
-    {
-        parent::__construct($value, $parent, $yaml);
+    public function __construct(
+        YamlNode $value,
+        ?YamlSequence $parent,
+        ?YamlReference $yaml = null,
+        ?Comment $lineComment = null,
+        ?Comment $trailingComment = null,
+    ) {
+        parent::__construct($value, $parent, $yaml, $lineComment, $trailingComment);
     }
 
     protected function guardData(mixed $data): void

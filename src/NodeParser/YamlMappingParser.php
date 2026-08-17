@@ -79,7 +79,8 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
             $blockYaml = $yaml->newFromSelf(start: $block->start, length: $block->length);
 
             // Throw on explicit keys (`? ...`), we don't support them (same as symfony)
-            if (preg_match(self::EXPLICIT_KEY_PATTERN, $blockYaml->firstLine ?? '') === 1) {
+            [$contentYaml] = $this->stripLineComments($blockYaml);
+            if (preg_match(self::EXPLICIT_KEY_PATTERN, $contentYaml->firstLine ?? '') === 1) {
                 throw new ParserException('Complex mappings are not supported.', $blockYaml);
             }
 

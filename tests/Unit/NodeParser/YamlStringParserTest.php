@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -20,6 +21,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlStringParser::class)]
+#[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
@@ -524,6 +526,110 @@ final class YamlStringParserTest extends TestCase
         yield 'invalid utf-8 in the scalar' => [
             'yaml' => "\"a\xFFb\"",
             'expectedMessage' => 'Can not parse string. It is not valid UTF-8.',
+        ];
+    }
+
+    /**
+     * @param array{comment: string, spacesBefore: int, leadingSpaces: int} $expectedLineComment
+     * @param array{comment: string, spacesBefore: int, leadingSpaces: int} $expectedTrailingComment
+     */
+    #[DataProvider('provideParseReadsTheCommentsCases')]
+    public function testParseReadsTheComments(
+        string $yaml,
+        string $expectedData,
+        ?array $expectedLineComment,
+        ?array $expectedTrailingComment,
+    ): void {
+        $stringNode = new YamlStringParser()->parse($this->createYaml($yaml, setLength: true));
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame($expectedData, $stringNode->data, 'The comments should not end up in the value.');
+        $this->assertSame(
+            $expectedLineComment,
+            $this->readComment($stringNode->lineComment),
+            'The comment lines in front of the scalar should be read.',
+        );
+        $this->assertSame(
+            $expectedTrailingComment,
+            $this->readComment($stringNode->trailingComment),
+            'The comment behind the scalar should be read.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedData: string,
+     *     expectedLineComment: null|array{comment: string, spacesBefore: int, leadingSpaces: int},
+     *     expectedTrailingComment: null|array{comment: string, spacesBefore: int, leadingSpaces: int},
+     * }>
+     */
+    public static function provideParseReadsTheCommentsCases(): iterable
+    {
+        yield 'no comments' => [
+            'yaml' => 'foo',
+            'expectedData' => 'foo',
+            'expectedLineComment' => null,
+            'expectedTrailingComment' => null,
+        ];
+
+        yield 'a line comment' => [
+            'yaml' => <<<'YAML'
+                # A comment
+                foo
+
+                YAML,
+            'expectedData' => 'foo',
+            'expectedLineComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 1],
+            'expectedTrailingComment' => null,
+        ];
+
+        yield 'a trailing comment' => [
+            'yaml' => "foo # A comment\n",
+            'expectedData' => 'foo',
+            'expectedLineComment' => null,
+            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'both comments' => [
+            'yaml' => <<<'YAML'
+                # Above
+                foo  # Behind
+
+                YAML,
+            'expectedData' => 'foo',
+            'expectedLineComment' => ['comment' => 'Above', 'spacesBefore' => 0, 'leadingSpaces' => 1],
+            'expectedTrailingComment' => ['comment' => 'Behind', 'spacesBefore' => 2, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a quoted scalar keeps its number sign' => [
+            'yaml' => '"a # b"',
+            'expectedData' => 'a # b',
+            'expectedLineComment' => null,
+            'expectedTrailingComment' => null,
+        ];
+
+        yield 'a quoted scalar with a comment behind it' => [
+            'yaml' => '"a # b" # A comment',
+            'expectedData' => 'a # b',
+            'expectedLineComment' => null,
+            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+    }
+
+    /**
+     * @return null|array{comment: string, spacesBefore: int, leadingSpaces: int}
+     */
+    private function readComment(?Comment $comment): ?array
+    {
+        if ($comment === null) {
+            return null;
+        }
+
+        return [
+            'comment' => $comment->comment,
+            'spacesBefore' => $comment->spacesBefore,
+            'leadingSpaces' => $comment->leadingSpaces,
         ];
     }
 }

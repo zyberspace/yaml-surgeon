@@ -27,7 +27,10 @@ class BlockParser implements BlockParserInterface
      *     ]
      *
      * Note that empty lines, lines with only whitespace, and comment lines are ignored when checking the indentation,
-     * but are still included as part of the next block.
+     * but are still included as part of the next block. The one exception is a comment line whose # sign sits in the
+     * same column as the trailing comment of the line above it. This continues the comment and makes it stay in the
+     * current block.
+     *
      * Lines that close a flow style ("}", "]") may have the same indentation as the current block, and so may a block
      * sequence entry ("- "). E.g.:
      *
@@ -81,6 +84,7 @@ class BlockParser implements BlockParserInterface
         $position = $yaml->start;
         $emptyLinesForNextBlockStart = null;
         $emptyLinesForNextBlockLength = 0;
+        $trailingCommentColumn = null;
         $isFirstLine = true;
         foreach ($yaml->lines() as $line) {
             $lineStart = $position;
@@ -122,11 +126,25 @@ class BlockParser implements BlockParserInterface
                 }
             }
             if ($isEmptyLine || $isCommentOnlyLine) {
+                // A comment line whose # sign sits right below the trailing comment of the line above it continues
+                // that comment, so it stays with the current block instead of starting a new one.
+                if (
+                    $currentBlock !== null
+                    && $lineIndent === $trailingCommentColumn
+                    && $emptyLinesForNextBlockLength === 0
+                ) {
+                    $currentBlock->length += $lineLength;
+
+                    continue;
+                }
+
                 $emptyLinesForNextBlockStart ??= $lineStart;
                 $emptyLinesForNextBlockLength += $lineLength;
 
                 continue;
             }
+
+            $trailingCommentColumn = $this->findTrailingCommentColumn($line);
 
             // Cheap detect sequence entries
             $isSequenceEntry = $line[$lineIndent] === '-' && ctype_space($line[$lineIndent + 1] ?? "\n");
@@ -175,5 +193,46 @@ class BlockParser implements BlockParserInterface
         }
 
         return $blocks;
+    }
+
+    /**
+     * Column of the # sign that opens a trailing comment, or null when the line carries none. Supports single and
+     * double quotes and their respective escaping mechanism.
+     */
+    private function findTrailingCommentColumn(string $line): ?int
+    {
+        $quote = null;
+        $previousCharacter = '';
+
+        for ($i = 0, $length = \strlen($line); $i < $length; $i++) {
+            $character = $line[$i];
+
+            if ($quote === null) {
+                if ($character === '#' && $previousCharacter === ' ') {
+                    return $i;
+                }
+
+                if (
+                    ($character === '"' || $character === '\'')
+                    && ($previousCharacter === '' || $previousCharacter === ' ')
+                ) {
+                    $quote = $character;
+                }
+            } elseif ($character === $quote) {
+                // A single-quoted string escapes its quote by doubling it -> Skip both characters
+                if ($quote === '\'' && ($line[$i + 1] ?? '') === '\'') {
+                    $i++;
+                } else {
+                    $quote = null;
+                }
+            } elseif ($character === '\\' && $quote === '"') {
+                // A double-quoted string escapes with a backslash -> Skip both characters
+                $i++;
+            }
+
+            $previousCharacter = $character;
+        }
+
+        return null;
     }
 }
