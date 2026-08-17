@@ -19,11 +19,12 @@ class YamlStringParser implements NodeParserInterface
      * scalar.
      *
      * {@see YamlMappingKeyValuePairParser::QUOTED_KEY_PATTERN} is the same shape, but opened up with `^\s*` and left
-     * unanchored at the end, because a mapping key only ever starts its line.
+     * unanchored at the end, because a mapping key only ever starts its line. {@see YamlMappingParser::supports()}
+     * reuses this one as is, to decline the very scalars it claims here.
      *
      * Easier to read variant: /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/
      */
-    private const string QUOTED_SCALAR_PATTERN = '/^(?:"(?:[^"\\\]|\\\.)*"|\'(?:[^\']|\'\')*\')$/';
+    public const string QUOTED_SCALAR_PATTERN = '/^(?:"(?:[^"\\\]|\\\.)*"|\'(?:[^\']|\'\')*\')$/';
 
     /**
      * Escape sequence matcher for a double-quoted scalar, per YAML 1.2.2 section 5.7.
@@ -44,8 +45,8 @@ class YamlStringParser implements NodeParserInterface
         $firstLine = trim($yaml->firstLine ?? '');
 
         // General:
-        // The YamlNumberParser has a higher priority than this parser and checks first, so we don't need to check if
-        // the value is possibly a number instead of a string.
+        // This parser is the catch-all and is asked last, so every parser above it has already declined the line. The
+        // YamlNumberParser among them, which is why there is no number check here.
 
         // Check quoted and unquoted strings via their own regex patterns (easier to maintain & debug)
         if (preg_match(self::QUOTED_SCALAR_PATTERN, $firstLine) === 1) {
@@ -53,7 +54,9 @@ class YamlStringParser implements NodeParserInterface
         }
 
         // Any run of characters in which no colon is followed by whitespace or the end of the line.
-        // The YamlMappingParser runs after this, so we have to explicitly exclude any possible YAML mapping keys.
+        // Routing a mapping line is the YamlMappingParser's own business, but a line that carries a mapping colon and
+        // is claimed by nobody is a structure we don't support yet (`: v`, `{a: b}`, `[a: b]`). Swallowing those as
+        // plain strings would lose them silently, so this parser declines them and lets the parse fail loudly.
         return preg_match('/^(?!-\s|\? )(?:[^:]|:(?!\s|$))+$/', $firstLine) === 1;
     }
 

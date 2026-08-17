@@ -54,13 +54,13 @@ final class DefaultPriorityTest extends TestCase
         );
     }
 
-    public function testStringParserOutranksMappingParser(): void
+    public function testMappingParserOutranksStringParser(): void
     {
         $this->assertGreaterThan(
-            DefaultPriority::MAPPING_PARSER,
             DefaultPriority::STRING_PARSER,
-            'The string parser has to be asked before the mapping parser, whose key pattern would otherwise claim '
-            .'"foo:bar" and "http://example.com" as mappings.',
+            DefaultPriority::MAPPING_PARSER,
+            'The mapping parser has to be asked before the string parser, which is the catch-all and therefore the '
+            .'lowest ranked parser that detects anything. A parser below it would be dead code.',
         );
     }
 }

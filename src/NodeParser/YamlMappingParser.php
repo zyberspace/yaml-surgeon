@@ -40,12 +40,18 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
 
     public function supports(YamlReference $yaml): bool
     {
-        // A line only gets here after the number and the string parser declined it, and the string parser declines
-        // exactly the lines whose colon opens a mapping. All that is left to reject are the two shapes that look like
-        // `key: value` but are not: A block sequence entry and a flow collection.
-        // Regex: An explicit key indicator (`? ...`), or a key of any shape followed by a colon and whitespace / the
+        $firstLine = trim($yaml->firstLine ?? '');
+
+        // A scalar that is quoted from end to end is a scalar, its colons included, so `"a: b"` opens no mapping. The
+        // pattern below is not quote-aware and would claim it, which is why this check comes first. A quote that only
+        // opens the line is a mapping key (`"a: b": c`) and stays with the pattern.
+        if (preg_match(YamlStringParser::QUOTED_SCALAR_PATTERN, $firstLine) === 1) {
+            return false;
+        }
+
+        // Match an explicit key indicator (`? ...`), or a key of any shape followed by a colon and whitespace / the
         // line end.
-        return preg_match('/^(?:\? |(?!-\s|[{\[]).+?:(?:\s|$))/', trim($yaml->firstLine ?? '')) === 1;
+        return preg_match('/^(?:\? |(?!-\s|[{\[]).+?:(?:\s|$))/', $firstLine) === 1;
     }
 
     public function willReturn(): string

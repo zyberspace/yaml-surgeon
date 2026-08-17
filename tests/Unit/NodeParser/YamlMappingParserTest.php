@@ -89,6 +89,21 @@ final class YamlMappingParserTest extends TestCase
         );
 
         $this->assertFalse(
+            $parser->supports($this->createYaml('"foo: bar"')),
+            'A double quoted scalar keeps its colon and opens no mapping.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('\'foo: bar\'')),
+            'A single quoted scalar keeps its colon and opens no mapping.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('"foo: bar"  ')),
+            'Trailing whitespace is trimmed away, so a quoted scalar behind it opens no mapping either.',
+        );
+
+        $this->assertFalse(
             $parser->supports($this->createYaml('?')),
             'A lone question mark is a plain scalar and no explicit key indicator.',
         );
@@ -191,6 +206,16 @@ final class YamlMappingParserTest extends TestCase
         $this->assertTrue(
             $parser->supports($this->createYaml('\'foo: test\'  : bar')),
             'YAML mapping with key in quotes can have trailing spaces.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('"foo: bar" baz')),
+            'A line that merely starts and ends with a quote is no quoted scalar, so its colon still opens a mapping.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('"foo: bar')),
+            'A quote that never closes is no quoted scalar either and is rejected in the key value pair parser.',
         );
 
         $this->assertTrue(

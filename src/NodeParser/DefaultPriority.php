@@ -31,13 +31,13 @@ interface DefaultPriority
      */
     public const int SEQUENCE_PARSER = 300;
 
-    /**
-     * String parser has to be after the number parser, because it doesn't check if the value is a number and instead
-     * relies on the number parser to have already parsed the value as a number if it is one.
-     */
-    public const int STRING_PARSER = 200;
+    public const int MAPPING_PARSER = 200;
 
-    public const int MAPPING_PARSER = 100;
+    /**
+     * String parser is the (almost) catch-all and has to be asked last. It has no number check and would match "null",
+     * "true", "false", "~" and a lone "-" as plain strings, so every parser for one of these types, has to come first.
+     */
+    public const int STRING_PARSER = 100;
 
     /**
      * Priority doesn't matter for the key value pair parser, as it is only used directly by the

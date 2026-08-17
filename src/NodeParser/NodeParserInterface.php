@@ -28,7 +28,7 @@ interface NodeParserInterface
      *     public function getPriority(): int
      *     {
      *         // Call before the default string parser
-     *         return DefaultPriority::STRING_PARSER - 10;
+     *         return DefaultPriority::STRING_PARSER + 10;
      *     }
      */
     public function getPriority(): int;
