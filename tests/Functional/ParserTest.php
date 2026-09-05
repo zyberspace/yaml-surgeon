@@ -74,9 +74,10 @@ final class ParserTest extends TestCase
             $this->markTestSkipped(basename($yamlFile).' is parsed differently by the PHP YAML extension.');
         }
 
-        $this->assertEquals(
-            yaml_parse_file($yamlFile, -1),
-            $this->toPlainData(new Parser()->parseFile($yamlFile)),
+        // var_export() because we want to check for the actual PHP type. Also the only way to test `.nan`.
+        $this->assertSame(
+            var_export(yaml_parse_file($yamlFile, -1), true),
+            var_export($this->toPlainData(new Parser()->parseFile($yamlFile)), true),
             \sprintf('Parsed data of `%s` does not match data returned from the PHP YAML extension.', basename($yamlFile)),
         );
     }
@@ -88,10 +89,10 @@ final class ParserTest extends TestCase
             $this->markTestSkipped(basename($yamlFile).' can not be parsed by the Symfony YAML component.');
         }
 
-        // Symfony only ever returns a single document, so compare it against the first one
-        $this->assertEquals(
-            SymfonyYaml::parseFile($yamlFile),
-            $this->toPlainData(new Parser()->parseFile($yamlFile)[0]),
+        // Symfony only ever returns a single document, so compare it against the first one.
+        $this->assertSame(
+            var_export(SymfonyYaml::parseFile($yamlFile), true),
+            var_export($this->toPlainData(new Parser()->parseFile($yamlFile)[0]), true),
             \sprintf('Parsed data of `%s` does not match data returned from the Symfony YAML component.', basename($yamlFile)),
         );
     }

@@ -705,7 +705,7 @@ final class YamlNumberParserTest extends TestCase
         $numberNode = $parser->parse($this->createYaml($yaml));
 
         $this->assertInstanceOf(YamlNumber::class, $numberNode);
-        $this->assertNan($numberNode->data, 'Not a number should be parsed to NAN, not to INF like symfony does.');
+        $this->assertNan($numberNode->data, 'Not a number should be parsed to NAN.');
     }
 
     /**
