@@ -88,6 +88,7 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
             [$keyValuePair, $setParent] = $this->createLazyYamlNode(
                 $blockYaml,
                 $this->nodeParsers->getParser(YamlMappingKeyValuePair::class),
+                [YamlStringParser::OPTION_PARENT_INDENT => $block->indent],
             );
 
             $keyValuePairs[] = $keyValuePair;

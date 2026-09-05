@@ -19,11 +19,19 @@
         // Don't test if protected methods could also be private, as this is a library, and we want to be extendable
         "ProtectedVisibility": false,
         // Specific ignores
+        "DecrementInteger": {
+            ignore: [
+                // The indentation of the block scalar header we are inside of, only ever read behind a
+                // `$blockScalarBlock !== null` check. That block is assigned on the very line that assigns this
+                // indentation, so there is no way to observe its initial value and no test can kill this mutant.
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::108"
+            ],
+        },
         "Break_": {
             ignore: [
                 // The loop only ever sets $isCommentOnlyLine to false and never back to true, so continuing instead
                 // of breaking merely walks the rest of the line and ends with the very same result.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::120"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::145"
             ],
         },
         "FalseValue": {
@@ -31,7 +39,7 @@
                 // The flag remembers whether the current block was started by a block sequence entry, and is only
                 // ever read behind a `$currentBlock !== null` check. Creating a block always assigns it first, so
                 // there is no way to observe its initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::83"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::106"
             ],
         },
         "LessThan": {
@@ -40,7 +48,7 @@
                 // the last character of a line that consists of spaces from its indentation onwards. Such a line is
                 // all spaces, which makes it an empty line, and empty lines never reach this loop. Reading one
                 // character too far is therefore unreachable and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::116"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::141"
             ],
         },
         "ReturnRemoval": {

@@ -9,6 +9,18 @@ use YamlSurgeon\YamlReference;
 class BlockParser implements BlockParserInterface
 {
     /**
+     * A line whose last content is a block scalar header, so that the lines below it can be recognized as its body.
+     *
+     * The indicator has to sit directly behind the mapping colon (":"), behind the sequence entry indicator ("-"), or
+     * behind nothing but the line's indentation, which is what keeps the plain scalar of `a: b |` from matching. A
+     * dash somewhere inside a plain scalar (`a: x - |`) does match, but only ever changes how the blank lines around
+     * it are grouped, and a plain scalar spanning lines is unsupported anyway.
+     *
+     * Easier to read variant: /(?:^ *|[:-] +)[|>](?:\d+[+-]?|[+-]\d*)?$/
+     */
+    private const string BLOCK_SCALAR_HEADER_LINE_PATTERN = '/(?:^ *|[:-] +)[|>](?:\d+[+-]?|[+-]\d*)?$/';
+
+    /**
      * Splits the provided YAML into separate blocks based on their indentation.
      *
      *     foo: bar
@@ -56,6 +68,17 @@ class BlockParser implements BlockParserInterface
      *       new Block(start: 14, length: 15, indent: 0), // "- second value\n"
      *     ]
      *
+     * The body of a block scalar is the one place where the blank and comment-only rule above is turned around. A
+     * line whose last content is a header ("foo: |", "- >-", "|2", its trailing comment cut off first) opens a body
+     * that runs until the first line that is no longer more indented than that header. Inside it, blank lines are
+     * added to the block right away instead of being held back for the next one, and so are comment-only lines. Both
+     * belong to the scalar: under "+" chomping the blank lines are its value, and a "#" in its body is ordinary text.
+     *
+     *     a: |+
+     *       x
+     *     <- this blank line is part of the value of "a"
+     *     b: 2
+     *
      * For sequences, the indentation of the first line can be overridden with the "$firstLineIndent" argument. The
      * value of a sequence entry is handed over with the "- " indicator cut off, so the first line we get here begins
      * in the middle of its line in the file and the indentation of that line can not be read correctly anymore. With
@@ -81,6 +104,8 @@ class BlockParser implements BlockParserInterface
         $blocks = new BlockCollection();
         $currentBlock = null;
         $currentBlockIsSequenceEntry = false;
+        $blockScalarBlock = null;
+        $blockScalarIndent = 0;
         $position = $yaml->start;
         $emptyLinesForNextBlockStart = null;
         $emptyLinesForNextBlockLength = 0;
@@ -126,6 +151,18 @@ class BlockParser implements BlockParserInterface
                 }
             }
             if ($isEmptyLine || $isCommentOnlyLine) {
+                // A blank line inside a block scalar body is part of that body, and so is a comment line that is
+                // more indented than the header. Holding either back for the next block would move bytes the block
+                // scalar owns into the block that follows it.
+                if (
+                    $blockScalarBlock !== null
+                    && ($isEmptyLine || $blockDetectionLineIndent > $blockScalarIndent)
+                ) {
+                    $blockScalarBlock->length += $lineLength;
+
+                    continue;
+                }
+
                 // A comment line whose # sign sits right below the trailing comment of the line above it continues
                 // that comment, so it stays with the current block instead of starting a new one.
                 if (
@@ -145,6 +182,15 @@ class BlockParser implements BlockParserInterface
             }
 
             $trailingCommentColumn = $this->findTrailingCommentColumn($line);
+
+            // A block scalar body ends at the first line that is not more indented than its header, so until then
+            // the header keeps owning the blank and comment-only lines below it.
+            $staysInBlockScalarBody = $blockScalarBlock !== null && $blockDetectionLineIndent > $blockScalarIndent;
+            $opensBlockScalar = !$staysInBlockScalarBody && $this->isBlockScalarHeader($line, $trailingCommentColumn);
+            if (!$staysInBlockScalarBody) {
+                $blockScalarBlock = null;
+                $blockScalarIndent = $blockDetectionLineIndent;
+            }
 
             // Cheap detect sequence entries
             $isSequenceEntry = $line[$lineIndent] === '-' && ctype_space($line[$lineIndent + 1] ?? "\n");
@@ -173,6 +219,9 @@ class BlockParser implements BlockParserInterface
                 $currentBlock->length += $emptyLinesForNextBlockLength + $lineLength;
                 $emptyLinesForNextBlockStart = null;
                 $emptyLinesForNextBlockLength = 0;
+                if ($opensBlockScalar) {
+                    $blockScalarBlock = $currentBlock;
+                }
 
                 continue;
             }
@@ -187,6 +236,9 @@ class BlockParser implements BlockParserInterface
                 indent: $blockDetectionLineIndent,
             );
             $currentBlockIsSequenceEntry = $isSequenceEntry;
+            if ($opensBlockScalar) {
+                $blockScalarBlock = $currentBlock;
+            }
             $emptyLinesForNextBlockStart = null;
             $emptyLinesForNextBlockLength = 0;
             $blocks->add($currentBlock);
@@ -234,5 +286,16 @@ class BlockParser implements BlockParserInterface
         }
 
         return null;
+    }
+
+    /**
+     * Whether the line opens a block scalar (`foo: |`, `- >-`, `|2`), so that the lines below it are its body until
+     * one of them stops being more indented.
+     */
+    private function isBlockScalarHeader(string $line, ?int $trailingCommentColumn): bool
+    {
+        $withoutComment = $trailingCommentColumn === null ? $line : substr($line, 0, $trailingCommentColumn);
+
+        return preg_match(self::BLOCK_SCALAR_HEADER_LINE_PATTERN, rtrim($withoutComment)) === 1;
     }
 }

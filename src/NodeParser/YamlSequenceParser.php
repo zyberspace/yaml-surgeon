@@ -80,6 +80,7 @@ class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterfa
             [$item, $setParent] = $this->createLazyYamlNode(
                 $yaml->newFromSelf(start: $block->start, length: $block->length),
                 $this->nodeParsers->getParser(YamlSequenceItem::class),
+                [YamlStringParser::OPTION_PARENT_INDENT => $block->indent],
             );
 
             $items[] = $item;

@@ -100,6 +100,9 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         // TODO: At which point do we just select against the whole node parsers selection?
         //       Alternatively: $this->nodeParsers->withScalarParsersOnly() ?
         $keyYaml = $contentYaml->newFromSelf($contentYaml->start, $keyLength);
+        // A block scalar can never be a mapping key, so `|: v` keeps the plain key "|" instead of resolving to a
+        // literal block scalar with an empty body
+        $keyParserOptions = [YamlStringParser::OPTION_NO_BLOCK_SCALAR => true];
         $nullParser = $this->nodeParsers->getParser(YamlNull::class);
         $booleanParser = $this->nodeParsers->getParser(YamlBoolean::class);
         $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
@@ -110,7 +113,7 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
                 $yaml,
             ),
             $numberParser->supports($keyYaml) => $numberParser->parse($keyYaml)->data,
-            $stringParser->supports($keyYaml) => $stringParser->parse($keyYaml)->data,
+            $stringParser->supports($keyYaml) => $stringParser->parse($keyYaml, options: $keyParserOptions)->data,
             // Explicitly select the string parser if the key matches the explicit key pattern (`? `). If this is
             // passed here from the mapping parser, it's already determined to not be an explicit key but an ordinary
             // string key, e.g. `? a: b`. Parse it as string to stay consistent with the symfony YAML parser.
@@ -118,7 +121,7 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
             preg_match(
                 YamlMappingParser::EXPLICIT_KEY_PATTERN,
                 $keyYaml->firstLine ?? '',
-            ) === 1 => $stringParser->parse($keyYaml)->data,
+            ) === 1 => $stringParser->parse($keyYaml, options: $keyParserOptions)->data,
             default => throw new ParserException('Can not parse mapping key "'.addslashes($keyYaml->read()).'".'),
         };
 
@@ -174,6 +177,8 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         // A value on its key's line begins mid-line, which a multi-line trailing comment has to know about
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, [
             self::OPTION_FIRST_LINE_COLUMN => $i < $firstLineLength ? $i : 0,
+            // The value hangs under its key, so it inherits the indentation we were handed
+            YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
         ]);
 
         $keyValuePair = new YamlMappingKeyValuePair($key, $value, $parent, $yaml, $lineComment);

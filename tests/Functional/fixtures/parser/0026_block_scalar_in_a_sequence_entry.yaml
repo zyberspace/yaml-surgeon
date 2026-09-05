@@ -1,0 +1,8 @@
+steps:
+  - name: install
+    run: |
+      composer install
+  - name: test
+    run: |
+      composer testall
+  - name: done

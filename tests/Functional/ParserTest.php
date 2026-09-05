@@ -33,6 +33,10 @@ final class ParserTest extends TestCase
         '0006_documents_with_directives.yaml',
         // Symfony throws `ParseException: Multiple documents are not supported`
         '0015_empty_documents.yaml',
+        // Symfony drops the trailing line break of a block scalar that ends a sequence entry another entry follows,
+        // so the very same `run: |` reads as "composer testall" here and "composer install\n" one entry above. The
+        // PHP YAML extension keeps the line break in both, as does the spec's clip chomping.
+        '0026_block_scalar_in_a_sequence_entry.yaml',
     ];
 
     /**

@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlDocument;
@@ -979,6 +980,51 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $this->assertSame("bar\n", (string) $keyValuePair->value->yaml, 'The value region should start behind the key.');
     }
 
+    public function testParseRulesOutABlockScalarForTheKeyAndRelaysTheParentIndentToTheValue(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [YamlStringParser::OPTION_NO_BLOCK_SCALAR => true],
+            )
+            ->willReturn($keyNode)
+        ;
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createMock(YamlStringParser::class);
+        $valueParser->expects($this->once())->method('supports')->willReturn(true);
+        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlStringParser::OPTION_FIRST_LINE_COLUMN => 5,
+                    YamlStringParser::OPTION_PARENT_INDENT => 4,
+                ],
+            )
+            ->willReturn(new YamlString($this->createStub(StringFormat::class), 'bar', null))
+        ;
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $keyValuePair = $parser->parse(
+            $this->createYaml('foo: bar', setLength: true),
+            $this->createStub(YamlMapping::class),
+            [YamlStringParser::OPTION_PARENT_INDENT => 4],
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
+        new \ReflectionClass($keyValuePair->value)->initializeLazyObject($keyValuePair->value);
+    }
+
     #[DataProvider('provideParsePassesTheValuesColumnOnCases')]
     public function testParsePassesTheValuesColumnOn(string $yaml, int $expectedColumn): void
     {
@@ -998,9 +1044,12 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             ->with(
                 $this->anything(),
                 $this->anything(),
-                [YamlStringParser::OPTION_FIRST_LINE_COLUMN => $expectedColumn],
+                [
+                    YamlStringParser::OPTION_FIRST_LINE_COLUMN => $expectedColumn,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
+                ],
             )
-            ->willReturn(new YamlString('bar', null))
+            ->willReturn(new YamlString($this->createStub(StringFormat::class), 'bar', null))
         ;
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 

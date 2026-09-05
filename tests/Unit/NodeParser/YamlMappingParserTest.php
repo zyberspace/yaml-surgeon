@@ -14,11 +14,13 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlMappingKeyValuePairParser;
 use YamlSurgeon\NodeParser\YamlMappingParser;
+use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -27,6 +29,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlMappingParser::class)]
 #[UsesClass(YamlMapping::class)]
+#[UsesClass(YamlMappingKeyValuePair::class)]
 #[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -343,6 +346,54 @@ final class YamlMappingParserTest extends TestCase
             $mapping->data[2]->parent,
             'Mapping should be the parent of the produced key value pair.',
         );
+    }
+
+    public function testParsePassesTheBlocksIndentOnToTheKeyValuePairParser(): void
+    {
+        $block = new class implements BlockInterface {
+            public bool $locked = true;
+
+            public int $indent = 2;
+
+            public int $start = 0;
+
+            public int $length = 9;
+
+            public function read(?int $limit = null): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+
+            public function lock(): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+        };
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->exactly(2))->method('valid')->willReturnOnConsecutiveCalls(true, false);
+        $blockCollection->expects($this->once())->method('current')->willReturn($block);
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
+
+        $keyValuePair = new YamlMappingKeyValuePair('foo', $this->createStub(YamlNode::class), null);
+        $keyValuePairParser = $this->createMock(YamlMappingKeyValuePairParser::class);
+        $keyValuePairParser->method('willReturn')->willReturn(YamlMappingKeyValuePair::class);
+        $keyValuePairParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [YamlStringParser::OPTION_PARENT_INDENT => 2],
+            )
+            ->willReturn($keyValuePair)
+        ;
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->once())->method('getParser')->willReturn($keyValuePairParser);
+
+        $parser = new YamlMappingParser($blockParser)->setNodeParsers($nodeParsers);
+        $mapping = $parser->parse($this->createYaml("  foo: bar\n"));
+
+        $this->assertInstanceOf(YamlMapping::class, $mapping);
+        new \ReflectionClass($mapping->data[0])->initializeLazyObject($mapping->data[0]);
     }
 
     public function testParsePassesTheFirstLineIndentOptionOnToTheBlockParser(): void

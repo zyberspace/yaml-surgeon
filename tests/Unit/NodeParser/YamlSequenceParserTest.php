@@ -11,6 +11,7 @@ use YamlSurgeon\BlockParser\BlockCollectionInterface;
 use YamlSurgeon\BlockParser\BlockInterface;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\NodeParser\DefaultPriority;
@@ -18,6 +19,7 @@ use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlSequenceItemParser;
 use YamlSurgeon\NodeParser\YamlSequenceParser;
+use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -26,6 +28,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlSequenceParser::class)]
 #[UsesClass(YamlSequence::class)]
+#[UsesClass(YamlSequenceItem::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
@@ -221,6 +224,54 @@ final class YamlSequenceParserTest extends TestCase
             $sequence->data[1]->parent,
             'The sequence should be the parent of the produced item.',
         );
+    }
+
+    public function testParsePassesTheBlocksIndentOnToTheItemParser(): void
+    {
+        $block = new class implements BlockInterface {
+            public bool $locked = true;
+
+            public int $indent = 4;
+
+            public int $start = 0;
+
+            public int $length = 6;
+
+            public function read(?int $limit = null): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+
+            public function lock(): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+        };
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->exactly(2))->method('valid')->willReturnOnConsecutiveCalls(true, false);
+        $blockCollection->expects($this->once())->method('current')->willReturn($block);
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
+
+        $item = new YamlSequenceItem($this->createStub(YamlNode::class), null);
+        $itemParser = $this->createMock(YamlSequenceItemParser::class);
+        $itemParser->method('willReturn')->willReturn(YamlSequenceItem::class);
+        $itemParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [YamlStringParser::OPTION_PARENT_INDENT => 4],
+            )
+            ->willReturn($item)
+        ;
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->once())->method('getParser')->willReturn($itemParser);
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers($nodeParsers);
+        $sequence = $parser->parse($this->createYaml("  - foo\n"));
+
+        $this->assertInstanceOf(YamlSequence::class, $sequence);
+        new \ReflectionClass($sequence->data[0])->initializeLazyObject($sequence->data[0]);
     }
 
     public function testParsePassesTheFirstLineIndentOptionOnToTheBlockParser(): void

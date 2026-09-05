@@ -81,6 +81,8 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         $valueParserOptions = array_merge(
             [
                 self::OPTION_FIRST_LINE_COLUMN => $firstLineIndent,
+                // The entry's value hangs under the entry, so it inherits the indentation we were handed
+                YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
             ],
             match ($valueParser->willReturn()) {
                 YamlMapping::class => [

@@ -470,6 +470,120 @@ final class BlockParserTest extends TestCase
                 ['a: 1\n' => ['start' => 0, 'length' => 5, 'indent' => 0]],
             ],
         ];
+
+        yield 'A block scalar body keeps a comment-only line' => [
+            'blocksContent' => [
+                "a: |\n",
+                "  # only\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n  # only\n' => ['start' => 0, 'length' => 14, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 14, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A block scalar body that ends the region keeps its comment-only line' => [
+            'blocksContent' => [
+                "a: |\n",
+                "  # only\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n  # only\n' => ['start' => 0, 'length' => 14, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'Blank lines below a block scalar body stay with it' => [
+            'blocksContent' => [
+                "a: |+\n",
+                "  x\n",
+                "\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |+\n  x\n\n' => ['start' => 0, 'length' => 11, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 11, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A block scalar nested in a block keeps the blank line below its body' => [
+            'blocksContent' => [
+                "a:\n",
+                "  b: |+\n",
+                "    x\n",
+                "\n",
+                "c: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a:\n  b: |+\n    x\n\n' => ['start' => 0, 'length' => 18, 'indent' => 0]],
+                ['c: 2\n' => ['start' => 18, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A comment line at the block scalar header indent ends its body' => [
+            'blocksContent' => [
+                "a: |\n",
+                "  x\n",
+                "# c\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n  x\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ['# c\nb: 2\n' => ['start' => 9, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A plain scalar that merely ends in an indicator opens no block scalar body' => [
+            'blocksContent' => [
+                "a: b |\n",
+                "# c\n",
+                "c: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: b |\n' => ['start' => 0, 'length' => 7, 'indent' => 0]],
+                ['# c\nc: 2\n' => ['start' => 7, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A trailing comment is cut off the line before it is tested for a block scalar header' => [
+            'blocksContent' => [
+                "a: |  # A comment\n",
+                "  # body\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |  # A comment\n  # body\n' => ['start' => 0, 'length' => 27, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 27, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A block scalar body ends at the next line of the header own indentation' => [
+            'blocksContent' => [
+                "a: |\n",
+                "  x\n",
+                "b: 2\n",
+                "\n",
+                "c: 3\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n  x\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 9, 'length' => 5, 'indent' => 0]],
+                ['\nc: 3\n' => ['start' => 14, 'length' => 6, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A block sequence entry opens a block scalar body as well' => [
+            'blocksContent' => [
+                "- |\n",
+                "  x\n",
+                "\n",
+                "- y\n",
+            ],
+            'expectedBlocks' => [
+                ['- |\n  x\n\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ['- y\n' => ['start' => 9, 'length' => 4, 'indent' => 0]],
+            ],
+        ];
     }
 
     /**

@@ -8,7 +8,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\ChompingIndicator;
+use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
@@ -22,6 +25,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlStringParser::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(StringFormat::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
@@ -197,13 +201,9 @@ final class YamlStringParserTest extends TestCase
     }
 
     #[DataProvider('provideParseCases')]
-    public function testParse(string $yaml, string $expectedData, bool $notImplementedYet = false): void
+    public function testParse(string $yaml, string $expectedData): void
     {
         $parser = new YamlStringParser();
-
-        if ($notImplementedYet) {
-            $this->markTestIncomplete();
-        }
 
         $yamlReference = $this->createYaml($yaml);
         $this->assertTrue($parser->supports($yamlReference), 'String parser should support the given YAML.');
@@ -215,7 +215,7 @@ final class YamlStringParserTest extends TestCase
     }
 
     /**
-     * @return iterable<array{yaml: string, expectedData: string, notImplementedYet?: bool}>
+     * @return iterable<array{yaml: string, expectedData: string}>
      */
     public static function provideParseCases(): iterable
     {
@@ -450,27 +450,8 @@ final class YamlStringParserTest extends TestCase
         ];
 
         yield [
-            'yaml' => ">\nThis is a multiline string\nwith a newline",
-            'expectedData' => "This is a multiline string with a newline\n",
-            'notImplementedYet' => true,
-        ];
-
-        yield [
-            'yaml' => ">-\nThis is a multiline string\nwith a newline",
-            'expectedData' => 'This is a multiline string with a newline',
-            'notImplementedYet' => true,
-        ];
-
-        yield [
-            'yaml' => "|\nThis is a multiline string\nwith a newline",
-            'expectedData' => "This is a multiline string\nwith a newline\n",
-            'notImplementedYet' => true,
-        ];
-
-        yield [
-            'yaml' => "|-\nThis is a multiline string\nwith a newline\n",
-            'expectedData' => "This is a multiline\nstring with a newline",
-            'notImplementedYet' => true,
+            'yaml' => 'b |',
+            'expectedData' => 'b |',
         ];
     }
 
@@ -615,6 +596,499 @@ final class YamlStringParserTest extends TestCase
             'expectedLineComment' => null,
             'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
         ];
+    }
+
+    #[DataProvider('provideParseReadsABlockScalarCases')]
+    public function testParseReadsABlockScalar(string $yaml, string $expectedData): void
+    {
+        $stringNode = new YamlStringParser()->parse($this->createYaml($yaml, setLength: true));
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame($expectedData, $stringNode->data, 'The block scalar should resolve to its body text.');
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedData: string}>
+     */
+    public static function provideParseReadsABlockScalarCases(): iterable
+    {
+        yield 'literal keeps its line breaks' => [
+            'yaml' => <<<'YAML'
+                |
+                  line1
+                  line2
+
+                YAML,
+            'expectedData' => "line1\nline2\n",
+        ];
+
+        yield 'folded turns its line breaks into spaces' => [
+            'yaml' => <<<'YAML'
+                >
+                  line1
+                  line2
+
+                YAML,
+            'expectedData' => "line1 line2\n",
+        ];
+
+        yield 'literal that strips' => [
+            'yaml' => "|-\n  x\n",
+            'expectedData' => 'x',
+        ];
+
+        yield 'literal that keeps' => [
+            'yaml' => "|+\n  x\n\n",
+            'expectedData' => "x\n\n",
+        ];
+
+        yield 'folded that strips' => [
+            'yaml' => ">-\n  x\n  y\n",
+            'expectedData' => 'x y',
+        ];
+
+        yield 'folded that keeps' => [
+            'yaml' => ">+\n  x\n\n",
+            'expectedData' => "x\n\n",
+        ];
+
+        yield 'clipping drops all but one trailing line break' => [
+            'yaml' => "|\n  x\n\n\n",
+            'expectedData' => "x\n",
+        ];
+
+        yield 'an indentation indicator keeps the spaces beyond it' => [
+            'yaml' => "|2\n   x\n",
+            'expectedData' => " x\n",
+        ];
+
+        yield 'indentation indicator ahead of the chomping indicator' => [
+            'yaml' => "|2-\n   x\n",
+            'expectedData' => ' x',
+        ];
+
+        yield 'chomping indicator ahead of the indentation indicator' => [
+            'yaml' => "|-2\n   x\n",
+            'expectedData' => ' x',
+        ];
+
+        yield 'a zero indentation indicator detects the indentation, same as Symfony' => [
+            'yaml' => "|0\n  x\n",
+            'expectedData' => "x\n",
+        ];
+
+        yield 'an empty body' => [
+            'yaml' => "|\n",
+            'expectedData' => '',
+        ];
+
+        yield 'a header without a line break behind it' => [
+            'yaml' => '|',
+            'expectedData' => '',
+        ];
+
+        yield 'a body without a line break behind it' => [
+            'yaml' => "|\n  x",
+            'expectedData' => 'x',
+        ];
+
+        yield 'a blank line inside the body' => [
+            'yaml' => "|\n  x\n\n  y\n",
+            'expectedData' => "x\n\ny\n",
+        ];
+
+        yield 'a blank line ahead of the first body line' => [
+            'yaml' => "|\n\n  x\n",
+            'expectedData' => "\nx\n",
+        ];
+
+        yield 'a blank line longer than the indentation keeps the spaces beyond it' => [
+            'yaml' => "|\n  x\n    \n  y\n",
+            'expectedData' => "x\n  \ny\n",
+        ];
+
+        yield 'a deeper indented body line keeps its extra indentation' => [
+            'yaml' => "|\n  x\n    y\n",
+            'expectedData' => "x\n  y\n",
+        ];
+
+        yield 'a body line that looks like a comment is body text' => [
+            'yaml' => "|\n  # not a comment\n  x\n",
+            'expectedData' => "# not a comment\nx\n",
+        ];
+
+        yield 'folded keeps the line break of a deeper indented line' => [
+            'yaml' => ">\n  x\n   y\n  z\n",
+            'expectedData' => "x\n y\nz\n",
+        ];
+
+        yield 'folded turns a blank line into a line break' => [
+            'yaml' => ">\n  x\n\n  y\n",
+            'expectedData' => "x\ny\n",
+        ];
+
+        yield 'a header behind its own indentation' => [
+            'yaml' => "  |\n  x\n",
+            'expectedData' => "x\n",
+        ];
+
+        yield 'a body line of fewer spaces than the indentation is a blank line' => [
+            'yaml' => "|\n  x\n \n  y\n",
+            'expectedData' => "x\n\ny\n",
+        ];
+
+        yield 'a CRLF line ending resolves to a plain line break' => [
+            'yaml' => "|\r\n  x\r\n",
+            'expectedData' => "x\n",
+        ];
+    }
+
+    /**
+     * @param array{comment: string, spacesBefore: int, leadingSpaces: int} $expectedTrailingComment
+     */
+    #[DataProvider('provideParseReadsTheHeaderCommentOfABlockScalarCases')]
+    public function testParseReadsTheHeaderCommentOfABlockScalar(
+        string $yaml,
+        string $expectedData,
+        array $expectedTrailingComment,
+    ): void {
+        $stringNode = new YamlStringParser()->parse($this->createYaml($yaml, setLength: true));
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame($expectedData, $stringNode->data, 'The header comment should not end up in the value.');
+        $this->assertSame(
+            $expectedTrailingComment,
+            $this->readComment($stringNode->trailingComment),
+            'The comment behind the header should be read.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedData: string,
+     *     expectedTrailingComment: array{comment: string, spacesBefore: int, leadingSpaces: int}
+     * }>
+     */
+    public static function provideParseReadsTheHeaderCommentOfABlockScalarCases(): iterable
+    {
+        yield 'a comment behind the header' => [
+            'yaml' => "| # A comment\n  x\n",
+            'expectedData' => "x\n",
+            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a body line whose number sign sits in the header comment column stays body text' => [
+            'yaml' => "|   # A comment\n       # body\n",
+            'expectedData' => "# body\n",
+            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 3, 'leadingSpaces' => 1],
+        ];
+    }
+
+    #[DataProvider('provideParseRecordsTheBlockScalarHeaderCases')]
+    public function testParseRecordsTheBlockScalarHeader(
+        string $yaml,
+        StringType $expectedType,
+        ?ChompingIndicator $expectedChomping,
+        ?int $expectedIndentationIndicator,
+        ?bool $expectedChompingBeforeIndentation,
+        ?int $expectedBodyIndentation,
+    ): void {
+        $stringNode = new YamlStringParser()->parse($this->createYaml($yaml, setLength: true));
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame($expectedType, $stringNode->format->type, 'The style should be recorded.');
+        $this->assertSame(
+            $expectedChomping,
+            $stringNode->format->chomping,
+            'The chomping indicator should be recorded.',
+        );
+        $this->assertSame(
+            $expectedIndentationIndicator,
+            $stringNode->format->indentationIndicator,
+            'The indentation indicator should be recorded.',
+        );
+        $this->assertSame(
+            $expectedChompingBeforeIndentation,
+            $stringNode->format->chompingBeforeIndentation,
+            'The order the two indicators were written in should be recorded.',
+        );
+        $this->assertSame(
+            $expectedBodyIndentation,
+            $stringNode->format->bodyIndentation,
+            'The indentation the body was written with should be recorded.',
+        );
+        $this->assertFalse($stringNode->wasChanged, 'A freshly parsed string is not changed.');
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedType: StringType,
+     *     expectedChomping: null|ChompingIndicator,
+     *     expectedIndentationIndicator: null|int,
+     *     expectedChompingBeforeIndentation: null|bool,
+     *     expectedBodyIndentation: null|int
+     * }>
+     */
+    public static function provideParseRecordsTheBlockScalarHeaderCases(): iterable
+    {
+        yield 'plain' => [
+            'yaml' => 'foo',
+            'expectedType' => StringType::PLAIN,
+            'expectedChomping' => null,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => null,
+        ];
+
+        yield 'single quoted' => [
+            'yaml' => "'foo'",
+            'expectedType' => StringType::SINGLE_QUOTED,
+            'expectedChomping' => null,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => null,
+        ];
+
+        yield 'double quoted' => [
+            'yaml' => '"foo"',
+            'expectedType' => StringType::DOUBLE_QUOTED,
+            'expectedChomping' => null,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => null,
+        ];
+
+        yield 'a plain scalar that merely ends in an indicator' => [
+            'yaml' => 'b |',
+            'expectedType' => StringType::PLAIN,
+            'expectedChomping' => null,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => null,
+        ];
+
+        yield 'literal' => [
+            'yaml' => "|\n  x\n",
+            'expectedType' => StringType::LITERAL,
+            'expectedChomping' => ChompingIndicator::CLIP,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => 2,
+        ];
+
+        yield 'folded that strips' => [
+            'yaml' => ">-\n  x\n",
+            'expectedType' => StringType::FOLDED,
+            'expectedChomping' => ChompingIndicator::STRIP,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => 2,
+        ];
+
+        yield 'literal that keeps' => [
+            'yaml' => "|+\n  x\n",
+            'expectedType' => StringType::LITERAL,
+            'expectedChomping' => ChompingIndicator::KEEP,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => 2,
+        ];
+
+        yield 'an indentation indicator alone writes no order' => [
+            'yaml' => "|2\n   x\n",
+            'expectedType' => StringType::LITERAL,
+            'expectedChomping' => ChompingIndicator::CLIP,
+            'expectedIndentationIndicator' => 2,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => 2,
+        ];
+
+        yield 'a zero indentation indicator is recorded as written' => [
+            'yaml' => "|0\n  x\n",
+            'expectedType' => StringType::LITERAL,
+            'expectedChomping' => ChompingIndicator::CLIP,
+            'expectedIndentationIndicator' => 0,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => 2,
+        ];
+
+        yield 'a two digit indentation indicator, same as Symfony' => [
+            'yaml' => "|10\n           x\n",
+            'expectedType' => StringType::LITERAL,
+            'expectedChomping' => ChompingIndicator::CLIP,
+            'expectedIndentationIndicator' => 10,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => 10,
+        ];
+
+        yield 'indentation indicator first' => [
+            'yaml' => "|2-\n   x\n",
+            'expectedType' => StringType::LITERAL,
+            'expectedChomping' => ChompingIndicator::STRIP,
+            'expectedIndentationIndicator' => 2,
+            'expectedChompingBeforeIndentation' => false,
+            'expectedBodyIndentation' => 2,
+        ];
+
+        yield 'chomping indicator first' => [
+            'yaml' => ">+2\n   x\n",
+            'expectedType' => StringType::FOLDED,
+            'expectedChomping' => ChompingIndicator::KEEP,
+            'expectedIndentationIndicator' => 2,
+            'expectedChompingBeforeIndentation' => true,
+            'expectedBodyIndentation' => 2,
+        ];
+
+        yield 'a body indented deeper than the block scalar needs' => [
+            'yaml' => "|\n      x\n",
+            'expectedType' => StringType::LITERAL,
+            'expectedChomping' => ChompingIndicator::CLIP,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => 6,
+        ];
+
+        yield 'a body without a single line has no indentation to record' => [
+            'yaml' => "|+\n",
+            'expectedType' => StringType::LITERAL,
+            'expectedChomping' => ChompingIndicator::KEEP,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => null,
+        ];
+    }
+
+    #[DataProvider('provideParseThrowsOnAnUnparsableBlockScalarCases')]
+    public function testParseThrowsOnAnUnparsableBlockScalar(string $yaml, string $expectedMessage): void
+    {
+        $parser = new YamlStringParser();
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $parser->parse($this->createYaml($yaml, setLength: true));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideParseThrowsOnAnUnparsableBlockScalarCases(): iterable
+    {
+        yield 'a header with a trailing character' => [
+            'yaml' => "|x\n  y\n",
+            'expectedMessage' => 'Can not parse block scalar. "|x" is not a valid header.',
+        ];
+
+        yield 'a header with a value behind it' => [
+            'yaml' => "| x\n",
+            'expectedMessage' => 'Can not parse block scalar. "| x" is not a valid header.',
+        ];
+
+        yield 'a folded header with a value behind it' => [
+            'yaml' => ">foo\n",
+            'expectedMessage' => 'Can not parse block scalar. ">foo" is not a valid header.',
+        ];
+
+        yield 'two chomping indicators' => [
+            'yaml' => "|--\n  x\n",
+            'expectedMessage' => 'Can not parse block scalar. "|--" is not a valid header.',
+        ];
+
+        yield 'a comment without a space ahead of its number sign belongs to the header' => [
+            'yaml' => "|#c\n  x\n",
+            'expectedMessage' => 'Can not parse block scalar. "|#c" is not a valid header.',
+        ];
+
+        yield 'a body line indented less than the body' => [
+            'yaml' => "|\n    x\n  y\n",
+            'expectedMessage' => 'Can not parse block scalar. Its body line "  y" is indented with less than 4 spaces.',
+        ];
+
+        yield 'an indentation indicator larger than the body is indented' => [
+            'yaml' => "|4\n  x\n",
+            'expectedMessage' => 'Can not parse block scalar. Its body line "  x" is indented with less than 4 spaces.',
+        ];
+    }
+
+    public function testParseResolvesTheIndentationIndicatorAgainstTheParentIndent(): void
+    {
+        $stringNode = new YamlStringParser()->parse(
+            $this->createYaml("|2\n     x\n", setLength: true),
+            null,
+            [YamlStringParser::OPTION_PARENT_INDENT => 2],
+        );
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame(
+            " x\n",
+            $stringNode->data,
+            'The indentation indicator counts from the indentation of the node the scalar hangs under.',
+        );
+        $this->assertSame(
+            2,
+            $stringNode->format->bodyIndentation,
+            'The body indentation is the one the indicator asked for.',
+        );
+    }
+
+    public function testParseRecordsADetectedBodyIndentationRelativeToTheParentIndent(): void
+    {
+        $stringNode = new YamlStringParser()->parse(
+            $this->createYaml("|\n     x\n", setLength: true),
+            null,
+            [YamlStringParser::OPTION_PARENT_INDENT => 2],
+        );
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame("x\n", $stringNode->data, 'The whole detected indentation is taken off the body.');
+        $this->assertSame(
+            3,
+            $stringNode->format->bodyIndentation,
+            'The body indentation is recorded the way the indicator counts, from the node the scalar hangs under.',
+        );
+    }
+
+    public function testParseReadsAHeaderAsAPlainScalarWhenBlockScalarsAreRuledOut(): void
+    {
+        $stringNode = new YamlStringParser()->parse(
+            $this->createYaml('|', setLength: true),
+            null,
+            [YamlStringParser::OPTION_NO_BLOCK_SCALAR => true],
+        );
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame('|', $stringNode->data, 'A region that can not be a block scalar keeps its indicator.');
+        $this->assertSame(StringType::PLAIN, $stringNode->format->type, 'It should be recorded as a plain scalar.');
+    }
+
+    public function testParseThrowsOnAParentIndentOptionThatIsNoInteger(): void
+    {
+        $parser = new YamlStringParser();
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Option "parentIndent" of the YamlStringParser has to be an integer, string given.',
+        );
+
+        $parser->parse($this->createYaml("|2\n   x\n", setLength: true), null, [
+            YamlStringParser::OPTION_PARENT_INDENT => 'two',
+        ]);
+    }
+
+    public function testParseThrowsOnANoBlockScalarOptionThatIsNoBoolean(): void
+    {
+        $parser = new YamlStringParser();
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Option "noBlockScalar" of the YamlStringParser has to be a boolean, string given.',
+        );
+
+        $parser->parse($this->createYaml('foo', setLength: true), null, [
+            YamlStringParser::OPTION_NO_BLOCK_SCALAR => 'yes',
+        ]);
     }
 
     /**

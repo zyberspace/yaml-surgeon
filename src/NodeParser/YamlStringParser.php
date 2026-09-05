@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Enum\ChompingIndicator;
+use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\YamlReference;
@@ -27,6 +31,35 @@ class YamlStringParser implements NodeParserInterface
      * Easier to read variant: /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/
      */
     public const string QUOTED_SCALAR_PATTERN = '/^(?:"(?:[^"\\\]|\\\.)*"|\'(?:[^\']|\'\')*\')$/';
+
+    /**
+     * Option for {@see self::parse()} carrying the indentation of the node the scalar hangs under. A block scalar's
+     * indentation indicator is relative to it, so `b: |2` two levels deep starts its body at column four.
+     *
+     * Set by {@see YamlMappingParser} and {@see YamlSequenceParser} from the indentation of the block the scalar
+     * belongs to, and relayed unchanged by the key/value pair and sequence item parsers.
+     */
+    public const string OPTION_PARENT_INDENT = 'parentIndent';
+
+    /**
+     * Option for {@see self::parse()} to read a region that can not be a block scalar as a plain scalar, header
+     * indicators and all.
+     *
+     * Set by {@see YamlMappingKeyValuePairParser} for a mapping key: a block scalar can never be one, so `|: v` keeps
+     * the key "|" instead of resolving to a literal block scalar with an empty body.
+     */
+    public const string OPTION_NO_BLOCK_SCALAR = 'noBlockScalar';
+
+    /**
+     * The whole header line of a block scalar, without its trailing comment: the style indicator, then an optional
+     * indentation indicator and an optional chomping indicator in either order. The same set of modifiers Symfony
+     * accepts, so `|10` and `|0` are headers here as well, even though the spec spells the indicator as a single
+     * digit from 1 to 9.
+     *
+     * A first line that opens with "|" or ">" and does not match this is invalid YAML: neither indicator can start a
+     * plain scalar.
+     */
+    private const string BLOCK_SCALAR_HEADER_PATTERN = '/^(?<style>[|>])(?<modifiers>\d+[+-]?|[+-]\d*)?$/';
 
     /**
      * Escape sequence matcher for a double-quoted scalar, per YAML 1.2.2 section 5.7.
@@ -67,15 +100,32 @@ class YamlStringParser implements NodeParserInterface
         return YamlString::class;
     }
 
+    /**
+     * @param array<string, mixed> $options {@see self::OPTION_PARENT_INDENT}, {@see self::OPTION_NO_BLOCK_SCALAR}
+     *
+     * @throws ParserException On an unparsable block scalar, an unknown escape sequence, or an option of the wrong
+     *                         type.
+     */
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+
+        // Block scalars ("|" or ">") are parsed via a separate method. The option is read first on purpose: it guards
+        // its own type, and short-circuiting it behind the indicator test would leave that guard untested.
+        if (
+            !$this->readNoBlockScalarOption($options)
+            && \in_array(substr(trim($contentYaml->firstLine ?? ''), 0, 1), ['|', '>'], true)
+        ) {
+            return $this->parseBlockScalar($yaml, $contentYaml, $parent, $lineComment, $options);
+        }
+
         [$sourceYaml, $trailingComment] = $this->stripTrailingComment(
             $contentYaml,
             $this->readFirstLineColumnOption($options),
         );
 
         $string = trim((string) $sourceYaml);
+        $type = StringType::PLAIN;
 
         // Only a scalar that is quoted from end to end gets unquoted. One that merely starts and ends with a quote
         // (`"a" "b"`) is a plain scalar and keeps every byte it was written with.
@@ -84,12 +134,268 @@ class YamlStringParser implements NodeParserInterface
 
             // A single quoted scalar knows exactly one escape: A doubled single quote. A backslash is not special in
             // it and escapes nothing (YAML 1.2.2 section 7.3.2).
-            $string = $string[0] === '\''
-                ? str_replace('\'\'', '\'', $content)
-                : $this->unescapeDoubleQuoted($content);
+            if ($string[0] === '\'') {
+                $type = StringType::SINGLE_QUOTED;
+                $string = str_replace('\'\'', '\'', $content);
+            } else {
+                $type = StringType::DOUBLE_QUOTED;
+                $string = $this->unescapeDoubleQuoted($content);
+            }
         }
 
-        return new YamlString($string, $parent, $yaml, $lineComment, $trailingComment);
+        return new YamlString(
+            new StringFormat($type, null, null, null, null),
+            $string,
+            $parent,
+            $yaml,
+            $lineComment,
+            $trailingComment,
+        );
+    }
+
+    /**
+     * Reads a literal (`|`) or folded (`>`) block scalar: its header, and the body below it with the body's own
+     * indentation taken off. The node's data is the resolved text, while its reference keeps covering the header and
+     * the body as they were written.
+     *
+     * @param null|YamlNode<mixed> $parent
+     * @param array<string, mixed> $options
+     *
+     * @throws ParserException On a malformed header, an under-indented body line, or an option of the wrong type.
+     */
+    private function parseBlockScalar(
+        YamlReference $yaml,
+        YamlReference $contentYaml,
+        ?YamlNode $parent,
+        ?Comment $lineComment,
+        array $options,
+    ): YamlString {
+        // The trailing comment is cut from the header line alone. stripTrailingComment() shortens the reference to
+        // end at the comment, which would drop the body, and its multi-line continuation would claim the body lines
+        // whose "#" sign happens to sit in the header comment's column.
+        $headerLine = $contentYaml->firstLine ?? '';
+        $headerYaml = $contentYaml->newFromSelf($contentYaml->start, \strlen($headerLine));
+        [$headerWithoutComment, $trailingComment] = $this->stripTrailingComment(
+            $headerYaml,
+            $this->readFirstLineColumnOption($options),
+        );
+
+        [$type, $chomping, $indentationIndicator, $chompingBeforeIndentation] = $this->readBlockScalarHeader(
+            trim((string) $headerWithoutComment),
+            $yaml,
+        );
+        $parentIndent = $this->readParentIndentOption($options);
+
+        // A zero indicator is no indicator: Symfony reads "|0" as "detect the indentation", and so do we.
+        $indentation = $indentationIndicator !== null && $indentationIndicator > 0
+            ? $parentIndent + $indentationIndicator
+            : null;
+
+        [$bodyLines, $endsWithLineBreak, $bodyIndentation] = $this->readBlockScalarBody(
+            $yaml,
+            $contentYaml,
+            $indentation,
+        );
+
+        $text = $type === StringType::LITERAL
+            ? implode("\n", $bodyLines)
+            : $this->foldBlockScalarLines($bodyLines);
+        if ($endsWithLineBreak) {
+            $text .= "\n";
+        }
+
+        return new YamlString(
+            new StringFormat(
+                $type,
+                $chomping,
+                $indentationIndicator,
+                $chompingBeforeIndentation,
+                // The indicator counts from the parent node, so the body's indentation is recorded the same way
+                $bodyIndentation === null ? null : $bodyIndentation - $parentIndent,
+            ),
+            $this->chomp($text, $chomping),
+            $parent,
+            $yaml,
+            $lineComment,
+            $trailingComment,
+        );
+    }
+
+    /**
+     * Reads the header line of a block scalar: `|`, `>-`, `|2`, `>+2` and the like, without its trailing comment.
+     *
+     * @return array{0: StringType, 1: ChompingIndicator, 2: null|int, 3: null|bool} The style, the chomping behavior,
+     *                                                                               the indentation indicator and the
+     *                                                                               order the two were written in.
+     *
+     * @throws ParserException When the line is no valid header.
+     */
+    private function readBlockScalarHeader(string $header, YamlReference $yaml): array
+    {
+        if (preg_match(self::BLOCK_SCALAR_HEADER_PATTERN, $header, $matches) !== 1) {
+            throw new ParserException(
+                'Can not parse block scalar. "'.addslashes($header).'" is not a valid header.',
+                $yaml,
+            );
+        }
+
+        // The pattern admits at most one sign, so looking for it is enough to tell the three behaviors apart
+        $modifiers = $matches['modifiers'] ?? '';
+        $chomping = match (true) {
+            str_contains($modifiers, '-') => ChompingIndicator::STRIP,
+            str_contains($modifiers, '+') => ChompingIndicator::KEEP,
+            default => ChompingIndicator::CLIP,
+        };
+
+        $digits = trim($modifiers, '+-');
+        $indentationIndicator = $digits === '' ? null : (int) $digits;
+
+        return [
+            $matches['style'] === '|' ? StringType::LITERAL : StringType::FOLDED,
+            $chomping,
+            $indentationIndicator,
+            // A clipping block scalar writes no chomping indicator, so only "|-2" and "|2-" have an order to record
+            $chomping !== ChompingIndicator::CLIP && $indentationIndicator !== null
+                ? !ctype_digit($modifiers[0])
+                : null,
+        ];
+    }
+
+    /**
+     * The body lines of a block scalar with their common indentation taken off, whether the last of them ended with a
+     * line break, and the indentation that was taken off. A CRLF line ending resolves to a plain "\n", same as in
+     * Symfony.
+     *
+     * @param null|int $indentation The indentation the header's indicator asks for, or null to take it from the first
+     *                              body line that is not blank.
+     *
+     * @return array{0: list<string>, 1: bool, 2: null|int} The third value stays null for a body without a single
+     *                                                      line to take an indentation from.
+     *
+     * @throws ParserException When a body line is indented less than the block scalar body is.
+     */
+    private function readBlockScalarBody(YamlReference $yaml, YamlReference $contentYaml, ?int $indentation): array
+    {
+        $bodyLines = [];
+        $endsWithLineBreak = false;
+        $isHeaderLine = true;
+
+        foreach ($contentYaml->lines() as $line) {
+            if ($isHeaderLine) {
+                $isHeaderLine = false;
+
+                continue;
+            }
+
+            $content = rtrim($line, "\r\n");
+            $endsWithLineBreak = $content !== $line;
+
+            // A blank line ahead of the first content line has no indentation to go by yet. Once there is one, a run
+            // of spaces longer than it keeps the spaces beyond it, same as in Symfony.
+            if (trim($content) === '') {
+                $bodyLines[] = $indentation === null ? '' : substr($content, $indentation);
+
+                continue;
+            }
+
+            $lineIndentation = strspn($content, ' ');
+            $indentation ??= $lineIndentation;
+            if ($lineIndentation < $indentation) {
+                throw new ParserException(\sprintf(
+                    'Can not parse block scalar. Its body line "%s" is indented with less than %d spaces.',
+                    addslashes($content),
+                    $indentation,
+                ), $yaml);
+            }
+
+            $bodyLines[] = substr($content, $indentation);
+        }
+
+        return [$bodyLines, $endsWithLineBreak, $indentation];
+    }
+
+    /**
+     * Folds the body lines of a `>` block scalar: a line break between two equally indented lines becomes a space,
+     * while a blank line and a line that is indented deeper than the body keep theirs (YAML 1.2.2 section 8.1.3).
+     *
+     * @param list<string> $bodyLines
+     */
+    private function foldBlockScalarLines(array $bodyLines): string
+    {
+        $text = '';
+        $previousLineIsIndented = false;
+        // The first line is treated as if a blank one preceded it, so that it opens the text without a fold
+        $previousLineIsBlank = true;
+
+        foreach ($bodyLines as $bodyLine) {
+            $isBlank = $bodyLine === '';
+            $isIndented = !$isBlank && $bodyLine[0] === ' ';
+
+            $text .= match (true) {
+                $isBlank => "\n",
+                $isIndented, $previousLineIsIndented => "\n".$bodyLine,
+                $previousLineIsBlank => $bodyLine,
+                default => ' '.$bodyLine,
+            };
+
+            $previousLineIsIndented = $isIndented;
+            $previousLineIsBlank = $isBlank;
+        }
+
+        return $text;
+    }
+
+    /**
+     * Applies the header's chomping indicator to the line breaks trailing the resolved text.
+     */
+    private function chomp(string $text, ChompingIndicator $chomping): string
+    {
+        return match ($chomping) {
+            ChompingIndicator::CLIP => str_ends_with($text, "\n") ? rtrim($text, "\n")."\n" : $text,
+            ChompingIndicator::STRIP => rtrim($text, "\n"),
+            ChompingIndicator::KEEP => $text,
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @throws ParserException If the option is set but not an integer.
+     */
+    private function readParentIndentOption(array $options): int
+    {
+        // A node that is not told otherwise hangs under the document, which carries no indentation
+        $parentIndent = $options[self::OPTION_PARENT_INDENT] ?? 0;
+
+        if (!\is_int($parentIndent)) {
+            throw new ParserException(\sprintf(
+                'Option "%s" of the YamlStringParser has to be an integer, %s given.',
+                self::OPTION_PARENT_INDENT,
+                get_debug_type($parentIndent),
+            ));
+        }
+
+        return $parentIndent;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @throws ParserException If the option is set but not a boolean.
+     */
+    private function readNoBlockScalarOption(array $options): bool
+    {
+        $noBlockScalar = $options[self::OPTION_NO_BLOCK_SCALAR] ?? false;
+
+        if (!\is_bool($noBlockScalar)) {
+            throw new ParserException(\sprintf(
+                'Option "%s" of the YamlStringParser has to be a boolean, %s given.',
+                self::OPTION_NO_BLOCK_SCALAR,
+                get_debug_type($noBlockScalar),
+            ));
+        }
+
+        return $noBlockScalar;
     }
 
     /**

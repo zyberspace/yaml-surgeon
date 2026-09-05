@@ -20,6 +20,7 @@ use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlMappingParser;
 use YamlSurgeon\NodeParser\YamlSequenceItemParser;
 use YamlSurgeon\NodeParser\YamlSequenceParser;
+use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -165,6 +166,7 @@ final class YamlSequenceItemParserTest extends TestCase
             'valueNodeClass' => YamlMapping::class,
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
+                YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2,
             ],
         ];
@@ -179,6 +181,7 @@ final class YamlSequenceItemParserTest extends TestCase
             'valueNodeClass' => YamlMapping::class,
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 4,
+                YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 4,
             ],
         ];
@@ -189,6 +192,7 @@ final class YamlSequenceItemParserTest extends TestCase
             'valueNodeClass' => YamlMapping::class,
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
+                YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2,
             ],
         ];
@@ -203,6 +207,7 @@ final class YamlSequenceItemParserTest extends TestCase
             'valueNodeClass' => YamlMapping::class,
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 4,
+                YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 4,
             ],
         ];
@@ -218,6 +223,7 @@ final class YamlSequenceItemParserTest extends TestCase
             'valueNodeClass' => YamlMapping::class,
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
+                YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 0,
             ],
         ];
@@ -232,6 +238,7 @@ final class YamlSequenceItemParserTest extends TestCase
             'valueNodeClass' => YamlSequence::class,
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
+                YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlSequenceParser::OPTION_FIRST_LINE_INDENT => 2,
             ],
         ];
@@ -240,29 +247,73 @@ final class YamlSequenceItemParserTest extends TestCase
             'yaml' => "- foo\n",
             'expectedValueYaml' => "foo\n",
             'valueNodeClass' => YamlNode::class,
-            'expectedOptions' => [YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2],
+            'expectedOptions' => [
+                YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
+                YamlStringParser::OPTION_PARENT_INDENT => 0,
+            ],
         ];
 
         yield 'lone indicator' => [
             'yaml' => "-\n",
             'expectedValueYaml' => '',
             'valueNodeClass' => YamlNode::class,
-            'expectedOptions' => [YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0],
+            'expectedOptions' => [
+                YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
+                YamlStringParser::OPTION_PARENT_INDENT => 0,
+            ],
         ];
 
         yield 'lone indicator without a line break' => [
             'yaml' => '-',
             'expectedValueYaml' => '',
             'valueNodeClass' => YamlNode::class,
-            'expectedOptions' => [YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0],
+            'expectedOptions' => [
+                YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
+                YamlStringParser::OPTION_PARENT_INDENT => 0,
+            ],
         ];
 
         yield 'lone indicator with trailing whitespace' => [
             'yaml' => "-  \n",
             'expectedValueYaml' => '',
             'valueNodeClass' => YamlNode::class,
-            'expectedOptions' => [YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0],
+            'expectedOptions' => [
+                YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
+                YamlStringParser::OPTION_PARENT_INDENT => 0,
+            ],
         ];
+    }
+
+    public function testParseRelaysTheParentIndentToTheValue(): void
+    {
+        $value = $this->createStub(YamlNode::class);
+        $valueParser = $this->createMock(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($value::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 4,
+                    YamlStringParser::OPTION_PARENT_INDENT => 2,
+                ],
+            )
+            ->willReturn($value)
+        ;
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml("  - foo\n", setLength: true),
+            $this->createStub(YamlSequence::class),
+            [YamlStringParser::OPTION_PARENT_INDENT => 2],
+        );
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        new \ReflectionClass($item->value)->initializeLazyObject($item->value);
     }
 
     public function testParseReadsTheLineCommentAndFindsTheIndicatorBehindIt(): void
