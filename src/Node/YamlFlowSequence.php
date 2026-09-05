@@ -45,6 +45,20 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
     }
 
     /**
+     * @var list<mixed>
+     */
+    public array $dataOnly {
+        get {
+            $data = [];
+            foreach ($this as $value) {
+                $data[] = $value->dataOnly;
+            }
+
+            return $data;
+        }
+    }
+
+    /**
      * @param YamlFlowSequenceItem[] $items
      * @param null|YamlNode<mixed>   $parent
      */

@@ -73,4 +73,15 @@ if ($frontMatter === null) {
 echo 'Title: '.$frontMatter->data['title']->data.PHP_EOL;
 // YamlDocument -> YamlMapping -> 'tags' -> YamlSequence -> 2 -> YamlString -> Actual string
 echo 'Third tag: '.$frontMatter->data['tags'][2]->data.PHP_EOL;
+
+# Alternatively, output YAML data only, similar to Symfony YAML parser
+$data = $frontMatter->dataOnly;
+echo 'Title: '.$data['title'].PHP_EOL;
+print_r($data);
+// [
+//     'title' => 'Test Blog Post',
+//     'date' => '2026-03-14',
+//     'author' => 'Eric Enold',
+//     'tags' => ['markdown', 'yaml', 'tutorial'],
+// ]
 ```

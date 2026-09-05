@@ -6,6 +6,7 @@ namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
@@ -218,5 +219,19 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
         $this->assertSame(['foo', $yamlString2], $yamlMappingKeyValuePair->data);
         $this->assertSame($yamlString2, $yamlMappingKeyValuePair->value);
+    }
+
+    public function testDataOnlyIsTheKeyWithThePlainDataOfItsValue(): void
+    {
+        $stringKeyValue = $this->createMock(YamlString::class);
+        $stringKeyValue->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('bar');
+        $integerKeyValue = $this->createMock(YamlString::class);
+        $integerKeyValue->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('baz');
+
+        $stringKeyPair = new YamlMappingKeyValuePair('foo', $stringKeyValue, null);
+        $integerKeyPair = new YamlMappingKeyValuePair(39, $integerKeyValue, null);
+
+        $this->assertSame(['foo' => 'bar'], $stringKeyPair->dataOnly, 'A pair should keep its key.');
+        $this->assertSame([39 => 'baz'], $integerKeyPair->dataOnly, 'An integer key should stay an integer key.');
     }
 }

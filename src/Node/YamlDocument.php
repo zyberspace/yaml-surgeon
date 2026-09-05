@@ -31,6 +31,10 @@ class YamlDocument extends YamlNode
         get => (string) $this->yaml;
     }
 
+    public mixed $dataOnly {
+        get => $this->data->dataOnly;
+    }
+
     /**
      * @param YamlNode<mixed> $data
      */

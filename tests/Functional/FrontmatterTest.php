@@ -87,4 +87,20 @@ final class FrontmatterTest extends TestCase
             'Editing the front matter must not parse the Markdown',
         );
     }
+
+    public function testDataOnlyReturnsTheFrontmatterAsPlainPhpData(): void
+    {
+        $documents = new Parser()->parseFile(self::FIXTURE);
+
+        $this->assertSame([
+            'title' => 'Test Blog Post',
+            'date' => '2026-03-14',
+            'author' => 'Eric Enold',
+        ], $documents[0]->dataOnly, 'The front matter should come out as plain PHP data.');
+
+        $this->assertTrue(
+            new \ReflectionClass(YamlDocument::class)->isUninitializedLazyObject($documents[1]),
+            'Reading the front matter as plain PHP data must not parse the Markdown.',
+        );
+    }
 }

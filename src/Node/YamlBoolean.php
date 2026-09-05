@@ -9,6 +9,10 @@ namespace YamlSurgeon\Node;
  */
 class YamlBoolean extends YamlNode
 {
+    public bool $dataOnly {
+        get => $this->data;
+    }
+
     protected function guardData(mixed $data): void
     {
         if (!\is_bool($data)) {

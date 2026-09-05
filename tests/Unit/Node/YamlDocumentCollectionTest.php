@@ -6,6 +6,7 @@ namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
@@ -240,5 +241,21 @@ final class YamlDocumentCollectionTest extends TestCase
         unset($collection[0]);
 
         $this->assertTrue($collection->wasChanged);
+    }
+
+    public function testDataOnlyIsAListOfThePlainDataOfItsDocuments(): void
+    {
+        $document1 = $this->createMock(YamlDocument::class);
+        $document1->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['a' => 1]);
+        $document2 = $this->createMock(YamlDocument::class);
+        $document2->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['b' => 2]);
+
+        $collection = new YamlDocumentCollection([$document1, $document2]);
+
+        $this->assertSame(
+            [['a' => 1], ['b' => 2]],
+            $collection->dataOnly,
+            'The documents should come out as a list, in the order they hold in the file.',
+        );
     }
 }

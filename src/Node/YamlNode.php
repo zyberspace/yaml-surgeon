@@ -25,6 +25,18 @@ abstract class YamlNode
         }
     }
 
+    /**
+     * This node and everything below it as plain PHP values, the way the Symfony YAML component would return it. So no
+     * nodes, no comments, no formatting.
+     *
+     * Note: This also means that the value returned here can not be used for re-dumping back into the YAML file while
+     *       keeping the same form. This is strictly a faster way to read the actual data if you don't care about the
+     *       formatting.
+     */
+    abstract public mixed $dataOnly {
+        get;
+    }
+
     public protected(set) bool $wasChanged = false;
 
     public ?Comment $lineComment {

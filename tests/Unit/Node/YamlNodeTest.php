@@ -23,6 +23,10 @@ final class YamlNodeTest extends TestCase
         $this->expectExceptionMessage('Invalid data on construct');
 
         new class('initial data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
             protected function guardData(mixed $data): void
             {
                 throw new \InvalidArgumentException('Invalid data on construct');
@@ -33,6 +37,10 @@ final class YamlNodeTest extends TestCase
     public function testDataPropertyGuardsDataType(): void
     {
         $node = new class('initial data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
             protected function guardData(mixed $data): void
             {
                 if ($data === 'invalid data') {
@@ -52,6 +60,10 @@ final class YamlNodeTest extends TestCase
     public function testChangingDataMarksNodeAsChanged(): void
     {
         $node = new class('initial data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
             protected function guardData(mixed $data): void
             {
                 // Guard check is done in a separate test
@@ -69,12 +81,20 @@ final class YamlNodeTest extends TestCase
     public function testChangingChildDataMarksParentAsChanged(): void
     {
         $parent = new class(null, null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
             protected function guardData(mixed $data): void
             {
                 // Guard check is done in a separate test
             }
         };
         $child = new class('initial data', $parent) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
             protected function guardData(mixed $data): void
             {
                 // Guard check is done in a separate test
@@ -94,6 +114,10 @@ final class YamlNodeTest extends TestCase
     public function testCommentsDefaultToNull(): void
     {
         $node = new class('initial data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
             protected function guardData(mixed $data): void
             {
                 // Guard check is done in a separate test
@@ -110,6 +134,10 @@ final class YamlNodeTest extends TestCase
         $trailingComment = $this->createStub(Comment::class);
 
         $node = new class('initial data', null, null, $lineComment, $trailingComment) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
             protected function guardData(mixed $data): void
             {
                 // Guard check is done in a separate test
@@ -131,6 +159,10 @@ final class YamlNodeTest extends TestCase
     {
         $comment = $this->createStub(Comment::class);
         $node = new class('initial data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
             protected function guardData(mixed $data): void
             {
                 // Guard check is done in a separate test
@@ -148,6 +180,10 @@ final class YamlNodeTest extends TestCase
     {
         $comment = $this->createStub(Comment::class);
         $node = new class('initial data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
             protected function guardData(mixed $data): void
             {
                 // Guard check is done in a separate test
@@ -165,6 +201,10 @@ final class YamlNodeTest extends TestCase
     {
         $comment = new Comment('A comment', 0, 1);
         $node = new class('initial data', null, null, $comment) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
             protected function guardData(mixed $data): void
             {
                 // Guard check is done in a separate test
@@ -181,6 +221,10 @@ final class YamlNodeTest extends TestCase
     public function testRemovingACommentMarksTheNodeAsChanged(): void
     {
         $node = new class('initial data', null, null, $this->createStub(Comment::class)) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
             protected function guardData(mixed $data): void
             {
                 // Guard check is done in a separate test
@@ -197,6 +241,10 @@ final class YamlNodeTest extends TestCase
     {
         $node = new class('initial data', null) extends YamlNode {
             public int $onDataChangedHookCalls = 0;
+
+            public mixed $dataOnly {
+                get => $this->data;
+            }
 
             protected function guardData(mixed $data): void
             {
@@ -231,6 +279,10 @@ final class YamlNodeTest extends TestCase
              * @var mixed[]
              */
             public array $_newData = [];
+
+            public mixed $dataOnly {
+                get => $this->data;
+            }
 
             protected function guardData(mixed $data): void
             {

@@ -89,4 +89,13 @@ final class YamlNumberTest extends TestCase
         $this->assertSame($format, $yamlNumber->format, 'A failed format change should keep the old format.');
         $this->assertFalse($yamlNumber->wasChanged, 'A failed format change should not mark the number as changed.');
     }
+
+    public function testDataOnlyIsTheNumber(): void
+    {
+        $yamlInteger = new YamlNumber($this->createStub(NumberFormat::class), 23, null);
+        $yamlFloat = new YamlNumber($this->createStub(NumberFormat::class), 24.0, null);
+
+        $this->assertSame(23, $yamlInteger->dataOnly, 'An integer YamlNumber is its integer as plain PHP data.');
+        $this->assertSame(24.0, $yamlFloat->dataOnly, 'A float YamlNumber is its float as plain PHP data.');
+    }
 }

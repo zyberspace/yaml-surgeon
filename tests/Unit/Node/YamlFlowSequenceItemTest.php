@@ -6,6 +6,7 @@ namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Node\YamlFlowSequence;
@@ -115,5 +116,16 @@ final class YamlFlowSequenceItemTest extends TestCase
         $this->assertSame($newFormat, $node->format, 'The node should carry the format it was given.');
         $this->assertTrue($node->wasChanged, 'Changing the format marks the node as changed.');
         $this->assertTrue($parent->wasChanged, 'Changing the format marks the parent as changed too.');
+    }
+
+    public function testDataOnlyIsThePlainDataOfItsValue(): void
+    {
+        $value = $this->createMock(YamlNode::class);
+        $value->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('foo');
+
+        $format = $this->createStub(FlowSequenceItemFormat::class);
+        $yamlFlowSequenceItem = new YamlFlowSequenceItem($format, $value, null);
+
+        $this->assertSame('foo', $yamlFlowSequenceItem->dataOnly, 'An item hands out the plain data of its value.');
     }
 }

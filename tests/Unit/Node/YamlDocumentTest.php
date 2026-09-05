@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
@@ -101,5 +102,19 @@ final class YamlDocumentTest extends TestCase
         );
 
         $this->assertSame('', $document->raw);
+    }
+
+    public function testDataOnlyIsThePlainDataOfTheNodeItWraps(): void
+    {
+        $data = $this->createMock(YamlNode::class);
+        $data->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['title' => 'A title']);
+
+        $document = new YamlDocument('', '', $data, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertSame(
+            ['title' => 'A title'],
+            $document->dataOnly,
+            'A document should hand out the plain data of the node it wraps.',
+        );
     }
 }

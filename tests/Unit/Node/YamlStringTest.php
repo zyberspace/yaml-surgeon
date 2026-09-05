@@ -66,4 +66,11 @@ final class YamlStringTest extends TestCase
         $this->assertTrue($yamlString->wasChanged, 'Changing the format marks the string as changed.');
         $this->assertTrue($parent->wasChanged, 'Changing the format marks the parent as changed too.');
     }
+
+    public function testDataOnlyIsTheString(): void
+    {
+        $yamlString = new YamlString($this->createStub(StringFormat::class), 'This is a string', null);
+
+        $this->assertSame('This is a string', $yamlString->dataOnly, 'A YamlString is its string as plain data.');
+    }
 }

@@ -34,6 +34,10 @@ class YamlFlowSequenceItem extends YamlNode
         }
     }
 
+    public mixed $dataOnly {
+        get => $this->value->dataOnly;
+    }
+
     /**
      * @param YamlNode<mixed> $value
      */

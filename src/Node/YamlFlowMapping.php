@@ -58,6 +58,20 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
     }
 
     /**
+     * @var array<int|string, mixed>
+     */
+    public array $dataOnly {
+        get {
+            $data = [];
+            foreach ($this as $key => $value) {
+                $data[$key] = $value->dataOnly;
+            }
+
+            return $data;
+        }
+    }
+
+    /**
      * @var null|array<int|string, int>
      */
     private ?array $keyToIndexMap = null;

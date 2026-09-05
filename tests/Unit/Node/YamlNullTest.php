@@ -62,4 +62,12 @@ final class YamlNullTest extends TestCase
             'nonNullValue' => new \stdClass(),
         ];
     }
+
+    public function testDataOnlyIsNull(): void
+    {
+        $yamlNull = new YamlNull(null, null);
+
+        // @phpstan-ignore method.alreadyNarrowedType
+        $this->assertNull($yamlNull->dataOnly, 'A YamlNull is null as plain PHP data.');
+    }
 }

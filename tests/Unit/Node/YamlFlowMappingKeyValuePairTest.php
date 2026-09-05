@@ -6,6 +6,7 @@ namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Node\YamlFlowMapping;
@@ -216,5 +217,20 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         $this->assertSame($newFormat, $node->format, 'The node should carry the format it was given.');
         $this->assertTrue($node->wasChanged, 'Changing the format marks the node as changed.');
         $this->assertTrue($parent->wasChanged, 'Changing the format marks the parent as changed too.');
+    }
+
+    public function testDataOnlyIsTheKeyWithThePlainDataOfItsValue(): void
+    {
+        $stringKeyValue = $this->createMock(YamlString::class);
+        $stringKeyValue->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('bar');
+        $integerKeyValue = $this->createMock(YamlString::class);
+        $integerKeyValue->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('baz');
+
+        $format = $this->createStub(FlowMappingKeyValuePairFormat::class);
+        $stringKeyPair = new YamlFlowMappingKeyValuePair($format, 'foo', $stringKeyValue, null);
+        $integerKeyPair = new YamlFlowMappingKeyValuePair($format, 39, $integerKeyValue, null);
+
+        $this->assertSame(['foo' => 'bar'], $stringKeyPair->dataOnly, 'A pair should keep its key.');
+        $this->assertSame([39 => 'baz'], $integerKeyPair->dataOnly, 'An integer key should stay an integer key.');
     }
 }

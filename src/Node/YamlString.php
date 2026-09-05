@@ -20,6 +20,10 @@ class YamlString extends YamlNode
         }
     }
 
+    public string $dataOnly {
+        get => $this->data;
+    }
+
     public function __construct(
         StringFormat $format,
         string $data,

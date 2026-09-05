@@ -6,6 +6,7 @@ namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequenceItem;
@@ -93,5 +94,15 @@ final class YamlSequenceItemTest extends TestCase
 
         $this->assertSame($value2, $yamlSequenceItem->value, 'The value variable should return the new value.');
         $this->assertSame($value2, $yamlSequenceItem->data, 'The new value should also be the data of the item.');
+    }
+
+    public function testDataOnlyIsThePlainDataOfItsValue(): void
+    {
+        $value = $this->createMock(YamlNode::class);
+        $value->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('foo');
+
+        $yamlSequenceItem = new YamlSequenceItem($value, null);
+
+        $this->assertSame('foo', $yamlSequenceItem->dataOnly, 'An item hands out the plain data of its value.');
     }
 }

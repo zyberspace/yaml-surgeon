@@ -9,6 +9,10 @@ namespace YamlSurgeon\Node;
  */
 class YamlNull extends YamlNode
 {
+    public null $dataOnly {
+        get => $this->data;
+    }
+
     protected function guardData(mixed $data): void
     {
         if ($data !== null) {

@@ -390,4 +390,26 @@ final class YamlFlowSequenceTest extends TestCase
 
         $this->assertTrue($node->wasChanged, 'Editing the closing comment bubbles up into the node holding it.');
     }
+
+    public function testDataOnlyIsAListOfThePlainDataOfItsValues(): void
+    {
+        $value1 = $this->createMock(YamlNode::class);
+        $value1->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('foo');
+        $item1 = $this->createMock(YamlFlowSequenceItem::class);
+        $item1->expects($this->once())->method(PropertyHook::get('value'))->willReturn($value1);
+
+        $value2 = $this->createMock(YamlNode::class);
+        $value2->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['bar', 'baz']);
+        $item2 = $this->createMock(YamlFlowSequenceItem::class);
+        $item2->expects($this->once())->method(PropertyHook::get('value'))->willReturn($value2);
+
+        $format = $this->createStub(FlowCollectionFormat::class);
+        $yamlFlowSequence = new YamlFlowSequence($format, [$item1, $item2], null);
+
+        $this->assertSame(
+            ['foo', ['bar', 'baz']],
+            $yamlFlowSequence->dataOnly,
+            'The values should come out as a list, in order, with a nested value resolved all the way down.',
+        );
+    }
 }

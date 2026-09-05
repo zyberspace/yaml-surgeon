@@ -8,13 +8,6 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml as SymfonyYaml;
-use YamlSurgeon\Node\YamlDocument;
-use YamlSurgeon\Node\YamlDocumentCollection;
-use YamlSurgeon\Node\YamlFlowMapping;
-use YamlSurgeon\Node\YamlFlowSequence;
-use YamlSurgeon\Node\YamlMapping;
-use YamlSurgeon\Node\YamlNode;
-use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Parser;
 
 /**
@@ -87,7 +80,7 @@ final class ParserTest extends TestCase
         // var_export() because we want to check for the actual PHP type. Also the only way to test `.nan`.
         $this->assertSame(
             var_export(yaml_parse_file($yamlFile, -1), true),
-            var_export($this->toPlainData(new Parser()->parseFile($yamlFile)), true),
+            var_export(new Parser()->parseFile($yamlFile)->dataOnly, true),
             \sprintf('Parsed data of `%s` does not match data returned from the PHP YAML extension.', basename($yamlFile)),
         );
     }
@@ -102,7 +95,7 @@ final class ParserTest extends TestCase
         // Symfony only ever returns a single document, so compare it against the first one.
         $this->assertSame(
             var_export(SymfonyYaml::parseFile($yamlFile), true),
-            var_export($this->toPlainData(new Parser()->parseFile($yamlFile)[0]), true),
+            var_export(new Parser()->parseFile($yamlFile)[0]->dataOnly, true),
             \sprintf('Parsed data of `%s` does not match data returned from the Symfony YAML component.', basename($yamlFile)),
         );
     }
@@ -124,44 +117,5 @@ final class ParserTest extends TestCase
                 $yamlFile,
             ];
         }
-    }
-
-    /**
-     * Takes a YAML node and converts it to plain PHP data, resulting in the same value that the PHP and Symfony YAML
-     * parsers would return.
-     *
-     * @param YamlNode<mixed> $node
-     */
-    private function toPlainData(YamlNode $node): mixed
-    {
-        if ($node instanceof YamlDocumentCollection) {
-            $data = [];
-            foreach ($node as $document) {
-                $data[] = $this->toPlainData($document);
-            }
-
-            return $data;
-        }
-
-        if ($node instanceof YamlDocument) {
-            // YAML documents hold no plain data
-            return $this->toPlainData($node->data);
-        }
-
-        if (
-            $node instanceof YamlMapping
-            || $node instanceof YamlSequence
-            || $node instanceof YamlFlowMapping
-            || $node instanceof YamlFlowSequence
-        ) {
-            $data = [];
-            foreach ($node as $key => $value) {
-                $data[$key] = $this->toPlainData($value);
-            }
-
-            return $data;
-        }
-
-        return $node->data;
     }
 }

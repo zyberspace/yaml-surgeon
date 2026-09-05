@@ -434,4 +434,27 @@ final class YamlMappingTest extends TestCase
             'bar' => $node2,
         ], iterator_to_array($yamlMapping));
     }
+
+    public function testDataOnlyIsItsKeysWithThePlainDataOfTheirValues(): void
+    {
+        $fooValue = $this->createMock(YamlNode::class);
+        $fooValue->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('bar');
+        $fooKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($fooValue);
+
+        $nestedValue = $this->createMock(YamlNode::class);
+        $nestedValue->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['deep' => true]);
+        $nestedKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
+        $nestedKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn(39);
+        $nestedKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($nestedValue);
+
+        $yamlMapping = new YamlMapping([$fooKeyValuePair, $nestedKeyValuePair], null);
+
+        $this->assertSame(
+            ['foo' => 'bar', 39 => ['deep' => true]],
+            $yamlMapping->dataOnly,
+            'The pairs should come out keyed and in order, with an integer key kept an integer.',
+        );
+    }
 }

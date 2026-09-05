@@ -256,4 +256,25 @@ final class YamlSequenceTest extends TestCase
 
         $this->assertSame([$value1, $value2], $iterated, 'Iterating should yield the values keyed by their index.');
     }
+
+    public function testDataOnlyIsAListOfThePlainDataOfItsValues(): void
+    {
+        $value1 = $this->createMock(YamlNode::class);
+        $value1->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('foo');
+        $item1 = $this->createMock(YamlSequenceItem::class);
+        $item1->expects($this->once())->method(PropertyHook::get('value'))->willReturn($value1);
+
+        $value2 = $this->createMock(YamlNode::class);
+        $value2->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['bar', 'baz']);
+        $item2 = $this->createMock(YamlSequenceItem::class);
+        $item2->expects($this->once())->method(PropertyHook::get('value'))->willReturn($value2);
+
+        $yamlSequence = new YamlSequence([$item1, $item2], null);
+
+        $this->assertSame(
+            ['foo', ['bar', 'baz']],
+            $yamlSequence->dataOnly,
+            'The values should come out as a list, in order, with a nested value resolved all the way down.',
+        );
+    }
 }

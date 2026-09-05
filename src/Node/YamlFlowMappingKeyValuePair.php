@@ -44,6 +44,13 @@ class YamlFlowMappingKeyValuePair extends YamlNode
     }
 
     /**
+     * @var array<int|string, mixed>
+     */
+    public array $dataOnly {
+        get => [$this->key => $this->value->dataOnly];
+    }
+
+    /**
      * @param YamlNode<int|mixed|string> $value
      */
     public function __construct(

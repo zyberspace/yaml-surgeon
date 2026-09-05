@@ -20,6 +20,10 @@ class YamlNumber extends YamlNode
         }
     }
 
+    public float|int $dataOnly {
+        get => $this->data;
+    }
+
     public function __construct(
         NumberFormat $format,
         float|int $data,

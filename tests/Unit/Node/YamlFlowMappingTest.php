@@ -565,4 +565,28 @@ final class YamlFlowMappingTest extends TestCase
             'Nothing sits between the key and the colon.',
         );
     }
+
+    public function testDataOnlyIsItsKeysWithThePlainDataOfTheirValues(): void
+    {
+        $fooValue = $this->createMock(YamlNode::class);
+        $fooValue->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('bar');
+        $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($fooValue);
+
+        $nestedValue = $this->createMock(YamlNode::class);
+        $nestedValue->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['deep' => true]);
+        $nestedKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
+        $nestedKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn(39);
+        $nestedKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($nestedValue);
+
+        $format = $this->createStub(FlowCollectionFormat::class);
+        $yamlFlowMapping = new YamlFlowMapping($format, [$fooKeyValuePair, $nestedKeyValuePair], null);
+
+        $this->assertSame(
+            ['foo' => 'bar', 39 => ['deep' => true]],
+            $yamlFlowMapping->dataOnly,
+            'The pairs should come out keyed and in order, with an integer key kept an integer.',
+        );
+    }
 }

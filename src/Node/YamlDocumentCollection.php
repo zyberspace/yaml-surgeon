@@ -15,6 +15,20 @@ use YamlSurgeon\YamlReference;
 class YamlDocumentCollection extends YamlNode implements \ArrayAccess, \Countable, \IteratorAggregate
 {
     /**
+     * @var list<mixed>
+     */
+    public array $dataOnly {
+        get {
+            $data = [];
+            foreach ($this as $document) {
+                $data[] = $document->dataOnly;
+            }
+
+            return $data;
+        }
+    }
+
+    /**
      * @param YamlDocument[] $data
      */
     public function __construct(

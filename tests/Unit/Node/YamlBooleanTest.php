@@ -64,4 +64,13 @@ final class YamlBooleanTest extends TestCase
             'nonBooleanValue' => new \stdClass(),
         ];
     }
+
+    public function testDataOnlyIsTheBoolean(): void
+    {
+        $yamlBooleanTrue = new YamlBoolean(true, null);
+        $yamlBooleanFalse = new YamlBoolean(false, null);
+
+        $this->assertTrue($yamlBooleanTrue->dataOnly, 'A true YamlBoolean is true as plain PHP data.');
+        $this->assertFalse($yamlBooleanFalse->dataOnly, 'A false YamlBoolean is false as plain PHP data.');
+    }
 }

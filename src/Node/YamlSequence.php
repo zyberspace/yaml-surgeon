@@ -12,6 +12,20 @@ namespace YamlSurgeon\Node;
  */
 class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \IteratorAggregate
 {
+    /**
+     * @var list<mixed>
+     */
+    public array $dataOnly {
+        get {
+            $data = [];
+            foreach ($this as $value) {
+                $data[] = $value->dataOnly;
+            }
+
+            return $data;
+        }
+    }
+
     public function offsetExists(mixed $offset): bool
     {
         // @phpstan-ignore method.alreadyNarrowedType
