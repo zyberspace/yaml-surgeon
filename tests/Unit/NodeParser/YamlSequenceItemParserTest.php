@@ -14,6 +14,7 @@ use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -83,9 +84,19 @@ final class YamlSequenceItemParserTest extends TestCase
         $parser->parse($this->createYaml('- foo', setLength: true), $this->createStub(YamlNode::class));
     }
 
-    public function testParseThrowsErrorWithoutAnIndicator(): void
+    public function testParseThrowsErrorIfNodeParsersAreNotSet(): void
     {
         $parser = new YamlSequenceItemParser();
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('YamlSequenceItemParser requires the node parser collection to be set.');
+
+        $parser->parse($this->createYaml('- foo', setLength: true), $this->createStub(YamlSequence::class));
+    }
+
+    public function testParseThrowsErrorWithoutAnIndicator(): void
+    {
+        $parser = new YamlSequenceItemParser()->setNodeParsers($this->createStub(NodeParserCollection::class));
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage(
@@ -282,6 +293,50 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
             ],
         ];
+    }
+
+    public function testParseDetectsTheValueParserForABareExplicitKeyIndicatorOnItsOwnLine(): void
+    {
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->never())->method('getParser');
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse($this->createYaml("-\n  ?\n", setLength: true), $this->createStub(YamlSequence::class));
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertNotNull($item->value->yaml);
+        $this->assertSame(
+            "  ?\n",
+            (string) $item->value->yaml,
+            'A value that starts its own line goes through the detection, indicator or not.',
+        );
+    }
+
+    public function testParseSelectsStringParserForABareExplicitKeyIndicatorOnTheIndicatorsLine(): void
+    {
+        $stringParser = $this->createStub(YamlStringParser::class);
+        $stringParser->method('willReturn')->willReturn(YamlString::class);
+
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->once())->method('getParser')->with(YamlString::class)->willReturn($stringParser);
+        $nodeParsers->expects($this->never())->method('getIterator');
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse($this->createYaml("- ? \n", setLength: true), $this->createStub(YamlSequence::class));
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertNotNull($item->value->yaml);
+        $this->assertSame(
+            "? \n",
+            (string) $item->value->yaml,
+            'Behind the "-" indicator the explicit key indicator starts nothing, so the string parser is picked for '
+                .'it without asking the detection.',
+        );
     }
 
     public function testParseRelaysTheParentIndentToTheValue(): void

@@ -1,0 +1,4 @@
+- :
+- : a missing key leaves a plain scalar
+- :: a second colon makes it a mapping again
+- ::

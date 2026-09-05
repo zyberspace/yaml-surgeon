@@ -40,6 +40,13 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
 
     public function supports(YamlReference $yaml): bool
     {
+        // The explicit key indicator (`? ...`) is read off the untrimmed line, because the space behind the question
+        // mark is what separates it from the plain scalar `?`, and trimming takes exactly that space off a bare
+        // `? ` line. Symfony tests the same two characters (see Parser::parse()).
+        if (preg_match('/^ *\? /', $yaml->firstLine ?? '') === 1) {
+            return true;
+        }
+
         $firstLine = trim($yaml->firstLine ?? '');
 
         // A scalar that is quoted from end to end is a scalar, its colons included, so `"a: b"` opens no mapping. The
@@ -49,9 +56,8 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
             return false;
         }
 
-        // Match an explicit key indicator (`? ...`), or a key of any shape followed by a colon and whitespace / the
-        // line end.
-        return preg_match('/^(?:\? |(?!-\s|[{\[]).+?:(?:\s|$))/', $firstLine) === 1;
+        // Match a key of any shape followed by a colon and whitespace / the line end.
+        return preg_match('/^(?!-\s|[{\[]).+?:(?:\s|$)/', $firstLine) === 1;
     }
 
     public function willReturn(): string

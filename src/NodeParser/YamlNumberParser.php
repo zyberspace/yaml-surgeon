@@ -75,6 +75,10 @@ class YamlNumberParser implements NodeParserInterface
 
     public function supports(YamlReference $yaml): bool
     {
+        if ($this->holdsContentBelowFirstLine($yaml)) {
+            return false;
+        }
+
         $number = trim($yaml->firstLine ?? '');
 
         // Quick check if value can be a number at all. Saves us some CPU cycles, as parseNumberType() runs quite a few
@@ -99,7 +103,7 @@ class YamlNumberParser implements NodeParserInterface
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
-        [$sourceYaml, $trailingComment] = $this->stripTrailingComment(
+        [$sourceYaml, $trailingComment] = $this->stripScalarComment(
             $contentYaml,
             $this->readFirstLineColumnOption($options),
         );

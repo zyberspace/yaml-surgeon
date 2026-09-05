@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
+use YamlSurgeon\Exception\ParserException;
+
 /**
  * @template-extends YamlNode<YamlMappingKeyValuePair[]>
  *
@@ -157,7 +159,15 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
 
         $this->keyToIndexMap = [];
         foreach ($this->data as $index => $keyValuePair) {
-            $this->keyToIndexMap[$keyValuePair->key] = $index;
+            $key = $keyValuePair->key;
+
+            // A duplicate key would silently overwrite the entry above it, the way a PHP array does. Symfony throws
+            // on one as well, and offsetSet() never adds one, so it can only come out of a parse.
+            if (isset($this->keyToIndexMap[$key])) {
+                throw new ParserException(\sprintf('Duplicate key "%s" detected.', $key), $this->yaml);
+            }
+
+            $this->keyToIndexMap[$key] = $index;
         }
 
         return $this->keyToIndexMap;

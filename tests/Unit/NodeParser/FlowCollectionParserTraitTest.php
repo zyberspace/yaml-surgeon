@@ -138,6 +138,57 @@ final class FlowCollectionParserTraitTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideFindBracketsThrowsOnAMismatchedCloserCases')]
+    public function testFindBracketsThrowsOnAMismatchedCloser(string $yaml, string $expectedMessage): void
+    {
+        $scanner = new class {
+            use FlowCollectionParserTrait;
+
+            /**
+             * @return array{0: int, 1: int}
+             */
+            public function brackets(YamlReference $yaml): array
+            {
+                return $this->findBrackets($yaml);
+            }
+        };
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $scanner->brackets($this->createYaml($yaml, setLength: true));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideFindBracketsThrowsOnAMismatchedCloserCases(): iterable
+    {
+        yield 'a sequence closed by a brace' => [
+            'yaml' => '[1, 2}',
+            'expectedMessage' => 'Can not parse flow collection. "[" is closed with a "}".',
+        ];
+
+        yield 'a mapping closed by a bracket' => [
+            'yaml' => '{a: b]',
+            'expectedMessage' => 'Can not parse flow collection. "{" is closed with a "]".',
+        ];
+
+        yield 'a nested collection closed by the wrong bracket' => [
+            'yaml' => '[{a: b], 2]',
+            'expectedMessage' => 'Can not parse flow collection. "{" is closed with a "]".',
+        ];
+
+        yield 'the innermost mismatch is the one reported' => [
+            'yaml' => '[{a], b}]',
+            'expectedMessage' => 'Can not parse flow collection. "{" is closed with a "]".',
+        ];
+
+        yield 'a bracket inside a quoted scalar closes nothing' => [
+            'yaml' => '{a: "b}"]',
+            'expectedMessage' => 'Can not parse flow collection. "{" is closed with a "]".',
+        ];
+    }
+
     /**
      * @param string[] $expectedEntries
      */

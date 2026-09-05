@@ -174,6 +174,36 @@ final class YamlStringParserTest extends TestCase
             $parser->supports($this->createYaml('"foo: bar" baz: qux')),
             'A quoted key followed by more content is a mapping, not a string.',
         );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml(':')),
+            'A colon with no key in front of it is the scalar ":".',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml(': v')),
+            'A missing key leaves the scalar ": v".',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('::')),
+            'Only the colon that opens the line belongs to the scalar, so a second one is a mapping colon.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml(':: v')),
+            'The second colon is a mapping colon here as well, which makes the line a mapping.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml(':a')),
+            'A colon that is followed by content is an ordinary character.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('')),
+            'The empty region belongs to the YamlNullParser alone.',
+        );
     }
 
     public function testSupportsDoesNotExhaustTheBacktrackLimit(): void
@@ -226,7 +256,7 @@ final class YamlStringParserTest extends TestCase
 
         yield [
             'yaml' => "This is a multiline string\nwith a newline\n",
-            'expectedData' => "This is a multiline string\nwith a newline",
+            'expectedData' => 'This is a multiline string with a newline',
         ];
 
         yield [
@@ -1010,6 +1040,244 @@ final class YamlStringParserTest extends TestCase
             'yaml' => "|4\n  x\n",
             'expectedMessage' => 'Can not parse block scalar. Its body line "  x" is indented with less than 4 spaces.',
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('provideParseFoldsAScalarSpanningLinesCases')]
+    public function testParseFoldsAScalarSpanningLines(
+        string $yaml,
+        array $options,
+        string $expectedData,
+        ?int $expectedContinuationIndent,
+    ): void {
+        $stringNode = new YamlStringParser()->parse($this->createYaml($yaml, setLength: true), null, $options);
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame($expectedData, $stringNode->data, 'The scalar should be folded into the line it means.');
+        $this->assertSame(
+            $expectedContinuationIndent,
+            $stringNode->format->continuationIndent,
+            'The indentation of the first continuation line should be recorded.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     options: array<string, mixed>,
+     *     expectedData: string,
+     *     expectedContinuationIndent: null|int
+     * }>
+     */
+    public static function provideParseFoldsAScalarSpanningLinesCases(): iterable
+    {
+        yield 'a scalar on one line keeps a trailing backslash' => [
+            'yaml' => "foo\\\n",
+            'options' => [],
+            'expectedData' => 'foo\\',
+            'expectedContinuationIndent' => null,
+        ];
+
+        yield 'a scalar on one line is no continuation' => [
+            'yaml' => "foo\n",
+            'options' => [],
+            'expectedData' => 'foo',
+            'expectedContinuationIndent' => null,
+        ];
+
+        yield 'a plain scalar loses the white space around each of its lines' => [
+            'yaml' => "foo   \n  bar  \n",
+            'options' => [],
+            'expectedData' => 'foo bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a quoted scalar keeps everything but the indentation of its continuation' => [
+            'yaml' => "\"foo   \n   bar\"\n",
+            'options' => [],
+            'expectedData' => 'foo    bar',
+            'expectedContinuationIndent' => 3,
+        ];
+
+        yield 'a blank line becomes a line break of its own' => [
+            'yaml' => "'foo\n\n  bar'\n",
+            'options' => [],
+            'expectedData' => "foo\nbar",
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'two blank lines become two of them' => [
+            'yaml' => "\"foo\n\n\n  bar\"\n",
+            'options' => [],
+            'expectedData' => "foo\n\nbar",
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a backslash escapes the line break behind it' => [
+            'yaml' => "\"foo \\\n  bar\"\n",
+            'options' => [],
+            'expectedData' => 'foo bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'an even run of backslashes is an escaped backslash and folds' => [
+            'yaml' => "\"foo\\\\\n  bar\"\n",
+            'options' => [],
+            'expectedData' => 'foo\ bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a single quoted scalar spells no line continuation' => [
+            'yaml' => "'foo\\\n  bar'\n",
+            'options' => [],
+            'expectedData' => 'foo\ bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'the continuation indent counts from the node the scalar hangs under' => [
+            'yaml' => "foo\n    bar\n",
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 2],
+            'expectedData' => 'foo bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a comment on a continuation line ends the scalar' => [
+            'yaml' => "foo\n  bar # c\n",
+            'options' => [],
+            'expectedData' => 'foo bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a continuation line that is nothing but a comment ends it as well' => [
+            'yaml' => "foo\n# c\n",
+            'options' => [],
+            'expectedData' => 'foo',
+            'expectedContinuationIndent' => null,
+        ];
+
+        yield 'a "#" sign inside a quoted scalar spanning lines is no comment' => [
+            'yaml' => "\"foo # x\n  bar\"\n",
+            'options' => [],
+            'expectedData' => 'foo # x bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a comment behind the closing quote ends the scalar' => [
+            'yaml' => "\"foo\n  bar\" # c\n",
+            'options' => [],
+            'expectedData' => 'foo bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a colon may be used in a quoted scalar spanning lines' => [
+            'yaml' => "\"foo\n  bar: baz\"\n",
+            'options' => [],
+            'expectedData' => 'foo bar: baz',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a CRLF line ending folds like any other' => [
+            'yaml' => "\"foo\r\n  bar\"\r\n",
+            'options' => [],
+            'expectedData' => 'foo bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a line of nothing but white space is a blank line' => [
+            'yaml' => "\"foo\n   \n  bar\"\n",
+            'options' => [],
+            'expectedData' => "foo\nbar",
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'the indent is taken from the first continuation line' => [
+            'yaml' => "\"foo\n  bar\n      baz\"\n",
+            'options' => [],
+            'expectedData' => 'foo bar baz',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a backslash escapes nothing in a plain scalar' => [
+            'yaml' => "foo\\\n  bar\n",
+            'options' => [],
+            'expectedData' => 'foo\ bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'three backslashes are an escaped one and a continuation' => [
+            'yaml' => "\"foo\\\\\\\n  bar\"\n",
+            'options' => [],
+            'expectedData' => 'foo\bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a quote that never closes leaves a plain scalar' => [
+            'yaml' => "\"foo # x\n",
+            'options' => [],
+            'expectedData' => '"foo # x',
+            'expectedContinuationIndent' => null,
+        ];
+    }
+
+    public function testParseReadsATrailingCommentThatContinuesBelowAValueOnItsKeysLine(): void
+    {
+        // As in `k: v # first`, whose value region starts at column three
+        $stringNode = new YamlStringParser()->parse(
+            $this->createYaml("v # first\n     # second\n", setLength: true),
+            null,
+            [YamlStringParser::OPTION_FIRST_LINE_COLUMN => 3],
+        );
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame('v', $stringNode->data, 'The comment should not end up in the value.');
+        $this->assertSame(
+            "first\nsecond",
+            $stringNode->trailingComment?->comment,
+            'The column the region starts at decides which comment lines below it continue the comment.',
+        );
+    }
+
+    public function testParseReadsATrailingCommentThatContinuesBelowAContinuationLine(): void
+    {
+        $stringNode = new YamlStringParser()->parse(
+            $this->createYaml("foo\n  bar # first\n      # second\n", setLength: true),
+        );
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame('foo bar', $stringNode->data, 'The comment should end the scalar and stay out of it.');
+        $this->assertSame(
+            "first\nsecond",
+            $stringNode->trailingComment?->comment,
+            'A comment on a continuation line is continued by the line below it, same as on the first line.',
+        );
+    }
+
+    public function testParseReadsATrailingCommentNoFurtherThanItsOwnRegion(): void
+    {
+        // The comment continues below the region, which belongs to whatever follows the scalar and not to it
+        $yaml = new YamlReference(new YamlDataHolder("foo\n  bar # first\n      # second\n"), length: 18);
+
+        $stringNode = new YamlStringParser()->parse($yaml);
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame(
+            'first',
+            $stringNode->trailingComment?->comment,
+            'A comment line outside the scalar\'s own region does not continue its comment.',
+        );
+    }
+
+    public function testParseThrowsOnAMappingColonInAPlainScalarSpanningLines(): void
+    {
+        $parser = new YamlStringParser();
+        $yaml = $this->createYaml("foo\n  bar: baz\n", setLength: true);
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Can not parse plain multi-line scalar. A colon can not be used in it.');
+
+        $parser->parse($yaml);
     }
 
     public function testParseResolvesTheIndentationIndicatorAgainstTheParentIndent(): void

@@ -376,6 +376,84 @@ final class BlockParserTest extends TestCase
             ],
         ];
 
+        yield 'A comment line continues the first trailing comment of the line above it' => [
+            'blocksContent' => [
+                "a: v # one # two\n",
+                "     # continues the first one\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                [
+                    "a: v # one # two\n     # continues the first one\n" => [
+                        'start' => 0,
+                        'length' => 48,
+                        'indent' => 0,
+                    ],
+                ],
+                ["b: 2\n" => ['start' => 48, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A quote that opens no node leaves the lines below it alone' => [
+            'blocksContent' => [
+                "a: b 'c\n",
+                "d: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["a: b 'c\n" => ['start' => 0, 'length' => 8, 'indent' => 0]],
+                ["d: 2\n" => ['start' => 8, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A quoted scalar keeps its continuation lines down to the indentation of its own block' => [
+            'blocksContent' => [
+                "indented: \"foo\n",
+                "  bar\"\n",
+                "same_indent: 'foo\n",
+                "bar'\n",
+                "blank_and_comment: \"foo\n",
+                "\n",
+                "# no comment\n",
+                "bar\"\n",
+                "after: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["indented: \"foo\n  bar\"\n" => ['start' => 0, 'length' => 22, 'indent' => 0]],
+                ["same_indent: 'foo\nbar'\n" => ['start' => 22, 'length' => 23, 'indent' => 0]],
+                [
+                    "blank_and_comment: \"foo\n\n# no comment\nbar\"\n" => [
+                        'start' => 45,
+                        'length' => 43,
+                        'indent' => 0,
+                    ],
+                ],
+                ["after: 2\n" => ['start' => 88, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A quoted scalar does not reach a line that is indented less than its own block' => [
+            'blocksContent' => [
+                "  a: \"foo\n",
+                "bar\"\n",
+            ],
+            'expectedBlocks' => [
+                ["  a: \"foo\n" => ['start' => 0, 'length' => 10, 'indent' => 2]],
+                ["bar\"\n" => ['start' => 10, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A quote inside a block scalar body is ordinary text' => [
+            'blocksContent' => [
+                "body: |\n",
+                "  \"foo\n",
+                "after: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["body: |\n  \"foo\n" => ['start' => 0, 'length' => 15, 'indent' => 0]],
+                ["after: 2\n" => ['start' => 15, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
         yield 'A flow collection keeps its continuation lines whatever their indentation' => [
             'blocksContent' => [
                 "zero_indent: [\n",

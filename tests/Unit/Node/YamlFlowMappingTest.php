@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Node\Comment;
@@ -22,6 +23,7 @@ use YamlSurgeon\Node\YamlNode;
  */
 #[CoversClass(YamlFlowMapping::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(ParserException::class)]
 #[UsesClass(YamlFlowMappingKeyValuePair::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
 final class YamlFlowMappingTest extends TestCase
@@ -197,6 +199,24 @@ final class YamlFlowMappingTest extends TestCase
         $this->assertArrayHasKey('bar', $yamlFlowMapping); // @phpstan-ignore argument.type
         $this->assertArrayNotHasKey('doesnotexist', $yamlFlowMapping); // @phpstan-ignore argument.type
         $this->assertSame(['foo' => 0, 'bar' => 1], $keyToIndexMapReflection->getValue($yamlFlowMapping));
+    }
+
+    public function testDuplicateKeysThrowError(): void
+    {
+        $firstKeyValuePair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $firstKeyValuePair->method(PropertyHook::get('key'))->willReturn('foo');
+        $secondKeyValuePair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $secondKeyValuePair->method(PropertyHook::get('key'))->willReturn('foo');
+
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
+            $firstKeyValuePair,
+            $secondKeyValuePair,
+        ], null);
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Duplicate key "foo" detected.');
+
+        isset($yamlFlowMapping['foo']); // @phpstan-ignore expr.resultUnused
     }
 
     public function testOffsetExistsThrowsErrorOnWrongOffsetType(): void

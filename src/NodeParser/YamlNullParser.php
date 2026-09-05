@@ -22,6 +22,10 @@ class YamlNullParser implements NodeParserInterface
 
     public function supports(YamlReference $yaml): bool
     {
+        if ($this->holdsContentBelowFirstLine($yaml)) {
+            return false;
+        }
+
         $value = trim($yaml->firstLine ?? '');
 
         // An empty region is a null value, and this is the only parser that claims one. It covers a key without a
@@ -46,7 +50,7 @@ class YamlNullParser implements NodeParserInterface
     {
         // Every spelling this parser supports means the same thing, so there is nothing to read out of the YAML
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
-        [, $trailingComment] = $this->stripTrailingComment($contentYaml, $this->readFirstLineColumnOption($options));
+        [, $trailingComment] = $this->stripScalarComment($contentYaml, $this->readFirstLineColumnOption($options));
 
         return new YamlNull(null, $parent, $yaml, $lineComment, $trailingComment);
     }

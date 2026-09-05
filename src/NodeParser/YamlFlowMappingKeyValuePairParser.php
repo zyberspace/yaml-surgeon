@@ -82,6 +82,16 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
 
         $keyText = substr($entryText, 0, $colon - $pairYaml->start);
         $key = rtrim($keyText);
+
+        // `{: v}` — the region in front of the colon is empty, which readKey() would claim as an evaluable key
+        // instead of the missing one it is. Symfony throws "Missing mapping key" here.
+        if ($key === '') {
+            throw new ParserException(
+                'Can not parse flow mapping entry "'.addslashes($entryText).'". A mapping key can not be empty.',
+                $yaml,
+            );
+        }
+
         $whitespaceBeforeColon = substr($keyText, \strlen($key));
         $keyYaml = $pairYaml->newFromSelf($pairYaml->start, \strlen($key));
 
@@ -188,12 +198,20 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
             );
         }
 
-        // A pair without braces is a flow sequence entry only, so a second colon here is a value we can not read
+        // A plain value runs to the comma or the closing bracket, so a colon in it is ordinary text and `{a: b: c}`
+        // is the scalar `b: c`, as in Symfony. Detection can not read it that way — the colon would make a mapping
+        // out of it — so the string parser is picked here. Behind a quoted value or a closed collection there is no
+        // room for one, since a flow mapping has no spelling for a pair as a key.
         if ($this->findPairColon($valueYaml) !== null) {
-            throw new ParserException(
-                'Can not parse flow mapping value "'.addslashes($valueText).'". A colon in a value has to be quoted.',
-                $valueYaml,
-            );
+            if (\in_array($valueText[0], ['"', '\'', '[', '{'], true)) {
+                throw new ParserException(
+                    'Can not parse flow mapping value "'.addslashes($valueText).'". Only a plain value may carry a '
+                    .'colon.',
+                    $valueYaml,
+                );
+            }
+
+            return $this->nodeParsers->getParser(YamlString::class);
         }
 
         // In flow style neither indicator starts anything, so `{a: - x}` is the plain scalar it looks like

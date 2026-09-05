@@ -61,31 +61,17 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 
-        // A quote opens a quoted key only as the first non-whitespace character of the line. Anywhere else it is an
-        // ordinary character, which is why the key of `it's: value` is `it's` and not an unterminated quote.
-        $i = 0;
-        if (preg_match(self::QUOTED_SCALAR_START_PATTERN, $firstLine, $matches) === 1) {
-            if (isset($matches['unclosed'])) {
-                throw new ParserException(
-                    'Can not parse mapping key of "'.addslashes($firstLine).'". Quoted key is never closed.',
-                );
-            }
-
-            $i = \strlen($matches[0]);
+        // A key is always written on one line, so a quote that opens it has to close on that line as well.
+        if (
+            preg_match(self::QUOTED_SCALAR_START_PATTERN, $firstLine, $matches) === 1
+            && isset($matches['unclosed'])
+        ) {
+            throw new ParserException(
+                'Can not parse mapping key of "'.addslashes($firstLine).'". Quoted key is never closed.',
+            );
         }
 
-        $keyLength = null;
-        for (; $i < $firstLineLength; $i++) {
-            if (
-                $firstLine[$i] === ':'
-                // Require whitespace or end of line after colon to count it as key end
-                && ($i + 1 === $firstLineLength || ctype_space($firstLine[$i + 1]))
-            ) {
-                $keyLength = $i;
-
-                break;
-            }
-        }
+        $keyLength = $this->findMappingColon($firstLine);
 
         // Error on `"foo: bar" baz`: a line that looks like a mapping to YamlMappingParser::supports(), due to the
         // colon, but is not. Symfony reads it as the string `foo: bar` and drops the trailing ` baz`; we throw
@@ -93,6 +79,16 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         if ($keyLength === null) {
             throw new ParserException(
                 'Can not parse mapping key of "'.addslashes($firstLine).'". Not valid YAML.',
+            );
+        }
+
+        // `a: 1\n: 2` — the region in front of the colon is empty, which the YamlNullParser below would claim and
+        // report as an evaluable key instead of the missing one it is. Symfony throws "Unable to parse" here. A
+        // document that is nothing but `: v` never reaches us: the string parser reads it as the scalar it is.
+        if ($keyLength === 0) {
+            throw new ParserException(
+                'Can not parse mapping key of "'.addslashes($firstLine).'". A mapping key can not be empty.',
+                $yaml,
             );
         }
 
@@ -139,6 +135,7 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         }
 
         // Next skip all whitespace to find the position of the value
+        $i = $keyLength;
         while (++$i <= $firstLineLength - 1) {
             if (!ctype_space($firstLine[$i])) {
                 break;
@@ -158,20 +155,33 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         $valueStart = $contentYaml->start + $i;
         $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);
 
-        // Same for `foo: ? bar` and `foo: - bar`, which are the strings "? bar" and "- bar" for symfony: a value on
-        // its key's line can neither open a complex mapping nor a block sequence. Detection can not see that either,
-        // so we pick the string parser here instead of letting the value route to the YamlMappingParser, which would
-        // reject it, or to the YamlSequenceParser, which would read it as a sequence.
+        // What a value on its key's line may be is decided here, because detection never sees that it is one
         $valueFirstLine = $valueYaml->firstLine ?? '';
         $valueParser = null;
-        if (
-            $i < $firstLineLength
-            && (
+        if ($i < $firstLineLength) {
+            // `k: a: b` is a colon in an unquoted value and not a nested mapping, same as in Symfony. Neither the
+            // "-" nor the "?" indicator exempts the line here, unlike in the mapping parser's own detection, because
+            // on a key's line neither of them starts anything: `k: - a: b` and `k: ? a: b` are rejected as well. A
+            // flow collection carries its colons inside its brackets and keeps them.
+            if (
+                !\in_array(substr($valueFirstLine, 0, 1), ['[', '{'], true)
+                && $this->findMappingColon($valueFirstLine) !== null
+            ) {
+                throw new ParserException(
+                    'Can not parse mapping value. A colon can not be used in an unquoted mapping value.',
+                    $yaml,
+                );
+            }
+
+            // `foo: ? bar` and `foo: - bar` are the strings "? bar" and "- bar" in Symfony: neither indicator opens
+            // anything on a key's line. So we pick the string parser here instead of letting the value route to the
+            // YamlMappingParser, which would reject it, or to the YamlSequenceParser, which would read a sequence.
+            if (
                 preg_match(YamlMappingParser::EXPLICIT_KEY_PATTERN, $valueFirstLine) === 1
                 || preg_match(YamlSequenceParser::SEQUENCE_ENTRY_PATTERN, $valueFirstLine) === 1
-            )
-        ) {
-            $valueParser = $stringParser;
+            ) {
+                $valueParser = $stringParser;
+            }
         }
 
         // A value on its key's line begins mid-line, which a multi-line trailing comment has to know about
@@ -185,6 +195,29 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         $setValueParent($keyValuePair);
 
         return $keyValuePair;
+    }
+
+    /**
+     * The offset of the colon that separates a mapping key from its value, or null when the line carries none.
+     *
+     * A colon only separates when whitespace or the line end follows it, so `foo:bar` and `http://example.com` carry
+     * none. A scalar quoted from the beginning of the line is skipped first, which is what keeps the colons of
+     * `"a: b": c` inside the key.
+     */
+    private function findMappingColon(string $line): ?int
+    {
+        $offset = 0;
+        if (preg_match(self::QUOTED_SCALAR_START_PATTERN, $line, $matches) === 1 && !isset($matches['unclosed'])) {
+            $offset = \strlen($matches[0]);
+        }
+
+        for ($length = \strlen($line); $offset < $length; $offset++) {
+            if ($line[$offset] === ':' && ($offset + 1 === $length || ctype_space($line[$offset + 1]))) {
+                return $offset;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -211,6 +244,15 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
     {
         // If value start is already at next line or first line only contains a comment
         if ($valueStart >= \strlen($firstLine) || $firstLine[$valueStart] === '#') {
+            return;
+        }
+
+        // A quoted scalar that opens on the key's line and closes further down owns every line in between, so a "-"
+        // in it is ordinary text: `foo: "bar\n- baz"` is the scalar "bar - baz", in Symfony as well.
+        if (
+            preg_match(self::QUOTED_SCALAR_START_PATTERN, substr($firstLine, $valueStart), $matches) === 1
+            && isset($matches['unclosed'])
+        ) {
             return;
         }
 

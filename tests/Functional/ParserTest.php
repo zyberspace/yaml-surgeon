@@ -67,9 +67,13 @@ final class ParserTest extends TestCase
         // context", where Symfony reads the value as the plain scalar it is. See
         // YamlMappingKeyValuePairParser::parse(), which picks the string parser for exactly that spelling.
         '0023_dash_on_the_keys_line.yaml',
-        // The extension refuses four flow spellings Symfony reads: an entry that is nothing but a comma (`[,]`,
-        // `[1,,2]`), a key whose colon is glued to the closer (`{b:}`), and the two indicators that start nothing in
-        // flow style (`[- x, '? y']`). All four are scanner errors there, not a YAML 1.1 reading.
+        // The extension refuses a colon without a key in front of it, where Symfony reads the plain scalars ":" and
+        // ": v". A scanner error there, not a YAML 1.1 reading. See YamlStringParser::supports().
+        '0034_colons_without_a_key.yaml',
+        // The extension refuses five flow spellings Symfony reads: an entry that is nothing but a comma (`[,]`,
+        // `[1,,2]`), a key whose colon is glued to the closer (`{b:}`), the two indicators that start nothing in
+        // flow style (`[- x, '? y']`), and a colon inside a plain value (`{a: b: c}`). All five are scanner errors
+        // there, not a YAML 1.1 reading.
         '0032_flow_collections_the_extension_refuses.yaml',
     ];
 

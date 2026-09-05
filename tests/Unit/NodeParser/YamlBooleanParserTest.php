@@ -84,6 +84,18 @@ final class YamlBooleanParserTest extends TestCase
             'message' => 'A "true" with surrounding whitespace is a boolean.',
         ];
 
+        yield 'a boolean with content below it' => [
+            'yaml' => "true\n  x\n",
+            'expectedSupport' => false,
+            'message' => 'A scalar carrying content below its first line is a plain scalar and no boolean.',
+        ];
+
+        yield 'a boolean with a comment line below it' => [
+            'yaml' => "true\n# c\n",
+            'expectedSupport' => true,
+            'message' => 'A comment line below the value is no content, so the value stays a boolean.',
+        ];
+
         yield 'lowercase false' => [
             'yaml' => 'false',
             'expectedSupport' => true,

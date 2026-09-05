@@ -71,6 +71,24 @@ final class YamlNullParserTest extends TestCase
             'message' => 'A value region of nothing but a newline is a null value.',
         ];
 
+        yield 'a null with content below it' => [
+            'yaml' => "null\n  x\n",
+            'expectedSupport' => false,
+            'message' => 'A scalar carrying content below its first line is a plain scalar and no null value.',
+        ];
+
+        yield 'a null with a blank line below it' => [
+            'yaml' => "null\n\n",
+            'expectedSupport' => true,
+            'message' => 'A blank line below the value is no content, so the value stays a null value.',
+        ];
+
+        yield 'a null with a comment line below it' => [
+            'yaml' => "null\n# c\n",
+            'expectedSupport' => true,
+            'message' => 'A comment line below the value is no content, so the value stays a null value.',
+        ];
+
         yield 'tilde' => [
             'yaml' => '~',
             'expectedSupport' => true,

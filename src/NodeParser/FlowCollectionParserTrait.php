@@ -23,12 +23,20 @@ trait FlowCollectionParserTrait
      *
      * @return array{0: int, 1: int}
      *
-     * @throws ParserException When the collection is never closed.
+     * @throws ParserException When the collection is never closed, or closed by the wrong kind of bracket.
      */
     protected function findBrackets(YamlReference $yaml): array
     {
         $text = (string) $yaml;
         $scan = $this->walkFlow($text, stopWhenClosed: true);
+
+        if ($scan['mismatch'] !== null) {
+            throw new ParserException(\sprintf(
+                'Can not parse flow collection. "%s" is closed with a "%s".',
+                $scan['mismatch'][0],
+                $scan['mismatch'][1],
+            ), $yaml);
+        }
 
         if ($scan['opener'] === null || $scan['closer'] === null) {
             throw new ParserException(
@@ -223,6 +231,7 @@ trait FlowCollectionParserTrait
      *     opener: null|int,
      *     closer: null|int,
      *     pairColon: null|int,
+     *     mismatch: null|array{0: string, 1: string},
      * }
      */
     private function walkFlow(string $yaml, int $depth = 0, ?string $quote = null, bool $stopWhenClosed = false): array
@@ -233,6 +242,8 @@ trait FlowCollectionParserTrait
         $opener = null;
         $closer = null;
         $pairColon = null;
+        $expectedClosers = [];
+        $mismatch = null;
         $quoteEnd = null;
         $isInComment = false;
         $previousCharacter = '';
@@ -300,6 +311,7 @@ trait FlowCollectionParserTrait
             } elseif ($character === '[' || $character === '{') {
                 if ($depth > 0 || $this->opensFlowCollection($previousCharacter, $previousNonSpace)) {
                     $depth++;
+                    $expectedClosers[] = $character === '[' ? ']' : '}';
 
                     if ($depth === 1) {
                         $opener = $i;
@@ -307,6 +319,13 @@ trait FlowCollectionParserTrait
                 }
             } elseif (($character === ']' || $character === '}') && $depth > 0) {
                 $depth--;
+                // A walk that carries a depth in from an earlier line has no opener to compare against, so nothing
+                // mismatches there. Only the innermost mismatch is kept, since it is the one the writer made.
+                $expectedCloser = array_pop($expectedClosers) ?? $character;
+
+                if ($character !== $expectedCloser) {
+                    $mismatch ??= [$expectedCloser === ']' ? '[' : '{', $character];
+                }
 
                 if ($depth === 0 && $stopWhenClosed) {
                     $closer = $i;
@@ -333,6 +352,7 @@ trait FlowCollectionParserTrait
             'opener' => $opener,
             'closer' => $closer,
             'pairColon' => $pairColon,
+            'mismatch' => $mismatch,
         ];
     }
 

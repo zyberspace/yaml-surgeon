@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
@@ -18,6 +19,7 @@ use YamlSurgeon\Node\YamlString;
  * @internal
  */
 #[CoversClass(YamlMapping::class)]
+#[UsesClass(ParserException::class)]
 #[UsesClass(YamlMappingKeyValuePair::class)]
 final class YamlMappingTest extends TestCase
 {
@@ -199,6 +201,21 @@ final class YamlMappingTest extends TestCase
         $this->assertArrayHasKey('bar', $yamlMapping); // @phpstan-ignore argument.type
         $this->assertArrayNotHasKey('doesnotexist', $yamlMapping); // @phpstan-ignore argument.type
         $this->assertSame(['foo' => 0, 'bar' => 1], $keyToIndexMapReflection->getValue($yamlMapping));
+    }
+
+    public function testDuplicateKeysThrowError(): void
+    {
+        $firstKeyValuePair = $this->createStub(YamlMappingKeyValuePair::class);
+        $firstKeyValuePair->method(PropertyHook::get('key'))->willReturn('foo');
+        $secondKeyValuePair = $this->createStub(YamlMappingKeyValuePair::class);
+        $secondKeyValuePair->method(PropertyHook::get('key'))->willReturn('foo');
+
+        $yamlMapping = new YamlMapping([$firstKeyValuePair, $secondKeyValuePair], null);
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Duplicate key "foo" detected.');
+
+        isset($yamlMapping['foo']); // @phpstan-ignore expr.resultUnused
     }
 
     public function testOffsetExistsThrowsErrorOnWrongOffsetType(): void

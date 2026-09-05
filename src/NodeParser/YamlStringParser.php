@@ -28,9 +28,12 @@ class YamlStringParser implements NodeParserInterface
      * unanchored at the end, because a mapping key only ever starts its line. {@see YamlMappingParser::supports()}
      * reuses this one as is, to decline the very scalars it claims here.
      *
-     * Easier to read variant: /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/
+     * The "s" modifier is what lets a backslash escape the line break behind it, which is how a double-quoted
+     * scalar spells a line continuation. Without it `"foo \<newline>  bar"` would be no quoted scalar at all.
+     *
+     * Easier to read variant: /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/s
      */
-    public const string QUOTED_SCALAR_PATTERN = '/^(?:"(?:[^"\\\]|\\\.)*"|\'(?:[^\']|\'\')*\')$/';
+    public const string QUOTED_SCALAR_PATTERN = '/^(?:"(?:[^"\\\]|\\\.)*"|\'(?:[^\']|\'\')*\')$/s';
 
     /**
      * Option for {@see self::parse()} carrying the indentation of the node the scalar hangs under. A block scalar's
@@ -88,11 +91,13 @@ class YamlStringParser implements NodeParserInterface
             return true;
         }
 
-        // Any run of characters in which no colon is followed by whitespace or the end of the line.
-        // Routing a mapping line is the YamlMappingParser's own business, but a line that carries a mapping colon and
-        // is claimed by nobody is a structure we don't support yet (`: v`, `{a: b}`, `[a: b]`). Swallowing those as
-        // plain strings would lose them silently, so this parser declines them and lets the parse fail loudly.
-        return preg_match('/^(?!-\s|\? )(?:[^:]|:(?!\s|$))+$/', $firstLine) === 1;
+        // Any run of characters in which no colon is followed by whitespace or the end of the line, except for one
+        // that opens the line: a key is missing in front of it, so `:` and `: v` are the scalars Symfony reads there.
+        // Routing a mapping line is the YamlMappingParser's own business, but a line that carries a mapping colon
+        // anywhere else and is claimed by nobody is a structure we don't support yet (`{a: b}`, `[a: b]`). Swallowing
+        // those as plain strings would lose them silently, so this parser declines them and lets the parse fail
+        // loudly. The empty string is declined as well, which is what leaves it to the YamlNullParser alone.
+        return preg_match('/^(?!-\s|\? )(?::(?=\s|$)|[^:]|:(?!\s|$))(?:[^:]|:(?!\s|$))*$/', $firstLine) === 1;
     }
 
     public function willReturn(): string
@@ -119,38 +124,122 @@ class YamlStringParser implements NodeParserInterface
             return $this->parseBlockScalar($yaml, $contentYaml, $parent, $lineComment, $options);
         }
 
-        [$sourceYaml, $trailingComment] = $this->stripTrailingComment(
+        [$sourceYaml, $trailingComment] = $this->stripScalarComment(
             $contentYaml,
             $this->readFirstLineColumnOption($options),
         );
 
-        $string = trim((string) $sourceYaml);
-        $type = StringType::PLAIN;
-
         // Only a scalar that is quoted from end to end gets unquoted. One that merely starts and ends with a quote
         // (`"a" "b"`) is a plain scalar and keeps every byte it was written with.
-        if (preg_match(self::QUOTED_SCALAR_PATTERN, $string) === 1) {
+        $string = trim((string) $sourceYaml);
+        $type = match (true) {
+            preg_match(self::QUOTED_SCALAR_PATTERN, $string) !== 1 => StringType::PLAIN,
+            $string[0] === '\'' => StringType::SINGLE_QUOTED,
+            default => StringType::DOUBLE_QUOTED,
+        };
+
+        [$string, $continuationIndent] = $this->foldScalarLines(
+            $string,
+            $type,
+            $this->readParentIndentOption($options),
+            $yaml,
+        );
+
+        if ($type !== StringType::PLAIN) {
             $content = substr($string, 1, -1);
 
             // A single quoted scalar knows exactly one escape: A doubled single quote. A backslash is not special in
             // it and escapes nothing (YAML 1.2.2 section 7.3.2).
-            if ($string[0] === '\'') {
-                $type = StringType::SINGLE_QUOTED;
-                $string = str_replace('\'\'', '\'', $content);
-            } else {
-                $type = StringType::DOUBLE_QUOTED;
-                $string = $this->unescapeDoubleQuoted($content);
-            }
+            $string = $type === StringType::SINGLE_QUOTED
+                ? str_replace('\'\'', '\'', $content)
+                : $this->unescapeDoubleQuoted($content);
         }
 
         return new YamlString(
-            new StringFormat($type, null, null, null, null),
+            new StringFormat($type, null, null, null, null, $continuationIndent),
             $string,
             $parent,
             $yaml,
             $lineComment,
             $trailingComment,
         );
+    }
+
+    /**
+     * Folds a scalar that spans lines into the one line it means, and reports the indentation its continuation lines
+     * were written with. A scalar that stays on one line comes back out unchanged, without an indentation to record.
+     *
+     * The line break between two lines becomes a space, a blank line becomes a line break of its own — so a run of
+     * `n` breaks means `n - 1` of them — and a line ending in a backslash joins the next one with nothing in
+     * between. A plain scalar loses the white space around each of its lines, while a quoted one keeps everything
+     * inside its quotes apart from the indentation of its continuation lines. All of it is Symfony's reading (see
+     * Parser::lexInlineQuotedString() and the multi-line branch of Parser::parse()).
+     *
+     * @return array{0: string, 1: null|int} The folded scalar, and the indentation of its first continuation line,
+     *                                       counted from the node it hangs under the way a block scalar's body
+     *                                       indentation is. Null for a scalar that stays on one line.
+     *
+     * @throws ParserException When a plain scalar's continuation line carries a mapping colon, which Symfony rejects
+     *                         as well.
+     */
+    private function foldScalarLines(string $scalar, StringType $type, int $parentIndent, YamlReference $yaml): array
+    {
+        $isPlain = $type === StringType::PLAIN;
+        $continuationIndent = null;
+        $folded = '';
+        // The first line opens the scalar, so nothing is folded in front of it
+        $foldsWithoutSpace = true;
+
+        foreach (explode("\n", $scalar) as $index => $line) {
+            $line = rtrim($line, "\r");
+            $isBlank = trim($line) === '';
+            $continuesLine = !$isBlank && $this->endsWithLineContinuation($line, $type);
+
+            $content = $line;
+            if ($index > 0) {
+                // Symfony rejects a mapping colon in a plain scalar spanning lines, and so do we
+                if ($isPlain && preg_match('/:(?:\s|$)/', $line) === 1) {
+                    throw new ParserException(
+                        'Can not parse plain multi-line scalar. A colon can not be used in it.',
+                        $yaml,
+                    );
+                }
+
+                if (!$isBlank) {
+                    $continuationIndent ??= strspn($line, ' ') - $parentIndent;
+                }
+
+                $content = ltrim($line, ' ');
+            }
+
+            if ($continuesLine) {
+                $content = substr($content, 0, -1);
+            } elseif ($isPlain) {
+                $content = rtrim($content);
+            }
+
+            $folded .= match (true) {
+                $isBlank => "\n",
+                $foldsWithoutSpace => $content,
+                default => ' '.$content,
+            };
+
+            $foldsWithoutSpace = $isBlank || $continuesLine;
+        }
+
+        return [$folded, $continuationIndent];
+    }
+
+    /**
+     * Whether the line escapes the break behind it and so joins the next line without a fold.
+     *
+     * Only a double quoted scalar escapes anything, and it writes its own backslash as `\\`, so only an odd run of
+     * them continues the line. In every other style a backslash is an ordinary character (YAML 1.2.2 section 7.3),
+     * which is where Symfony's whole-document fallback disagrees with its own reading of a mapping value.
+     */
+    private function endsWithLineContinuation(string $line, StringType $type): bool
+    {
+        return $type === StringType::DOUBLE_QUOTED && strspn(strrev($line), '\\') % 2 === 1;
     }
 
     /**
@@ -212,6 +301,8 @@ class YamlStringParser implements NodeParserInterface
                 $chompingBeforeIndentation,
                 // The indicator counts from the parent node, so the body's indentation is recorded the same way
                 $bodyIndentation === null ? null : $bodyIndentation - $parentIndent,
+                // A block scalar's body is no continuation of its header line
+                null,
             ),
             $this->chomp($text, $chomping),
             $parent,

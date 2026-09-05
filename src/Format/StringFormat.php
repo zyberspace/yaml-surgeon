@@ -28,6 +28,13 @@ readonly class StringFormat
      *                                                          with exactly those spaces taken off, so this is the only
      *                                                          record of them. Null for the styles without a body, and
      *                                                          for a body that has no line to take an indentation from.
+     * @param null|int               $continuationIndent        How many spaces the first continuation line of a scalar
+     *                                                          spanning lines is indented by, counted the same way.
+     *                                                          The data holds the folded scalar, which no longer shows
+     *                                                          where its lines were broken, so this is the only record
+     *                                                          of them. Null for a scalar written on one line, and for
+     *                                                          the two block scalar styles, which record their body
+     *                                                          indentation instead.
      */
     public function __construct(
         public StringType $type,
@@ -35,6 +42,7 @@ readonly class StringFormat
         public ?int $indentationIndicator,
         public ?bool $chompingBeforeIndentation,
         public ?int $bodyIndentation,
+        public ?int $continuationIndent,
     ) {
         $this->guard();
     }
@@ -58,6 +66,7 @@ readonly class StringFormat
                 'chompingBeforeIndentation' => $writesBothIndicators
                     ? $this->chompingBeforeIndentation ?? false
                     : null,
+                'continuationIndent' => null,
             ]),
         };
     }
@@ -113,6 +122,18 @@ readonly class StringFormat
     }
 
     /**
+     * @throws \InvalidArgumentException When the type records a block scalar body indentation instead, or when the
+     *                                   indent is negative. Use {@see withType()} first to switch the type, if needed.
+     */
+    public function withContinuationIndent(?int $continuationIndent): self
+    {
+        $format = clone ($this, ['continuationIndent' => $continuationIndent]);
+        $format->guard();
+
+        return $format;
+    }
+
+    /**
      * @throws \InvalidArgumentException On wrong combinations. See withXXX methods above.
      */
     private function guard(): void
@@ -127,7 +148,8 @@ readonly class StringFormat
     }
 
     /**
-     * `foo` — no header and no body, so none of the four block scalar properties are set.
+     * `foo` — no header and no body, so none of the five block scalar properties are set. Only a
+     * scalar spanning lines carries anything: the indentation of its continuation lines.
      */
     private function guardPlain(): void
     {
@@ -135,7 +157,8 @@ readonly class StringFormat
     }
 
     /**
-     * `'foo'` — no header and no body, so none of the four block scalar properties are set.
+     * `'foo'` — no header and no body, so none of the five block scalar properties are set. Only a
+     * scalar spanning lines carries anything: the indentation of its continuation lines.
      */
     private function guardSingleQuoted(): void
     {
@@ -143,7 +166,8 @@ readonly class StringFormat
     }
 
     /**
-     * `"foo"` — no header and no body, so none of the four block scalar properties are set.
+     * `"foo"` — no header and no body, so none of the five block scalar properties are set. Only a
+     * scalar spanning lines carries anything: the indentation of its continuation lines.
      */
     private function guardDoubleQuoted(): void
     {
@@ -152,7 +176,7 @@ readonly class StringFormat
 
     /**
      * `|`, `|-2` — a chomping behavior always, an indentation indicator and an order only when written, and the body's
-     * indentation whenever the body has one.
+     * indentation whenever the body has one. A body is no continuation line, so that property stays empty.
      */
     private function guardLiteral(): void
     {
@@ -190,6 +214,12 @@ readonly class StringFormat
             ));
         }
 
+        if ($this->continuationIndent !== null && $this->continuationIndent < 0) {
+            throw new \InvalidArgumentException(
+                'StringFormat $continuationIndent must not be negative.',
+            );
+        }
+
         $this->guardChompingBeforeIndentationMatchesHeader();
     }
 
@@ -206,6 +236,15 @@ readonly class StringFormat
             throw new \InvalidArgumentException(
                 'StringFormat $indentationIndicator must not be negative.',
             );
+        }
+
+        // The body of a block scalar is no continuation of its header line, so its indentation is recorded as the
+        // body indentation instead
+        if ($this->continuationIndent !== null) {
+            throw new \InvalidArgumentException(\sprintf(
+                'StringFormat $continuationIndent must be null when $type is %s.',
+                $this->type->name,
+            ));
         }
 
         $this->guardChompingBeforeIndentationMatchesHeader();

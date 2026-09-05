@@ -410,6 +410,21 @@ final class YamlNumberParserTest extends TestCase
             $parser->supports($this->createYaml('-')),
             'A lone sign should not be interpreted as number',
         );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml("1\n  2\n")),
+            'A scalar carrying content below its first line is a plain scalar and should not be a number',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml("1\n# c\n")),
+            'A comment line below the value is no content, so the value should stay a number',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml("1\n\n  2\n")),
+            'A blank line does not end the search for content below the first line',
+        );
     }
 
     public function testWillReturn(): void

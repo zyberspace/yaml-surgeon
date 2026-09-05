@@ -9,9 +9,9 @@ use YamlSurgeon\Node\Comment;
 use YamlSurgeon\YamlReference;
 
 /**
- * Cuts the comments off a selected YAML string. Both methods hand back the YAML without the comment they took, so
- * they can be chained. First the comment lines in front of the selected YAML, then the trailing comment of its first
- * content line.
+ * Cuts the comments off a selected YAML string. Every method hands back the YAML without the comment it took, so they
+ * can be chained. First the comment lines in front of the selected YAML, then the trailing comment — of the first
+ * content line, or, for a scalar that may span lines, of the line the scalar ends on.
  */
 trait CommentParserTrait
 {
@@ -29,6 +29,12 @@ trait CommentParserTrait
      * Easier to read variant: /^\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?<unclosed>['"]))/
      */
     protected const string QUOTED_SCALAR_START_PATTERN = '/^\s*(?:"(?:[^"\\\]|\\\.)*"|\'(?:[^\']|\'\')*\'|(?<unclosed>[\'"]))/';
+
+    /**
+     * {@see self::QUOTED_SCALAR_START_PATTERN} in multi-line mode, so that the closing quote of a scalar spanning
+     * lines is found. Everything in front of it belongs to the scalar, a "#" sign included.
+     */
+    private const string MULTI_LINE_QUOTED_SCALAR_PATTERN = self::QUOTED_SCALAR_START_PATTERN.'s';
 
     /**
      * Cuts the blank and comment-only lines off the front of the selected YAML.
@@ -81,6 +87,60 @@ trait CommentParserTrait
             ),
             $comment,
         ];
+    }
+
+    /**
+     * Cuts the trailing comment off a scalar that may span lines.
+     *
+     * A scalar quoted from its first character owns every byte up to its closing quote, a "#" sign included, so only
+     * what follows that quote is searched. A plain scalar ends at the first line that carries a comment, which is why
+     * every one of its lines is searched in turn: `a: foo\n  bar # c` is the scalar "foo bar", and so is
+     * `a: foo\n  bar\n  # c`.
+     *
+     * @return array{0: YamlReference, 1: null|Comment} The YAML of the scalar itself, and the comment behind it
+     */
+    protected function stripScalarComment(YamlReference $yaml, int $firstLineColumn): array
+    {
+        $text = (string) $yaml;
+        $textLength = \strlen($text);
+
+        // Null for a scalar that is not quoted, which leaves every one of its lines to be searched from its own start
+        $searchStart = null;
+        if (preg_match(self::MULTI_LINE_QUOTED_SCALAR_PATTERN, $text, $matches) === 1) {
+            // A quote that never closes leaves no room for a comment either, so the scalar is the whole region
+            $searchStart = isset($matches['unclosed']) ? $textLength : \strlen($matches[0]);
+        }
+
+        $lineStart = 0;
+        foreach ($yaml->lines() as $line) {
+            $currentLineStart = $lineStart;
+            $lineStart += \strlen($line);
+            $start = $searchStart === null ? $currentLineStart : max($currentLineStart, $searchStart);
+            if ($start >= $lineStart) {
+                continue;
+            }
+
+            $lineYaml = $yaml->newFromSelf($yaml->start + $start, $textLength - $start);
+
+            // A line of the scalar that is nothing but a comment ends it, and the comment run from there on is what
+            // trails it. Only stripLineComments() finds one whose "#" needs no space in front of it.
+            if ($start === $currentLineStart && ($line[strspn($line, ' ')] ?? '') === '#') {
+                [, $comment] = $this->stripLineComments($lineYaml);
+
+                return [$yaml->newFromSelf($yaml->start, $start), $comment];
+            }
+
+            [$scalarYaml, $comment] = $this->stripTrailingComment(
+                $lineYaml,
+                $start === 0 ? $firstLineColumn : $start - $currentLineStart,
+            );
+
+            if ($comment !== null) {
+                return [$yaml->newFromSelf($yaml->start, $start + \strlen((string) $scalarYaml)), $comment];
+            }
+        }
+
+        return [$yaml, null];
     }
 
     /**
@@ -139,6 +199,35 @@ trait CommentParserTrait
         }
 
         return $firstLineColumn;
+    }
+
+    /**
+     * Whether anything but blank and comment-only lines follows the first line of the selected YAML.
+     *
+     * A scalar written as a single token — a number, a boolean, `null` — can never span lines, so the parsers that
+     * read one decline a region that carries content below its first line. The comment run that trails the last
+     * value of a file stays inside that value's region, which is why comment-only lines do not count as content.
+     */
+    protected function holdsContentBelowFirstLine(YamlReference $yaml): bool
+    {
+        $isFirstLine = true;
+        foreach ($yaml->lines() as $line) {
+            if ($isFirstLine) {
+                $isFirstLine = false;
+
+                continue;
+            }
+
+            if (trim($line) === '') {
+                continue;
+            }
+
+            if ($line[strspn($line, ' ')] !== '#') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

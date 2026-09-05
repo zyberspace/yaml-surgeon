@@ -336,9 +336,31 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             'expectedMessage' => 'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
         ];
 
-        yield 'a second colon in the value' => [
-            'yaml' => 'a: b: c',
-            'expectedMessage' => 'Can not parse flow mapping value "b: c". A colon in a value has to be quoted.',
+        $onlyPlain = 'Only a plain value may carry a colon.';
+
+        yield 'an empty key' => [
+            'yaml' => ': v',
+            'expectedMessage' => 'Can not parse flow mapping entry ": v". A mapping key can not be empty.',
+        ];
+
+        yield 'a colon behind a double quoted value' => [
+            'yaml' => 'a: "b": c',
+            'expectedMessage' => 'Can not parse flow mapping value "\"b\": c". '.$onlyPlain,
+        ];
+
+        yield 'a colon behind a single quoted value' => [
+            'yaml' => "a: 'b': c",
+            'expectedMessage' => 'Can not parse flow mapping value "\\\'b\\\': c". '.$onlyPlain,
+        ];
+
+        yield 'a colon behind a nested sequence' => [
+            'yaml' => 'a: [1]: c',
+            'expectedMessage' => 'Can not parse flow mapping value "[1]: c". '.$onlyPlain,
+        ];
+
+        yield 'a colon behind a nested mapping' => [
+            'yaml' => 'a: {b: c}: d',
+            'expectedMessage' => 'Can not parse flow mapping value "{b: c}: d". '.$onlyPlain,
         ];
 
         yield 'a block scalar as the value' => [
@@ -502,6 +524,9 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         ];
 
         yield 'neither does an explicit key indicator' => ['yaml' => 'a: ? x', 'expectedStringParser' => true];
+
+        // Detection would read a mapping out of the colon, where flow style has a plain scalar running to the closer
+        yield 'a plain value carrying a colon' => ['yaml' => 'a: b: c', 'expectedStringParser' => true];
 
         yield 'an ordinary scalar is left to detection' => ['yaml' => 'a: 1', 'expectedStringParser' => false];
 

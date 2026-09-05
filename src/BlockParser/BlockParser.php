@@ -114,6 +114,7 @@ class BlockParser implements BlockParserInterface
         $emptyLinesForNextBlockLength = 0;
         $trailingCommentColumn = null;
         $flowState = ['depth' => 0, 'quote' => null];
+        $openQuote = null;
         $isFirstLine = true;
         foreach ($yaml->lines() as $line) {
             $lineStart = $position;
@@ -145,6 +146,16 @@ class BlockParser implements BlockParserInterface
                 $flowState = $this->scanFlowLine($line, $flowState);
             }
 
+            // A quoted scalar ends at its closing quote and not where the indentation does, so the lines it spans
+            // belong to the block that opened it. The body of a block scalar is exempt: it is delimited by its own
+            // indentation, and a quote in it is ordinary text.
+            $isInsideQuotedScalar = $openQuote !== null;
+            $staysInBlockScalarBody = $blockScalarBlock !== null && $blockDetectionLineIndent > $blockScalarIndent;
+            $commentColumn = null;
+            if (!$staysInBlockScalarBody) {
+                [$commentColumn, $openQuote] = $this->scanLine($line, $openQuote);
+            }
+
             // Empty lines, lines with only whitespace and comment lines are allowed to have a different indentation.
             // Save them so they can be assigned to the next block.
             $isEmptyLine = trim($line) === '';
@@ -163,9 +174,9 @@ class BlockParser implements BlockParserInterface
                 }
             }
             if ($isEmptyLine || $isCommentOnlyLine) {
-                // Inside a flow collection a blank or comment-only line is part of it, so holding it back for the
-                // next block would cut the collection in half.
-                if ($isInsideFlowCollection && $currentBlock !== null) {
+                // Inside a flow collection or a quoted scalar a blank or comment-only line is part of it, so holding
+                // it back for the next block would cut either in half.
+                if (($isInsideFlowCollection || $isInsideQuotedScalar) && $currentBlock !== null) {
                     $currentBlock->length += $emptyLinesForNextBlockLength + $lineLength;
                     $emptyLinesForNextBlockStart = null;
                     $emptyLinesForNextBlockLength = 0;
@@ -203,11 +214,10 @@ class BlockParser implements BlockParserInterface
                 continue;
             }
 
-            $trailingCommentColumn = $this->findTrailingCommentColumn($line);
+            $trailingCommentColumn = $commentColumn;
 
             // A block scalar body ends at the first line that is not more indented than its header, so until then
             // the header keeps owning the blank and comment-only lines below it.
-            $staysInBlockScalarBody = $blockScalarBlock !== null && $blockDetectionLineIndent > $blockScalarIndent;
             $opensBlockScalar = !$staysInBlockScalarBody && $this->isBlockScalarHeader($line, $trailingCommentColumn);
             if (!$staysInBlockScalarBody) {
                 $blockScalarBlock = null;
@@ -226,6 +236,9 @@ class BlockParser implements BlockParserInterface
                     // A line the flow collection above it has not closed yet, whatever its indentation
                     $isInsideFlowCollection
                     || $blockDetectionLineIndent > $currentBlock->indent
+                    // A quoted scalar may continue on a line as far left as its own block, but no further: an
+                    // under-indented line is no continuation, the same way Symfony refuses to read one.
+                    || ($blockDetectionLineIndent === $currentBlock->indent && $isInsideQuotedScalar)
                     || ($blockDetectionLineIndent === $currentBlock->indent
                         // Sequence entries ("- ") are allowed to have the same indent. But only if the current block
                         // was not started by a sequence entry itself, so a sequence is still split into multiple
@@ -269,25 +282,32 @@ class BlockParser implements BlockParserInterface
     }
 
     /**
-     * Column of the # sign that opens a trailing comment, or null when the line carries none. Supports single and
-     * double quotes and their respective escaping mechanism.
+     * Walks one line for the column of the "#" sign that opens a trailing comment, and for the quote a quoted scalar
+     * leaves open at the end of the line. Supports single and double quotes and their respective escaping mechanism.
+     *
+     * @param null|string $quote The quote an earlier line left open, if any
+     *
+     * @return array{0: null|int, 1: null|string} The comment column, null when the line carries no comment, and the
+     *                                            quote that is still open behind the line
      */
-    private function findTrailingCommentColumn(string $line): ?int
+    private function scanLine(string $line, ?string $quote): array
     {
-        $quote = null;
+        $commentColumn = null;
         $previousCharacter = '';
+        $previousNonSpace = '';
 
         for ($i = 0, $length = \strlen($line); $i < $length; $i++) {
             $character = $line[$i];
 
             if ($quote === null) {
                 if ($character === '#' && $previousCharacter === ' ') {
-                    return $i;
+                    $commentColumn ??= $i;
                 }
 
                 if (
                     ($character === '"' || $character === '\'')
-                    && ($previousCharacter === '' || $previousCharacter === ' ')
+                    && $commentColumn === null
+                    && $this->opensQuotedScalarInBlockStyle($previousCharacter, $previousNonSpace)
                 ) {
                     $quote = $character;
                 }
@@ -304,9 +324,29 @@ class BlockParser implements BlockParserInterface
             }
 
             $previousCharacter = $character;
+            if ($character !== ' ') {
+                $previousNonSpace = $character;
+            }
         }
 
-        return null;
+        return [$commentColumn, $quote];
+    }
+
+    /**
+     * A quote only opens a quoted scalar where a node starts: at the beginning of the line, behind a mapping colon or
+     * a sequence indicator, or inside a flow collection behind its opener or a comma. Anywhere else it is an ordinary
+     * character, which is why the value of `a: b 'c` is the plain scalar `b 'c` and stays on its line.
+     *
+     * {@see FlowCollectionParserTrait::opensQuotedScalar()} is the flow style variant of this and leaves the sequence
+     * indicator out, because `[- "a, b"]` splits at its comma in Symfony.
+     */
+    private function opensQuotedScalarInBlockStyle(string $previousCharacter, string $previousNonSpace): bool
+    {
+        if ($previousNonSpace === '' || \in_array($previousNonSpace, ['[', '{', ','], true)) {
+            return true;
+        }
+
+        return \in_array($previousNonSpace, [':', '-'], true) && $previousCharacter === ' ';
     }
 
     /**

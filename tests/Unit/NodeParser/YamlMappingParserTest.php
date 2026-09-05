@@ -134,6 +134,16 @@ final class YamlMappingParserTest extends TestCase
         );
 
         $this->assertTrue(
+            $parser->supports($this->createYaml("? \n")),
+            'The indicator alone opens a complex mapping too, which is why the untrimmed line is read.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('a ? b')),
+            'The explicit key indicator only counts at the start of the line.',
+        );
+
+        $this->assertTrue(
             $parser->supports($this->createYaml('foo: bar')),
             'A simple YAML `key: value` pair should be interpreted as mapping.',
         );

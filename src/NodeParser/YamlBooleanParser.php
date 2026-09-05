@@ -22,6 +22,10 @@ class YamlBooleanParser implements NodeParserInterface
 
     public function supports(YamlReference $yaml): bool
     {
+        if ($this->holdsContentBelowFirstLine($yaml)) {
+            return false;
+        }
+
         $value = strtolower(trim($yaml->firstLine ?? ''));
 
         // `true` and `false` are matched case-insensitively, same as symfony (see Inline::evaluateScalar()). The YAML
@@ -39,7 +43,7 @@ class YamlBooleanParser implements NodeParserInterface
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
-        [$sourceYaml, $trailingComment] = $this->stripTrailingComment(
+        [$sourceYaml, $trailingComment] = $this->stripScalarComment(
             $contentYaml,
             $this->readFirstLineColumnOption($options),
         );

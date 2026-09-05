@@ -9,6 +9,7 @@ use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -48,6 +49,10 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
             );
         }
 
+        if ($this->nodeParsers === null) {
+            throw new ParserException('YamlSequenceItemParser requires the node parser collection to be set.');
+        }
+
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
         $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
@@ -77,7 +82,13 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
 
         $valueStart = $contentYaml->start + $valuePosition;
         $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);
-        $valueParser = $this->findParserForYaml($valueYaml);
+
+        // A `? ` that opens a line is a complex mapping, while `- ? ` is the plain scalar "?" in Symfony. Detection
+        // never sees where a region starts, so the one spelling that is no line start picks its parser here, the way
+        // YamlMappingKeyValuePairParser does for `k: ? a`.
+        $valueParser = $valuePosition < $firstLineLength && trim($valueYaml->firstLine ?? '') === '?'
+            ? $this->nodeParsers->getParser(YamlString::class)
+            : $this->findParserForYaml($valueYaml);
         $valueParserOptions = array_merge(
             [
                 self::OPTION_FIRST_LINE_COLUMN => $firstLineIndent,

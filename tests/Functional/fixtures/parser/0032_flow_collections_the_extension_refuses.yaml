@@ -2,3 +2,5 @@ A lone comma is one empty entry: [,]
 A comma too many is another one: [1,,2]
 The indicators start nothing here: [- x, '? y']
 A key without a value: {b:}
+A colon in a plain value is ordinary text: {a: b: c}
+And it runs to the closing bracket: [x: y: z]

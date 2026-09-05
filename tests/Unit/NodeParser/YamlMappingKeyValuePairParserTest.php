@@ -505,6 +505,126 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
     }
 
+    public function testParseThrowsErrorOnAnEmptyKey(): void
+    {
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers(
+            $this->createStub(NodeParserCollection::class),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Can not parse mapping key of ": 2". A mapping key can not be empty.');
+
+        $parser->parse($this->createYaml(': 2', setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    #[DataProvider('provideParseThrowsErrorOnAColonInAnUnquotedValueCases')]
+    public function testParseThrowsErrorOnAColonInAnUnquotedValue(string $yaml): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Can not parse mapping value. A colon can not be used in an unquoted mapping value.',
+        );
+
+        $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string}>
+     */
+    public static function provideParseThrowsErrorOnAColonInAnUnquotedValueCases(): iterable
+    {
+        yield 'a plain value carrying a mapping colon' => ['yaml' => 'foo: a: b'];
+
+        yield 'behind an explicit key indicator, which starts nothing here' => ['yaml' => 'foo: ? a: b'];
+
+        yield 'behind a sequence entry indicator, which starts nothing here either' => ['yaml' => 'foo: - a: b'];
+    }
+
+    #[DataProvider('provideParseKeepsTheColonOfAFlowCollectionValueCases')]
+    public function testParseKeepsTheColonOfAFlowCollectionValue(string $yaml, string $expectedValueYaml): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createStub(YamlStringParser::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+
+        $keyValuePair = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertNotNull($keyValuePair->value->yaml);
+        $this->assertSame(
+            $expectedValueYaml,
+            (string) $keyValuePair->value->yaml,
+            'A flow collection carries its colons inside its brackets, so the value keeps them.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedValueYaml: string}>
+     */
+    public static function provideParseKeepsTheColonOfAFlowCollectionValueCases(): iterable
+    {
+        yield 'a flow mapping' => ['yaml' => 'foo: {a: b}', 'expectedValueYaml' => '{a: b}'];
+
+        yield 'a flow sequence' => ['yaml' => 'foo: [a: b]', 'expectedValueYaml' => '[a: b]'];
+    }
+
+    public function testParseKeepsASequenceEntryIndicatorInsideAQuotedValueSpanningLines(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createMock(YamlStringParser::class);
+        $valueParser->expects($this->once())->method('supports')->willReturn(true);
+        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+
+        $keyValuePair = $parser->parse(
+            $this->createYaml("foo: \"bar\n- baz\"\n", setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertNotNull($keyValuePair->value->yaml);
+        $this->assertSame(
+            "\"bar\n- baz\"\n",
+            (string) $keyValuePair->value->yaml,
+            'A quoted value spanning lines owns the "-" of its continuation, so the whole scalar stays the value.',
+        );
+    }
+
     #[DataProvider('provideParseThrowsErrorIfASequenceEntryFollowsAScalarValueCases')]
     public function testParseThrowsErrorIfASequenceEntryFollowsAScalarValue(
         string $yaml,
@@ -575,6 +695,21 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                 """
                 foo: bar
                   more of the value
+                - baz
+                """
+                MESSAGE,
+        ];
+
+        yield 'quoted value that closes on the key\'s line' => [
+            'yaml' => <<<'YAML'
+                foo: "bar"
+                - baz
+
+                YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping value. Invalid mixing of scalar value with block sequence start indicator.
+                """
+                foo: "bar"
                 - baz
                 """
                 MESSAGE,

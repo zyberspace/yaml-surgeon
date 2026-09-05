@@ -32,10 +32,18 @@
                 // The branch is only ever reached at the last index, because it needs the segment to be the one no
                 // comma follows. Continuing instead of breaking therefore ends the loop just the same and no test
                 // can kill this mutant.
-                "YamlSurgeon\\NodeParser\\FlowCollectionParserTrait::splitEntries::116",
+                "YamlSurgeon\\NodeParser\\FlowCollectionParserTrait::splitEntries::124",
                 // The loop only ever sets $isCommentOnlyLine to false and never back to true, so continuing instead
                 // of breaking merely walks the rest of the line and ends with the very same result.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::157"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::168"
+            ],
+        },
+        "GreaterThanOrEqualTo": {
+            ignore: [
+                // The lines in front of the closing quote of a scalar spanning lines are skipped here. Equality only
+                // happens when that quote ends exactly at a line end, which leaves nothing on that line to search
+                // for a comment either way, so no test can tell the two comparisons apart.
+                "YamlSurgeon\\NodeParser\\CommentParserTrait::stripScalarComment::119"
             ],
         },
         "FalseValue": {
@@ -52,7 +60,7 @@
                 // the last character of a line that consists of spaces from its indentation onwards. Such a line is
                 // all spaces, which makes it an empty line, and empty lines never reach this loop. Reading one
                 // character too far is therefore unreachable and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::153"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::164"
             ],
         },
         "ReturnRemoval": {
@@ -61,7 +69,7 @@
                 // rejects the scalars that are not clearly numbers without running all the regex patterns that we
                 // would otherwise need to run. As this is for performance improvement only, dropping its return does
                 // not change the output of the supports() method at all, so this is hardly testable.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::supports::87"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::supports::91"
             ],
         },
         "UnwrapSubstr": {
@@ -70,8 +78,8 @@
                 // return the very same value, because they ignore the "x" / "o" an simply read the leading zero as a
                 // leading zero. So same result, only with a deprecation notice. We could test against the deprecation
                 // notice, but that's overkill.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::229",
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::230"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::233",
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::234"
             ],
         },
     },
