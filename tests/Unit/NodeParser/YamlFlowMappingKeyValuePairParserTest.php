@@ -1,0 +1,588 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Tests\Unit\NodeParser;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Format\NumberFormat;
+use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\YamlBoolean;
+use YamlSurgeon\Node\YamlFlowMapping;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
+use YamlSurgeon\Node\YamlNumber;
+use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\NodeParser\DefaultPriority;
+use YamlSurgeon\NodeParser\NodeParserCollection;
+use YamlSurgeon\NodeParser\NodeParserInterface;
+use YamlSurgeon\NodeParser\YamlBooleanParser;
+use YamlSurgeon\NodeParser\YamlFlowMappingKeyValuePairParser;
+use YamlSurgeon\NodeParser\YamlNullParser;
+use YamlSurgeon\NodeParser\YamlNumberParser;
+use YamlSurgeon\NodeParser\YamlStringParser;
+use YamlSurgeon\YamlDataHolder;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @internal
+ */
+#[CoversClass(YamlFlowMappingKeyValuePairParser::class)]
+#[UsesClass(Comment::class)]
+#[UsesClass(FlowMappingKeyValuePairFormat::class)]
+#[UsesClass(ParserException::class)]
+#[UsesClass(YamlDataHolder::class)]
+#[UsesClass(YamlFlowMappingKeyValuePair::class)]
+#[UsesClass(YamlNumber::class)]
+#[UsesClass(YamlString::class)]
+#[UsesClass(YamlReference::class)]
+final class YamlFlowMappingKeyValuePairParserTest extends TestCase
+{
+    use CreateYamlTrait;
+
+    public function testImplementsNodeParserInterface(): void
+    {
+        $this->assertInstanceOf(NodeParserInterface::class, new YamlFlowMappingKeyValuePairParser());
+    }
+
+    public function testGetPriority(): void
+    {
+        $this->assertSame(
+            DefaultPriority::FLOW_MAPPING_KEY_VALUE_PAIR_PARSER,
+            new YamlFlowMappingKeyValuePairParser()->getPriority(),
+        );
+    }
+
+    public function testSupportsIsAlwaysFalse(): void
+    {
+        // @phpstan-ignore method.impossibleType
+        $this->assertFalse(
+            new YamlFlowMappingKeyValuePairParser()->supports($this->createYaml('a: 1')),
+            'The pair parser is only ever used by the flow mapping parser and detects nothing on its own.',
+        );
+    }
+
+    public function testWillReturn(): void
+    {
+        $this->assertSame(
+            YamlFlowMappingKeyValuePair::class,
+            new YamlFlowMappingKeyValuePairParser()->willReturn(),
+        );
+    }
+
+    public function testParseThrowsErrorWithoutAYamlLength(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'YamlFlowMappingKeyValuePairParser requires the length of yaml reference to be set.',
+        );
+
+        new YamlFlowMappingKeyValuePairParser()->parse(
+            $this->createYaml('a: 1'),
+            $this->createStub(YamlFlowMapping::class),
+        );
+    }
+
+    public function testParseThrowsErrorOnAWrongParent(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'YamlFlowMappingKeyValuePairParser can only be parsed with a parent of type YamlFlowMapping.',
+        );
+
+        new YamlFlowMappingKeyValuePairParser()->parse(
+            $this->createYaml('a: 1', setLength: true),
+            $this->createStub(YamlNode::class),
+        );
+    }
+
+    public function testParseThrowsErrorWithoutTheNodeParserCollection(): void
+    {
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'YamlFlowMappingKeyValuePairParser requires the node parser collection to be set.',
+        );
+
+        new YamlFlowMappingKeyValuePairParser()->parse(
+            $this->createYaml('a: 1', setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+        );
+    }
+
+    #[DataProvider('provideParseCutsThePairApartCases')]
+    public function testParseCutsThePairApart(
+        string $yaml,
+        int|string $expectedKey,
+        string $expectedValue,
+        string $expectedWhitespaceBefore,
+        string $expectedWhitespaceBeforeColon,
+        string $expectedWhitespaceAfterColon,
+        string $expectedWhitespaceAfter,
+    ): void {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowMapping::class));
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame($expectedKey, $pair->key, 'Everything in front of the colon is the key.');
+        $this->assertSame($expectedValue, (string) $pair->value->yaml, 'Everything behind it is the value.');
+        $this->assertSame(
+            $expectedWhitespaceBefore,
+            $pair->format->whitespaceBefore,
+            'The whitespace in front of the pair should be recorded.',
+        );
+        $this->assertSame(
+            $expectedWhitespaceBeforeColon,
+            $pair->format->whitespaceBeforeColon,
+            'The whitespace in front of the colon should be recorded.',
+        );
+        $this->assertSame(
+            $expectedWhitespaceAfterColon,
+            $pair->format->whitespaceAfterColon,
+            'The whitespace behind the colon should be recorded.',
+        );
+        $this->assertSame(
+            $expectedWhitespaceAfter,
+            $pair->format->whitespaceAfter,
+            'The whitespace behind the pair should be recorded.',
+        );
+        $this->assertFalse($pair->wasChanged, 'A freshly parsed pair is not changed.');
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedKey: int|string,
+     *     expectedValue: string,
+     *     expectedWhitespaceBefore: string,
+     *     expectedWhitespaceBeforeColon: string,
+     *     expectedWhitespaceAfterColon: string,
+     *     expectedWhitespaceAfter: string,
+     * }>
+     */
+    public static function provideParseCutsThePairApartCases(): iterable
+    {
+        yield 'the plainest pair there is' => [
+            'yaml' => 'a: 1',
+            'expectedKey' => 'a',
+            'expectedValue' => '1',
+            'expectedWhitespaceBefore' => '',
+            'expectedWhitespaceBeforeColon' => '',
+            'expectedWhitespaceAfterColon' => ' ',
+            'expectedWhitespaceAfter' => '',
+        ];
+
+        yield 'a space in front of the pair' => [
+            'yaml' => ' a: 1',
+            'expectedKey' => 'a',
+            'expectedValue' => '1',
+            'expectedWhitespaceBefore' => ' ',
+            'expectedWhitespaceBeforeColon' => '',
+            'expectedWhitespaceAfterColon' => ' ',
+            'expectedWhitespaceAfter' => '',
+        ];
+
+        yield 'a space in front of the colon' => [
+            'yaml' => 'a : 1',
+            'expectedKey' => 'a',
+            'expectedValue' => '1',
+            'expectedWhitespaceBefore' => '',
+            'expectedWhitespaceBeforeColon' => ' ',
+            'expectedWhitespaceAfterColon' => ' ',
+            'expectedWhitespaceAfter' => '',
+        ];
+
+        yield 'the glued colon of JSON' => [
+            'yaml' => '"a":1',
+            'expectedKey' => 'a',
+            'expectedValue' => '1',
+            'expectedWhitespaceBefore' => '',
+            'expectedWhitespaceBeforeColon' => '',
+            'expectedWhitespaceAfterColon' => '',
+            'expectedWhitespaceAfter' => '',
+        ];
+
+        yield 'a key without a value' => [
+            'yaml' => 'a:',
+            'expectedKey' => 'a',
+            'expectedValue' => '',
+            'expectedWhitespaceBefore' => '',
+            'expectedWhitespaceBeforeColon' => '',
+            'expectedWhitespaceAfterColon' => '',
+            'expectedWhitespaceAfter' => '',
+        ];
+
+        yield 'a pair of a mapping spanning lines' => [
+            'yaml' => "\n  a: 1",
+            'expectedKey' => 'a',
+            'expectedValue' => '1',
+            'expectedWhitespaceBefore' => "\n  ",
+            'expectedWhitespaceBeforeColon' => '',
+            'expectedWhitespaceAfterColon' => ' ',
+            'expectedWhitespaceAfter' => '',
+        ];
+
+        yield 'a space behind the value' => [
+            'yaml' => 'a: 1 ',
+            'expectedKey' => 'a',
+            'expectedValue' => '1',
+            'expectedWhitespaceBefore' => '',
+            'expectedWhitespaceBeforeColon' => '',
+            'expectedWhitespaceAfterColon' => ' ',
+            'expectedWhitespaceAfter' => ' ',
+        ];
+
+        yield 'a nested collection as the value' => [
+            'yaml' => 'a: [1, 2]',
+            'expectedKey' => 'a',
+            'expectedValue' => '[1, 2]',
+            'expectedWhitespaceBefore' => '',
+            'expectedWhitespaceBeforeColon' => '',
+            'expectedWhitespaceAfterColon' => ' ',
+            'expectedWhitespaceAfter' => '',
+        ];
+    }
+
+    #[DataProvider('provideParseReadsTheKeyTypeCases')]
+    public function testParseReadsTheKeyType(string $yaml, StringType $expectedKeyType): void
+    {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowMapping::class));
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            $expectedKeyType,
+            $pair->format->keyType,
+            'Only a quoted key may glue its colon on, so the quoting has to be recorded.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedKeyType: StringType}>
+     */
+    public static function provideParseReadsTheKeyTypeCases(): iterable
+    {
+        yield 'a plain key' => ['yaml' => 'a: 1', 'expectedKeyType' => StringType::PLAIN];
+
+        yield 'a double quoted key' => ['yaml' => '"a": 1', 'expectedKeyType' => StringType::DOUBLE_QUOTED];
+
+        yield 'a single quoted key' => ['yaml' => "'a': 1", 'expectedKeyType' => StringType::SINGLE_QUOTED];
+
+        yield 'a key that only starts with a quote' => ['yaml' => '"a" b: 1', 'expectedKeyType' => StringType::PLAIN];
+    }
+
+    public function testParseKeepsACommentInFrontOfThePair(): void
+    {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse(
+            $this->createYaml("\n  # about the pair below\n  a: 1", setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            'about the pair below',
+            $pair->lineComment?->comment,
+            'A comment run in front of a pair belongs to that pair.',
+        );
+    }
+
+    #[DataProvider('provideParseThrowsOnAnUnreadablePairCases')]
+    public function testParseThrowsOnAnUnreadablePair(string $yaml, string $expectedMessage): void
+    {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowMapping::class));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideParseThrowsOnAnUnreadablePairCases(): iterable
+    {
+        $noColon = 'A colon only separates a key from its value when whitespace, a comma or a closing bracket '
+            .'follows it, or when the key is quoted.';
+
+        yield 'no colon at all' => [
+            'yaml' => 'a',
+            'expectedMessage' => 'Can not parse flow mapping entry "a". '.$noColon,
+        ];
+
+        yield 'a colon glued to a plain key' => [
+            'yaml' => 'a:1',
+            'expectedMessage' => 'Can not parse flow mapping entry "a:1". '.$noColon,
+        ];
+
+        yield 'an evaluable key' => [
+            'yaml' => 'null: 1',
+            'expectedMessage' => 'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
+        ];
+
+        yield 'a boolean key' => [
+            'yaml' => 'true: 1',
+            'expectedMessage' => 'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
+        ];
+
+        yield 'a second colon in the value' => [
+            'yaml' => 'a: b: c',
+            'expectedMessage' => 'Can not parse flow mapping value "b: c". A colon in a value has to be quoted.',
+        ];
+
+        yield 'a block scalar as the value' => [
+            'yaml' => 'a: |',
+            'expectedMessage' => 'Can not parse flow collection. A block scalar can not be written in flow style.',
+        ];
+    }
+
+    public function testParseMakesThePairTheParentOfItsValue(): void
+    {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse($this->createYaml('a: 1', setLength: true), $this->createStub(YamlFlowMapping::class));
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame($pair, $pair->value->parent, 'The pair should be the parent of its value.');
+    }
+
+    public function testParseReadsAKeyThatCanNotBeABlockScalar(): void
+    {
+        $stringParser = $this->createMock(YamlStringParser::class);
+        $stringParser->method('supports')->willReturn(true);
+        $stringParser->method('willReturn')->willReturn(YamlString::class);
+        $stringParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [YamlStringParser::OPTION_NO_BLOCK_SCALAR => true],
+            )
+            ->willReturn(new YamlString($this->createStub(StringFormat::class), '|', null))
+        ;
+
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection(stringParser: $stringParser),
+        );
+
+        $pair = $parser->parse($this->createYaml('|: 1', setLength: true), $this->createStub(YamlFlowMapping::class));
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame('|', $pair->key, 'A block scalar can never be a key, so the indicator stays in the key.');
+    }
+
+    public function testParseThrowsOnAKeyNoParserClaims(): void
+    {
+        $stringParser = $this->createStub(YamlStringParser::class);
+        $stringParser->method('supports')->willReturn(false);
+        $stringParser->method('willReturn')->willReturn(YamlString::class);
+
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection(stringParser: $stringParser),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Can not parse mapping key "a".');
+
+        $parser->parse($this->createYaml('a: 1', setLength: true), $this->createStub(YamlFlowMapping::class));
+    }
+
+    public function testParseThrowsOnAKeyThatIsNeitherStringNorInteger(): void
+    {
+        $numberParser = $this->createStub(YamlNumberParser::class);
+        $numberParser->method('supports')->willReturn(true);
+        $numberParser->method('parse')->willReturn(
+            new YamlNumber($this->createStub(NumberFormat::class), 1.5, null),
+        );
+
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection(numberParser: $numberParser),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Mapping key has to be a string or an integer, float given.');
+
+        $parser->parse($this->createYaml('1.5: 1', setLength: true), $this->createStub(YamlFlowMapping::class));
+    }
+
+    public function testParseReadsANumberAsAKey(): void
+    {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse($this->createYaml('23: 1', setLength: true), $this->createStub(YamlFlowMapping::class));
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(23, $pair->key, 'A numeric key is an integer, the way a PHP array key is.');
+    }
+
+    #[DataProvider('provideParseTellsTheValueWhereItsLineBeginsCases')]
+    public function testParseTellsTheValueWhereItsLineBegins(
+        string $yaml,
+        int $firstLineColumn,
+        int $expectedColumn,
+    ): void {
+        $valueParser = $this->createMock(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [YamlFlowMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => $expectedColumn],
+            )
+            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+        ;
+
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection(detectedParser: $valueParser),
+        );
+        $pair = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+            [YamlFlowMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => $firstLineColumn],
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        new \ReflectionClass($pair->value)->initializeLazyObject($pair->value);
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, firstLineColumn: int, expectedColumn: int}>
+     */
+    public static function provideParseTellsTheValueWhereItsLineBeginsCases(): iterable
+    {
+        yield 'a pair that starts where its mapping was told it begins' => [
+            'yaml' => 'a: 1',
+            'firstLineColumn' => 4,
+            'expectedColumn' => 7,
+        ];
+
+        yield 'a pair behind a comment run starts a line of its own' => [
+            'yaml' => "# c\n  a: 1",
+            'firstLineColumn' => 4,
+            'expectedColumn' => 5,
+        ];
+    }
+
+    #[DataProvider('provideParseRoutesTheValueCases')]
+    public function testParseRoutesTheValue(string $yaml, bool $expectedStringParser): void
+    {
+        $picked = [];
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection($picked),
+        );
+
+        $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowMapping::class));
+
+        $this->assertSame(
+            $expectedStringParser,
+            \in_array('value', $picked, true),
+            'Only the indicators that start nothing in flow style are routed to the string parser.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedStringParser: bool}>
+     */
+    public static function provideParseRoutesTheValueCases(): iterable
+    {
+        yield 'a sequence indicator starts nothing in flow style' => [
+            'yaml' => 'a: - x',
+            'expectedStringParser' => true,
+        ];
+
+        yield 'neither does an explicit key indicator' => ['yaml' => 'a: ? x', 'expectedStringParser' => true];
+
+        yield 'an ordinary scalar is left to detection' => ['yaml' => 'a: 1', 'expectedStringParser' => false];
+
+        yield 'so is a missing value' => ['yaml' => 'a:', 'expectedStringParser' => false];
+    }
+
+    /**
+     * @param string[]                                  $picked         Filled with "value" whenever the string
+     *                                                                  parser was picked for a value
+     * @param null|NodeParserInterface<YamlNode<mixed>> $detectedParser
+     */
+    private function createNodeParserCollection(
+        array &$picked = [],
+        ?YamlNumberParser $numberParser = null,
+        ?YamlStringParser $stringParser = null,
+        ?NodeParserInterface $detectedParser = null,
+    ): NodeParserCollection {
+        $nullParser = $this->createStub(YamlNullParser::class);
+        $nullParser->method('supports')->willReturnCallback(
+            static fn (YamlReference $yaml): bool => \in_array(trim((string) $yaml), ['', 'null', '~'], true),
+        );
+
+        $booleanParser = $this->createStub(YamlBooleanParser::class);
+        $booleanParser->method('supports')->willReturnCallback(
+            static fn (YamlReference $yaml): bool => \in_array(trim((string) $yaml), ['true', 'false'], true),
+        );
+
+        if ($numberParser === null) {
+            $numberParser = $this->createStub(YamlNumberParser::class);
+            $numberParser->method('supports')->willReturnCallback(
+                static fn (YamlReference $yaml): bool => ctype_digit(trim((string) $yaml)),
+            );
+            $numberParser->method('parse')->willReturnCallback(
+                fn (YamlReference $yaml): YamlNumber => new YamlNumber(
+                    $this->createStub(NumberFormat::class),
+                    (int) trim((string) $yaml),
+                    null,
+                ),
+            );
+        }
+
+        if ($stringParser === null) {
+            $stringParser = $this->createStub(YamlStringParser::class);
+            $stringParser->method('supports')->willReturn(true);
+            $stringParser->method('willReturn')->willReturn(YamlString::class);
+            $stringParser->method('parse')->willReturnCallback(
+                fn (YamlReference $yaml): YamlString => new YamlString(
+                    $this->createStub(StringFormat::class),
+                    trim((string) $yaml, " \"'"),
+                    null,
+                ),
+            );
+        }
+
+        $parsers = [
+            YamlNull::class => $nullParser,
+            YamlBoolean::class => $booleanParser,
+            YamlNumber::class => $numberParser,
+            YamlString::class => $stringParser,
+        ];
+
+        // Detection is a separate lookup, so a key parser that claims nothing still leaves the value a parser
+        if ($detectedParser === null) {
+            $detectedParser = $this->createStub(NodeParserInterface::class);
+            $detectedParser->method('supports')->willReturn(true);
+            $detectedParser->method('willReturn')->willReturn(YamlString::class);
+        }
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$detectedParser]),
+        );
+        $nodeParsers->method('getParser')->willReturnCallback(
+            static function (string $nodeClass) use ($parsers, &$picked): NodeParserInterface {
+                // The key is read through all four scalar parsers, so only a fifth lookup can be the value's
+                $picked[] = $nodeClass === YamlString::class && \count($picked) >= 4 ? 'value' : $nodeClass;
+
+                return $parsers[$nodeClass];
+            },
+        );
+
+        return $nodeParsers;
+    }
+}

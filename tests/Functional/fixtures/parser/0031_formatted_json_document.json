@@ -1,0 +1,22 @@
+{
+  "name": "acme/widget-catalog",
+  "version": "2.4.0",
+  "keywords": ["widget", "catalog", "acme"],
+  "authors": [
+    {
+        "name": "A. Maintainer",
+        "email": "maintainer@example.com"
+    },
+    {
+        "name": "B. Contributor",
+        "email": "contributor@example.com"
+    }
+  ],
+  "dimensions": {
+    "width": 12.5,
+    "height": 3,
+    "unit": "cm"
+  },
+  "in_stock": true,
+  "discontinued": null
+}

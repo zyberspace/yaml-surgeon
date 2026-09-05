@@ -10,6 +10,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml as SymfonyYaml;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
+use YamlSurgeon\Node\YamlFlowMapping;
+use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
@@ -65,6 +67,10 @@ final class ParserTest extends TestCase
         // context", where Symfony reads the value as the plain scalar it is. See
         // YamlMappingKeyValuePairParser::parse(), which picks the string parser for exactly that spelling.
         '0023_dash_on_the_keys_line.yaml',
+        // The extension refuses four flow spellings Symfony reads: an entry that is nothing but a comma (`[,]`,
+        // `[1,,2]`), a key whose colon is glued to the closer (`{b:}`), and the two indicators that start nothing in
+        // flow style (`[- x, '? y']`). All four are scanner errors there, not a YAML 1.1 reading.
+        '0032_flow_collections_the_extension_refuses.yaml',
     ];
 
     #[DataProvider('yamlFilesProvider')]
@@ -102,10 +108,12 @@ final class ParserTest extends TestCase
      */
     public static function yamlFilesProvider(): iterable
     {
-        $yamlFiles = glob(__DIR__.'/fixtures/parser/*.yaml');
+        // Find YAML and JSON files. We can parse both (JSON is a subset of YAML).
+        $yamlFiles = glob(__DIR__.'/fixtures/parser/*.{yaml,json}', GLOB_BRACE);
         if ($yamlFiles === false) {
             throw new \RuntimeException('Failed to read YAML files from fixtures/parser directory.');
         }
+        sort($yamlFiles);
 
         foreach ($yamlFiles as $yamlFile) {
             yield [
@@ -136,7 +144,12 @@ final class ParserTest extends TestCase
             return $this->toPlainData($node->data);
         }
 
-        if ($node instanceof YamlMapping || $node instanceof YamlSequence) {
+        if (
+            $node instanceof YamlMapping
+            || $node instanceof YamlSequence
+            || $node instanceof YamlFlowMapping
+            || $node instanceof YamlFlowSequence
+        ) {
             $data = [];
             foreach ($node as $key => $value) {
                 $data[$key] = $this->toPlainData($value);

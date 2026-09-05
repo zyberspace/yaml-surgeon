@@ -1,0 +1,24 @@
+Flow sequence: [80, 443]
+Flow mapping: {cpu: 2, mem: 512M}
+Empty sequence: []
+Empty mapping: {}
+Empty with padding: [   ]
+Spaces around the entries: [ 1 , 2 ]
+No spaces at all: [1,2]
+Trailing comma: [1, 2, ]
+Trailing comma in a mapping: {b: c, }
+Nested across kinds: [{php: 8.5}, [1, 2], {}]
+Quoted entries: ['single', "double", plain]
+A comma inside a quoted scalar: ["x, y", 'z, w']
+A bracket inside a quoted scalar: ["]", '}']
+A doubled quote escapes itself: ['it''s']
+A backslash escapes in double quotes: ["a \"b\""]
+A number sign glued to a scalar: [a#b]
+A glued colon stays in the scalar: [x:y]
+A single pair without braces: [foo: bar]
+Quoted and plain keys: {"k": 1, 'j': 2, bare: 3}
+A quoted key may glue its colon on: {"a":1, 'b':2}
+Space in front of the colon: {b : c}
+Scalars keep their spaces trimmed: [ foo bar , baz ]
+A comment behind the closer: [1, 2] # not part of the sequence
+Entries holding every scalar type: [null, ~, true, False, 0x1A, .inf, 'quoted']

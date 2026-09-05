@@ -1,0 +1,31 @@
+indented:
+  [
+    1,
+    2,
+  ]
+zero_indent: [
+1,
+2,
+]
+mapping_across_lines: {
+  a: 1,
+  b: 2,
+}
+nested_across_lines: [
+  [1,
+   2],
+  {c: 3},
+]
+comment_in_front_of_an_entry: [
+  1,
+  # the entry below, not the one above
+  2,
+]
+comment_behind_the_last_entry: [
+  1,
+  # nothing follows this one
+]
+comment_trailing_the_last_entry: [
+  1, # trailing the entry itself
+]
+after_all_of_it: 2

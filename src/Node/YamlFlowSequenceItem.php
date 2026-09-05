@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Node;
+
+use YamlSurgeon\Format\FlowSequenceItemFormat;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @template-extends YamlNode<YamlNode<mixed>>
+ *
+ * @property ?YamlFlowSequence $parent
+ */
+class YamlFlowSequenceItem extends YamlNode
+{
+    public FlowSequenceItemFormat $format {
+        set {
+            $this->format = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    /**
+     * @var YamlNode<mixed>
+     */
+    public YamlNode $value {
+        get {
+            return $this->data;
+        }
+        set {
+            $this->data = $value;
+        }
+    }
+
+    /**
+     * @param YamlNode<mixed> $value
+     */
+    public function __construct(
+        FlowSequenceItemFormat $format,
+        YamlNode $value,
+        ?YamlFlowSequence $parent,
+        ?YamlReference $yaml = null,
+        ?Comment $lineComment = null,
+        ?Comment $trailingComment = null,
+    ) {
+        parent::__construct($value, $parent, $yaml, $lineComment, $trailingComment);
+
+        // Set the initial format without marking the node as changed
+        $reflection = new \ReflectionClass($this);
+        $reflection->getProperty('format')->setRawValue($this, $format);
+    }
+
+    protected function guardData(mixed $data): void
+    {
+        if (!$data instanceof YamlNode) {
+            throw new \InvalidArgumentException('YamlFlowSequenceItem data must be a YamlNode.');
+        }
+    }
+}

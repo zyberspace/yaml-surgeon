@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\BlockParser;
 
+use YamlSurgeon\NodeParser\FlowCollectionParserTrait;
 use YamlSurgeon\YamlReference;
 
 class BlockParser implements BlockParserInterface
 {
+    use FlowCollectionParserTrait;
+
     /**
      * A line whose last content is a block scalar header, so that the lines below it can be recognized as its body.
      *
@@ -110,6 +113,7 @@ class BlockParser implements BlockParserInterface
         $emptyLinesForNextBlockStart = null;
         $emptyLinesForNextBlockLength = 0;
         $trailingCommentColumn = null;
+        $flowState = ['depth' => 0, 'quote' => null];
         $isFirstLine = true;
         foreach ($yaml->lines() as $line) {
             $lineStart = $position;
@@ -133,6 +137,14 @@ class BlockParser implements BlockParserInterface
             // Allow overriding the line indentation for the first line
             $blockDetectionLineIndent = $lineIndent + ($isCurrentLineFirstLine ? $firstLineIndent : 0);
 
+            // A flow collection ends where its closer says so, not where the indentation does, so a line inside one
+            // belongs to the block that opened it no matter how it is indented. Scanning is skipped for the lines
+            // that can not open one, which is nearly all of them.
+            $isInsideFlowCollection = $flowState['depth'] > 0;
+            if ($isInsideFlowCollection || str_contains($line, '[') || str_contains($line, '{')) {
+                $flowState = $this->scanFlowLine($line, $flowState);
+            }
+
             // Empty lines, lines with only whitespace and comment lines are allowed to have a different indentation.
             // Save them so they can be assigned to the next block.
             $isEmptyLine = trim($line) === '';
@@ -151,6 +163,16 @@ class BlockParser implements BlockParserInterface
                 }
             }
             if ($isEmptyLine || $isCommentOnlyLine) {
+                // Inside a flow collection a blank or comment-only line is part of it, so holding it back for the
+                // next block would cut the collection in half.
+                if ($isInsideFlowCollection && $currentBlock !== null) {
+                    $currentBlock->length += $emptyLinesForNextBlockLength + $lineLength;
+                    $emptyLinesForNextBlockStart = null;
+                    $emptyLinesForNextBlockLength = 0;
+
+                    continue;
+                }
+
                 // A blank line inside a block scalar body is part of that body, and so is a comment line that is
                 // more indented than the header. Holding either back for the next block would move bytes the block
                 // scalar owns into the block that follows it.
@@ -201,19 +223,18 @@ class BlockParser implements BlockParserInterface
             if (
                 $currentBlock !== null
                 && (
-                    $blockDetectionLineIndent > $currentBlock->indent
-                    || ($blockDetectionLineIndent === $currentBlock->indent && (
-                        // Lines that mark the end of a flow style format are allowed to have the same indent
-                        \in_array(ltrim($line)[0], [']', '}'], true)
-                        // Sequence entries ("- ") are also allowed to have the same indent. But only if the current
-                        // block was not started by a sequence entry itself, so a sequence is still split into multiple
+                    // A line the flow collection above it has not closed yet, whatever its indentation
+                    $isInsideFlowCollection
+                    || $blockDetectionLineIndent > $currentBlock->indent
+                    || ($blockDetectionLineIndent === $currentBlock->indent
+                        // Sequence entries ("- ") are allowed to have the same indent. But only if the current block
+                        // was not started by a sequence entry itself, so a sequence is still split into multiple
                         // blocks.
                         //   foo:             <- First block
                         //   - first value    <- First block
                         //   - second value   <- First block
                         //   bar: third value <- Second block
-                        || ($isSequenceEntry && !$currentBlockIsSequenceEntry)
-                    ))
+                        && $isSequenceEntry && !$currentBlockIsSequenceEntry)
                 )
             ) {
                 $currentBlock->length += $emptyLinesForNextBlockLength + $lineLength;

@@ -1,0 +1,440 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Tests\Unit\NodeParser;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\FlowCollectionFormat;
+use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\YamlFlowMapping;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\NodeParser\DefaultPriority;
+use YamlSurgeon\NodeParser\NodeParserCollection;
+use YamlSurgeon\NodeParser\NodeParserInterface;
+use YamlSurgeon\NodeParser\YamlFlowMappingParser;
+use YamlSurgeon\YamlDataHolder;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @internal
+ */
+#[CoversClass(YamlFlowMappingParser::class)]
+#[UsesClass(Comment::class)]
+#[UsesClass(FlowCollectionFormat::class)]
+#[UsesClass(FlowMappingKeyValuePairFormat::class)]
+#[UsesClass(ParserException::class)]
+#[UsesClass(YamlDataHolder::class)]
+#[UsesClass(YamlFlowMapping::class)]
+#[UsesClass(YamlFlowMappingKeyValuePair::class)]
+#[UsesClass(YamlReference::class)]
+final class YamlFlowMappingParserTest extends TestCase
+{
+    use CreateYamlTrait;
+
+    public function testImplementsNodeParserInterface(): void
+    {
+        $this->assertInstanceOf(NodeParserInterface::class, new YamlFlowMappingParser());
+    }
+
+    public function testGetPriority(): void
+    {
+        $this->assertSame(DefaultPriority::FLOW_MAPPING_PARSER, new YamlFlowMappingParser()->getPriority());
+    }
+
+    public function testWillReturn(): void
+    {
+        $this->assertSame(YamlFlowMapping::class, new YamlFlowMappingParser()->willReturn());
+    }
+
+    #[DataProvider('provideSupportsCases')]
+    public function testSupports(string $yaml, bool $expectedSupport): void
+    {
+        $this->assertSame(
+            $expectedSupport,
+            new YamlFlowMappingParser()->supports($this->createYaml($yaml)),
+            'A line opens a flow mapping when its first character is an opening brace, and never otherwise.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedSupport: bool}>
+     */
+    public static function provideSupportsCases(): iterable
+    {
+        yield 'a flow mapping' => ['yaml' => '{a: b}', 'expectedSupport' => true];
+
+        yield 'the empty one' => ['yaml' => '{}', 'expectedSupport' => true];
+
+        yield 'an unclosed one, which parse() rejects' => ['yaml' => '{a: b', 'expectedSupport' => true];
+
+        yield 'the lone opener of one spanning lines' => ['yaml' => '{', 'expectedSupport' => true];
+
+        yield 'indentation makes no difference' => ['yaml' => '  {a: b}', 'expectedSupport' => true];
+
+        yield 'a flow sequence' => ['yaml' => '[1, 2]', 'expectedSupport' => false];
+
+        yield 'a single pair without braces' => ['yaml' => 'a: b', 'expectedSupport' => false];
+
+        yield 'a brace that does not open the line' => ['yaml' => 'a{1}', 'expectedSupport' => false];
+
+        yield 'a mapping line holding one' => ['yaml' => 'x: {a: b}', 'expectedSupport' => false];
+
+        yield 'a quoted scalar that looks like one' => ['yaml' => "'{a: b}'", 'expectedSupport' => false];
+
+        yield 'the empty region' => ['yaml' => '', 'expectedSupport' => false];
+    }
+
+    public function testParseThrowsErrorWithoutAYamlLength(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowMappingParser requires the length of yaml reference to be set.');
+
+        new YamlFlowMappingParser()->parse($this->createYaml('{a: b}'));
+    }
+
+    public function testParseThrowsErrorWithoutTheNodeParserCollection(): void
+    {
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('YamlFlowMappingParser requires the node parser collection to be set.');
+
+        new YamlFlowMappingParser()->parse($this->createYaml('{a: b}', setLength: true));
+    }
+
+    /**
+     * @param string[] $expectedEntries
+     */
+    #[DataProvider('provideParseCutsTheEntriesCases')]
+    public function testParseCutsTheEntries(string $yaml, array $expectedEntries): void
+    {
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $mapping = $parser->parse($this->createYaml($yaml, setLength: true));
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        // The pairs are lazy, and their reference is readable without initializing them
+        $this->assertSame(
+            $expectedEntries,
+            array_map(static fn (YamlFlowMappingKeyValuePair $pair): string => (string) $pair->yaml, $mapping->data),
+            'Each entry should be handed over as its own region.',
+        );
+        $this->assertCount(\count($expectedEntries), $mapping, 'The mapping should hold one pair per entry.');
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedEntries: string[]}>
+     */
+    public static function provideParseCutsTheEntriesCases(): iterable
+    {
+        yield 'two pairs' => ['yaml' => '{a: 1, b: 2}', 'expectedEntries' => ['a: 1', ' b: 2']];
+
+        yield 'the empty collection' => ['yaml' => '{}', 'expectedEntries' => []];
+
+        yield 'an empty collection with padding' => ['yaml' => '{   }', 'expectedEntries' => []];
+
+        yield 'a trailing comma' => ['yaml' => '{a: 1, }', 'expectedEntries' => ['a: 1']];
+
+        yield 'a comma too many is no pair at all' => [
+            'yaml' => '{a: 1,,b: 2}',
+            'expectedEntries' => ['a: 1', 'b: 2'],
+        ];
+
+        yield 'a lone comma leaves nothing behind' => ['yaml' => '{,}', 'expectedEntries' => []];
+
+        yield 'a nested collection stays inside its pair' => [
+            'yaml' => '{a: [1, 2], b: 3}',
+            'expectedEntries' => ['a: [1, 2]', ' b: 3'],
+        ];
+
+        yield 'a mapping spanning lines' => [
+            'yaml' => <<<'YAML'
+                {
+                  a: 1,
+                  b: 2,
+                }
+                YAML,
+            'expectedEntries' => ["\n  a: 1", "\n  b: 2"],
+        ];
+    }
+
+    #[DataProvider('provideParseReadsTheFormatCases')]
+    public function testParseReadsTheFormat(
+        string $yaml,
+        bool $expectedTrailingComma,
+        string $expectedPaddingBeforeClosingComment,
+        string $expectedPaddingBeforeCloser,
+        ?string $expectedClosingComment,
+    ): void {
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $mapping = $parser->parse($this->createYaml($yaml, setLength: true));
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        $this->assertTrue($mapping->format->hasBraces, 'A detected flow mapping writes its own braces.');
+        $this->assertSame(
+            $expectedTrailingComma,
+            $mapping->format->hasTrailingComma,
+            'The format should record whether a comma follows the last pair.',
+        );
+        $this->assertSame(
+            $expectedPaddingBeforeClosingComment,
+            $mapping->format->paddingBeforeClosingComment,
+            'The format should record the whitespace in front of the closing comment.',
+        );
+        $this->assertSame(
+            $expectedPaddingBeforeCloser,
+            $mapping->format->paddingBeforeCloser,
+            'The format should record the whitespace in front of the closer.',
+        );
+        $this->assertSame(
+            $expectedClosingComment,
+            $mapping->closingComment?->comment,
+            'A comment behind the last pair should be kept on the mapping.',
+        );
+        $this->assertFalse($mapping->wasChanged, 'A freshly parsed mapping is not changed.');
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedTrailingComma: bool,
+     *     expectedPaddingBeforeClosingComment: string,
+     *     expectedPaddingBeforeCloser: string,
+     *     expectedClosingComment: null|string,
+     * }>
+     */
+    public static function provideParseReadsTheFormatCases(): iterable
+    {
+        yield 'the plainest spelling there is' => [
+            'yaml' => '{a: 1}',
+            'expectedTrailingComma' => false,
+            'expectedPaddingBeforeClosingComment' => '',
+            'expectedPaddingBeforeCloser' => '',
+            'expectedClosingComment' => null,
+        ];
+
+        yield 'a trailing comma with a space behind it' => [
+            'yaml' => '{a: 1, }',
+            'expectedTrailingComma' => true,
+            'expectedPaddingBeforeClosingComment' => '',
+            'expectedPaddingBeforeCloser' => ' ',
+            'expectedClosingComment' => null,
+        ];
+
+        yield 'the whole inside of an empty collection' => [
+            'yaml' => '{   }',
+            'expectedTrailingComma' => false,
+            'expectedPaddingBeforeClosingComment' => '',
+            'expectedPaddingBeforeCloser' => '   ',
+            'expectedClosingComment' => null,
+        ];
+
+        yield 'a closing comment on a line of its own' => [
+            'yaml' => "{\n  a: 1,\n  # done\n}",
+            'expectedTrailingComma' => true,
+            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedPaddingBeforeCloser' => '',
+            'expectedClosingComment' => 'done',
+        ];
+    }
+
+    public function testParseKeepsTheCommentsAroundTheCollection(): void
+    {
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $mapping = $parser->parse($this->createYaml("# in front\n{a: 1} # behind\n", setLength: true));
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        $this->assertSame(
+            'in front',
+            $mapping->lineComment?->comment,
+            'The comment lines in front of the collection should be kept on it.',
+        );
+        $this->assertSame(
+            'behind',
+            $mapping->trailingComment?->comment,
+            'The comment behind the closer should be kept on it as well.',
+        );
+    }
+
+    public function testParseReadsASinglePairWithoutBraces(): void
+    {
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $mapping = $parser->parse($this->createYaml('a: 1', setLength: true), options: [
+            YamlFlowMappingParser::OPTION_BRACELESS => true,
+        ]);
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        $this->assertFalse($mapping->format->hasBraces, 'A single pair inside a sequence writes no braces of its own.');
+        $this->assertFalse($mapping->format->hasTrailingComma, 'It carries no comma either.');
+        $this->assertSame('', $mapping->format->paddingBeforeCloser, 'And no padding, because it has no closer.');
+        $this->assertCount(1, $mapping, 'The whole region is that one pair.');
+        $this->assertSame(
+            'a: 1',
+            (string) $mapping->data[0]->yaml,
+            'The pair should be handed the whole region, commas and brackets being none of its business.',
+        );
+    }
+
+    public function testParseThrowsOnANonBooleanBracelessOption(): void
+    {
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Option "braceless" of the YamlFlowMappingParser has to be a boolean, string given.',
+        );
+
+        $parser->parse($this->createYaml('a: 1', setLength: true), options: [
+            YamlFlowMappingParser::OPTION_BRACELESS => 'yes',
+        ]);
+    }
+
+    #[DataProvider('provideParseThrowsOnAnUnreadableCollectionCases')]
+    public function testParseThrowsOnAnUnreadableCollection(string $yaml, string $expectedMessage): void
+    {
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $parser->parse($this->createYaml($yaml, setLength: true));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideParseThrowsOnAnUnreadableCollectionCases(): iterable
+    {
+        yield 'never closed' => [
+            'yaml' => '{a: 1',
+            'expectedMessage' => 'Can not parse flow collection. "{a: 1" is never closed.',
+        ];
+
+        yield 'junk behind the closer' => [
+            'yaml' => '{a: 1} junk',
+            'expectedMessage' => 'Can not parse flow collection. "junk" follows its closing bracket.',
+        ];
+    }
+
+    public function testParseReadsACollectionOutOfALongerDocument(): void
+    {
+        $document = "k: {a: 1} # behind\nnext: 2\n";
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $mapping = $parser->parse(
+            new YamlReference(new YamlDataHolder($document), 3, 16),
+            options: [YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 3],
+        );
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        $this->assertSame(
+            ['a: 1'],
+            array_map(static fn (YamlFlowMappingKeyValuePair $item): string => (string) $item->yaml, $mapping->data),
+            'The entries should be cut out of the window, not out of the document around it.',
+        );
+        $this->assertSame(
+            'behind',
+            $mapping->trailingComment?->comment,
+            'What follows the closer inside the window is the trailing comment, and the next line is not in it.',
+        );
+    }
+
+    public function testParseKeepsATrailingCommentThatSpansLines(): void
+    {
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $mapping = $parser->parse($this->createYaml('[1] # first
+    # second
+', setLength: true));
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        $this->assertSame(
+            "first\nsecond",
+            $mapping->trailingComment?->comment,
+            'A comment line below the closer continues the trailing comment when its number sign lines up.',
+        );
+    }
+
+    public function testParseTellsAPairBehindACommentThatItsLineBeginsAtTheStart(): void
+    {
+        $pairParser = $this->createMock(NodeParserInterface::class);
+        $pairParser->method('willReturn')->willReturn(YamlFlowMappingKeyValuePair::class);
+        $pairParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 1],
+            )
+            ->willReturn(new YamlFlowMappingKeyValuePair(
+                new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+                'a',
+                new YamlFlowMapping(new FlowCollectionFormat(true, false, '', ''), [], null),
+                null,
+            ))
+        ;
+
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection($pairParser));
+
+        // The collection sits behind a comment run, so it starts a line of its own whatever the option says
+        $mapping = $parser->parse($this->createYaml("# c\n{a: 1}", setLength: true), options: [
+            YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 4,
+        ]);
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        new \ReflectionClass($mapping->data[0])->initializeLazyObject($mapping->data[0]);
+    }
+
+    public function testParseTellsEveryPairWhereItsLineBegins(): void
+    {
+        $pairParser = $this->createMock(NodeParserInterface::class);
+        $pairParser->method('willReturn')->willReturn(YamlFlowMappingKeyValuePair::class);
+        $pairParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 5],
+            )
+            ->willReturn(new YamlFlowMappingKeyValuePair(
+                new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+                'a',
+                $this->createStub(YamlString::class),
+                null,
+            ))
+        ;
+
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection($pairParser));
+
+        $mapping = $parser->parse($this->createYaml('{a: 1}', setLength: true), options: [
+            YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 4,
+        ]);
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        new \ReflectionClass($mapping->data[0])->initializeLazyObject($mapping->data[0]);
+    }
+
+    /**
+     * @param null|NodeParserInterface<YamlNode<mixed>> $pairParser
+     */
+    private function createNodeParserCollection(?NodeParserInterface $pairParser = null): NodeParserCollection
+    {
+        if ($pairParser === null) {
+            $pairParser = $this->createStub(NodeParserInterface::class);
+            $pairParser->method('willReturn')->willReturn(YamlFlowMappingKeyValuePair::class);
+        }
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($pairParser);
+
+        return $nodeParsers;
+    }
+}

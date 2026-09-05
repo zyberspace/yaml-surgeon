@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\NodeParser;
+
+use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Node\YamlBoolean;
+use YamlSurgeon\Node\YamlFlowMapping;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
+use YamlSurgeon\Node\YamlNumber;
+use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\YamlReference;
+
+/**
+ * @template-implements NodeParserInterface<YamlFlowMappingKeyValuePair>
+ */
+class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements NodeParserInterface
+{
+    use FlowCollectionParserTrait;
+
+    public function getPriority(): int
+    {
+        return DefaultPriority::FLOW_MAPPING_KEY_VALUE_PAIR_PARSER;
+    }
+
+    public function supports(YamlReference $yaml): false
+    {
+        // This parser can only be used in conjunction with the YamlFlowMapping parser. It is never selected
+        // automatically.
+        return false;
+    }
+
+    public function willReturn(): string
+    {
+        return YamlFlowMappingKeyValuePair::class;
+    }
+
+    public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
+    {
+        if ($yaml->length === null) {
+            throw new \InvalidArgumentException(
+                'YamlFlowMappingKeyValuePairParser requires the length of yaml reference to be set.',
+            );
+        }
+        if (!$parent instanceof YamlFlowMapping) {
+            throw new \InvalidArgumentException(
+                'YamlFlowMappingKeyValuePairParser can only be parsed with a parent of type YamlFlowMapping.',
+            );
+        }
+        if ($this->nodeParsers === null) {
+            throw new ParserException(
+                'YamlFlowMappingKeyValuePairParser requires the node parser collection to be set.',
+            );
+        }
+
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        // Only a comment run is cut off the front. A blank line in front of an entry is the entry's own spacing,
+        // unlike in block style, where the block splitter hands it to the block that follows.
+        $entryYaml = $lineComment === null ? $yaml : $contentYaml;
+        // The comment lines that were cut off ended with their line break, so what is left starts a line of its own
+        $firstLineColumn = $entryYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
+
+        $text = (string) $entryYaml;
+        $entryText = trim($text);
+        $whitespaceBefore = substr($text, 0, \strlen($text) - \strlen(ltrim($text)));
+        $whitespaceAfter = substr($text, \strlen($whitespaceBefore) + \strlen($entryText));
+        $pairYaml = $entryYaml->newFromSelf($entryYaml->start + \strlen($whitespaceBefore), \strlen($entryText));
+
+        $colon = $this->findPairColon($pairYaml);
+        if ($colon === null) {
+            throw new ParserException(
+                'Can not parse flow mapping entry "'.addslashes($entryText).'". A colon only separates a key from '
+                .'its value when whitespace, a comma or a closing bracket follows it, or when the key is quoted.',
+                $yaml,
+            );
+        }
+
+        $keyText = substr($entryText, 0, $colon - $pairYaml->start);
+        $key = rtrim($keyText);
+        $whitespaceBeforeColon = substr($keyText, \strlen($key));
+        $keyYaml = $pairYaml->newFromSelf($pairYaml->start, \strlen($key));
+
+        $behindColon = substr($entryText, $colon - $pairYaml->start + 1);
+        $valueText = ltrim($behindColon);
+        $whitespaceAfterColon = substr($behindColon, 0, \strlen($behindColon) - \strlen($valueText));
+        $valueStart = $colon + 1 + \strlen($whitespaceAfterColon);
+        $valueYaml = $pairYaml->newFromSelf($valueStart, \strlen($valueText));
+
+        [$value, $setValueParent] = $this->createLazyYamlNode(
+            $valueYaml,
+            $this->resolveValueParser($valueYaml, $valueText),
+            [self::OPTION_FIRST_LINE_COLUMN => $this->columnOf($entryYaml, $valueStart, $firstLineColumn)],
+        );
+
+        $keyValuePair = new YamlFlowMappingKeyValuePair(
+            new FlowMappingKeyValuePairFormat(
+                $this->readKeyType($key),
+                $whitespaceBefore,
+                $whitespaceBeforeColon,
+                $whitespaceAfterColon,
+                $whitespaceAfter,
+            ),
+            $this->readKey($keyYaml, $yaml),
+            $value,
+            $parent,
+            $yaml,
+            $lineComment,
+        );
+        $setValueParent($keyValuePair);
+
+        return $keyValuePair;
+    }
+
+    /**
+     * The same rule {@see YamlStringParser} unquotes by: a scalar quoted from end to end is quoted, one that merely
+     * starts with a quote is plain.
+     */
+    private function readKeyType(string $key): StringType
+    {
+        return match (true) {
+            preg_match(YamlStringParser::QUOTED_SCALAR_PATTERN, $key) !== 1 => StringType::PLAIN,
+            $key[0] === '"' => StringType::DOUBLE_QUOTED,
+            default => StringType::SINGLE_QUOTED,
+        };
+    }
+
+    /**
+     * Same as in block style: a PHP array key is a string or an integer, so an evaluable key is refused rather than
+     * widening what {@see YamlFlowMappingKeyValuePair::$key} can hold.
+     */
+    private function readKey(YamlReference $keyYaml, YamlReference $yaml): int|string
+    {
+        if ($this->nodeParsers === null) {
+            throw new ParserException(
+                'YamlFlowMappingKeyValuePairParser requires the node parser collection to be set.',
+            );
+        }
+
+        $nullParser = $this->nodeParsers->getParser(YamlNull::class);
+        $booleanParser = $this->nodeParsers->getParser(YamlBoolean::class);
+        $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
+        $stringParser = $this->nodeParsers->getParser(YamlString::class);
+
+        $key = match (true) {
+            $nullParser->supports($keyYaml), $booleanParser->supports($keyYaml) => throw new ParserException(
+                'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
+                $yaml,
+            ),
+            $numberParser->supports($keyYaml) => $numberParser->parse($keyYaml)->data,
+            $stringParser->supports($keyYaml) => $stringParser->parse(
+                $keyYaml,
+                options: [YamlStringParser::OPTION_NO_BLOCK_SCALAR => true],
+            )->data,
+            default => throw new ParserException('Can not parse mapping key "'.addslashes($keyYaml->read()).'".'),
+        };
+
+        if (!\is_string($key) && !\is_int($key)) {
+            throw new ParserException(\sprintf(
+                'Mapping key has to be a string or an integer, %s given.',
+                get_debug_type($key),
+            ), $yaml);
+        }
+
+        return $key;
+    }
+
+    /**
+     * Null means "detect it". Only the two cases detection can not decide are picked here, plus the colon it may not
+     * carry at all.
+     *
+     * @return null|NodeParserInterface<YamlNode<mixed>>
+     */
+    private function resolveValueParser(YamlReference $valueYaml, string $valueText): ?NodeParserInterface
+    {
+        if ($valueText === '' || $this->nodeParsers === null) {
+            return null;
+        }
+
+        if ($valueText[0] === '|' || $valueText[0] === '>') {
+            throw new ParserException(
+                'Can not parse flow collection. A block scalar can not be written in flow style.',
+                $valueYaml,
+            );
+        }
+
+        // A pair without braces is a flow sequence entry only, so a second colon here is a value we can not read
+        if ($this->findPairColon($valueYaml) !== null) {
+            throw new ParserException(
+                'Can not parse flow mapping value "'.addslashes($valueText).'". A colon in a value has to be quoted.',
+                $valueYaml,
+            );
+        }
+
+        // In flow style neither indicator starts anything, so `{a: - x}` is the plain scalar it looks like
+        $firstLine = $valueYaml->firstLine ?? '';
+        if (
+            preg_match(YamlSequenceParser::SEQUENCE_ENTRY_PATTERN, $firstLine) === 1
+            || preg_match(YamlMappingParser::EXPLICIT_KEY_PATTERN, $firstLine) === 1
+        ) {
+            return $this->nodeParsers->getParser(YamlString::class);
+        }
+
+        return null;
+    }
+}

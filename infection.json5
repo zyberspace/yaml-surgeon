@@ -24,14 +24,18 @@
                 // The indentation of the block scalar header we are inside of, only ever read behind a
                 // `$blockScalarBlock !== null` check. That block is assigned on the very line that assigns this
                 // indentation, so there is no way to observe its initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::108"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::111"
             ],
         },
         "Break_": {
             ignore: [
+                // The branch is only ever reached at the last index, because it needs the segment to be the one no
+                // comma follows. Continuing instead of breaking therefore ends the loop just the same and no test
+                // can kill this mutant.
+                "YamlSurgeon\\NodeParser\\FlowCollectionParserTrait::splitEntries::116",
                 // The loop only ever sets $isCommentOnlyLine to false and never back to true, so continuing instead
                 // of breaking merely walks the rest of the line and ends with the very same result.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::145"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::157"
             ],
         },
         "FalseValue": {
@@ -39,7 +43,7 @@
                 // The flag remembers whether the current block was started by a block sequence entry, and is only
                 // ever read behind a `$currentBlock !== null` check. Creating a block always assigns it first, so
                 // there is no way to observe its initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::106"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::109"
             ],
         },
         "LessThan": {
@@ -48,7 +52,7 @@
                 // the last character of a line that consists of spaces from its indentation onwards. Such a line is
                 // all spaces, which makes it an empty line, and empty lines never reach this loop. Reading one
                 // character too far is therefore unreachable and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::141"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::153"
             ],
         },
         "ReturnRemoval": {

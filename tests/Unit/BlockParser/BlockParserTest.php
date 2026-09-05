@@ -376,6 +376,112 @@ final class BlockParserTest extends TestCase
             ],
         ];
 
+        yield 'A flow collection keeps its continuation lines whatever their indentation' => [
+            'blocksContent' => [
+                "zero_indent: [\n",
+                "1,\n",
+                "]\n",
+                "brace: {\n",
+                "a: 1,\n",
+                "}\n",
+                "after: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['zero_indent: [\n1,\n]\n' => ['start' => 0, 'length' => 20, 'indent' => 0]],
+                ['brace: {\na: 1,\n}\n' => ['start' => 20, 'length' => 17, 'indent' => 0]],
+                ['after: 2\n' => ['start' => 37, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A closing bracket inside a quoted scalar does not close the flow collection' => [
+            'blocksContent' => [
+                "quoted: [\"x]\n",
+                "y\"]\n",
+                "after: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['quoted: ["x]\ny"]\n' => ['start' => 0, 'length' => 17, 'indent' => 0]],
+                ['after: 2\n' => ['start' => 17, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A bracket that opens no flow collection leaves the indentation rule alone' => [
+            'blocksContent' => [
+                "scalar: b [c\n",
+                "glued: foo[1]\n",
+                "after: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['scalar: b [c\n' => ['start' => 0, 'length' => 13, 'indent' => 0]],
+                ['glued: foo[1]\n' => ['start' => 13, 'length' => 14, 'indent' => 0]],
+                ['after: 2\n' => ['start' => 27, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'Blank and comment-only lines inside a flow collection stay inside it' => [
+            'blocksContent' => [
+                "flow: [\n",
+                "\n",
+                "  1,\n",
+                "  # about the entry below\n",
+                "  2,\n",
+                "]\n",
+                "after: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['flow: [\n\n  1,\n  # about the entry below\n  2,\n]\n' => ['start' => 0, 'length' => 47, 'indent' => 0]],
+                ['after: 2\n' => ['start' => 47, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A flow collection nested inside another one is only closed by its own bracket' => [
+            'blocksContent' => [
+                "flow: [\n",
+                "  [1,\n",
+                "   2],\n",
+                "]\n",
+                "after: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['flow: [\n  [1,\n   2],\n]\n' => ['start' => 0, 'length' => 23, 'indent' => 0]],
+                ['after: 2\n' => ['start' => 23, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A line that opens and closes both bracket kinds still closes the collection around it' => [
+            'blocksContent' => [
+                "flow: [\n",
+                "  [1], {a: 2}]\n",
+                "after: 3\n",
+            ],
+            'expectedBlocks' => [
+                ['flow: [\n  [1], {a: 2}]\n' => ['start' => 0, 'length' => 23, 'indent' => 0]],
+                ['after: 3\n' => ['start' => 23, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A blank line inside a flow collection that nothing follows still belongs to it' => [
+            'blocksContent' => [
+                "flow: [\n",
+                "  1,\n",
+                "\n",
+            ],
+            'expectedBlocks' => [
+                ['flow: [\n  1,\n\n' => ['start' => 0, 'length' => 14, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'An unclosed flow collection swallows everything behind it' => [
+            'blocksContent' => [
+                "flow: [\n",
+                "1,\n",
+                "after: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['flow: [\n1,\nafter: 2\n' => ['start' => 0, 'length' => 20, 'indent' => 0]],
+            ],
+        ];
+
         yield 'Sequence entries with the same indent as the mapping key above them belong to that key' => [
             'blocksContent' => [
                 "containers:\n",
