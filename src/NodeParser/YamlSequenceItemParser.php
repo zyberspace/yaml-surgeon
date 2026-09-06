@@ -78,7 +78,8 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         // A value on the indicator's line begins in the middle of that line, so its indentation can not be read from
         // the value region itself anymore and has to be passed on. A value on one of the following lines starts at
         // the beginning of its line and keeps its indentation.
-        $firstLineIndent = $valuePosition < $firstLineLength ? $valuePosition : 0;
+        $isOnIndicatorLine = $valuePosition < $firstLineLength;
+        $firstLineIndent = $isOnIndicatorLine ? $valuePosition : 0;
 
         $valueStart = $contentYaml->start + $valuePosition;
         $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);
@@ -86,14 +87,15 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         // A `? ` that opens a line is a complex mapping, while `- ? ` is the plain scalar "?" in Symfony. Detection
         // never sees where a region starts, so the one spelling that is no line start picks its parser here, the way
         // YamlMappingKeyValuePairParser does for `k: ? a`.
-        $valueParser = $valuePosition < $firstLineLength && trim($valueYaml->firstLine ?? '') === '?'
+        $valueParser = $isOnIndicatorLine && trim($valueYaml->firstLine ?? '') === '?'
             ? $this->nodeParsers->getParser(YamlString::class)
-            : $this->findParserForYaml($valueYaml);
+            : $this->findParserForYaml($valueYaml, $isOnIndicatorLine);
         $valueParserOptions = array_merge(
             [
                 self::OPTION_FIRST_LINE_COLUMN => $firstLineIndent,
-                // The entry's value hangs under the entry, so it inherits the indentation we were handed
+                self::OPTION_CAN_CONTAIN_ANCHOR => $isOnIndicatorLine,
                 YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
+                self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
             ],
             match ($valueParser->willReturn()) {
                 YamlMapping::class => [

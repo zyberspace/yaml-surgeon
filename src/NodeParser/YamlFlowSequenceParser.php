@@ -73,7 +73,14 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
             [$item, $setParent] = $this->createLazyYamlNode(
                 $entryYaml,
                 $itemParser,
-                [self::OPTION_FIRST_LINE_COLUMN => $this->columnOf($contentYaml, $entryYaml->start, $firstLineColumn)],
+                [
+                    self::OPTION_FIRST_LINE_COLUMN => $this->columnOf(
+                        $contentYaml,
+                        $entryYaml->start,
+                        $firstLineColumn,
+                    ),
+                    self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
+                ],
             );
 
             $items[] = $item;

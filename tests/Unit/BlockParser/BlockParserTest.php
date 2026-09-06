@@ -892,6 +892,135 @@ final class BlockParserTest extends TestCase
     }
 
     /**
+     * @param string[]   $blocksContent
+     * @param string[][] $expectedPossibleAnchors
+     *
+     * @throws Exception
+     */
+    #[DataProvider('provideParseBlocksCollectsPossibleAnchorsCases')]
+    public function testParseBlocksCollectsPossibleAnchors(array $blocksContent, array $expectedPossibleAnchors): void
+    {
+        $yaml = $this->getMockBuilder(YamlReference::class)
+            ->setConstructorArgs([
+                'yaml' => $this->createStub(YamlDataHolder::class),
+                'start' => 0,
+                'length' => null,
+            ])
+            ->onlyMethods(['__toString', 'read', 'lines'])
+            ->getMock()
+        ;
+        $yaml->expects($this->never())->method('__toString');
+        $yaml->expects($this->never())->method('read');
+        $yaml->expects($this->once())->method('lines')->with(0)->willReturn(new \ArrayIterator($blocksContent));
+
+        $blocks = new BlockParser()->parseBlocks($yaml);
+
+        $this->assertCount(\count($expectedPossibleAnchors), $blocks, \sprintf(
+            'Block parser should return exactly %s blocks',
+            \count($expectedPossibleAnchors),
+        ));
+
+        foreach ($expectedPossibleAnchors as $index => $expected) {
+            $this->assertSame($expected, $blocks[$index]->possibleAnchors, \sprintf(
+                'Block %s should carry the anchor candidates %s',
+                $index + 1,
+                '['.implode(', ', $expected).']',
+            ));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{blocksContent: string[], expectedPossibleAnchors: string[][]}>
+     */
+    public static function provideParseBlocksCollectsPossibleAnchorsCases(): iterable
+    {
+        yield 'an anchor behind a mapping colon' => [
+            'blocksContent' => ["foo: &base bar\n"],
+            'expectedPossibleAnchors' => [['base']],
+        ];
+
+        yield 'an anchor behind a sequence indicator' => [
+            'blocksContent' => ["- &base bar\n"],
+            'expectedPossibleAnchors' => [['base']],
+        ];
+
+        yield 'an anchor that opens its line' => [
+            'blocksContent' => ["&base\n", "foo: bar\n"],
+            'expectedPossibleAnchors' => [['base'], []],
+        ];
+
+        yield 'anchors inside a flow collection' => [
+            'blocksContent' => ["foo: [&one 1, &two 2]\n"],
+            'expectedPossibleAnchors' => [['one', 'two']],
+        ];
+
+        yield 'an anchor inside a flow mapping' => [
+            'blocksContent' => ["foo: {k: &base 1}\n"],
+            'expectedPossibleAnchors' => [['base']],
+        ];
+
+        yield 'a name ending at a flow indicator' => [
+            'blocksContent' => ["foo: [&base 1]\n"],
+            'expectedPossibleAnchors' => [['base']],
+        ];
+
+        yield 'the same name twice in one block is listed once' => [
+            'blocksContent' => ["foo: [&base 1, &base 2]\n"],
+            'expectedPossibleAnchors' => [['base']],
+        ];
+
+        yield 'a nested block hands its candidates to the block holding it' => [
+            'blocksContent' => ["deep:\n", "  foo: &base bar\n", "other: 1\n"],
+            'expectedPossibleAnchors' => [['base'], []],
+        ];
+
+        yield 'an "&" that opens no node is no candidate' => [
+            'blocksContent' => ["foo: bar &base baz\n"],
+            'expectedPossibleAnchors' => [[]],
+        ];
+
+        yield 'an "&" glued to a key is no candidate' => [
+            'blocksContent' => ["foo&base: bar\n"],
+            'expectedPossibleAnchors' => [[]],
+        ];
+
+        yield 'an "&" in a URL is no candidate' => [
+            'blocksContent' => ["foo: http://h/?p=1&base=2\n"],
+            'expectedPossibleAnchors' => [[]],
+        ];
+
+        yield 'a lone "&" names nothing' => [
+            'blocksContent' => ["foo: &\n"],
+            'expectedPossibleAnchors' => [[]],
+        ];
+
+        yield 'an "&" inside a quoted scalar is no candidate' => [
+            'blocksContent' => ["foo: \"&base bar\"\n"],
+            'expectedPossibleAnchors' => [[]],
+        ];
+
+        yield 'an "&" inside a quoted scalar spanning lines is no candidate' => [
+            'blocksContent' => ["foo: \"bar\n", "  &base baz\"\n"],
+            'expectedPossibleAnchors' => [[]],
+        ];
+
+        yield 'an "&" inside a trailing comment is no candidate' => [
+            'blocksContent' => ["foo: bar # &base\n"],
+            'expectedPossibleAnchors' => [[]],
+        ];
+
+        yield 'an "&" inside a comment line is no candidate' => [
+            'blocksContent' => ["  # &base\n", "foo: bar\n"],
+            'expectedPossibleAnchors' => [[]],
+        ];
+
+        yield 'an "&" inside a block scalar body is ordinary text' => [
+            'blocksContent' => ["foo: |\n", "  &base bar\n", "other: 1\n"],
+            'expectedPossibleAnchors' => [[], []],
+        ];
+    }
+
+    /**
      * @throws Exception
      */
     public function testParseBlocksLocksEachBlockWhenTheNextOneStarts(): void

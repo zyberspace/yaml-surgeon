@@ -65,6 +65,16 @@ final class BlockTest extends TestCase
         new Block(new YamlReference(yaml: $yaml, start: 1), indent: 2);
     }
 
+    public function testPossibleAnchorsDefaultToNone(): void
+    {
+        $yaml = $this->createStub(YamlReference::class);
+        new \ReflectionObject($yaml)->getProperty('length')->setRawValue($yaml, 8);
+
+        $block = new Block($yaml, 0);
+
+        $this->assertSame([], $block->possibleAnchors, 'A block carries no anchor candidates until one is found.');
+    }
+
     public function testLengthCanBeModifiedWhenNotLocked(): void
     {
         $yaml = $this->createStub(YamlDataHolder::class);

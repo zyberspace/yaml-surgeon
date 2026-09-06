@@ -7,7 +7,9 @@ namespace YamlSurgeon\Tests\Unit\Node;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlNode;
 
 /**
@@ -15,6 +17,7 @@ use YamlSurgeon\Node\YamlNode;
  */
 #[CoversClass(YamlNode::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(Anchor::class)]
 final class YamlNodeTest extends TestCase
 {
     public function testConstructorGuardsDataType(): void
@@ -309,5 +312,134 @@ final class YamlNodeTest extends TestCase
         $this->assertCount(1, $node->_newData);
         $this->assertSame('initial data', $node->_oldData[0]);
         $this->assertSame('new data', $node->_newData[0]);
+    }
+
+    public function testTheAnchorDefaultsToNull(): void
+    {
+        $node = new class('data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+
+        $this->assertNull($node->anchor, 'A node carries no anchor until the parser that cut one hands it over.');
+    }
+
+    public function testSettingTheAnchorMarksTheNodeAsChangedAndTakesTheAnchor(): void
+    {
+        $node = new class('data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+        $anchor = new Anchor('base', ' ', 10);
+
+        $node->anchor = $anchor;
+
+        $this->assertSame($anchor, $node->anchor, 'The node should hold the anchor it was given.');
+        $this->assertTrue($node->wasChanged, 'Setting an anchor marks the node as changed.');
+    }
+
+    public function testTakingAnAnchorDropsItsNameFromTheDocumentIndex(): void
+    {
+        $document = $this->createMock(YamlDocument::class);
+        $document->expects($this->once())->method('forgetAnchors')->with('base');
+        // A mock is built without its constructor, which is what usually sets the parent a change bubbles into
+        new \ReflectionObject($document)->getProperty('parent')->setRawValue($document, null);
+        $node = new class('data', $document) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+
+        $node->anchor = new Anchor('base', ' ', 10);
+    }
+
+    public function testReplacingAnAnchorDropsBothNamesFromTheDocumentIndex(): void
+    {
+        $document = $this->createMock(YamlDocument::class);
+        $document->expects($this->once())->method('forgetAnchors')->with('base', 'other');
+        // A mock is built without its constructor, which is what usually sets the parent a change bubbles into
+        new \ReflectionObject($document)->getProperty('parent')->setRawValue($document, null);
+        $node = new class('data', $document) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+        new \ReflectionObject($node)->getProperty('anchor')->setRawValue($node, new Anchor('base', ' ', 10));
+
+        $node->anchor = new Anchor('other', ' ', 10);
+    }
+
+    public function testDroppingAnAnchorDropsItsNameFromTheDocumentIndex(): void
+    {
+        $document = $this->createMock(YamlDocument::class);
+        $document->expects($this->once())->method('forgetAnchors')->with('base');
+        // A mock is built without its constructor, which is what usually sets the parent a change bubbles into
+        new \ReflectionObject($document)->getProperty('parent')->setRawValue($document, null);
+        $node = new class('data', $document) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+        new \ReflectionObject($node)->getProperty('anchor')->setRawValue($node, new Anchor('base', ' ', 10));
+
+        $node->anchor = null;
+    }
+
+    public function testTakingAnAnchorOutsideOfADocumentIndexesNothing(): void
+    {
+        $node = new class('data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+        $anchor = new Anchor('base', ' ', 10);
+
+        $node->anchor = $anchor;
+
+        $this->assertSame($anchor, $node->anchor, 'A node that is in no document still takes an anchor.');
+    }
+
+    public function testRemovingTheAnchorMarksTheNodeAsChanged(): void
+    {
+        $node = new class('data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+
+        $node->anchor = null;
+
+        $this->assertNull($node->anchor, 'The node should hold no anchor.');
+        $this->assertTrue($node->wasChanged, 'Dropping an anchor marks the node as changed.');
     }
 }

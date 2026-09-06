@@ -142,6 +142,14 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
             }
         }
 
+        // Rest of the yaml string is the value
+        $valueStart = $contentYaml->start + $i;
+        $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);
+
+        // Strip anchor if we are still on the same line as the key
+        $isOnKeyLine = $i < $firstLineLength;
+        [$anchorlessYaml] = $isOnKeyLine ? $this->stripAnchor($valueYaml) : [$valueYaml];
+
         // Throw error on "bar: value\n- foo" invalid YAML, that the block parser may pass us.
         // The block parser adds "-" sequences to the current block, even if they are on the same indention as the
         // following is valid YAML:
@@ -149,16 +157,16 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         //   - inner first value
         //   - inner second value
         //   foo: third value
-        $this->guardAgainstSequenceEntryAfterValue($contentYaml, $firstLine, $i);
-
-        // Rest of the yaml string is the value
-        $valueStart = $contentYaml->start + $i;
-        $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);
+        $this->guardAgainstSequenceEntryAfterValue(
+            $contentYaml,
+            $firstLine,
+            $anchorlessYaml->start - $contentYaml->start,
+        );
 
         // What a value on its key's line may be is decided here, because detection never sees that it is one
-        $valueFirstLine = $valueYaml->firstLine ?? '';
+        $valueFirstLine = $anchorlessYaml->firstLine ?? '';
         $valueParser = null;
-        if ($i < $firstLineLength) {
+        if ($isOnKeyLine && $anchorlessYaml->start < $contentYaml->start + $firstLineLength) {
             // `k: a: b` is a colon in an unquoted value and not a nested mapping, same as in Symfony. Neither the
             // "-" nor the "?" indicator exempts the line here, unlike in the mapping parser's own detection, because
             // on a key's line neither of them starts anything: `k: - a: b` and `k: ? a: b` are rejected as well. A
@@ -186,9 +194,10 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
 
         // A value on its key's line begins mid-line, which a multi-line trailing comment has to know about
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, [
-            self::OPTION_FIRST_LINE_COLUMN => $i < $firstLineLength ? $i : 0,
-            // The value hangs under its key, so it inherits the indentation we were handed
+            self::OPTION_FIRST_LINE_COLUMN => $isOnKeyLine ? $i : 0,
+            self::OPTION_CAN_CONTAIN_ANCHOR => $isOnKeyLine,
             YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
+            self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
         ]);
 
         $keyValuePair = new YamlMappingKeyValuePair($key, $value, $parent, $yaml, $lineComment);

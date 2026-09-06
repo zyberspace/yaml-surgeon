@@ -10,8 +10,13 @@ namespace YamlSurgeon\Node;
  * @template-implements \ArrayAccess<int, YamlNode<mixed>>
  * @template-implements \IteratorAggregate<int, YamlNode<mixed>>
  */
-class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \IteratorAggregate
+class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \IteratorAggregate, PossibleAnchorsInterface
 {
+    /**
+     * @var string[]
+     */
+    public array $possibleAnchors = [];
+
     /**
      * @var list<mixed>
      */

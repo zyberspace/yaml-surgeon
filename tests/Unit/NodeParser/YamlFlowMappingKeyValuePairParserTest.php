@@ -447,6 +447,37 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $this->assertSame(23, $pair->key, 'A numeric key is an integer, the way a PHP array key is.');
     }
 
+    public function testParseRelaysThePossibleAnchorsToTheValue(): void
+    {
+        $valueParser = $this->createMock(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlFlowMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => 3,
+                    YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
+                    YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                ],
+            )
+            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+        ;
+
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection(detectedParser: $valueParser),
+        );
+        $pair = $parser->parse(
+            $this->createYaml('a: 1', setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+            [YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base']],
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        new \ReflectionClass($pair->value)->initializeLazyObject($pair->value);
+    }
+
     #[DataProvider('provideParseTellsTheValueWhereItsLineBeginsCases')]
     public function testParseTellsTheValueWhereItsLineBegins(
         string $yaml,
@@ -460,7 +491,11 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             ->with(
                 $this->anything(),
                 $this->anything(),
-                [YamlFlowMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => $expectedColumn],
+                [
+                    YamlFlowMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => $expectedColumn,
+                    YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
         ;

@@ -36,6 +36,15 @@ class YamlDocument extends YamlNode
     }
 
     /**
+     * Every anchored node found so far, index by the anchor name. Latest definition first.
+     *
+     * Filled by {@see self::discoverAnchors()}.
+     *
+     * @var array<string, list<YamlNode<mixed>>>
+     */
+    private array $anchors = [];
+
+    /**
      * @param YamlNode<mixed> $data
      */
     public function __construct(
@@ -53,10 +62,75 @@ class YamlDocument extends YamlNode
         $reflection->getProperty('documentFooter')->setRawValue($this, $documentFooter);
     }
 
+    /**
+     * @return null|YamlNode<mixed>
+     */
+    public function findAnchoredNode(string $name, int $beforeOffset): ?YamlNode
+    {
+        if (!isset($this->anchors[$name])) {
+            $this->discoverAnchors($name);
+        }
+
+        foreach ($this->anchors[$name] as $anchoredNode) {
+            // @phpstan-ignore property.nonObject (All nodes in this list have an anchor)
+            if ($anchoredNode->anchor->start > $beforeOffset) {
+                continue;
+            }
+
+            return $anchoredNode;
+        }
+
+        return null;
+    }
+
+    /**
+     * Resets discovery for the passed anchor names. Called when a node's anchor changes, with both its old and new
+     * name.
+     */
+    public function forgetAnchors(string ...$names): void
+    {
+        foreach ($names as $name) {
+            unset($this->anchors[$name]);
+        }
+    }
+
     protected function guardData(mixed $data): void
     {
         if (!$data instanceof YamlNode) {
             throw new \InvalidArgumentException('YamlDocument data must be an a YamlNode.');
+        }
+    }
+
+    /**
+     * Walks through the whole document in search of anchors with the desired names (multiple anchors can have the same
+     * name). Utilizes {@see PossibleAnchorsInterface::$possibleAnchors} to avoid parsing branches that have no chance
+     * of having the desired anchor defined.
+     */
+    private function discoverAnchors(string $name): void
+    {
+        $this->anchors[$name] = [];
+
+        $this->collectAnchors($this->data, $name);
+    }
+
+    /**
+     * @param YamlNode<mixed> $node
+     */
+    private function collectAnchors(YamlNode $node, string $name): void
+    {
+        if (!$node instanceof \Traversable) {
+            return;
+        }
+
+        /** @var YamlNode<mixed> $child */
+        foreach ($node as $child) {
+            if ($child->anchor?->name === $name) {
+                array_unshift($this->anchors[$name], $child);
+            }
+
+            if ($child instanceof PossibleAnchorsInterface && \in_array($name, $child->possibleAnchors, true)) {
+                $this->collectAnchors($child, $name);
+            }
         }
     }
 }

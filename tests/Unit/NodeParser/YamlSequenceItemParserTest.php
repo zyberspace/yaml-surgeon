@@ -178,6 +178,8 @@ final class YamlSequenceItemParserTest extends TestCase
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
+                YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2,
             ],
         ];
@@ -193,6 +195,8 @@ final class YamlSequenceItemParserTest extends TestCase
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 4,
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
+                YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 4,
             ],
         ];
@@ -204,6 +208,8 @@ final class YamlSequenceItemParserTest extends TestCase
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
+                YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2,
             ],
         ];
@@ -219,6 +225,8 @@ final class YamlSequenceItemParserTest extends TestCase
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 4,
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
+                YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 4,
             ],
         ];
@@ -235,6 +243,8 @@ final class YamlSequenceItemParserTest extends TestCase
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
+                YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => false,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 0,
             ],
         ];
@@ -250,6 +260,8 @@ final class YamlSequenceItemParserTest extends TestCase
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
+                YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                 YamlSequenceParser::OPTION_FIRST_LINE_INDENT => 2,
             ],
         ];
@@ -261,6 +273,8 @@ final class YamlSequenceItemParserTest extends TestCase
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
+                YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
             ],
         ];
 
@@ -271,6 +285,8 @@ final class YamlSequenceItemParserTest extends TestCase
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
+                YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => false,
             ],
         ];
 
@@ -281,6 +297,8 @@ final class YamlSequenceItemParserTest extends TestCase
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
+                YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => false,
             ],
         ];
 
@@ -291,6 +309,8 @@ final class YamlSequenceItemParserTest extends TestCase
             'expectedOptions' => [
                 YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
+                YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => false,
             ],
         ];
     }
@@ -339,6 +359,40 @@ final class YamlSequenceItemParserTest extends TestCase
         );
     }
 
+    public function testParseRelaysThePossibleAnchorsToTheValue(): void
+    {
+        $value = $this->createStub(YamlNode::class);
+        $valueParser = $this->createMock(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($value::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
+                    YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
+                    YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                ],
+            )
+            ->willReturn($value)
+        ;
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml("- foo\n", setLength: true),
+            $this->createStub(YamlSequence::class),
+            [YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base']],
+        );
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        new \ReflectionClass($item->value)->initializeLazyObject($item->value);
+    }
+
     public function testParseRelaysTheParentIndentToTheValue(): void
     {
         $value = $this->createStub(YamlNode::class);
@@ -352,6 +406,8 @@ final class YamlSequenceItemParserTest extends TestCase
                 [
                     YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 4,
                     YamlStringParser::OPTION_PARENT_INDENT => 2,
+                    YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                 ],
             )
             ->willReturn($value)

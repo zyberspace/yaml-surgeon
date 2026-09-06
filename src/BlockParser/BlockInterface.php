@@ -28,6 +28,18 @@ interface BlockInterface
     }
 
     /**
+     * The anchor names the block parser saw inside this block. Can be over-approximated. A candidate that
+     * turns out to be no actual anchor can cost a non-needed parse of this block, but it's still cheaper than having
+     * a perfect .
+     *
+     * @var string[]
+     */
+    public array $possibleAnchors {
+        get;
+        set;
+    }
+
+    /**
      * Lock the current block.
      *
      * @see BlockInterface::$locked

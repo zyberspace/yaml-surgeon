@@ -39,6 +39,34 @@ abstract class YamlNode
 
     public protected(set) bool $wasChanged = false;
 
+    /**
+     * The anchor (`&example`) written in front of this node, if any.
+     */
+    public ?Anchor $anchor {
+        set {
+            // The document index holds one complete list per name, so the name this node gives up and the name it
+            // takes on both have to be discovered again.
+            $names = [];
+            if ($this->anchor !== null) {
+                $names[] = $this->anchor->name;
+            }
+            if ($value !== null) {
+                $names[] = $value->name;
+            }
+
+            // Reset discovery on the document
+            $document = $this;
+            while ($document !== null && !$document instanceof YamlDocument) {
+                $document = $document->parent;
+            }
+            $document?->forgetAnchors(...$names);
+
+            $this->anchor = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
     public ?Comment $lineComment {
         set {
             if ($value !== null) {
@@ -81,6 +109,7 @@ abstract class YamlNode
         $reflection->getProperty('data')->setRawValue($this, $data);
         $reflection->getProperty('lineComment')->setRawValue($this, $lineComment);
         $reflection->getProperty('trailingComment')->setRawValue($this, $trailingComment);
+        $reflection->getProperty('anchor')->setRawValue($this, null);
 
         if ($lineComment !== null) {
             $lineComment->parent = $this;

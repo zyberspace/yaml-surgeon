@@ -10,6 +10,11 @@ class Block implements BlockInterface
 {
     public private(set) bool $locked = false;
 
+    /**
+     * @var string[]
+     */
+    public array $possibleAnchors = [];
+
     public int $start {
         get {
             return $this->yaml->start;

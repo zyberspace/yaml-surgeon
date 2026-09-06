@@ -162,6 +162,11 @@ final class YamlSequenceParserTest extends TestCase
             ['start' => 14, 'length' => 15],
         ] as $blockConfig) {
             $blocks[] = new class(...$blockConfig) implements BlockInterface {
+                /**
+                 * @var string[]
+                 */
+                public array $possibleAnchors = [];
+
                 public bool $locked = true;
 
                 public int $indent = 0;
@@ -229,6 +234,11 @@ final class YamlSequenceParserTest extends TestCase
     public function testParsePassesTheBlocksIndentOnToTheItemParser(): void
     {
         $block = new class implements BlockInterface {
+            /**
+             * @var string[]
+             */
+            public array $possibleAnchors = [];
+
             public bool $locked = true;
 
             public int $indent = 4;
@@ -260,7 +270,10 @@ final class YamlSequenceParserTest extends TestCase
             ->with(
                 $this->anything(),
                 $this->anything(),
-                [YamlStringParser::OPTION_PARENT_INDENT => 4],
+                [
+                    YamlStringParser::OPTION_PARENT_INDENT => 4,
+                    YamlSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                ],
             )
             ->willReturn($item)
         ;

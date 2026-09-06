@@ -74,6 +74,16 @@ final class DefaultPriorityTest extends TestCase
         );
     }
 
+    public function testAliasParserOutranksStringParser(): void
+    {
+        $this->assertGreaterThan(
+            DefaultPriority::STRING_PARSER,
+            DefaultPriority::ALIAS_PARSER,
+            'The alias parser has to be asked before the string parser, which matches "*base" as a plain string and '
+            .'would claim every alias as a string.',
+        );
+    }
+
     public function testMappingParserOutranksFlowParsers(): void
     {
         $this->assertGreaterThan(

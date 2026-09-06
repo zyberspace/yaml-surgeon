@@ -100,6 +100,9 @@ class BlockParser implements BlockParserInterface
      * Without it the first line would sit at indent 0, the second one would be more indented than it, and both
      * would fold into one block.
      *
+     * Every block also collects the anchor names in the lines it parses (in {@see BlockInterface::$possibleAnchors}),
+     * so that a later alias lookup can skip the whole branch without parsing it.
+     *
      * @param int $firstLineIndent Override first line indentation detection. See above.
      */
     public function parseBlocks(YamlReference $yaml, int $firstLineIndent = 0): BlockCollectionInterface
@@ -152,8 +155,9 @@ class BlockParser implements BlockParserInterface
             $isInsideQuotedScalar = $openQuote !== null;
             $staysInBlockScalarBody = $blockScalarBlock !== null && $blockDetectionLineIndent > $blockScalarIndent;
             $commentColumn = null;
+            $lineAnchors = [];
             if (!$staysInBlockScalarBody) {
-                [$commentColumn, $openQuote] = $this->scanLine($line, $openQuote);
+                [$commentColumn, $openQuote, $lineAnchors] = $this->scanLine($line, $openQuote);
             }
 
             // Empty lines, lines with only whitespace and comment lines are allowed to have a different indentation.
@@ -251,6 +255,7 @@ class BlockParser implements BlockParserInterface
                 )
             ) {
                 $currentBlock->length += $emptyLinesForNextBlockLength + $lineLength;
+                $this->addPossibleAnchors($currentBlock, $lineAnchors);
                 $emptyLinesForNextBlockStart = null;
                 $emptyLinesForNextBlockLength = 0;
                 if ($opensBlockScalar) {
@@ -269,6 +274,7 @@ class BlockParser implements BlockParserInterface
                 ),
                 indent: $blockDetectionLineIndent,
             );
+            $this->addPossibleAnchors($currentBlock, $lineAnchors);
             $currentBlockIsSequenceEntry = $isSequenceEntry;
             if ($opensBlockScalar) {
                 $blockScalarBlock = $currentBlock;
@@ -282,17 +288,18 @@ class BlockParser implements BlockParserInterface
     }
 
     /**
-     * Walks one line for the column of the "#" sign that opens a trailing comment, and for the quote a quoted scalar
-     * leaves open at the end of the line. Supports single and double quotes and their respective escaping mechanism.
+     * Scans the line for any special behavior characters that change how a block is parsed.
      *
-     * @param null|string $quote The quote an earlier line left open, if any
+     * @param null|string $quote The quote an earlier line maybe left open (null if no quote is open).
      *
-     * @return array{0: null|int, 1: null|string} The comment column, null when the line carries no comment, and the
-     *                                            quote that is still open behind the line
+     * @return array{0: null|int, 1: null|string, 2: string[]} The comment column, null when the line has no comment.
+     *                                                         The quote if it is still open. And any anchor names
+     *                                                         found on the line.
      */
     private function scanLine(string $line, ?string $quote): array
     {
         $commentColumn = null;
+        $anchors = [];
         $previousCharacter = '';
         $previousNonSpace = '';
 
@@ -307,9 +314,20 @@ class BlockParser implements BlockParserInterface
                 if (
                     ($character === '"' || $character === '\'')
                     && $commentColumn === null
-                    && $this->opensQuotedScalarInBlockStyle($previousCharacter, $previousNonSpace)
+                    && $this->startsNodeInBlockStyle($previousCharacter, $previousNonSpace)
                 ) {
                     $quote = $character;
+                }
+
+                if (
+                    $character === '&'
+                    && $commentColumn === null
+                    && $this->startsNodeInBlockStyle($previousCharacter, $previousNonSpace)
+                ) {
+                    $anchorName = substr($line, $i + 1, strcspn($line, " \r\n[]{},", $i + 1));
+                    if ($anchorName !== '') {
+                        $anchors[] = $anchorName;
+                    }
                 }
             } elseif ($character === $quote) {
                 // A single-quoted string escapes its quote by doubling it -> Skip both characters
@@ -329,24 +347,31 @@ class BlockParser implements BlockParserInterface
             }
         }
 
-        return [$commentColumn, $quote];
+        return [$commentColumn, $quote, $anchors];
     }
 
-    /**
-     * A quote only opens a quoted scalar where a node starts: at the beginning of the line, behind a mapping colon or
-     * a sequence indicator, or inside a flow collection behind its opener or a comma. Anywhere else it is an ordinary
-     * character, which is why the value of `a: b 'c` is the plain scalar `b 'c` and stays on its line.
-     *
-     * {@see FlowCollectionParserTrait::opensQuotedScalar()} is the flow style variant of this and leaves the sequence
-     * indicator out, because `[- "a, b"]` splits at its comma in Symfony.
-     */
-    private function opensQuotedScalarInBlockStyle(string $previousCharacter, string $previousNonSpace): bool
+    private function startsNodeInBlockStyle(string $previousCharacter, string $previousNonSpace): bool
     {
         if ($previousNonSpace === '' || \in_array($previousNonSpace, ['[', '{', ','], true)) {
             return true;
         }
 
         return \in_array($previousNonSpace, [':', '-'], true) && $previousCharacter === ' ';
+    }
+
+    /**
+     * @param string[] $names
+     */
+    private function addPossibleAnchors(BlockInterface $block, array $names): void
+    {
+        $possibleAnchors = $block->possibleAnchors;
+        foreach ($names as $name) {
+            if (!\in_array($name, $possibleAnchors, true)) {
+                $possibleAnchors[] = $name;
+            }
+        }
+
+        $block->possibleAnchors = $possibleAnchors;
     }
 
     /**

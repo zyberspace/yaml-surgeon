@@ -11,6 +11,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlDocument;
@@ -36,6 +37,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlMappingKeyValuePairParser::class)]
+#[UsesClass(Anchor::class)]
 #[UsesClass(YamlMappingKeyValuePair::class)]
 #[UsesClass(YamlString::class)]
 #[UsesClass(Comment::class)]
@@ -1143,6 +1145,8 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                 [
                     YamlStringParser::OPTION_FIRST_LINE_COLUMN => 5,
                     YamlStringParser::OPTION_PARENT_INDENT => 4,
+                    YamlMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), 'bar', null))
@@ -1160,8 +1164,113 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         new \ReflectionClass($keyValuePair->value)->initializeLazyObject($keyValuePair->value);
     }
 
+    public function testParseRelaysThePossibleAnchorsToTheValue(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createMock(YamlStringParser::class);
+        $valueParser->expects($this->once())->method('supports')->willReturn(true);
+        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlStringParser::OPTION_FIRST_LINE_COLUMN => 5,
+                    YamlMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
+                    YamlMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
+                ],
+            )
+            ->willReturn(new YamlString($this->createStub(StringFormat::class), 'bar', null))
+        ;
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $keyValuePair = $parser->parse(
+            $this->createYaml('foo: bar', setLength: true),
+            $this->createStub(YamlMapping::class),
+            [YamlMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base']],
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
+        new \ReflectionClass($keyValuePair->value)->initializeLazyObject($keyValuePair->value);
+    }
+
+    public function testParseReadsAKeyWhoseLineHoldsNothingButAnAnchorAsHavingNoValueOnIt(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $value = $this->createStub(YamlNode::class);
+        $valueParser = $this->createMock(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($value::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with($this->callback(static fn (YamlReference $yaml): bool => (string) $yaml === "- web\n"))
+            ->willReturn($value)
+        ;
+        // The value has to go through detection, or `foo: &shared` with entries under it would be read as the plain
+        // scalar "- web" the way a value that really does share its key's line is
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $keyValuePair = $parser->parse(
+            $this->createYaml("foo: &shared\n- web\n", setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
+        $this->assertSame(
+            'shared',
+            $keyValuePair->value->anchor?->name,
+            'The anchor ends up on the value, which is the sequence written under the key.',
+        );
+
+        new \ReflectionClass($keyValuePair->value)->initializeLazyObject($keyValuePair->value);
+    }
+
+    public function testParseStillRejectsASequenceEntryBehindAnAnchoredValueOnTheKeysLine(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Can not parse mapping value. Invalid mixing of scalar value with block sequence start indicator.',
+        );
+
+        // A second block, so that the pair does not start where the YAML does, and a value the anchor does not use up
+        $parser->parse(
+            $this->createYaml("a: 1\nfoo: &base bar\n- c\n")->newFromSelf(5, 20),
+            $this->createStub(YamlMapping::class),
+        );
+    }
+
     #[DataProvider('provideParsePassesTheValuesColumnOnCases')]
-    public function testParsePassesTheValuesColumnOn(string $yaml, int $expectedColumn): void
+    public function testParsePassesTheValuesColumnOn(string $yaml, int $expectedColumn, bool $expectedAnchor): void
     {
         $keyNode = $this->createStub(YamlString::class);
         new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
@@ -1182,6 +1291,8 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                 [
                     YamlStringParser::OPTION_FIRST_LINE_COLUMN => $expectedColumn,
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
+                    YamlMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => $expectedAnchor,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), 'bar', null))
@@ -1196,18 +1307,20 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{yaml: string, expectedColumn: int}>
+     * @return iterable<string, array{yaml: string, expectedColumn: int, expectedAnchor: bool}>
      */
     public static function provideParsePassesTheValuesColumnOnCases(): iterable
     {
         yield 'value on the key line' => [
             'yaml' => 'foo: bar',
             'expectedColumn' => 5,
+            'expectedAnchor' => true,
         ];
 
         yield 'value behind more than one space' => [
             'yaml' => 'foo:    bar',
             'expectedColumn' => 8,
+            'expectedAnchor' => true,
         ];
 
         yield 'value on the next line starts at the beginning of its line' => [
@@ -1217,6 +1330,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'expectedColumn' => 0,
+            'expectedAnchor' => false,
         ];
     }
 

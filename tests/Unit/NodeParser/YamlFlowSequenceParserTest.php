@@ -345,7 +345,10 @@ final class YamlFlowSequenceParserTest extends TestCase
             ->with(
                 $this->anything(),
                 $this->anything(),
-                [YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1],
+                [
+                    YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
+                    YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                ],
             )
             ->willReturn(new YamlFlowSequenceItem(
                 new FlowSequenceItemFormat('', ''),
@@ -365,6 +368,36 @@ final class YamlFlowSequenceParserTest extends TestCase
         new \ReflectionClass($sequence->data[0])->initializeLazyObject($sequence->data[0]);
     }
 
+    public function testParseRelaysThePossibleAnchorsToEveryItem(): void
+    {
+        $itemParser = $this->createMock(NodeParserInterface::class);
+        $itemParser->method('willReturn')->willReturn(YamlFlowSequenceItem::class);
+        $itemParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
+                    YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
+                ],
+            )
+            ->willReturn(new YamlFlowSequenceItem(
+                new FlowSequenceItemFormat('', ''),
+                new YamlFlowSequence(new FlowCollectionFormat(true, false, '', ''), [], null),
+                null,
+            ))
+        ;
+
+        $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection($itemParser));
+
+        $sequence = $parser->parse($this->createYaml('[1]', setLength: true), options: [
+            YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
+        ]);
+
+        $this->assertInstanceOf(YamlFlowSequence::class, $sequence);
+        new \ReflectionClass($sequence->data[0])->initializeLazyObject($sequence->data[0]);
+    }
+
     public function testParseTellsEveryItemWhereItsLineBegins(): void
     {
         $itemParser = $this->createMock(NodeParserInterface::class);
@@ -373,7 +406,10 @@ final class YamlFlowSequenceParserTest extends TestCase
             ->with(
                 $this->anything(),
                 $this->anything(),
-                [YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 5],
+                [
+                    YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 5,
+                    YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                ],
             )
             ->willReturn(new YamlFlowSequenceItem(
                 new FlowSequenceItemFormat('', ''),

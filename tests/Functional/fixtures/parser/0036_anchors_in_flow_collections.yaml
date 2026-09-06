@@ -1,0 +1,12 @@
+sizes: [&small 1, &large 100, *small]
+limits: {cpu: &cpu 2, memory: 64, burst: *cpu}
+anchored_sequence: &ports [80, 443]
+ports_again: *ports
+anchored_mapping: &labels {tier: web, env: prod}
+labels_again: *labels
+nested: [[&inner 7], *inner]
+spanning: [
+  &one 1,
+  2,
+  *one,
+]

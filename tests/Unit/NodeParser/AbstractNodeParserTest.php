@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace YamlSurgeon\Tests\Unit\NodeParser;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\PossibleAnchorsInterface;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeParser\AbstractNodeParser;
 use YamlSurgeon\NodeParser\NodeParserCollection;
@@ -21,6 +24,8 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(AbstractNodeParser::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(Anchor::class)]
+#[UsesClass(YamlNode::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
@@ -177,7 +182,7 @@ final class AbstractNodeParserTest extends TestCase
         );
 
         // Check if the correct parser is returned
-        $parser = $reflection->getMethod('findParserForYaml')->invoke($incompleteParser, $testYaml);
+        $parser = $reflection->getMethod('findParserForYaml')->invoke($incompleteParser, $testYaml, false);
         $this->assertSame($nodeParserSupported, $parser);
     }
 
@@ -207,7 +212,7 @@ final class AbstractNodeParserTest extends TestCase
         $incompleteParser->setNodeParsers($this->createNodeParserCollectionMock([$nodeParser]));
 
         $parser = new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
-            ->invoke($incompleteParser, $testYaml)
+            ->invoke($incompleteParser, $testYaml, false)
         ;
         $this->assertSame($nodeParser, $parser, 'The parser accepting the stripped line should be returned.');
     }
@@ -228,7 +233,7 @@ final class AbstractNodeParserTest extends TestCase
 
         try {
             $reflection = new \ReflectionClass($incompleteParser);
-            $reflection->getMethod('findParserForYaml')->invoke($incompleteParser, $testYaml);
+            $reflection->getMethod('findParserForYaml')->invoke($incompleteParser, $testYaml, false);
 
             // We check that the exception is thrown via the expectException() call above
             // @phpstan-ignore catch.neverThrown
@@ -241,6 +246,329 @@ final class AbstractNodeParserTest extends TestCase
 
             throw $e;
         }
+    }
+
+    public function testCreateLazyYamlNodeCutsAnAnchorOffTheRegionAndPresetsIt(): void
+    {
+        // A region that begins in the middle of the YAML, the way the value of a key does
+        $testYaml = $this->createYaml('x:   &base bar')->newFromSelf(2, 12);
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(
+                static fn (YamlReference $yaml): bool => (string) $yaml === 'bar' && $yaml->length === 3,
+            ))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $testYaml,
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true],
+        );
+
+        $anchor = $lazyNode->anchor;
+        $this->assertTrue(
+            new \ReflectionClass($lazyNode)->isUninitializedLazyObject($lazyNode),
+            'Reading the anchor of a node must not parse it, or the lookup it serves would parse everything.',
+        );
+        $this->assertInstanceOf(Anchor::class, $anchor, 'The node should carry the anchor that was cut off it.');
+        $this->assertSame('base', $anchor->name, 'The anchor should carry the name that was written.');
+        $this->assertSame(' ', $anchor->whitespaceAfter, 'It should carry the whitespace behind it.');
+        $this->assertSame(5, $anchor->start, 'It should carry the offset the "&" sits at, indentation included.');
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+
+        $this->assertSame('base', $node->anchor?->name, 'The anchor survives the node being parsed.');
+        $this->assertFalse($node->wasChanged, 'Taking the anchor of a freshly parsed node does not change it.');
+    }
+
+    public function testCreateLazyYamlNodeKeepsAnUnboundedRegionUnbounded(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(static fn (YamlReference $yaml): bool => $yaml->length === null))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('&base bar'),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true],
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    public function testCreateLazyYamlNodeLeavesAnAnchorAloneWithoutTheOption(): void
+    {
+        $testYaml = $this->createYaml('&base bar', setLength: true);
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(static fn (YamlReference $yaml): bool => (string) $yaml === '&base bar'))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $testYaml,
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+        );
+
+        $this->assertNull(
+            $lazyNode->anchor,
+            'A region that no node opens keeps its "&": `k:` with `&x a: 1` below it is the key "&x a" in Symfony.',
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    #[DataProvider('provideCreateLazyYamlNodeMovesTheFirstLineColumnBehindTheAnchorCases')]
+    public function testCreateLazyYamlNodeMovesTheFirstLineColumnBehindTheAnchor(
+        string $yaml,
+        int $regionStart,
+        int $firstLineColumn,
+        int $expectedColumn,
+    ): void {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                $this->callback(static fn (array $options): bool => $options[
+                    AbstractNodeParser::OPTION_FIRST_LINE_COLUMN
+                ] === $expectedColumn),
+            )
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml($yaml)->newFromSelf($regionStart, \strlen($yaml) - $regionStart),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_FIRST_LINE_COLUMN => $firstLineColumn,
+            ],
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     regionStart: int,
+     *     firstLineColumn: int,
+     *     expectedColumn: int
+     * }>
+     */
+    public static function provideCreateLazyYamlNodeMovesTheFirstLineColumnBehindTheAnchorCases(): iterable
+    {
+        yield 'the node begins behind the anchor on the same line' => [
+            // A region beginning in the middle of the YAML, so that the shift is measured and not just the offset
+            'yaml' => 'x: &base bar',
+            'regionStart' => 3,
+            'firstLineColumn' => 3,
+            'expectedColumn' => 9,
+        ];
+
+        yield 'the node begins on the next line and therefore at its start' => [
+            'yaml' => <<<'YAML'
+                &base
+                  bar
+                YAML,
+            'regionStart' => 0,
+            'firstLineColumn' => 5,
+            'expectedColumn' => 0,
+        ];
+    }
+
+    public function testCreateLazyYamlNodePresetsThePossibleAnchorsOfABranchingNode(): void
+    {
+        $node = new class([], null) extends YamlNode implements PossibleAnchorsInterface {
+            /**
+             * @var string[]
+             */
+            public array $possibleAnchors = [];
+
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->method('parse')->willReturn($node);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('bar', setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base', 'other']],
+        );
+
+        $this->assertInstanceOf(PossibleAnchorsInterface::class, $lazyNode);
+        $possibleAnchors = $lazyNode->possibleAnchors;
+        $this->assertTrue(
+            new \ReflectionClass($lazyNode)->isUninitializedLazyObject($lazyNode),
+            'Reading the candidate list of a branch must not parse it, or the pruning would buy nothing.',
+        );
+        $this->assertSame(['base', 'other'], $possibleAnchors, 'The candidate list should be the one passed in.');
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+
+        $this->assertSame(
+            ['base', 'other'],
+            $node->possibleAnchors,
+            'The candidate list survives the node being parsed.',
+        );
+    }
+
+    public function testCreateLazyYamlNodeThrowsOnAPossibleAnchorsOptionOfTheWrongType(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Option "resolvedPossibleAnchors" has to be an array of strings, int given.');
+
+        $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('bar', setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base', 2]],
+        );
+    }
+
+    public function testCreateLazyYamlNodeThrowsOnAPossibleAnchorsOptionThatIsNoArray(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Option "resolvedPossibleAnchors" has to be an array of strings, string given.');
+
+        $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('bar', setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => 'base'],
+        );
+    }
+
+    #[DataProvider('provideCreateLazyYamlNodeReadsNoAnchorCases')]
+    public function testCreateLazyYamlNodeReadsNoAnchor(string $yaml, string $expectedParseYaml): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(
+                static fn (YamlReference $parsed): bool => (string) $parsed === $expectedParseYaml,
+            ))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml($yaml, setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true],
+        );
+
+        $this->assertNull($lazyNode->anchor, 'Nothing that is no anchor name should be read as one.');
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedParseYaml: string}>
+     */
+    public static function provideCreateLazyYamlNodeReadsNoAnchorCases(): iterable
+    {
+        yield 'a lone indicator names nothing' => ['yaml' => '&', 'expectedParseYaml' => '&'];
+
+        yield 'a flow indicator behind it names nothing' => ['yaml' => '&,base', 'expectedParseYaml' => '&,base'];
+
+        yield 'the indicator has to open the region' => ['yaml' => 'x &base', 'expectedParseYaml' => 'x &base'];
+    }
+
+    public function testFindParserForYamlDetectsThroughAnAnchor(): void
+    {
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->expects($this->once())->method('supports')
+            ->with($this->callback(static fn (YamlReference $yaml): bool => (string) $yaml === '[1, 2]'))
+            ->willReturn(true)
+        ;
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$nodeParser]));
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($nodeParsers);
+
+        $found = new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
+            ->invoke($incompleteParser, $this->createYaml('&base [1, 2]', setLength: true), true)
+        ;
+
+        $this->assertSame(
+            $nodeParser,
+            $found,
+            'Detection has to see through an anchor, or `a: &x [1, 2]` would stay a plain scalar.',
+        );
     }
 
     /**

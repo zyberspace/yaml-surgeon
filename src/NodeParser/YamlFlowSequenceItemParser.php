@@ -70,7 +70,11 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         $valueYaml = $entryYaml->newFromSelf($valueStart, \strlen($valueText));
 
         $valueParser = $this->resolveValueParser($valueYaml, $valueText);
-        $valueOptions = [self::OPTION_FIRST_LINE_COLUMN => $this->columnOf($entryYaml, $valueStart, $firstLineColumn)];
+        $valueOptions = [
+            self::OPTION_FIRST_LINE_COLUMN => $this->columnOf($entryYaml, $valueStart, $firstLineColumn),
+            self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
+            self::OPTION_CAN_CONTAIN_ANCHOR => true,
+        ];
         if ($valueParser?->willReturn() === YamlFlowMapping::class) {
             $valueOptions[YamlFlowMappingParser::OPTION_BRACELESS] = true;
         }

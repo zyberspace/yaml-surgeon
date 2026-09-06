@@ -19,8 +19,13 @@ use YamlSurgeon\YamlReference;
  * @template-implements \ArrayAccess<int|string, YamlNode<mixed>>
  * @template-implements \IteratorAggregate<int|string, YamlNode<mixed>>
  */
-class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \IteratorAggregate
+class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \IteratorAggregate, PossibleAnchorsInterface
 {
+    /**
+     * @var string[]
+     */
+    public array $possibleAnchors = [];
+
     public FlowCollectionFormat $format {
         set {
             $this->format = $value;

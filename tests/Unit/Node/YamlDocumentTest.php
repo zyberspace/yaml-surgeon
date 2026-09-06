@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
+use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\YamlReference;
 
@@ -16,6 +19,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlDocument::class)]
+#[UsesClass(Anchor::class)]
 final class YamlDocumentTest extends TestCase
 {
     public function testInvalidDataThrowsError(): void
@@ -115,6 +119,246 @@ final class YamlDocumentTest extends TestCase
             ['title' => 'A title'],
             $document->dataOnly,
             'A document should hand out the plain data of the node it wraps.',
+        );
+    }
+
+    public function testFindAnchoredNodeReturnsTheAnchoredNode(): void
+    {
+        $anchoredNode = $this->createStub(YamlNode::class);
+        new \ReflectionObject($anchoredNode)->getProperty('anchor')
+            ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
+        ;
+
+        $body = $this->createStub(YamlMapping::class);
+        $body->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertSame(
+            $anchoredNode,
+            $document->findAnchoredNode('base', 100),
+            'An alias resolves to the node the anchor of its name sits on.',
+        );
+    }
+
+    public function testFindAnchoredNodeReturnsNullForAnUndefinedName(): void
+    {
+        $anchoredNode = $this->createStub(YamlNode::class);
+        new \ReflectionObject($anchoredNode)->getProperty('anchor')
+            ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
+        ;
+
+        $body = $this->createStub(YamlMapping::class);
+        $body->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertNull(
+            $document->findAnchoredNode('other', 100),
+            'A name the document never defines resolves to nothing.',
+        );
+    }
+
+    public function testFindAnchoredNodeDoesNotSeeAnAnchorInAnotherDocument(): void
+    {
+        // Anchor scope is per document (YAML 1.2.2 section 7.1), so a lookup may never leave its own body — which
+        // only shows where the name is defined in a sibling and nowhere else
+        $collection = $this->createStub(YamlDocumentCollection::class);
+        $anchoredNode = $this->createStub(YamlNode::class);
+        new \ReflectionObject($anchoredNode)->getProperty('anchor')
+            ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
+        ;
+
+        $firstBody = $this->createStub(YamlMapping::class);
+        $firstBody->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($firstBody)->getProperty('anchor')->setRawValue($firstBody, null);
+        $first = new YamlDocument('', '', $firstBody, $collection);
+
+        $secondBody = $this->createStub(YamlMapping::class);
+        $secondBody->method('getIterator')->willReturn(new \ArrayIterator([]));
+        new \ReflectionObject($secondBody)->getProperty('anchor')->setRawValue($secondBody, null);
+        $second = new YamlDocument("---\n", '', $secondBody, $collection);
+
+        $this->assertSame(
+            $anchoredNode,
+            $first->findAnchoredNode('base', 100),
+            'The document the anchor is written in resolves it.',
+        );
+        $this->assertNull(
+            $second->findAnchoredNode('base', 100),
+            'A document below it does not, however close the anchor sits.',
+        );
+    }
+
+    public function testFindAnchoredNodeIgnoresAnAnchorBelowTheAlias(): void
+    {
+        $anchoredNode = $this->createStub(YamlNode::class);
+        new \ReflectionObject($anchoredNode)->getProperty('anchor')
+            ->setRawValue($anchoredNode, new Anchor('base', ' ', 200))
+        ;
+
+        $body = $this->createStub(YamlMapping::class);
+        $body->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertNull(
+            $document->findAnchoredNode('base', 100),
+            'An alias only ever points backwards, so an anchor written below it does not count.',
+        );
+    }
+
+    public function testFindAnchoredNodeCountsAnAnchorAtTheAliasOffsetItself(): void
+    {
+        $anchoredNode = $this->createStub(YamlNode::class);
+        new \ReflectionObject($anchoredNode)->getProperty('anchor')
+            ->setRawValue($anchoredNode, new Anchor('base', ' ', 100))
+        ;
+
+        $body = $this->createStub(YamlMapping::class);
+        $body->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertSame(
+            $anchoredNode,
+            $document->findAnchoredNode('base', 100),
+            'Only an anchor written past the alias is out of reach, not one written at the very same offset.',
+        );
+    }
+
+    public function testFindAnchoredNodeTakesTheClosestDefinitionAboveTheAlias(): void
+    {
+        $shadowed = $this->createStub(YamlNode::class);
+        new \ReflectionObject($shadowed)->getProperty('anchor')->setRawValue($shadowed, new Anchor('base', ' ', 10));
+        $winner = $this->createStub(YamlNode::class);
+        new \ReflectionObject($winner)->getProperty('anchor')->setRawValue($winner, new Anchor('base', ' ', 50));
+
+        $body = $this->createStub(YamlMapping::class);
+        $body->method('getIterator')->willReturn(new \ArrayIterator([$shadowed, $winner]));
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertSame(
+            $winner,
+            $document->findAnchoredNode('base', 100),
+            'A name defined twice resolves to the most recent definition in front of the alias.',
+        );
+        $this->assertSame(
+            $shadowed,
+            $document->findAnchoredNode('base', 30),
+            'An alias between the two definitions still resolves to the first one.',
+        );
+    }
+
+    public function testFindAnchoredNodeSkipsABranchThatCanNotHoldTheName(): void
+    {
+        $branch = $this->createMock(YamlMapping::class);
+        $branch->expects($this->never())->method('getIterator');
+        new \ReflectionObject($branch)->getProperty('anchor')->setRawValue($branch, null);
+        $branch->possibleAnchors = ['other'];
+
+        $body = $this->createStub(YamlMapping::class);
+        $body->method('getIterator')->willReturn(new \ArrayIterator([$branch]));
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertNull(
+            $document->findAnchoredNode('base', 100),
+            'A branch whose candidate list does not carry the name resolves to nothing.',
+        );
+    }
+
+    public function testFindAnchoredNodeDescendsIntoABranchThatMayHoldTheName(): void
+    {
+        $anchoredNode = $this->createStub(YamlNode::class);
+        new \ReflectionObject($anchoredNode)->getProperty('anchor')
+            ->setRawValue($anchoredNode, new Anchor('base', ' ', 30))
+        ;
+
+        $branch = $this->createStub(YamlMapping::class);
+        $branch->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($branch)->getProperty('anchor')->setRawValue($branch, null);
+        $branch->possibleAnchors = ['base'];
+
+        $body = $this->createStub(YamlMapping::class);
+        $body->method('getIterator')->willReturn(new \ArrayIterator([$branch]));
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertSame(
+            $anchoredNode,
+            $document->findAnchoredNode('base', 100),
+            'A branch whose candidate list carries the name is walked into.',
+        );
+    }
+
+    public function testFindAnchoredNodeWalksTheDocumentOnlyOncePerName(): void
+    {
+        $anchoredNode = $this->createStub(YamlNode::class);
+        new \ReflectionObject($anchoredNode)->getProperty('anchor')
+            ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
+        ;
+
+        $body = $this->createMock(YamlMapping::class);
+        $body->expects($this->once())->method('getIterator')
+            ->willReturn(new \ArrayIterator([$anchoredNode]))
+        ;
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $document->findAnchoredNode('base', 100);
+
+        $this->assertSame(
+            $anchoredNode,
+            $document->findAnchoredNode('base', 100),
+            'The second lookup of a name is answered from the index instead of walking again.',
+        );
+    }
+
+    public function testForgetAnchorsMakesTheNextLookupWalkAgain(): void
+    {
+        $anchoredNode = $this->createStub(YamlNode::class);
+        new \ReflectionObject($anchoredNode)->getProperty('anchor')
+            ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
+        ;
+
+        $body = $this->createMock(YamlMapping::class);
+        $body->expects($this->exactly(2))->method('getIterator')
+            ->willReturnCallback(static fn (): \ArrayIterator => new \ArrayIterator([$anchoredNode]))
+        ;
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $document->findAnchoredNode('base', 100);
+        $document->forgetAnchors('base');
+
+        $this->assertSame(
+            $anchoredNode,
+            $document->findAnchoredNode('base', 100),
+            'A forgotten name is discovered again on the next lookup.',
+        );
+    }
+
+    public function testFindAnchoredNodeResolvesNothingInADocumentWithAScalarBody(): void
+    {
+        $body = $this->createStub(YamlNode::class);
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertNull(
+            $document->findAnchoredNode('base', 100),
+            'A document whose body holds no children defines no anchors.',
         );
     }
 }

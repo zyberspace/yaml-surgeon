@@ -12,8 +12,13 @@ use YamlSurgeon\Exception\ParserException;
  * @template-implements \ArrayAccess<int|string, YamlNode<mixed>>
  * @template-implements \IteratorAggregate<int|string, YamlNode<mixed>>
  */
-class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \IteratorAggregate
+class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \IteratorAggregate, PossibleAnchorsInterface
 {
+    /**
+     * @var string[]
+     */
+    public array $possibleAnchors = [];
+
     /**
      * @var iterable<int|string>
      */

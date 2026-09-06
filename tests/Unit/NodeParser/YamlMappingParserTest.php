@@ -283,6 +283,11 @@ final class YamlMappingParserTest extends TestCase
             ['yaml' => 'deep:\n  dup: 1\n', 'start' => 18, 'length' => 15, 'indent' => 0],
         ] as $blockConfig) {
             $blocks[] = new class(...$blockConfig) implements BlockInterface {
+                /**
+                 * @var string[]
+                 */
+                public array $possibleAnchors = [];
+
                 public bool $locked = true;
 
                 public function __construct(
@@ -361,6 +366,11 @@ final class YamlMappingParserTest extends TestCase
     public function testParsePassesTheBlocksIndentOnToTheKeyValuePairParser(): void
     {
         $block = new class implements BlockInterface {
+            /**
+             * @var string[]
+             */
+            public array $possibleAnchors = [];
+
             public bool $locked = true;
 
             public int $indent = 2;
@@ -392,7 +402,10 @@ final class YamlMappingParserTest extends TestCase
             ->with(
                 $this->anything(),
                 $this->anything(),
-                [YamlStringParser::OPTION_PARENT_INDENT => 2],
+                [
+                    YamlStringParser::OPTION_PARENT_INDENT => 2,
+                    YamlMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                ],
             )
             ->willReturn($keyValuePair)
         ;
@@ -468,6 +481,11 @@ final class YamlMappingParserTest extends TestCase
     public function testParseThrowsErrorOnAnExplicitKey(): void
     {
         $block = new class implements BlockInterface {
+            /**
+             * @var string[]
+             */
+            public array $possibleAnchors = [];
+
             public bool $locked = true;
 
             public int $start = 0;
@@ -520,6 +538,11 @@ final class YamlMappingParserTest extends TestCase
             ['start' => 5, 'length' => 4],
         ] as $blockConfig) {
             $blocks[] = new class(...$blockConfig) implements BlockInterface {
+                /**
+                 * @var string[]
+                 */
+                public array $possibleAnchors = [];
+
                 public bool $locked = true;
 
                 public int $indent = 0;
@@ -576,6 +599,11 @@ final class YamlMappingParserTest extends TestCase
     public function testParseThrowsErrorOnAnExplicitKeyBehindACommentLine(): void
     {
         $block = new class implements BlockInterface {
+            /**
+             * @var string[]
+             */
+            public array $possibleAnchors = [];
+
             public bool $locked = true;
 
             public int $start = 0;

@@ -285,6 +285,40 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         new \ReflectionClass($item->data)->initializeLazyObject($item->data);
     }
 
+    public function testParseRelaysThePossibleAnchorsToTheValue(): void
+    {
+        $valueParser = $this->createMock(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlFlowSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
+                    YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
+                    YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                ],
+            )
+            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+        ;
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$valueParser]),
+        );
+
+        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml('1', setLength: true),
+            $this->createStub(YamlFlowSequence::class),
+            [YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base']],
+        );
+
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
+        new \ReflectionClass($item->data)->initializeLazyObject($item->data);
+    }
+
     #[DataProvider('provideParseTellsTheValueWhereItsLineBeginsCases')]
     public function testParseTellsTheValueWhereItsLineBegins(
         string $yaml,
@@ -298,7 +332,11 @@ final class YamlFlowSequenceItemParserTest extends TestCase
             ->with(
                 $this->anything(),
                 $this->anything(),
-                [YamlFlowSequenceItemParser::OPTION_FIRST_LINE_COLUMN => $expectedColumn],
+                [
+                    YamlFlowSequenceItemParser::OPTION_FIRST_LINE_COLUMN => $expectedColumn,
+                    YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
         ;

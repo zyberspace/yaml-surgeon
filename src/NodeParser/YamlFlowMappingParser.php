@@ -66,6 +66,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
                 new FlowCollectionFormat(false, false, '', ''),
                 $contentYaml,
                 $firstLineColumn,
+                $this->readResolvedPossibleAnchorsOption($options),
                 $parent,
                 $yaml,
                 $lineComment,
@@ -93,6 +94,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             new FlowCollectionFormat(true, $hasTrailingComma, $paddingBeforeClosingComment, $paddingBeforeCloser),
             $contentYaml,
             $firstLineColumn,
+            $this->readResolvedPossibleAnchorsOption($options),
             $parent,
             $yaml,
             $lineComment,
@@ -104,6 +106,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
     /**
      * @param NodeParserInterface<YamlNode<mixed>> $pairParser
      * @param array<int, YamlReference>            $entryYamls
+     * @param string[]                             $possibleAnchors
      * @param null|YamlNode<mixed>                 $parent
      */
     private function createMapping(
@@ -112,6 +115,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         FlowCollectionFormat $format,
         YamlReference $contentYaml,
         int $firstLineColumn,
+        array $possibleAnchors,
         ?YamlNode $parent,
         YamlReference $yaml,
         ?Comment $lineComment,
@@ -125,7 +129,14 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             [$keyValuePair, $setParent] = $this->createLazyYamlNode(
                 $entryYaml,
                 $pairParser,
-                [self::OPTION_FIRST_LINE_COLUMN => $this->columnOf($contentYaml, $entryYaml->start, $firstLineColumn)],
+                [
+                    self::OPTION_FIRST_LINE_COLUMN => $this->columnOf(
+                        $contentYaml,
+                        $entryYaml->start,
+                        $firstLineColumn,
+                    ),
+                    self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $possibleAnchors,
+                ],
             );
 
             $keyValuePairs[] = $keyValuePair;
