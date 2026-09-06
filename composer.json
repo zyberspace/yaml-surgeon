@@ -51,6 +51,7 @@
             "composer validate --strict"
         ],
         "infection": [
+            "Composer\\Config::disableProcessTimeout",
             "rm -rf quality/infection/ @no_additional_args",
             "infection"
         ],
