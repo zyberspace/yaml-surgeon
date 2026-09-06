@@ -32,6 +32,14 @@ final class ParserTest extends TestCase
         // so the very same `run: |` reads as "composer testall" here and "composer install\n" one entry above. The
         // PHP YAML extension keeps the line break in both, as does the spec's clip chomping.
         '0026_block_scalar_in_a_sequence_entry.yaml',
+        // Symfony throws `ParseException: Unable to parse … near "  below a blank line"`. A blank line inside a plain
+        // scalar spanning lines folds to a line break for us, the way the spec and the PHP YAML extension read it,
+        // and the way Symfony itself reads the quoted equivalent this fixture holds next to it.
+        '0037_plain_scalar_over_a_blank_line.yaml',
+        // Symfony hands a block scalar without a body a line break it was never written with, so `empty_folded`
+        // reads as "\n" there and as "" here. The PHP YAML extension and the spec both resolve an empty body to the
+        // empty string, in either style.
+        '0038_folded_block_scalar_without_a_body.yaml',
     ];
 
     /**

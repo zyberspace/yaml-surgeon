@@ -440,7 +440,7 @@ final class YamlDocumentCollectionParserTest extends TestCase
         ];
     }
 
-    public function testAnEmptyStreamHasNoDocuments(): void
+    public function testAnEmptyStreamHoldsOneEmptyDocument(): void
     {
         $documentParser = $this->createStub(NodeParserInterface::class);
         $documentParser->method('willReturn')->willReturn($this->createStub(YamlDocument::class)::class);
@@ -453,7 +453,8 @@ final class YamlDocumentCollectionParserTest extends TestCase
         ;
 
         $this->assertInstanceOf(YamlDocumentCollection::class, $documents);
-        $this->assertCount(0, $documents, 'A stream without any bytes holds no documents.');
+        $this->assertCount(1, $documents, 'A stream without any bytes holds one empty document.');
+        $this->assertSame('', (string) $documents[0]->yaml, 'The empty document should cover no bytes.');
     }
 
     public function testDocumentsAreParentedToTheCollectionAndStayLazy(): void

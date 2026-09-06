@@ -757,6 +757,21 @@ final class YamlStringParserTest extends TestCase
             'expectedData' => "x\ny\n",
         ];
 
+        yield 'a folded empty body reads like a literal one' => [
+            'yaml' => ">\n",
+            'expectedData' => '',
+        ];
+
+        yield 'a folded empty body gains no line break from keeping them' => [
+            'yaml' => ">+\n",
+            'expectedData' => '',
+        ];
+
+        yield 'a folded body of nothing but blank lines breaks between them, not per line' => [
+            'yaml' => ">+\n\n\n",
+            'expectedData' => "\n\n",
+        ];
+
         yield 'a header behind its own indentation' => [
             'yaml' => "  |\n  x\n",
             'expectedData' => "x\n",
@@ -1105,6 +1120,20 @@ final class YamlStringParserTest extends TestCase
             'yaml' => "'foo\n\n  bar'\n",
             'options' => [],
             'expectedData' => "foo\nbar",
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a plain scalar folds a blank line the same way a quoted one does' => [
+            'yaml' => "foo\n\n  bar\n",
+            'options' => [],
+            'expectedData' => "foo\nbar",
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a plain scalar keeps both of two blank lines' => [
+            'yaml' => "foo\n\n\n  bar\n",
+            'options' => [],
+            'expectedData' => "foo\n\nbar",
             'expectedContinuationIndent' => 2,
         ];
 

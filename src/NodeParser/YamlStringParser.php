@@ -413,6 +413,12 @@ class YamlStringParser implements NodeParserInterface
      */
     private function foldBlockScalarLines(array $bodyLines): string
     {
+        // A body of nothing but blank lines has no content for them to separate, so it resolves the same as the
+        // literal style, so one line break between the lines instead of one per line.
+        if (implode('', $bodyLines) === '') {
+            return implode("\n", $bodyLines);
+        }
+
         $text = '';
         $previousLineIsIndented = false;
         // The first line is treated as if a blank one preceded it, so that it opens the text without a fold

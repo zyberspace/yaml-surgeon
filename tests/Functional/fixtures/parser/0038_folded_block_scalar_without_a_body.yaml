@@ -1,0 +1,13 @@
+empty_literal: |
+empty_folded: >
+empty_literal_strip: |-
+empty_folded_strip: >-
+empty_literal_keep: |+
+empty_folded_keep: >+
+folded_blank_lines: >+
+
+
+literal_blank_lines: |+
+
+
+after: 1

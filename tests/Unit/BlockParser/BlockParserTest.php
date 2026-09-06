@@ -431,6 +431,19 @@ final class BlockParserTest extends TestCase
             ],
         ];
 
+        yield 'A blank line inside a plain scalar spanning lines stays with the block that opened it' => [
+            'blocksContent' => [
+                "a: foo\n",
+                "\n",
+                "  bar\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["a: foo\n\n  bar\n" => ['start' => 0, 'length' => 14, 'indent' => 0]],
+                ["b: 2\n" => ['start' => 14, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
         yield 'A quoted scalar does not reach a line that is indented less than its own block' => [
             'blocksContent' => [
                 "  a: \"foo\n",

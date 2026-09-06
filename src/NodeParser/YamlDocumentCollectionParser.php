@@ -54,7 +54,13 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
         /** @var callable[] $setParentCallbacks */
         $setParentCallbacks = [];
 
-        $addDocument = function (int $start, int $end, string $header, string $footer) use (
+        $addDocument = function (
+            int $start,
+            int $end,
+            string $header,
+            string $footer,
+            bool $forceCreationEvenWhenEmpty = false,
+        ) use (
             $yaml,
             $documentParser,
             &$documents,
@@ -63,7 +69,7 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
             // A region without any bytes is not a document. Happens before a leading marker and after a trailing end
             // marker. A region that only holds a "---" line is a document though: an empty document is a valid null
             // document and its bytes have to survive for dumping.
-            if ($end <= $start) {
+            if ($end <= $start && !$forceCreationEvenWhenEmpty) {
                 return;
             }
 
@@ -130,7 +136,14 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
             $directiveRunText = '';
         }
 
-        $addDocument($regionStart, $position, $regionHeader, '');
+        $addDocument(
+            $regionStart,
+            $position,
+            $regionHeader,
+            '',
+            // Force at least one empty document if we have none yet
+            $documents === [],
+        );
 
         $collection = new YamlDocumentCollection($documents, $yaml);
         foreach ($setParentCallbacks as $setParent) {
