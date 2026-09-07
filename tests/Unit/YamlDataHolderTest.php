@@ -208,6 +208,48 @@ final class YamlDataHolderTest extends TestCase
         $this->assertSame('php://temp/maxmemory:20971520', stream_get_meta_data($stream)['uri'] ?? null);
     }
 
+    public function testAMemoryThresholdOfMinusOneNeverSwitchesToATemporaryFile(): void
+    {
+        $reflection = new \ReflectionClass(YamlDataHolder::class);
+
+        $yaml = new YamlDataHolder(yamlString: "foo: bar\n", memoryThreshold: -1);
+        $stream = $reflection->getProperty('stream')->getValue($yaml);
+        $this->assertIsResource($stream);
+        $this->assertSame(
+            'php://memory',
+            stream_get_meta_data($stream)['uri'] ?? null,
+            'A yaml string should be held in a stream that never switches to a temporary file.',
+        );
+        $this->assertSame("foo: bar\n", $yaml->read(9), 'The yaml string should be readable from memory.');
+
+        $filepath = tempnam(sys_get_temp_dir(), 'YamlDataHolderTest').'.yaml';
+        file_put_contents($filepath, "foo: bar\n");
+        $yaml = new YamlDataHolder(filepath: $filepath, memoryThreshold: -1);
+        $stream = $reflection->getProperty('stream')->getValue($yaml);
+        $this->assertIsResource($stream);
+        $this->assertSame(
+            'php://memory',
+            stream_get_meta_data($stream)['uri'] ?? null,
+            'A file should be read into a stream that never switches to a temporary file.',
+        );
+        $this->assertSame("foo: bar\n", $yaml->read(9), 'The file contents should be readable from memory.');
+        unlink($filepath);
+    }
+
+    public function testABigFileIsStillReadIntoMemoryWhenTheMemoryThresholdIsMinusOne(): void
+    {
+        $filepath = 'fakefile://test.yaml?size=30M';
+        $yaml = new YamlDataHolder(filepath: $filepath, memoryThreshold: -1);
+
+        $stream = new \ReflectionClass(YamlDataHolder::class)->getProperty('stream')->getValue($yaml);
+        $this->assertIsResource($stream);
+        $this->assertSame(
+            'php://memory',
+            stream_get_meta_data($stream)['uri'] ?? null,
+            'A memory threshold of -1 should read a file into memory no matter how big it is.',
+        );
+    }
+
     public function testErrorWhenOpeningTheTemporaryStreamFails(): void
     {
         FakeFileWrapper::setDefaultFailToOpen(true);

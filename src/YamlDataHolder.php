@@ -18,6 +18,10 @@ use YamlSurgeon\Exception\SeekException;
  */
 readonly class YamlDataHolder
 {
+    public const int DEFAULT_MEMORY_THRESHOLD = 20 * 1024 * 1024;
+
+    public const int DEFAULT_LOCK_WAIT_TIMEOUT = 30_000;
+
     /**
      * PHP's flock() either waits for a lock indefinitely or fails right away, so waiting a limited time for one means
      * polling. This is the interval between two attempts, in microseconds. A process holding the lock is usually gone
@@ -63,8 +67,8 @@ readonly class YamlDataHolder
         ?string $yamlString = null,
         ?string $filepath = null,
         mixed $stream = null,
-        int $memoryThreshold = 20 * 1024 * 1024, // 20 MB
-        int $lockWaitTimeout = 30_000,
+        int $memoryThreshold = self::DEFAULT_MEMORY_THRESHOLD,
+        int $lockWaitTimeout = self::DEFAULT_LOCK_WAIT_TIMEOUT,
     ) {
         $options = [
             $yamlString,
@@ -133,7 +137,11 @@ readonly class YamlDataHolder
         // php://temp will first create an in-memory stream and then automatically switch to a temporary file when
         // the provided memory threshold is reached.
         // See https://www.php.net/manual/en/wrappers.php.php#wrappers.php.memory
-        $stream = @fopen(\sprintf('php://temp/maxmemory:%s', $memoryThreshold), 'r+');
+        $stream = @fopen(match ($memoryThreshold) {
+            // Deactivated memory threshold requires php://memory instead.
+            -1 => 'php://memory',
+            default => \sprintf('php://temp/maxmemory:%s', $memoryThreshold),
+        }, 'r+');
         if ($stream === false) {
             throw new \RuntimeException(
                 'Opening temporary stream failed. Please make sure PHP has write access to its configured temp dir.',
