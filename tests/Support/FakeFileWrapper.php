@@ -10,13 +10,17 @@ final class FakeFileWrapper
         'size' => 0,
         'fail_to_open' => false,
         'fail_to_read' => false,
+        'fail_to_lock' => false,
     ];
+
+    public static int $lockAttempts = 0;
 
     /**
      * @var array{
      *     size: int,
      *     fail_to_open: bool,
      *     fail_to_read: bool,
+     *     fail_to_lock: bool,
      * }
      */
     private static array $defaultOptions = self::INITIAL_OPTIONS;
@@ -26,6 +30,7 @@ final class FakeFileWrapper
      *     size: int,
      *     fail_to_open: bool,
      *     fail_to_read: bool,
+     *     fail_to_lock: bool,
      * }
      */
     private array $options = self::INITIAL_OPTIONS;
@@ -58,6 +63,13 @@ final class FakeFileWrapper
         $this->position = 0;
 
         return !$this->options['fail_to_open'];
+    }
+
+    public function stream_lock(int $operation): bool
+    {
+        self::$lockAttempts++;
+
+        return !$this->options['fail_to_lock'];
     }
 
     public function stream_seek(int $offset, int $whence = SEEK_SET): bool
@@ -106,6 +118,7 @@ final class FakeFileWrapper
      *     size: int,
      *     fail_to_open: bool,
      *     fail_to_read: bool,
+     *     fail_to_lock: bool,
      * }
      */
     private function parseOptions(string $path): array
@@ -126,6 +139,10 @@ final class FakeFileWrapper
 
         if (isset($query['fail_to_read'])) {
             $options['fail_to_read'] = $query['fail_to_read'] === 'true';
+        }
+
+        if (isset($query['fail_to_lock'])) {
+            $options['fail_to_lock'] = $query['fail_to_lock'] === 'true';
         }
 
         return $options;

@@ -357,4 +357,168 @@ final class YamlDataHolderTest extends TestCase
         $this->assertFalse($yaml->readLine());
         $this->assertFalse($yaml->readLine());
     }
+
+    public function testBigFilesAreLockedWithASharedLock(): void
+    {
+        $filepath = tempnam(sys_get_temp_dir(), 'YamlDataHolderTest');
+        file_put_contents($filepath, "foo: bar\n");
+        $yaml = new YamlDataHolder(filepath: $filepath, memoryThreshold: 0, lockWaitTimeout: 100);
+        $otherHandle = fopen($filepath, 'r');
+        $this->assertIsResource($otherHandle, 'The test needs a second handle on the file.');
+
+        $this->assertFalse(
+            flock($otherHandle, LOCK_EX | LOCK_NB),
+            'A file read from the filesystem can not be locked exclusively by someone else.',
+        );
+        $this->assertTrue(
+            flock($otherHandle, LOCK_SH | LOCK_NB),
+            'A file read from the filesystem can still be locked with another shared lock.',
+        );
+        $this->assertSame("foo: bar\n", $yaml->read(9), 'The locked file can be read from.');
+
+        fclose($otherHandle);
+        unlink($filepath);
+    }
+
+    public function testSmallFilesReadIntoMemoryAreNotLocked(): void
+    {
+        $filepath = tempnam(sys_get_temp_dir(), 'YamlDataHolderTest');
+        file_put_contents($filepath, "foo: bar\n");
+        $yaml = new YamlDataHolder(filepath: $filepath);
+        $otherHandle = fopen($filepath, 'r');
+        $this->assertIsResource($otherHandle, 'The test needs a second handle on the file.');
+
+        $this->assertTrue(
+            flock($otherHandle, LOCK_EX | LOCK_NB),
+            'A file that was read into memory is not locked.',
+        );
+        $this->assertSame("foo: bar\n", $yaml->read(9), 'The file was read into memory.');
+
+        fclose($otherHandle);
+        unlink($filepath);
+    }
+
+    public function testAnExclusivelyLockedFileThrowsWhenNotWaitingForTheLock(): void
+    {
+        $filepath = tempnam(sys_get_temp_dir(), 'YamlDataHolderTest');
+        file_put_contents($filepath, "foo: bar\n");
+        $otherHandle = fopen($filepath, 'r');
+        $this->assertIsResource($otherHandle, 'The test needs a second handle on the file.');
+        $this->assertTrue(flock($otherHandle, LOCK_EX), 'The test needs an exclusive lock on the file.');
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage(\sprintf('Can not lock file %s for reading.', $filepath));
+
+        try {
+            new YamlDataHolder(filepath: $filepath, memoryThreshold: 0, lockWaitTimeout: 0);
+        } finally {
+            fclose($otherHandle);
+            unlink($filepath);
+        }
+    }
+
+    public function testTheLockIsRetriedUntilTheWaitTimeoutIsReached(): void
+    {
+        FakeFileWrapper::$lockAttempts = 0;
+        $filepath = 'fakefile://test.yaml?size=30M&fail_to_lock=true';
+        $exception = null;
+
+        $start = microtime(true);
+
+        try {
+            new YamlDataHolder(filepath: $filepath, lockWaitTimeout: 200);
+        } catch (\RuntimeException $caught) {
+            $exception = $caught;
+        }
+
+        $elapsed = microtime(true) - $start;
+
+        $this->assertNotNull($exception, 'A file that can not be locked should throw.');
+        $this->assertSame(
+            \sprintf('Can not lock file %s for reading.', $filepath),
+            $exception->getMessage(),
+            'The exception should name the file that could not be locked.',
+        );
+        $this->assertGreaterThanOrEqual(0.2, $elapsed, 'The lock should be waited for until the timeout is reached.');
+        $this->assertGreaterThan(1, FakeFileWrapper::$lockAttempts, 'Acquiring the lock should be retried.');
+        $this->assertLessThan(
+            2000,
+            FakeFileWrapper::$lockAttempts,
+            'Retries should be spread over the wait time instead of looping as fast as possible.',
+        );
+    }
+
+    public function testReleaseFileLock(): void
+    {
+        $filepath = tempnam(sys_get_temp_dir(), 'YamlDataHolderTest');
+        file_put_contents($filepath, "foo: bar\n");
+        $yaml = new YamlDataHolder(filepath: $filepath, memoryThreshold: 0, lockWaitTimeout: 100);
+        $otherHandle = fopen($filepath, 'r');
+        $this->assertIsResource($otherHandle, 'The test needs a second handle on the file.');
+
+        $this->assertTrue($yaml->releaseFileLock(), 'Releasing a held file lock reports the release.');
+
+        $this->assertTrue(
+            flock($otherHandle, LOCK_EX | LOCK_NB),
+            'A released file can be locked exclusively by someone else.',
+        );
+        $this->assertSame("foo: bar\n", $yaml->read(9), 'An unlocked file can still be read from.');
+        $this->assertTrue($yaml->releaseFileLock(), 'Releasing the lock twice does nothing.');
+
+        fclose($otherHandle);
+        unlink($filepath);
+    }
+
+    public function testDestructingTheDataHolderReleasesTheFileLock(): void
+    {
+        $filepath = tempnam(sys_get_temp_dir(), 'YamlDataHolderTest');
+        file_put_contents($filepath, "foo: bar\n");
+        $yaml = new YamlDataHolder(filepath: $filepath, memoryThreshold: 0, lockWaitTimeout: 100);
+        $otherHandle = fopen($filepath, 'r');
+        $this->assertIsResource($otherHandle, 'The test needs a second handle on the file.');
+        $this->assertFalse(flock($otherHandle, LOCK_EX | LOCK_NB), 'The file should be locked while parsing.');
+
+        unset($yaml);
+
+        $this->assertTrue(
+            flock($otherHandle, LOCK_EX | LOCK_NB),
+            'The file lock should be released with the data holder.',
+        );
+
+        fclose($otherHandle);
+        unlink($filepath);
+    }
+
+    public function testReleasingTheFileLockLeavesACallerProvidedStreamAlone(): void
+    {
+        $filepath = tempnam(sys_get_temp_dir(), 'YamlDataHolderTest');
+        file_put_contents($filepath, "foo: bar\n");
+        $stream = fopen($filepath, 'r');
+        $this->assertIsResource($stream, 'The test needs a handle on the file.');
+        $this->assertTrue(flock($stream, LOCK_EX), 'The test needs an exclusive lock on the file.');
+        $yaml = new YamlDataHolder(stream: $stream);
+        $otherHandle = fopen($filepath, 'r');
+        $this->assertIsResource($otherHandle, 'The test needs a second handle on the file.');
+
+        $this->assertTrue(
+            $yaml->releaseFileLock(),
+            'A data holder given a stream holds no file lock of its own to release.',
+        );
+        $this->assertFalse(
+            flock($otherHandle, LOCK_SH | LOCK_NB),
+            'A lock on a stream the data holder did not open should be left alone.',
+        );
+
+        fclose($otherHandle);
+        fclose($stream);
+        unlink($filepath);
+    }
+
+    public function testReleasingTheFileLockOfAYamlStringDoesNothing(): void
+    {
+        $yaml = new YamlDataHolder(yamlString: "foo: bar\n");
+
+        $this->assertTrue($yaml->releaseFileLock(), 'A yaml string holds no file lock to release.');
+        $this->assertSame("foo: bar\n", $yaml->read(9), 'An unlocked yaml string can still be read from.');
+    }
 }

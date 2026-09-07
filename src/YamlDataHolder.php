@@ -19,9 +19,18 @@ use YamlSurgeon\Exception\SeekException;
 readonly class YamlDataHolder
 {
     /**
+     * PHP's flock() either waits for a lock indefinitely or fails right away, so waiting a limited time for one means
+     * polling. This is the interval between two attempts, in microseconds. A process holding the lock is usually gone
+     * within a few milliseconds, so waiting longer than that between two attempts wastes most of the wait.
+     */
+    private const int LOCK_RETRY_INTERVAL = 1_000;
+
+    /**
      * @var resource
      */
     private mixed $stream;
+
+    private bool $holdsFileLock;
 
     /**
      * Initialize the yaml data holder. Either yaml, filepath or stream must be provided. Providing more than one
@@ -32,8 +41,12 @@ readonly class YamlDataHolder
      *
      *                             When providing a file path, and the file is smaller than or equal to the threshold,
      *                             its contents will be read into memory for faster access. If the file is larger than
-     *                             the threshold, it will be read directly from the filesystem instead. Make sure to
-     *                             lock the file in this case to prevent any external changes to it while reading.
+     *                             the threshold, it will be read directly from the filesystem instead. If read
+     *                             directly from the filesystem, the file is locked with flock() for the duration of
+     *                             the PHP process (or until all objects referencing this this object are destroyed).
+     *                             Shared lock, so multiple processes are allowed to read at the same time. Dumping
+     *                             will aquire an exclusive lock (aka write lock), forcing all readers to wait for the
+     *                             file to update first.
      *
      *                             When providing a yaml string, and it is larger than the threshold, its contents
      *                             will be written into a temporary file, freeing up memory.
@@ -41,12 +54,17 @@ readonly class YamlDataHolder
      *                             Set to -1 to always load the yaml into memory.
      *                             Set to 0 to always read from the filesystem.
      *                             Default is 20 MB.
+     * @param int $lockWaitTimeout Milliseconds to wait for the lock on the file passed via $filepath. See
+     *                             $memoryThreshold. Set to 0 to fail right away when another process holds an
+     *                             exclusive lock (aka write lock).
+     *                             Default is 30_000, so 30 seconds.
      */
     public function __construct(
         ?string $yamlString = null,
         ?string $filepath = null,
         mixed $stream = null,
         int $memoryThreshold = 20 * 1024 * 1024, // 20 MB
+        int $lockWaitTimeout = 30_000,
     ) {
         $options = [
             $yamlString,
@@ -68,9 +86,10 @@ readonly class YamlDataHolder
             throw new \InvalidArgumentException('Stream must be a valid resource');
         }
 
-        // If a stream is provided, use as is
+        // If a stream is provided, use as is. Locking is up to whoever opened it.
         if ($stream !== null) {
             $this->stream = $stream;
+            $this->holdsFileLock = false;
 
             return;
         }
@@ -88,7 +107,12 @@ readonly class YamlDataHolder
                     throw new \RuntimeException(\sprintf('Can not open file %s for reading.', $filepath));
                 }
 
+                if (!$this->acquireFileLock($stream, $lockWaitTimeout)) {
+                    throw new \RuntimeException(\sprintf('Can not lock file %s for reading.', $filepath));
+                }
+
                 $this->stream = $stream;
+                $this->holdsFileLock = true;
 
                 return;
             }
@@ -116,8 +140,30 @@ readonly class YamlDataHolder
             );
         }
         $this->stream = $stream;
+        $this->holdsFileLock = false;
         fwrite($this->stream, $yamlString);
         rewind($this->stream);
+    }
+
+    /**
+     * Releases the shared lock on the source file, if this data holder acquired one. Reading keeps working
+     * afterwards, it is just no longer protected against another process writing to the file and is highly unadvised
+     * against. Use with caution.
+     *
+     * Only needed to release the lock early. PHP closes the stream, and with it the lock, as soon as this data holder
+     * is destroyed. Alternatively, when the current PHP process is done.
+     *
+     * @return bool `true` if this data holder holds no lock on a file, else whether {@see flock()} released it.
+     *
+     * @see https://www.php.net/manual/en/function.flock.php
+     */
+    public function releaseFileLock(): bool
+    {
+        if (!$this->holdsFileLock) {
+            return true;
+        }
+
+        return @flock($this->stream, LOCK_UN);
     }
 
     /**
@@ -196,5 +242,23 @@ readonly class YamlDataHolder
         // parameter as PHP will actually read until the of line, no matter how long the line is. This is the behavior
         // since PHP 4.3. This is somehow not clearly reflected in the documentation.
         return fgets($this->stream);
+    }
+
+    /**
+     * @param resource $stream
+     */
+    private function acquireFileLock(mixed $stream, int $lockWaitTimeout): bool
+    {
+        $nanoSecondsPerMillisecond = 1_000_000;
+        $waitUntil = hrtime(true) + $lockWaitTimeout * $nanoSecondsPerMillisecond;
+        while (!@flock($stream, LOCK_SH | LOCK_NB)) {
+            if (hrtime(true) >= $waitUntil) {
+                return false;
+            }
+
+            usleep(self::LOCK_RETRY_INTERVAL);
+        }
+
+        return true;
     }
 }
