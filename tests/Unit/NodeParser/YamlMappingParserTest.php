@@ -649,4 +649,29 @@ final class YamlMappingParserTest extends TestCase
 
             YAML));
     }
+
+    public function testGetTags(): void
+    {
+        $parser = new YamlMappingParser($this->createStub(BlockParserInterface::class));
+
+        $this->assertSame(['!!map'], $parser->getTags(), 'The block mapping parser answers to "!!map".');
+    }
+
+    public function testParseReadsAnEmptyYamlStringAsTheEmptyMapping(): void
+    {
+        $blockParser = $this->createStub(BlockParserInterface::class);
+        $blockParser->method('parseBlocks')->willReturn($this->createStub(BlockCollectionInterface::class));
+
+        $parser = new YamlMappingParser($blockParser)->setNodeParsers($this->createStub(NodeParserCollection::class));
+
+        $node = $parser->parse($this->createYaml('', setLength: true));
+
+        $this->assertInstanceOf(YamlMapping::class, $node);
+        $this->assertCount(
+            0,
+            $node,
+            'A "!!map" routes an empty YAML string here, and a collection tag over no content is the empty '
+                .'collection.',
+        );
+    }
 }

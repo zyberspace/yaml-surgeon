@@ -8,6 +8,7 @@ use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\NumberFormat;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\YamlReference;
@@ -95,6 +96,14 @@ class YamlNumberParser implements NodeParserInterface
         return $this->parseNumberType($number) !== null;
     }
 
+    /**
+     * @return string[]
+     */
+    public function getTags(): array
+    {
+        return ['!!int', '!!float'];
+    }
+
     public function willReturn(): string
     {
         return YamlNumber::class;
@@ -112,6 +121,13 @@ class YamlNumberParser implements NodeParserInterface
         $type = $this->parseNumberType($source);
         if ($type === null) {
             throw new ParserException(\sprintf('Can not parse "%s" as a number.', addslashes($source)), $yaml);
+        }
+
+        // `!!float 3` is the float 3.0 in both benchmarks. A plain integer is the only spelling the tag changes:
+        // every other one is a float already, or carries a format NumberFormat would not let a float hold.
+        $tag = $options[AbstractNodeParser::OPTION_TAG] ?? null;
+        if ($type === NumberType::INTEGER && $tag instanceof Tag && $tag->resolvedName() === '!!float') {
+            $type = NumberType::FLOAT;
         }
 
         // + / - / none?

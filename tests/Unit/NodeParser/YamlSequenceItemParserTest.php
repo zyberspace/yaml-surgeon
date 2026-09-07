@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
@@ -29,6 +30,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlSequenceItemParser::class)]
+#[UsesClass(Tag::class)]
 #[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -180,6 +182,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2,
             ],
         ];
@@ -197,6 +200,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 4,
             ],
         ];
@@ -210,6 +214,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2,
             ],
         ];
@@ -227,7 +232,28 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 4,
+            ],
+        ];
+
+        yield 'mapping behind a tag on the next line counts its indent from the mapping, not from the indicator' => [
+            'yaml' => <<<'YAML'
+                - !Foo
+                  name: first
+                  type: second
+
+                YAML,
+            'expectedValueYaml' => "  name: first\n  type: second\n",
+            'valueNodeClass' => YamlMapping::class,
+            'expectedOptions' => [
+                YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
+                YamlStringParser::OPTION_PARENT_INDENT => 0,
+                YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
+                YamlSequenceItemParser::OPTION_TAG => new Tag('!Foo', "\n", 2),
+                YamlMappingParser::OPTION_FIRST_LINE_INDENT => 0,
             ],
         ];
 
@@ -245,6 +271,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => false,
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 0,
             ],
         ];
@@ -262,6 +289,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
                 YamlSequenceParser::OPTION_FIRST_LINE_INDENT => 2,
             ],
         ];
@@ -275,6 +303,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
             ],
         ];
 
@@ -287,6 +316,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => false,
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
             ],
         ];
 
@@ -299,6 +329,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => false,
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
             ],
         ];
 
@@ -311,6 +342,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlStringParser::OPTION_PARENT_INDENT => 0,
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => false,
+                YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
             ],
         ];
     }
@@ -374,6 +406,7 @@ final class YamlSequenceItemParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                     YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
                 ],
             )
             ->willReturn($value)
@@ -408,6 +441,7 @@ final class YamlSequenceItemParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 2,
                     YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
                 ],
             )
             ->willReturn($value)
@@ -451,5 +485,42 @@ final class YamlSequenceItemParserTest extends TestCase
         $this->assertSame('A comment', $item->lineComment?->comment, 'The comment line above should be read.');
         $this->assertNull($item->trailingComment, 'The trailing comment belongs to the value, not to the item.');
         $this->assertSame("foo\n", (string) $item->value->yaml, 'The indicator should be cut off the content line.');
+    }
+
+    public function testParseDetectsTheValueBehindItsTag(): void
+    {
+        $value = $this->createStub(YamlNode::class);
+
+        $flowParser = $this->createMock(NodeParserInterface::class);
+        $flowParser->method('supports')->willReturnCallback(
+            static fn (YamlReference $yaml): bool => str_starts_with(trim((string) $yaml), '['),
+        );
+        $flowParser->method('willReturn')->willReturn($value::class);
+        $flowParser->expects($this->once())->method('parse')->willReturn($value);
+
+        $catchAllParser = $this->createMock(NodeParserInterface::class);
+        $catchAllParser->method('supports')->willReturn(true);
+        $catchAllParser->method('willReturn')->willReturn($value::class);
+        $catchAllParser->expects($this->never())->method('parse');
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$flowParser, $catchAllParser]),
+        );
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml('- !Foo [1, 2]', setLength: true),
+            $this->createStub(YamlSequence::class),
+        );
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertSame(
+            '!Foo',
+            $item->value->tag?->name,
+            'Detection has to see through a tag, or `- !Foo [1, 2]` would stay a plain scalar.',
+        );
+
+        new \ReflectionClass($item->value)->initializeLazyObject($item->value);
     }
 }

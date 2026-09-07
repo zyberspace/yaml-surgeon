@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\NodeParser\DefaultPriority;
@@ -21,6 +22,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlBooleanParser::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlBoolean::class)]
@@ -283,5 +285,46 @@ final class YamlBooleanParserTest extends TestCase
         $this->assertSame('Above', $booleanNode->lineComment?->comment, 'The comment line above should be read.');
         $this->assertSame(2, $booleanNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
         $this->assertSame('Behind', $booleanNode->trailingComment->comment, 'The comment behind should be read.');
+    }
+
+    public function testGetTags(): void
+    {
+        $parser = new YamlBooleanParser();
+
+        $this->assertSame(['!!bool'], $parser->getTags(), 'The boolean parser answers to "!!bool".');
+    }
+
+    #[DataProvider('provideParseThrowsOnAYamlThatIsNoBooleanCases')]
+    public function testParseThrowsOnAYamlThatIsNoBoolean(string $yaml, string $expectedMessage): void
+    {
+        $parser = new YamlBooleanParser();
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $parser->parse($this->createYaml($yaml, setLength: true));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideParseThrowsOnAYamlThatIsNoBooleanCases(): iterable
+    {
+        // A "!!bool" routes its YAML here without supports() ever having been asked, so the two spellings this
+        // parser reads have to be checked rather than assumed
+        yield 'a word that is neither spelling' => [
+            'yaml' => 'maybe',
+            'expectedMessage' => 'Can not parse "maybe" as a boolean.',
+        ];
+
+        yield 'a YAML 1.1 spelling this library leaves out' => [
+            'yaml' => 'yes',
+            'expectedMessage' => 'Can not parse "yes" as a boolean.',
+        ];
+
+        yield 'nothing at all' => [
+            'yaml' => '',
+            'expectedMessage' => 'Can not parse "" as a boolean.',
+        ];
     }
 }

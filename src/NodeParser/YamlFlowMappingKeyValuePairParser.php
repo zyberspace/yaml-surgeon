@@ -7,6 +7,7 @@ namespace YamlSurgeon\NodeParser;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
@@ -83,17 +84,16 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
         $keyText = substr($entryText, 0, $colon - $pairYaml->start);
         $key = rtrim($keyText);
 
-        // `{: v}` — the region in front of the colon is empty, which readKey() would claim as an evaluable key
-        // instead of the missing one it is. Symfony throws "Missing mapping key" here.
+        $whitespaceBeforeColon = substr($keyText, \strlen($key));
+        $keyYaml = $pairYaml->newFromSelf($pairYaml->start, \strlen($key));
+        [$keyYaml, $keyTag] = $this->stripTag($keyYaml);
+        $key = (string) $keyYaml;
         if ($key === '') {
             throw new ParserException(
                 'Can not parse flow mapping entry "'.addslashes($entryText).'". A mapping key can not be empty.',
                 $yaml,
             );
         }
-
-        $whitespaceBeforeColon = substr($keyText, \strlen($key));
-        $keyYaml = $pairYaml->newFromSelf($pairYaml->start, \strlen($key));
 
         $behindColon = substr($entryText, $colon - $pairYaml->start + 1);
         $valueText = ltrim($behindColon);
@@ -108,6 +108,7 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
                 self::OPTION_FIRST_LINE_COLUMN => $this->columnOf($entryYaml, $valueStart, $firstLineColumn),
                 self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
                 self::OPTION_CAN_CONTAIN_ANCHOR => true,
+                self::OPTION_CAN_CONTAIN_TAG => true,
             ],
         );
 
@@ -119,11 +120,13 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
                 $whitespaceAfterColon,
                 $whitespaceAfter,
             ),
-            $this->readKey($keyYaml, $yaml),
+            $this->readKey($keyYaml, $yaml, $keyTag),
             $value,
             $parent,
             $yaml,
             $lineComment,
+            null,
+            $keyTag,
         );
         $setValueParent($keyValuePair);
 
@@ -147,7 +150,7 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
      * Same as in block style: a PHP array key is a string or an integer, so an evaluable key is refused rather than
      * widening what {@see YamlFlowMappingKeyValuePair::$key} can hold.
      */
-    private function readKey(YamlReference $keyYaml, YamlReference $yaml): int|string
+    private function readKey(YamlReference $keyYaml, YamlReference $yaml, ?Tag $keyTag): int|string
     {
         if ($this->nodeParsers === null) {
             throw new ParserException(
@@ -159,8 +162,13 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
         $booleanParser = $this->nodeParsers->getParser(YamlBoolean::class);
         $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
         $stringParser = $this->nodeParsers->getParser(YamlString::class);
+        $taggedKeyParser = $keyTag === null ? null : $this->findParserForTag($keyTag, $keyYaml);
 
         $key = match (true) {
+            $taggedKeyParser !== null => $taggedKeyParser->parse($keyYaml, options: [
+                YamlStringParser::OPTION_NO_BLOCK_SCALAR => true,
+                self::OPTION_TAG => $keyTag,
+            ])->data,
             $nullParser->supports($keyYaml), $booleanParser->supports($keyYaml) => throw new ParserException(
                 'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
                 $yaml,

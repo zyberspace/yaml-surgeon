@@ -347,4 +347,29 @@ final class YamlSequenceParserTest extends TestCase
 
         $parser->parse($yamlReference);
     }
+
+    public function testGetTags(): void
+    {
+        $parser = new YamlSequenceParser($this->createStub(BlockParserInterface::class));
+
+        $this->assertSame(['!!seq'], $parser->getTags(), 'The block sequence parser answers to "!!seq".');
+    }
+
+    public function testParseReadsAnEmptyYamlStringAsTheEmptySequence(): void
+    {
+        $blockParser = $this->createStub(BlockParserInterface::class);
+        $blockParser->method('parseBlocks')->willReturn($this->createStub(BlockCollectionInterface::class));
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers($this->createStub(NodeParserCollection::class));
+
+        $node = $parser->parse($this->createYaml('', setLength: true));
+
+        $this->assertInstanceOf(YamlSequence::class, $node);
+        $this->assertCount(
+            0,
+            $node,
+            'A "!!seq" routes an empty YAML string here, and a collection tag over no content is the empty '
+                .'collection.',
+        );
+    }
 }

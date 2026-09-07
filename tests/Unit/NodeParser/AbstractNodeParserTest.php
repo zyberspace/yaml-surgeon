@@ -12,6 +12,7 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\PossibleAnchorsInterface;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeParser\AbstractNodeParser;
 use YamlSurgeon\NodeParser\NodeParserCollection;
@@ -25,6 +26,7 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(AbstractNodeParser::class)]
 #[UsesClass(Comment::class)]
 #[UsesClass(Anchor::class)]
+#[UsesClass(Tag::class)]
 #[UsesClass(YamlNode::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -182,7 +184,7 @@ final class AbstractNodeParserTest extends TestCase
         );
 
         // Check if the correct parser is returned
-        $parser = $reflection->getMethod('findParserForYaml')->invoke($incompleteParser, $testYaml, false);
+        $parser = $reflection->getMethod('findParserForYaml')->invoke($incompleteParser, $testYaml, false, false);
         $this->assertSame($nodeParserSupported, $parser);
     }
 
@@ -212,7 +214,7 @@ final class AbstractNodeParserTest extends TestCase
         $incompleteParser->setNodeParsers($this->createNodeParserCollectionMock([$nodeParser]));
 
         $parser = new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
-            ->invoke($incompleteParser, $testYaml, false)
+            ->invoke($incompleteParser, $testYaml, false, false)
         ;
         $this->assertSame($nodeParser, $parser, 'The parser accepting the stripped line should be returned.');
     }
@@ -233,7 +235,7 @@ final class AbstractNodeParserTest extends TestCase
 
         try {
             $reflection = new \ReflectionClass($incompleteParser);
-            $reflection->getMethod('findParserForYaml')->invoke($incompleteParser, $testYaml, false);
+            $reflection->getMethod('findParserForYaml')->invoke($incompleteParser, $testYaml, false, false);
 
             // We check that the exception is thrown via the expectException() call above
             // @phpstan-ignore catch.neverThrown
@@ -561,7 +563,7 @@ final class AbstractNodeParserTest extends TestCase
         $incompleteParser->setNodeParsers($nodeParsers);
 
         $found = new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
-            ->invoke($incompleteParser, $this->createYaml('&base [1, 2]', setLength: true), true)
+            ->invoke($incompleteParser, $this->createYaml('&base [1, 2]', setLength: true), true, false)
         ;
 
         $this->assertSame(
@@ -569,6 +571,733 @@ final class AbstractNodeParserTest extends TestCase
             $found,
             'Detection has to see through an anchor, or `a: &x [1, 2]` would stay a plain scalar.',
         );
+    }
+
+    public function testCreateLazyYamlNodeCutsATagOffTheRegionAndPresetsIt(): void
+    {
+        // A region that begins in the middle of the YAML, the way the value of a key does
+        $testYaml = $this->createYaml('x:   !!str bar')->newFromSelf(2, 12);
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(
+                static fn (YamlReference $yaml): bool => (string) $yaml === 'bar' && $yaml->length === 3,
+            ))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $testYaml,
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        $tag = $lazyNode->tag;
+        $this->assertTrue(
+            new \ReflectionClass($lazyNode)->isUninitializedLazyObject($lazyNode),
+            'Reading the tag of a node must not parse it, the same way reading its anchor does not.',
+        );
+        $this->assertInstanceOf(Tag::class, $tag, 'The node should carry the tag that was cut off it.');
+        $this->assertSame('!!str', $tag->name, 'The tag should keep its "!" signs, which are part of its identity.');
+        $this->assertSame(' ', $tag->whitespaceAfter, 'It should carry the whitespace behind it.');
+        $this->assertSame(5, $tag->start, 'It should carry the offset the "!" sits at, indentation included.');
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+
+        $this->assertSame('!!str', $node->tag?->name, 'The tag survives the node being parsed.');
+        $this->assertFalse($node->wasChanged, 'Taking the tag of a freshly parsed node does not change it.');
+    }
+
+    public function testCreateLazyYamlNodeHandsTheTagToTheParserItPicks(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                $this->callback(static fn (array $options): bool => ($options[
+                    AbstractNodeParser::OPTION_TAG
+                ] ?? null) instanceof Tag),
+            )
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('!!float 3', setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    public function testCreateLazyYamlNodeKeepsAnUnboundedRegionUnboundedBehindATag(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(static fn (YamlReference $yaml): bool => $yaml->length === null))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('!!str bar'),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    public function testCreateLazyYamlNodeLeavesATagAloneWithoutTheOption(): void
+    {
+        $testYaml = $this->createYaml('!!str bar', setLength: true);
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(static fn (YamlReference $yaml): bool => (string) $yaml === '!!str bar'))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $testYaml,
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+        );
+
+        $this->assertNull(
+            $lazyNode->tag,
+            'A region whose leading bytes belong to a structure keeps its "!", or the node would lose its own YAML.',
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    #[DataProvider('provideCreateLazyYamlNodeMovesTheFirstLineColumnBehindTheTagCases')]
+    public function testCreateLazyYamlNodeMovesTheFirstLineColumnBehindTheTag(
+        string $yaml,
+        int $regionStart,
+        int $firstLineColumn,
+        int $expectedColumn,
+    ): void {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                $this->callback(static fn (array $options): bool => $options[
+                    AbstractNodeParser::OPTION_FIRST_LINE_COLUMN
+                ] === $expectedColumn),
+            )
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml($yaml)->newFromSelf($regionStart, \strlen($yaml) - $regionStart),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+                AbstractNodeParser::OPTION_FIRST_LINE_COLUMN => $firstLineColumn,
+            ],
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     regionStart: int,
+     *     firstLineColumn: int,
+     *     expectedColumn: int
+     * }>
+     */
+    public static function provideCreateLazyYamlNodeMovesTheFirstLineColumnBehindTheTagCases(): iterable
+    {
+        yield 'the node begins behind the tag on the same line' => [
+            // A region beginning in the middle of the YAML, so that the shift is measured and not just the offset
+            'yaml' => 'x: !!str bar',
+            'regionStart' => 3,
+            'firstLineColumn' => 3,
+            'expectedColumn' => 9,
+        ];
+
+        yield 'the node begins behind both properties on the same line' => [
+            'yaml' => 'x: &base !!str bar',
+            'regionStart' => 3,
+            'firstLineColumn' => 3,
+            'expectedColumn' => 15,
+        ];
+
+        yield 'the node begins on the next line and therefore at its start' => [
+            'yaml' => <<<'YAML'
+                !!str
+                  bar
+                YAML,
+            'regionStart' => 0,
+            'firstLineColumn' => 5,
+            'expectedColumn' => 0,
+        ];
+
+        yield 'a tag behind a line break puts the node back on a line of its own' => [
+            'yaml' => "x: &base\n!!str bar",
+            'regionStart' => 3,
+            'firstLineColumn' => 3,
+            'expectedColumn' => 6,
+        ];
+    }
+
+    #[DataProvider('provideCreateLazyYamlNodeCutsBothPropertiesInEitherOrderCases')]
+    public function testCreateLazyYamlNodeCutsBothPropertiesInEitherOrder(
+        string $yaml,
+        int $expectedAnchorStart,
+        int $expectedTagStart,
+    ): void {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(static fn (YamlReference $parsed): bool => (string) $parsed === 'bar'))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml($yaml, setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+            ],
+        );
+
+        $this->assertSame('base', $lazyNode->anchor?->name, 'The anchor should be found in either order.');
+        $this->assertSame('!Foo', $lazyNode->tag?->name, 'The tag should be found in either order.');
+        $this->assertSame(
+            $expectedAnchorStart,
+            $lazyNode->anchor->start,
+            'The offsets are what tells a dumper which of the two was written first.',
+        );
+        $this->assertSame(
+            $expectedTagStart,
+            $lazyNode->tag->start,
+            'The offsets are what tells a dumper which of the two was written first.',
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedAnchorStart: int, expectedTagStart: int}>
+     */
+    public static function provideCreateLazyYamlNodeCutsBothPropertiesInEitherOrderCases(): iterable
+    {
+        yield 'the anchor first' => ['yaml' => '&base !Foo bar', 'expectedAnchorStart' => 0, 'expectedTagStart' => 6];
+
+        yield 'the tag first' => ['yaml' => '!Foo &base bar', 'expectedAnchorStart' => 5, 'expectedTagStart' => 0];
+    }
+
+    #[DataProvider('provideCreateLazyYamlNodeReadsNoTagCases')]
+    public function testCreateLazyYamlNodeReadsNoTag(string $yaml, string $expectedParseYaml): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(
+                static fn (YamlReference $parsed): bool => (string) $parsed === $expectedParseYaml,
+            ))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml($yaml, setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        $this->assertNull($lazyNode->tag, 'Nothing that is no tag should be read as one.');
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedParseYaml: string}>
+     */
+    public static function provideCreateLazyYamlNodeReadsNoTagCases(): iterable
+    {
+        yield 'a verbatim tag that never closes on its line' => [
+            'yaml' => "!<tag:yaml.org\n  bar",
+            'expectedParseYaml' => "!<tag:yaml.org\n  bar",
+        ];
+
+        yield 'the indicator has to open the region' => ['yaml' => 'x !Foo', 'expectedParseYaml' => 'x !Foo'];
+    }
+
+    public function testCreateLazyYamlNodeCutsTheNonSpecificTag(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(static fn (YamlReference $parsed): bool => (string) $parsed === 'bar'))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('! bar', setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        $this->assertSame(
+            '!',
+            $lazyNode->tag?->name,
+            'A lone "!" is the non-specific tag, where a lone "&" names nothing.',
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    #[DataProvider('provideCreateLazyYamlNodeReadsThePhpTagsOfTheSymfonyComponentCases')]
+    public function testCreateLazyYamlNodeReadsThePhpTagsOfTheSymfonyComponent(
+        string $yaml,
+        string $expectedName,
+        string $expectedParseYaml,
+    ): void {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(
+                static fn (YamlReference $parsed): bool => (string) $parsed === $expectedParseYaml,
+            ))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml($yaml, setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        $this->assertSame(
+            $expectedName,
+            $lazyNode->tag?->name,
+            'A "!php/…" tag is recorded as written; this library resolves no PHP values.',
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedName: string, expectedParseYaml: string}>
+     */
+    public static function provideCreateLazyYamlNodeReadsThePhpTagsOfTheSymfonyComponentCases(): iterable
+    {
+        yield 'the tag and its scalar' => [
+            'yaml' => '!php/const App\Foo::BAR',
+            'expectedName' => '!php/const',
+            'expectedParseYaml' => 'App\Foo::BAR',
+        ];
+
+        yield 'the colon spelling, which greedy lexing swallows whole' => [
+            'yaml' => '!php/const:App\Foo::BAR',
+            'expectedName' => '!php/const:App\Foo::BAR',
+            'expectedParseYaml' => '',
+        ];
+
+        yield 'an enum' => [
+            'yaml' => '!php/enum App\Suit::Hearts',
+            'expectedName' => '!php/enum',
+            'expectedParseYaml' => 'App\Suit::Hearts',
+        ];
+
+        yield 'an object' => [
+            'yaml' => '!php/object O:8:"stdClass":0:{}',
+            'expectedName' => '!php/object',
+            'expectedParseYaml' => 'O:8:"stdClass":0:{}',
+        ];
+    }
+
+    public function testCreateLazyYamlNodeCutsAVerbatimTag(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(static fn (YamlReference $parsed): bool => (string) $parsed === 'bar'))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('!<tag:yaml.org,2002:str> bar', setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        $this->assertSame(
+            '!<tag:yaml.org,2002:str>',
+            $lazyNode->tag?->name,
+            'A verbatim tag ends at its ">" and keeps the flow indicators a shorthand may not carry.',
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    public function testCreateLazyYamlNodeCutsAVerbatimTagOutOfAnIndentedRegion(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(static fn (YamlReference $parsed): bool => (string) $parsed === 'bar'))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('  !<x> bar', setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        $this->assertSame(
+            '!<x>',
+            $lazyNode->tag?->name,
+            'A verbatim tag is measured from its own "!", not from the beginning of the line.',
+        );
+        $this->assertSame(2, $lazyNode->tag->start, 'It carries the offset the "!" sits at, indentation included.');
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    public function testCreateLazyYamlNodeThrowsOnAVerbatimTagWithNoUriInIt(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Can not parse tag "!<>". Tag $name of a verbatim tag must be closed');
+
+        $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('!<> bar', setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+    }
+
+    public function testCreateLazyYamlNodeThrowsOnATagThatCouldNotBeWrittenBack(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Can not parse tag "!!". Tag $name must not end with a "!".');
+
+        $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('!! bar', setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+    }
+
+    #[DataProvider('provideCreateLazyYamlNodeHoldsATagBackForAMappingKeyCases')]
+    public function testCreateLazyYamlNodeHoldsATagBackForAMappingKey(
+        string $yaml,
+        bool $mappingSupportsTheRest,
+        string $expectedParseYaml,
+        ?string $expectedTagName,
+    ): void {
+        $node = $this->createStub(YamlNode::class);
+
+        $mappingParser = $this->createStub(NodeParserInterface::class);
+        $mappingParser->method('supports')->willReturn($mappingSupportsTheRest);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($mappingParser);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(
+                static fn (YamlReference $parsed): bool => (string) $parsed === $expectedParseYaml,
+            ))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($nodeParsers);
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml($yaml, setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        $this->assertSame(
+            $expectedTagName,
+            $lazyNode->tag?->name,
+            'A tag in front of a mapping key on that key\'s own line belongs to the key, not to the mapping.',
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     mappingSupportsTheRest: bool,
+     *     expectedParseYaml: string,
+     *     expectedTagName: null|string
+     * }>
+     */
+    public static function provideCreateLazyYamlNodeHoldsATagBackForAMappingKeyCases(): iterable
+    {
+        yield 'a mapping opening on the tag\'s own line keeps the tag on its key' => [
+            'yaml' => '!!str a: 1',
+            'mappingSupportsTheRest' => true,
+            'expectedParseYaml' => '!!str a: 1',
+            'expectedTagName' => null,
+        ];
+
+        yield 'a mapping below the tag takes it' => [
+            'yaml' => "!Foo\na: 1",
+            'mappingSupportsTheRest' => true,
+            'expectedParseYaml' => 'a: 1',
+            'expectedTagName' => '!Foo',
+        ];
+
+        yield 'anything that is no mapping takes the tag on its own line' => [
+            'yaml' => '!Foo 1',
+            'mappingSupportsTheRest' => false,
+            'expectedParseYaml' => '1',
+            'expectedTagName' => '!Foo',
+        ];
+    }
+
+    public function testFindParserForYamlDetectsThroughATag(): void
+    {
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->expects($this->once())->method('supports')
+            ->with($this->callback(static fn (YamlReference $yaml): bool => (string) $yaml === '[1, 2]'))
+            ->willReturn(true)
+        ;
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParsersForTag')->willReturn([]);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$nodeParser]));
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($nodeParsers);
+
+        $found = new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
+            ->invoke($incompleteParser, $this->createYaml('!Foo [1, 2]', setLength: true), false, true)
+        ;
+
+        $this->assertSame(
+            $nodeParser,
+            $found,
+            'An unclaimed tag leaves detection alone, but detection still has to see through it.',
+        );
+    }
+
+    public function testFindParserForYamlPicksTheClaimantThatSupportsTheYaml(): void
+    {
+        $decliningParser = $this->createStub(NodeParserInterface::class);
+        $decliningParser->method('supports')->willReturn(false);
+        $claimingParser = $this->createStub(NodeParserInterface::class);
+        $claimingParser->method('supports')->willReturn(true);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParsersForTag')->willReturn([$decliningParser, $claimingParser]);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($nodeParsers);
+
+        $found = new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
+            ->invoke($incompleteParser, $this->createYaml('!!seq [1, 2]', setLength: true), false, true)
+        ;
+
+        $this->assertSame(
+            $claimingParser,
+            $found,
+            'Two parsers claiming one tag are told apart by supports(), which the tag itself can not do.',
+        );
+    }
+
+    public function testFindParserForYamlFallsBackToTheLatestClaimantOfATag(): void
+    {
+        $latestClaimant = $this->createStub(NodeParserInterface::class);
+        $latestClaimant->method('supports')->willReturn(false);
+        $earlierClaimant = $this->createStub(NodeParserInterface::class);
+        $earlierClaimant->method('supports')->willReturn(false);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParsersForTag')->willReturn([$latestClaimant, $earlierClaimant]);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($nodeParsers);
+
+        $found = new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
+            ->invoke($incompleteParser, $this->createYaml('!!bool maybe', setLength: true), false, true)
+        ;
+
+        $this->assertSame(
+            $latestClaimant,
+            $found,
+            'A tag nobody supports still goes to its latest claimant, whose error names the type that was asked for.',
+        );
+    }
+
+    public function testFindParserForYamlLooksATagUpUnderItsResolvedName(): void
+    {
+        $claimingParser = $this->createStub(NodeParserInterface::class);
+        $claimingParser->method('supports')->willReturn(true);
+
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->once())->method('getParsersForTag')->with('!!str')
+            ->willReturn([$claimingParser])
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($nodeParsers);
+
+        $found = new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
+            ->invoke($incompleteParser, $this->createYaml('!<tag:yaml.org,2002:str> 1', setLength: true), false, true)
+        ;
+
+        $this->assertSame(
+            $claimingParser,
+            $found,
+            'A verbatim tag names its type outright, so it routes the way the shorthand it spells does.',
+        );
+    }
+
+    public function testFindParserForYamlLooksUpNoTagWithoutAParserCollection(): void
+    {
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('No parser found for the given YAML:');
+
+        new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
+            ->invoke($incompleteParser, $this->createYaml('!Foo bar', setLength: true), false, true)
+        ;
+    }
+
+    public function testFindParserForYamlUsesTheTagTheCallerAlreadyCutOff(): void
+    {
+        $claimingParser = $this->createStub(NodeParserInterface::class);
+        $claimingParser->method('supports')->willReturn(true);
+
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->once())->method('getParsersForTag')->with('!!str')
+            ->willReturn([$claimingParser])
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($nodeParsers);
+
+        $found = new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')->invoke(
+            $incompleteParser,
+            $this->createYaml('1', setLength: true),
+            false,
+            false,
+            new Tag('!!str', ' ', 0),
+        );
+
+        $this->assertSame($claimingParser, $found, 'A tag the caller cut off already still routes the YAML.');
     }
 
     /**

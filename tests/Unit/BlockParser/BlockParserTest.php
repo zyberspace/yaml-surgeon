@@ -95,6 +95,66 @@ final class BlockParserTest extends TestCase
      */
     public static function provideParseBlocksCreatesCorrectBlockObjectsCases(): iterable
     {
+        yield 'a block scalar header behind a tag opens a body, the way a bare header does' => [
+            'blocksContent' => [
+                "a: !Foo |\n",
+                "  # only\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: !Foo |\n  # only\n' => ['start' => 0, 'length' => 19, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 19, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'a block scalar header behind an anchor opens a body as well' => [
+            'blocksContent' => [
+                "a: &base |+\n",
+                "  x\n",
+                "\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: &base |+\n  x\n\n' => ['start' => 0, 'length' => 17, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 17, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'a quoted scalar spanning lines behind a tag keeps its continuation' => [
+            'blocksContent' => [
+                "a: !Foo \"b\n",
+                "c\"\n",
+                "d: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: !Foo "b\nc"\n' => ['start' => 0, 'length' => 14, 'indent' => 0]],
+                ['d: 2\n' => ['start' => 14, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'a quoted scalar spanning lines behind an anchor keeps its continuation' => [
+            'blocksContent' => [
+                "a: &base \"b\n",
+                "c\"\n",
+                "d: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: &base "b\nc"\n' => ['start' => 0, 'length' => 15, 'indent' => 0]],
+                ['d: 2\n' => ['start' => 15, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'a quote inside a tag name opens nothing' => [
+            'blocksContent' => [
+                "a: !Foo\"b\n",
+                "d: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: !Foo"b\n' => ['start' => 0, 'length' => 10, 'indent' => 0]],
+                ['d: 2\n' => ['start' => 10, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
         yield 'Example from docblock' => [
             'blocksContent' => [
                 "foo: bar\n",
@@ -985,6 +1045,21 @@ final class BlockParserTest extends TestCase
         yield 'a nested block hands its candidates to the block holding it' => [
             'blocksContent' => ["deep:\n", "  foo: &base bar\n", "other: 1\n"],
             'expectedPossibleAnchors' => [['base'], []],
+        ];
+
+        yield 'an anchor behind a tag is still discovered' => [
+            'blocksContent' => ["foo: !Foo &base bar\n"],
+            'expectedPossibleAnchors' => [['base']],
+        ];
+
+        yield 'a tag behind an anchor is skipped whole' => [
+            'blocksContent' => ["foo: &base !Foo bar\n"],
+            'expectedPossibleAnchors' => [['base']],
+        ];
+
+        yield 'an "&" inside a tag name is no candidate' => [
+            'blocksContent' => ["foo: !Foo&base bar\n"],
+            'expectedPossibleAnchors' => [[]],
         ];
 
         yield 'an "&" that opens no node is no candidate' => [

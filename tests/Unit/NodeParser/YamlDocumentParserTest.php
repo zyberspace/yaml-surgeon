@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlNode;
@@ -23,6 +24,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlDocumentParser::class)]
+#[UsesClass(Tag::class)]
 #[UsesClass(YamlDocument::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -342,5 +344,35 @@ final class YamlDocumentParserTest extends TestCase
         $this->assertInstanceOf(YamlDocument::class, $document);
         $this->assertSame('', $document->documentHeader, 'A null header option is treated as no header.');
         $this->assertSame('', $document->documentFooter, 'A null footer option is treated as no footer.');
+    }
+
+    public function testTheDocumentBodyIsOfferedTheTagCut(): void
+    {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($this->createStub(YamlNode::class)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$bodyParser]),
+        );
+
+        $parser = new YamlDocumentParser()->setNodeParsers($nodeParsers);
+
+        $document = $parser->parse(
+            $this->createYaml("!Foo bar\n", setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame(
+            '!Foo',
+            $document->data->tag?->name,
+            'A document root takes a tag, where it takes no anchor.',
+        );
+        $this->assertSame(
+            "bar\n",
+            (string) $document->data->yaml,
+            'The tag belongs to the document, so the node behind it starts where the tag ends.',
+        );
     }
 }

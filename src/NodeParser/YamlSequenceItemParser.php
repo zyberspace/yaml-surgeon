@@ -89,20 +89,26 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         // YamlMappingKeyValuePairParser does for `k: ? a`.
         $valueParser = $isOnIndicatorLine && trim($valueYaml->firstLine ?? '') === '?'
             ? $this->nodeParsers->getParser(YamlString::class)
-            : $this->findParserForYaml($valueYaml, $isOnIndicatorLine);
+            : $this->findParserForYaml($valueYaml, $isOnIndicatorLine, true);
+        // An anchor or a tag in front of the value moves the node further right on the indicator's line, or onto the
+        // next one, which is where a block-splitting parser has to count its first line's indentation from
+        [$nodeYaml] = $this->stripNodeProperties($valueYaml, $isOnIndicatorLine, true);
+        $nodeIndent = $this->shiftColumnPastNodeProperties($firstLineIndent, $valueYaml->start, $nodeYaml);
+
         $valueParserOptions = array_merge(
             [
                 self::OPTION_FIRST_LINE_COLUMN => $firstLineIndent,
                 self::OPTION_CAN_CONTAIN_ANCHOR => $isOnIndicatorLine,
+                self::OPTION_CAN_CONTAIN_TAG => true,
                 YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
                 self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
             ],
             match ($valueParser->willReturn()) {
                 YamlMapping::class => [
-                    YamlMappingParser::OPTION_FIRST_LINE_INDENT => $firstLineIndent,
+                    YamlMappingParser::OPTION_FIRST_LINE_INDENT => $nodeIndent,
                 ],
                 YamlSequence::class => [
-                    YamlSequenceParser::OPTION_FIRST_LINE_INDENT => $firstLineIndent,
+                    YamlSequenceParser::OPTION_FIRST_LINE_INDENT => $nodeIndent,
                 ],
                 default => [],
             },

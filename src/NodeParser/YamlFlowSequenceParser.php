@@ -30,6 +30,14 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
         return str_starts_with(trim($yaml->firstLine ?? ''), '[');
     }
 
+    /**
+     * @return string[]
+     */
+    public function getTags(): array
+    {
+        return ['!!seq'];
+    }
+
     public function willReturn(): string
     {
         return YamlFlowSequence::class;

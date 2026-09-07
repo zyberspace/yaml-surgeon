@@ -37,6 +37,14 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         return str_starts_with(trim($yaml->firstLine ?? ''), '{');
     }
 
+    /**
+     * @return string[]
+     */
+    public function getTags(): array
+    {
+        return ['!!map'];
+    }
+
     public function willReturn(): string
     {
         return YamlFlowMapping::class;

@@ -15,13 +15,13 @@ class BlockParser implements BlockParserInterface
      * A line whose last content is a block scalar header, so that the lines below it can be recognized as its body.
      *
      * The indicator has to sit directly behind the mapping colon (":"), behind the sequence entry indicator ("-"), or
-     * behind nothing but the line's indentation, which is what keeps the plain scalar of `a: b |` from matching. A
-     * dash somewhere inside a plain scalar (`a: x - |`) does match, but only ever changes how the blank lines around
-     * it are grouped, and a plain scalar spanning lines is unsupported anyway.
+     * behind nothing but the line's indentation, an anchor and a tag excepted, which keeps the plain scalar of
+     * `a: b |` out while letting `a: !Foo |` in. A dash somewhere inside a plain scalar (`a: x - |`) does match,
+     * but only changes how the blank lines around it are grouped, and such a scalar is unsupported anyway.
      *
-     * Easier to read variant: /(?:^ *|[:-] +)[|>](?:\d+[+-]?|[+-]\d*)?$/
+     * Easier to read variant: /(?:^ *|[:-] +)(?:[!&]\S* +)*[|>](?:\d+[+-]?|[+-]\d*)?$/
      */
-    private const string BLOCK_SCALAR_HEADER_LINE_PATTERN = '/(?:^ *|[:-] +)[|>](?:\d+[+-]?|[+-]\d*)?$/';
+    private const string BLOCK_SCALAR_HEADER_LINE_PATTERN = '/(?:^ *|[:-] +)(?:[!&]\S* +)*[|>](?:\d+[+-]?|[+-]\d*)?$/';
 
     /**
      * Splits the provided YAML into separate blocks based on their indentation.
@@ -319,15 +319,24 @@ class BlockParser implements BlockParserInterface
                     $quote = $character;
                 }
 
+                // An anchor and a tag are written in front of a node, so whatever follows one still starts a node:
+                // the quote of `a: &x "b` opens a scalar spanning lines the way the one of `a: "b` does, and the
+                // anchor of `a: !Foo &x 1` is still discovered.
                 if (
-                    $character === '&'
+                    ($character === '&' || $character === '!')
                     && $commentColumn === null
                     && $this->startsNodeInBlockStyle($previousCharacter, $previousNonSpace)
                 ) {
-                    $anchorName = substr($line, $i + 1, strcspn($line, " \r\n[]{},", $i + 1));
-                    if ($anchorName !== '') {
-                        $anchors[] = $anchorName;
+                    $nameLength = strcspn($line, " \r\n[]{},", $i + 1);
+                    if ($character === '&' && $nameLength > 0) {
+                        $anchors[] = substr($line, $i + 1, $nameLength);
                     }
+
+                    $i += $nameLength;
+                    $previousCharacter = $line[$i];
+                    $previousNonSpace = '';
+
+                    continue;
                 }
             } elseif ($character === $quote) {
                 // A single-quoted string escapes its quote by doubling it -> Skip both characters

@@ -459,6 +459,13 @@ final class YamlFlowMappingParserTest extends TestCase
         new \ReflectionClass($mapping->data[0])->initializeLazyObject($mapping->data[0]);
     }
 
+    public function testGetTags(): void
+    {
+        $parser = new YamlFlowMappingParser();
+
+        $this->assertSame(['!!map'], $parser->getTags(), 'The flow mapping parser answers to "!!map" as well.');
+    }
+
     /**
      * @param null|NodeParserInterface<YamlNode<mixed>> $pairParser
      */

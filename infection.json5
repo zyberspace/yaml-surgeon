@@ -70,7 +70,7 @@
                 // rejects the scalars that are not clearly numbers without running all the regex patterns that we
                 // would otherwise need to run. As this is for performance improvement only, dropping its return does
                 // not change the output of the supports() method at all, so this is hardly testable.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::supports::91"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::supports::92"
             ],
         },
         "UnwrapSubstr": {
@@ -79,8 +79,8 @@
                 // return the very same value, because they ignore the "x" / "o" an simply read the leading zero as a
                 // leading zero. So same result, only with a deprecation notice. We could test against the deprecation
                 // notice, but that's overkill.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::233",
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::234"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::249",
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::250"
             ],
         },
     },

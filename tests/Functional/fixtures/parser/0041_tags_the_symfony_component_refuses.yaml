@@ -1,0 +1,23 @@
+# Tags the Symfony component refuses outright, and the one it resolves further than we do.
+
+An integer tag: !!int 7
+A boolean tag: !!bool true
+A null tag: !!null null
+Binary data stays as it was written: !!binary aGk=
+A sequence tag over a flow sequence: !!seq [1, 2]
+A mapping tag over a flow mapping: !!map {a: 1}
+A sequence tag over a block sequence: !!seq
+- 1
+- 2
+A mapping tag over a block mapping: !!map
+  a: 1
+A custom tag decorates without changing anything: !Foo bar
+A custom tag over the mapping below it: !Foo
+  nested: 1
+A verbatim tag names its type outright: !<tag:yaml.org,2002:str> 1
+The primary handle spelled out: !<!Foo> bar
+A URI outside the two handles names a tag of its own: !<http://example.com/x> bar
+The non-specific tag: ! plain
+A string tag with nothing behind it: !!str
+An anchor and a tag next to each other: &base !Foo anchored
+An alias to it: *base

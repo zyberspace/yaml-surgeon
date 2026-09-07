@@ -40,6 +40,11 @@ final class ParserTest extends TestCase
         // reads as "\n" there and as "" here. The PHP YAML extension and the spec both resolve an empty body to the
         // empty string, in either style.
         '0038_folded_block_scalar_without_a_body.yaml',
+        // Symfony throws `ParseException: The string "!!int 7" could not be parsed as it uses an unsupported
+        // built-in tag`. It refuses `!!int`, `!!bool`, `!!null`, `!!seq` and `!!map` outright, needs
+        // `Yaml::PARSE_CUSTOM_TAGS` for a `!Foo` and then hands back a TaggedValue instead of the value, and it
+        // decodes `!!binary` where we keep the source text. The PHP YAML extension resolves every row the way we do.
+        '0041_tags_the_symfony_component_refuses.yaml',
     ];
 
     /**

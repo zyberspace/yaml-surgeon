@@ -100,6 +100,14 @@ class YamlStringParser implements NodeParserInterface
         return preg_match('/^(?!-\s|\? )(?::(?=\s|$)|[^:]|:(?!\s|$))(?:[^:]|:(?!\s|$))*$/', $firstLine) === 1;
     }
 
+    /**
+     * @return string[]
+     */
+    public function getTags(): array
+    {
+        return ['!!str', '!!binary'];
+    }
+
     public function willReturn(): string
     {
         return YamlString::class;
@@ -219,7 +227,9 @@ class YamlStringParser implements NodeParserInterface
             }
 
             $folded .= match (true) {
-                $isBlank => "\n",
+                // A blank line folds to a line break only between two content lines. A scalar that holds nothing at
+                // all is the empty string, which is what a "!!str" over an empty YAML string resolves to.
+                $isBlank && $index > 0 => "\n",
                 $foldsWithoutSpace => $content,
                 default => ' '.$content,
             };

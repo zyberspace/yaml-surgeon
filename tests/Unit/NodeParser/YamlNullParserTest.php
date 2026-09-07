@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\NodeParser\DefaultPriority;
@@ -21,6 +22,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlNullParser::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlNull::class)]
@@ -272,5 +274,69 @@ final class YamlNullParserTest extends TestCase
             'A region that is nothing but a comment keeps it as its line comment.',
         );
         $this->assertNull($nullNode->trailingComment, 'There is no content the comment could trail.');
+    }
+
+    public function testGetTags(): void
+    {
+        $parser = new YamlNullParser();
+
+        $this->assertSame(['!!null'], $parser->getTags(), 'The null parser answers to "!!null".');
+    }
+
+    #[DataProvider('provideParseThrowsOnAYamlThatIsNoNullCases')]
+    public function testParseThrowsOnAYamlThatIsNoNull(string $yaml, string $expectedMessage): void
+    {
+        $parser = new YamlNullParser();
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $parser->parse($this->createYaml($yaml, setLength: true));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideParseThrowsOnAYamlThatIsNoNullCases(): iterable
+    {
+        // A "!!null" routes its YAML here without supports() ever having been asked, so what is written has to be
+        // checked rather than dropped
+        yield 'a scalar behind the tag' => [
+            'yaml' => 'x',
+            'expectedMessage' => 'Can not parse "x" as null.',
+        ];
+
+        yield 'a spelling the YAML 1.2 core schema does not list' => [
+            'yaml' => 'nil',
+            'expectedMessage' => 'Can not parse "nil" as null.',
+        ];
+    }
+
+    #[DataProvider('provideParseReadsEveryNullSpellingCases')]
+    public function testParseReadsEveryNullSpelling(string $yaml): void
+    {
+        $parser = new YamlNullParser();
+
+        $node = $parser->parse($this->createYaml($yaml, setLength: true));
+
+        $this->assertInstanceOf(
+            YamlNull::class,
+            $node,
+            'Every spelling this parser accepts means the same thing and none of them throws.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string}>
+     */
+    public static function provideParseReadsEveryNullSpellingCases(): iterable
+    {
+        yield 'an empty YAML string' => ['yaml' => ''];
+
+        yield 'the tilde' => ['yaml' => '~'];
+
+        yield 'the word' => ['yaml' => 'null'];
+
+        yield 'the word in a casing the core schema does not list' => ['yaml' => 'nUlL'];
     }
 }

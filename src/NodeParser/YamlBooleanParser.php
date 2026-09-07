@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\YamlReference;
@@ -35,6 +36,14 @@ class YamlBooleanParser implements NodeParserInterface
         return $value === 'true' || $value === 'false';
     }
 
+    /**
+     * @return string[]
+     */
+    public function getTags(): array
+    {
+        return ['!!bool'];
+    }
+
     public function willReturn(): string
     {
         return YamlBoolean::class;
@@ -48,9 +57,13 @@ class YamlBooleanParser implements NodeParserInterface
             $this->readFirstLineColumnOption($options),
         );
 
-        // Only the two spellings accepted by supports() ever get here, so anything that is not `true` is `false`
+        $source = trim((string) $sourceYaml);
+        if (strtolower($source) !== 'true' && strtolower($source) !== 'false') {
+            throw new ParserException(\sprintf('Can not parse "%s" as a boolean.', addslashes($source)), $yaml);
+        }
+
         return new YamlBoolean(
-            strtolower(trim((string) $sourceYaml)) === 'true',
+            strtolower($source) === 'true',
             $parent,
             $yaml,
             $lineComment,

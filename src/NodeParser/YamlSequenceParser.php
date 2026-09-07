@@ -55,6 +55,14 @@ class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterfa
         return preg_match(self::SEQUENCE_ENTRY_PATTERN, trim($yaml->firstLine ?? '')) === 1;
     }
 
+    /**
+     * @return string[]
+     */
+    public function getTags(): array
+    {
+        return ['!!seq'];
+    }
+
     public function willReturn(): string
     {
         return YamlSequence::class;

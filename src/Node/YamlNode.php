@@ -67,6 +67,17 @@ abstract class YamlNode
         }
     }
 
+    /**
+     * The tag (`!!str`, `!Foo`) written in front of this node, if any.
+     */
+    public ?Tag $tag {
+        set {
+            $this->tag = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
     public ?Comment $lineComment {
         set {
             if ($value !== null) {
@@ -110,6 +121,7 @@ abstract class YamlNode
         $reflection->getProperty('lineComment')->setRawValue($this, $lineComment);
         $reflection->getProperty('trailingComment')->setRawValue($this, $trailingComment);
         $reflection->getProperty('anchor')->setRawValue($this, null);
+        $reflection->getProperty('tag')->setRawValue($this, null);
 
         if ($lineComment !== null) {
             $lineComment->parent = $this;

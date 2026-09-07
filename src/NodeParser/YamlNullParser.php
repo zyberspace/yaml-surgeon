@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\YamlReference;
@@ -41,6 +42,14 @@ class YamlNullParser implements NodeParserInterface
         return $value === '~' || strtolower($value) === 'null';
     }
 
+    /**
+     * @return string[]
+     */
+    public function getTags(): array
+    {
+        return ['!!null'];
+    }
+
     public function willReturn(): string
     {
         return YamlNull::class;
@@ -48,9 +57,16 @@ class YamlNullParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        // Every spelling this parser supports means the same thing, so there is nothing to read out of the YAML
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
-        [, $trailingComment] = $this->stripScalarComment($contentYaml, $this->readFirstLineColumnOption($options));
+        [$sourceYaml, $trailingComment] = $this->stripScalarComment(
+            $contentYaml,
+            $this->readFirstLineColumnOption($options),
+        );
+
+        $source = trim((string) $sourceYaml);
+        if ($source !== '' && $source !== '~' && strtolower($source) !== 'null') {
+            throw new ParserException(\sprintf('Can not parse "%s" as null.', addslashes($source)), $yaml);
+        }
 
         return new YamlNull(null, $parent, $yaml, $lineComment, $trailingComment);
     }

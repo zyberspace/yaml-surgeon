@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlNode;
 
@@ -18,6 +19,7 @@ use YamlSurgeon\Node\YamlNode;
 #[CoversClass(YamlNode::class)]
 #[UsesClass(Comment::class)]
 #[UsesClass(Anchor::class)]
+#[UsesClass(Tag::class)]
 final class YamlNodeTest extends TestCase
 {
     public function testConstructorGuardsDataType(): void
@@ -441,5 +443,77 @@ final class YamlNodeTest extends TestCase
 
         $this->assertNull($node->anchor, 'The node should hold no anchor.');
         $this->assertTrue($node->wasChanged, 'Dropping an anchor marks the node as changed.');
+    }
+
+    public function testTheTagDefaultsToNull(): void
+    {
+        $node = new class('data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+
+        $this->assertNull($node->tag, 'A node carries no tag until the parser that cut one hands it over.');
+    }
+
+    public function testSettingTheTagMarksTheNodeAsChangedAndTakesTheTag(): void
+    {
+        $node = new class('data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+        $tag = new Tag('!!str', ' ', 10);
+
+        $node->tag = $tag;
+
+        $this->assertSame($tag, $node->tag, 'The node should hold the tag it was given.');
+        $this->assertTrue($node->wasChanged, 'Setting a tag marks the node as changed.');
+    }
+
+    public function testReplacingTheTagMarksTheNodeAsChanged(): void
+    {
+        $node = new class('data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+        new \ReflectionObject($node)->getProperty('tag')->setRawValue($node, new Tag('!!str', ' ', 10));
+
+        $node->tag = new Tag('!Foo', ' ', 10);
+
+        $this->assertSame('!Foo', $node->tag?->name, 'The node should hold the tag it was given last.');
+        $this->assertTrue($node->wasChanged, 'Replacing a tag marks the node as changed.');
+    }
+
+    public function testRemovingTheTagMarksTheNodeAsChanged(): void
+    {
+        $node = new class('data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+        new \ReflectionObject($node)->getProperty('tag')->setRawValue($node, new Tag('!!str', ' ', 10));
+
+        $node->tag = null;
+
+        $this->assertNull($node->tag, 'The node should hold no tag.');
+        $this->assertTrue($node->wasChanged, 'Dropping a tag marks the node as changed.');
     }
 }

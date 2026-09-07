@@ -167,4 +167,11 @@ final class YamlAliasParserTest extends TestCase
 
         new YamlAliasParser()->parse($this->createYaml('*', setLength: true));
     }
+
+    public function testGetTags(): void
+    {
+        $parser = new YamlAliasParser();
+
+        $this->assertSame([], $parser->getTags(), 'A parser that claims no tag inherits the empty default.');
+    }
 }

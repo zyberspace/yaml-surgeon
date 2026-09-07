@@ -60,6 +60,14 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
         return preg_match('/^(?!-\s|[{\[]).+?:(?:\s|$)/', $firstLine) === 1;
     }
 
+    /**
+     * @return string[]
+     */
+    public function getTags(): array
+    {
+        return ['!!map'];
+    }
+
     public function willReturn(): string
     {
         return YamlMapping::class;

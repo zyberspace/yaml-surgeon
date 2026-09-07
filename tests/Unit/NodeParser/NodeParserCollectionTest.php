@@ -9,7 +9,12 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\NodeParserCollectionException;
+use YamlSurgeon\Node\YamlFlowMapping;
+use YamlSurgeon\Node\YamlFlowSequence;
+use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlAliasParser;
@@ -378,6 +383,130 @@ final class NodeParserCollectionTest extends TestCase
             ],
             $reflection->getProperty('parsers')->getValue($collection),
             'Parsers should not be sorted.'
+        );
+    }
+
+    public function testGetParsersForTagFindsTheParsersClaimingATag(): void
+    {
+        $parser = $this->createStub(NodeParserInterface::class);
+        $parser->method('willReturn')->willReturn('App\Parser\Parser1');
+        $parser->method('getTags')->willReturn(['!!str', '!Foo']);
+
+        $collection = new NodeParserCollection()->addParser($parser);
+
+        $this->assertSame([$parser], $collection->getParsersForTag('!!str'), 'A claimed tag finds its parser.');
+        $this->assertSame([$parser], $collection->getParsersForTag('!Foo'), 'Every tag of a parser is claimed.');
+    }
+
+    public function testGetParsersForTagIsEmptyForATagNobodyClaims(): void
+    {
+        $parser = $this->createStub(NodeParserInterface::class);
+        $parser->method('willReturn')->willReturn('App\Parser\Parser1');
+        $parser->method('getTags')->willReturn(['!!str']);
+
+        $collection = new NodeParserCollection()->addParser($parser);
+
+        $this->assertSame([], $collection->getParsersForTag('!Foo'), 'An unclaimed tag finds no parser at all.');
+    }
+
+    public function testGetParsersForTagHandsBackTheLatestRegistrationFirst(): void
+    {
+        $parser1 = $this->createStub(NodeParserInterface::class);
+        $parser1->method('willReturn')->willReturn('App\Parser\Parser1');
+        $parser1->method('getTags')->willReturn(['!!seq']);
+        $parser2 = $this->createStub(NodeParserInterface::class);
+        $parser2->method('willReturn')->willReturn('App\Parser\Parser2');
+        $parser2->method('getTags')->willReturn(['!!seq']);
+
+        $collection = new NodeParserCollection()->addParser($parser1)->addParser($parser2);
+
+        $this->assertSame(
+            [$parser2, $parser1],
+            $collection->getParsersForTag('!!seq'),
+            'Two parsers claiming one tag come back latest registration first, so a custom parser overrides.',
+        );
+    }
+
+    public function testReplacingAParserDropsItFromEveryTagList(): void
+    {
+        $replacedParser = $this->createStub(NodeParserInterface::class);
+        $replacedParser->method('willReturn')->willReturn('App\Parser\Parser1');
+        $replacedParser->method('getTags')->willReturn(['!!str', '!Foo']);
+        $replacementParser = $this->createStub(NodeParserInterface::class);
+        $replacementParser->method('willReturn')->willReturn('App\Parser\Parser1');
+        $replacementParser->method('getTags')->willReturn(['!!str']);
+
+        $collection = new NodeParserCollection()->addParser($replacedParser)->addParser($replacementParser);
+
+        $this->assertSame(
+            [$replacementParser],
+            $collection->getParsersForTag('!!str'),
+            'The parser that left the collection should be gone from the tag it shared with its replacement.',
+        );
+        $this->assertSame(
+            [],
+            $collection->getParsersForTag('!Foo'),
+            'The parser that left the collection should be gone from the tag its replacement does not claim.',
+        );
+    }
+
+    public function testATagListStaysAListWhenTheParserInFrontOfItLeaves(): void
+    {
+        $leavingParser = $this->createStub(NodeParserInterface::class);
+        $leavingParser->method('willReturn')->willReturn('App\Parser\Parser1');
+        $leavingParser->method('getTags')->willReturn(['!!seq']);
+        $stayingParser = $this->createStub(NodeParserInterface::class);
+        $stayingParser->method('willReturn')->willReturn('App\Parser\Parser2');
+        $stayingParser->method('getTags')->willReturn(['!!seq']);
+        // Replaces the parser that registered last and so sits in front of the list, and claims no tag of its own
+        $replacementParser = $this->createStub(NodeParserInterface::class);
+        $replacementParser->method('willReturn')->willReturn('App\Parser\Parser2');
+        $replacementParser->method('getTags')->willReturn([]);
+
+        $collection = new NodeParserCollection()
+            ->addParser($leavingParser)
+            ->addParser($stayingParser)
+            ->addParser($replacementParser)
+        ;
+
+        $this->assertSame(
+            [$leavingParser],
+            $collection->getParsersForTag('!!seq'),
+            'A tag list is handed out as a list, whatever position the parser that left it held.',
+        );
+    }
+
+    public function testDefaultParsersClaimTheBuiltInTags(): void
+    {
+        $collection = new NodeParserCollection()
+            ->addDefaultParsers($this->createStub(BlockParserInterface::class))
+        ;
+
+        $this->assertSame(
+            [YamlString::class],
+            array_map(
+                static fn (NodeParserInterface $parser): string => $parser->willReturn(),
+                $collection->getParsersForTag('!!str'),
+            ),
+            'The string parser is the one claimant of "!!str".',
+        );
+        $this->assertSame(
+            [YamlSequence::class, YamlFlowSequence::class],
+            array_map(
+                static fn (NodeParserInterface $parser): string => $parser->willReturn(),
+                $collection->getParsersForTag('!!seq'),
+            ),
+            'Both sequence spellings claim "!!seq", the block one first because it registers last, so a "!!seq" '
+                .'whose content decides nothing is a block sequence.',
+        );
+        $this->assertSame(
+            [YamlMapping::class, YamlFlowMapping::class],
+            array_map(
+                static fn (NodeParserInterface $parser): string => $parser->willReturn(),
+                $collection->getParsersForTag('!!map'),
+            ),
+            'Both mapping spellings claim "!!map", the block one first because it registers last, so a "!!map" '
+                .'whose content decides nothing is a block mapping.',
         );
     }
 }

@@ -9,10 +9,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlMapping;
@@ -26,6 +29,7 @@ use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlBooleanParser;
 use YamlSurgeon\NodeParser\YamlMappingKeyValuePairParser;
+use YamlSurgeon\NodeParser\YamlMappingParser;
 use YamlSurgeon\NodeParser\YamlNullParser;
 use YamlSurgeon\NodeParser\YamlNumberParser;
 use YamlSurgeon\NodeParser\YamlStringParser;
@@ -38,8 +42,14 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlMappingKeyValuePairParser::class)]
 #[UsesClass(Anchor::class)]
+#[UsesClass(Tag::class)]
 #[UsesClass(YamlMappingKeyValuePair::class)]
 #[UsesClass(YamlString::class)]
+#[UsesClass(YamlNumber::class)]
+#[UsesClass(NumberFormat::class)]
+#[UsesClass(StringFormat::class)]
+#[UsesClass(YamlStringParser::class)]
+#[UsesClass(YamlMappingParser::class)]
 #[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -1147,6 +1157,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 4,
                     YamlMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), 'bar', null))
@@ -1185,6 +1196,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                 [
                     YamlStringParser::OPTION_FIRST_LINE_COLUMN => 5,
                     YamlMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                     YamlMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                 ],
@@ -1293,6 +1305,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                     YamlMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => $expectedAnchor,
+                    YamlMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), 'bar', null))
@@ -1331,6 +1344,173 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                 YAML,
             'expectedColumn' => 0,
             'expectedAnchor' => false,
+        ];
+    }
+
+    public function testParseCutsATagOffTheKeyAndLetsItPickTheKeyParser(): void
+    {
+        $numberParser = $this->createStub(YamlNumberParser::class);
+        $numberParser->method('supports')->willReturnCallback(
+            static fn (YamlReference $yaml): bool => ctype_digit(trim((string) $yaml)),
+        );
+        $numberParser->method('parse')->willReturnCallback(
+            fn (YamlReference $yaml): YamlNumber => new YamlNumber(
+                $this->createStub(NumberFormat::class),
+                (int) trim((string) $yaml),
+                null,
+            ),
+        );
+        $stringParser = new YamlStringParser();
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturnMap([
+            [YamlNull::class, $this->createStub(YamlNullParser::class)],
+            [YamlBoolean::class, $this->createStub(YamlBooleanParser::class)],
+            [YamlNumber::class, $numberParser],
+            [YamlString::class, $stringParser],
+        ]);
+        $nodeParsers->method('getParsersForTag')->willReturn([$stringParser]);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$stringParser]),
+        );
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $pair = $parser->parse($this->createYaml('!!str 1: v', setLength: true), $this->createStub(YamlMapping::class));
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $pair);
+        $this->assertSame('1', $pair->key, 'A "!!str" on the key makes it the string it asks for, not the number.');
+        $this->assertSame('!!str', $pair->keyTag?->name, 'The pair should hold the tag that was cut off its key.');
+        $this->assertFalse($pair->wasChanged, 'A freshly parsed pair is not changed.');
+    }
+
+    public function testParseRulesOutABlockScalarForAKeyBehindATagAsWell(): void
+    {
+        $stringParser = new YamlStringParser();
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturnMap([
+            [YamlNull::class, $this->createStub(YamlNullParser::class)],
+            [YamlBoolean::class, $this->createStub(YamlBooleanParser::class)],
+            [YamlNumber::class, $this->createStub(YamlNumberParser::class)],
+            [YamlString::class, $stringParser],
+        ]);
+        $nodeParsers->method('getParsersForTag')->willReturn([$stringParser]);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$stringParser]),
+        );
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $pair = $parser->parse($this->createYaml('!!str |: v', setLength: true), $this->createStub(YamlMapping::class));
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            '|',
+            $pair->key,
+            'A block scalar can never be a mapping key, whether a tag is written in front of it or not.',
+        );
+    }
+
+    public function testParseKeepsAnUnclaimedKeyTagWithoutChangingTheKey(): void
+    {
+        $numberParser = $this->createStub(YamlNumberParser::class);
+        $numberParser->method('supports')->willReturnCallback(
+            static fn (YamlReference $yaml): bool => ctype_digit(trim((string) $yaml)),
+        );
+        $numberParser->method('parse')->willReturnCallback(
+            fn (YamlReference $yaml): YamlNumber => new YamlNumber(
+                $this->createStub(NumberFormat::class),
+                (int) trim((string) $yaml),
+                null,
+            ),
+        );
+        $stringParser = $this->createStub(YamlStringParser::class);
+        $stringParser->method('supports')->willReturn(true);
+        $stringParser->method('willReturn')->willReturn(YamlString::class);
+        $stringParser->method('parse')->willReturnCallback(
+            fn (YamlReference $yaml): YamlString => new YamlString(
+                $this->createStub(StringFormat::class),
+                trim((string) $yaml),
+                null,
+            ),
+        );
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturnMap([
+            [YamlNull::class, $this->createStub(YamlNullParser::class)],
+            [YamlBoolean::class, $this->createStub(YamlBooleanParser::class)],
+            [YamlNumber::class, $numberParser],
+            [YamlString::class, $stringParser],
+        ]);
+        $nodeParsers->method('getParsersForTag')->willReturn([]);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$stringParser]),
+        );
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $pair = $parser->parse($this->createYaml('!Foo 1: v', setLength: true), $this->createStub(YamlMapping::class));
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $pair);
+        $this->assertSame(1, $pair->key, 'An unclaimed tag leaves the cascade below it alone.');
+        $this->assertSame('!Foo', $pair->keyTag?->name, 'The pair should still hold the tag that was written.');
+    }
+
+    public function testParseThrowsOnAKeyThatIsNothingButATag(): void
+    {
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Can not parse mapping key of "!Foo: v". A mapping key can not be empty.');
+
+        $parser->parse($this->createYaml('!Foo: v', setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    /**
+     * The provisional cut this parser makes to look at a value has to see through a tag, or neither indicator would
+     * be recognized behind one.
+     */
+    #[DataProvider('provideParseSelectsStringParserForAnIndicatorBehindATagOnTheKeysLineCases')]
+    public function testParseSelectsStringParserForAnIndicatorBehindATagOnTheKeysLine(
+        string $yaml,
+        string $expectedValueYaml,
+    ): void {
+        $stringParser = new YamlStringParser();
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturnMap([
+            [YamlNull::class, $this->createStub(YamlNullParser::class)],
+            [YamlBoolean::class, $this->createStub(YamlBooleanParser::class)],
+            [YamlNumber::class, $this->createStub(YamlNumberParser::class)],
+            [YamlString::class, $stringParser],
+            [YamlMapping::class, new YamlMappingParser($this->createStub(BlockParserInterface::class))],
+        ]);
+        $nodeParsers->method('getParsersForTag')->willReturn([]);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$stringParser]),
+        );
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $pair = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+
+        $this->assertNotNull($pair->value->yaml);
+        $this->assertSame(
+            $expectedValueYaml,
+            (string) $pair->value->yaml,
+            'Neither indicator starts anything on a key\'s line, a tag written in front of it changing nothing.',
+        );
+        $this->assertSame('!Foo', $pair->value->tag?->name, 'The value should carry the tag that was cut off it.');
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedValueYaml: string}>
+     */
+    public static function provideParseSelectsStringParserForAnIndicatorBehindATagOnTheKeysLineCases(): iterable
+    {
+        yield 'the sequence entry indicator' => [
+            'yaml' => 'foo: !Foo - bar',
+            'expectedValueYaml' => '- bar',
+        ];
+
+        yield 'the explicit key indicator' => [
+            'yaml' => 'foo: !Foo ? bar',
+            'expectedValueYaml' => '? bar',
         ];
     }
 

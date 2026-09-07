@@ -428,6 +428,13 @@ final class YamlFlowSequenceParserTest extends TestCase
         new \ReflectionClass($sequence->data[0])->initializeLazyObject($sequence->data[0]);
     }
 
+    public function testGetTags(): void
+    {
+        $parser = new YamlFlowSequenceParser();
+
+        $this->assertSame(['!!seq'], $parser->getTags(), 'The flow sequence parser answers to "!!seq" as well.');
+    }
+
     /**
      * @param null|NodeParserInterface<YamlNode<mixed>> $itemParser
      */

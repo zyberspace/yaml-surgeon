@@ -22,6 +22,18 @@ class YamlFlowMappingKeyValuePair extends YamlNode
         }
     }
 
+    /**
+     * The tag (`!!str`, `!Foo`) written in front of this pair's key, if any. A key is no node of its own, so it can
+     * not carry one the way {@see YamlNode::$tag} does.
+     */
+    public ?Tag $keyTag {
+        set {
+            $this->keyTag = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
     public int|string $key {
         get {
             return $this->data[0];
@@ -61,12 +73,14 @@ class YamlFlowMappingKeyValuePair extends YamlNode
         ?YamlReference $yaml = null,
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
+        ?Tag $keyTag = null,
     ) {
         parent::__construct([$key, $value], $parent, $yaml, $lineComment, $trailingComment);
 
-        // Set the initial format without marking the node as changed
+        // Set the initial format and key tag without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('format')->setRawValue($this, $format);
+        $reflection->getProperty('keyTag')->setRawValue($this, $keyTag);
     }
 
     protected function guardData(mixed $data): void

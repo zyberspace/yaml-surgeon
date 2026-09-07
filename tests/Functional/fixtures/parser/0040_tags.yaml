@@ -1,0 +1,8 @@
+# Tags both benchmarks resolve the way we do.
+
+A string tag keeps the digits a string: !!str 1
+It leaves a quoted scalar alone: !!str "a"
+A float tag widens an integer: !!float 3
+A float written as one is left alone: !!float 3.5
+A tag in front of a key on the key's own line belongs to the key:
+  !!str 12: the key is the string, not the number

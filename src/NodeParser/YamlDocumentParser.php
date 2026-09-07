@@ -58,10 +58,13 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         $documentFooter = $this->readStringOption($options, self::OPTION_DOCUMENT_FOOTER);
 
         // Everything between the header and the footer is the document data and becomes its own node
-        [$childNode, $setChildNodeParent] = $this->createLazyYamlNode($yaml->newFromSelf(
-            start: $yaml->start + \strlen($documentHeader),
-            length: $yaml->length - \strlen($documentHeader) - \strlen($documentFooter),
-        ));
+        [$childNode, $setChildNodeParent] = $this->createLazyYamlNode(
+            $yaml->newFromSelf(
+                start: $yaml->start + \strlen($documentHeader),
+                length: $yaml->length - \strlen($documentHeader) - \strlen($documentFooter),
+            ),
+            parserOptions: [self::OPTION_CAN_CONTAIN_TAG => true],
+        );
 
         $document = new YamlDocument($documentHeader, $documentFooter, $childNode, $parent, $yaml);
         $setChildNodeParent($document);

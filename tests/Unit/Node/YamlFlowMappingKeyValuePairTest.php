@@ -6,9 +6,11 @@ namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
@@ -18,6 +20,7 @@ use YamlSurgeon\Node\YamlString;
  * @internal
  */
 #[CoversClass(YamlFlowMappingKeyValuePair::class)]
+#[UsesClass(Tag::class)]
 final class YamlFlowMappingKeyValuePairTest extends TestCase
 {
     public function testValidDataGetsAccepted(): void
@@ -232,5 +235,53 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
 
         $this->assertSame(['foo' => 'bar'], $stringKeyPair->dataOnly, 'A pair should keep its key.');
         $this->assertSame([39 => 'baz'], $integerKeyPair->dataOnly, 'An integer key should stay an integer key.');
+    }
+
+    public function testTheKeyTagDefaultsToNull(): void
+    {
+        $value = $this->createStub(YamlString::class);
+        $format = $this->createStub(FlowMappingKeyValuePairFormat::class);
+
+        $pair = new YamlFlowMappingKeyValuePair($format, 'foo', $value, null);
+
+        $this->assertNull($pair->keyTag, 'A pair carries no key tag until the parser that cut one hands it over.');
+        $this->assertFalse($pair->wasChanged, 'A freshly parsed pair is not changed.');
+    }
+
+    public function testTheKeyTagIsTakenFromTheConstructorWithoutMarkingThePairAsChanged(): void
+    {
+        $value = $this->createStub(YamlString::class);
+        $format = $this->createStub(FlowMappingKeyValuePairFormat::class);
+        $keyTag = new Tag('!!str', ' ', 10);
+
+        $pair = new YamlFlowMappingKeyValuePair($format, 'foo', $value, null, keyTag: $keyTag);
+
+        $this->assertSame($keyTag, $pair->keyTag, 'The pair should hold the key tag it was constructed with.');
+        $this->assertFalse($pair->wasChanged, 'A freshly parsed pair is not changed.');
+    }
+
+    public function testSettingTheKeyTagMarksThePairAsChanged(): void
+    {
+        $value = $this->createStub(YamlString::class);
+        $format = $this->createStub(FlowMappingKeyValuePairFormat::class);
+        $keyTag = new Tag('!Foo', ' ', 10);
+
+        $pair = new YamlFlowMappingKeyValuePair($format, 'foo', $value, null);
+        $pair->keyTag = $keyTag;
+
+        $this->assertSame($keyTag, $pair->keyTag, 'The pair should hold the key tag it was given.');
+        $this->assertTrue($pair->wasChanged, 'Setting a key tag marks the pair as changed.');
+    }
+
+    public function testRemovingTheKeyTagMarksThePairAsChanged(): void
+    {
+        $value = $this->createStub(YamlString::class);
+        $format = $this->createStub(FlowMappingKeyValuePairFormat::class);
+
+        $pair = new YamlFlowMappingKeyValuePair($format, 'foo', $value, null, keyTag: new Tag('!!str', ' ', 10));
+        $pair->keyTag = null;
+
+        $this->assertNull($pair->keyTag, 'The pair should hold no key tag.');
+        $this->assertTrue($pair->wasChanged, 'Dropping a key tag marks the pair as changed.');
     }
 }

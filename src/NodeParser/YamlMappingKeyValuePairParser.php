@@ -82,28 +82,32 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
             );
         }
 
-        // `a: 1\n: 2` — the region in front of the colon is empty, which the YamlNullParser below would claim and
-        // report as an evaluable key instead of the missing one it is. Symfony throws "Unable to parse" here. A
-        // document that is nothing but `: v` never reaches us: the string parser reads it as the scalar it is.
-        if ($keyLength === 0) {
+        // Key found, parse it with the first of the scalar parsers that accepts it
+        // TODO: At which point do we just select against the whole node parsers selection?
+        //       Alternatively: $this->nodeParsers->withScalarParsersOnly() ?
+        $keyYaml = $contentYaml->newFromSelf($contentYaml->start, $keyLength);
+
+        [$keyYaml, $keyTag] = $this->stripTag($keyYaml);
+        if ((string) $keyYaml === '') {
             throw new ParserException(
                 'Can not parse mapping key of "'.addslashes($firstLine).'". A mapping key can not be empty.',
                 $yaml,
             );
         }
 
-        // Key found, parse it with the first of the scalar parsers that accepts it
-        // TODO: At which point do we just select against the whole node parsers selection?
-        //       Alternatively: $this->nodeParsers->withScalarParsersOnly() ?
-        $keyYaml = $contentYaml->newFromSelf($contentYaml->start, $keyLength);
         // A block scalar can never be a mapping key, so `|: v` keeps the plain key "|" instead of resolving to a
         // literal block scalar with an empty body
         $keyParserOptions = [YamlStringParser::OPTION_NO_BLOCK_SCALAR => true];
+        $taggedKeyParser = $keyTag === null ? null : $this->findParserForTag($keyTag, $keyYaml);
         $nullParser = $this->nodeParsers->getParser(YamlNull::class);
         $booleanParser = $this->nodeParsers->getParser(YamlBoolean::class);
         $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
         $stringParser = $this->nodeParsers->getParser(YamlString::class);
         $key = match (true) {
+            $taggedKeyParser !== null => $taggedKeyParser->parse($keyYaml, options: [
+                ...$keyParserOptions,
+                self::OPTION_TAG => $keyTag,
+            ])->data,
             $nullParser->supports($keyYaml), $booleanParser->supports($keyYaml) => throw new ParserException(
                 'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
                 $yaml,
@@ -146,9 +150,9 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         $valueStart = $contentYaml->start + $i;
         $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);
 
-        // Strip anchor if we are still on the same line as the key
+        // Strip the node properties (anchor only if we are still on the same line as the key)
         $isOnKeyLine = $i < $firstLineLength;
-        [$anchorlessYaml] = $isOnKeyLine ? $this->stripAnchor($valueYaml) : [$valueYaml];
+        [$anchorlessYaml] = $this->stripNodeProperties($valueYaml, $isOnKeyLine, true);
 
         // Throw error on "bar: value\n- foo" invalid YAML, that the block parser may pass us.
         // The block parser adds "-" sequences to the current block, even if they are on the same indention as the
@@ -196,11 +200,12 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, [
             self::OPTION_FIRST_LINE_COLUMN => $isOnKeyLine ? $i : 0,
             self::OPTION_CAN_CONTAIN_ANCHOR => $isOnKeyLine,
+            self::OPTION_CAN_CONTAIN_TAG => true,
             YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
             self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
         ]);
 
-        $keyValuePair = new YamlMappingKeyValuePair($key, $value, $parent, $yaml, $lineComment);
+        $keyValuePair = new YamlMappingKeyValuePair($key, $value, $parent, $yaml, $lineComment, keyTag: $keyTag);
         $setValueParent($keyValuePair);
 
         return $keyValuePair;

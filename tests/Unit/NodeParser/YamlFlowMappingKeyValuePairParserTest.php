@@ -14,6 +14,7 @@ use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
@@ -37,12 +38,16 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlFlowMappingKeyValuePairParser::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(Tag::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlFlowMappingKeyValuePair::class)]
 #[UsesClass(YamlNumber::class)]
 #[UsesClass(YamlString::class)]
+#[UsesClass(NumberFormat::class)]
+#[UsesClass(StringFormat::class)]
+#[UsesClass(YamlStringParser::class)]
 #[UsesClass(YamlReference::class)]
 final class YamlFlowMappingKeyValuePairParserTest extends TestCase
 {
@@ -460,6 +465,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     YamlFlowMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => 3,
                     YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
@@ -495,6 +501,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     YamlFlowMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => $expectedColumn,
                     YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
@@ -566,6 +573,92 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         yield 'an ordinary scalar is left to detection' => ['yaml' => 'a: 1', 'expectedStringParser' => false];
 
         yield 'so is a missing value' => ['yaml' => 'a:', 'expectedStringParser' => false];
+    }
+
+    public function testParseCutsATagOffTheKeyAndLetsItPickTheKeyParser(): void
+    {
+        $numberParser = $this->createStub(YamlNumberParser::class);
+        $numberParser->method('supports')->willReturnCallback(
+            static fn (YamlReference $yaml): bool => ctype_digit(trim((string) $yaml)),
+        );
+        $numberParser->method('parse')->willReturnCallback(
+            fn (YamlReference $yaml): YamlNumber => new YamlNumber(
+                $this->createStub(NumberFormat::class),
+                (int) trim((string) $yaml),
+                null,
+            ),
+        );
+        $stringParser = new YamlStringParser();
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturnMap([
+            [YamlNull::class, $this->createStub(YamlNullParser::class)],
+            [YamlBoolean::class, $this->createStub(YamlBooleanParser::class)],
+            [YamlNumber::class, $numberParser],
+            [YamlString::class, $stringParser],
+        ]);
+        $nodeParsers->method('getParsersForTag')->willReturn([$stringParser]);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$stringParser]),
+        );
+
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $pair = $parser->parse(
+            $this->createYaml('!!str 1: v', setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame('1', $pair->key, 'A "!!str" on the key makes it the string it asks for, not the number.');
+        $this->assertSame('!!str', $pair->keyTag?->name, 'The pair should hold the tag that was cut off its key.');
+        $this->assertSame(
+            StringType::PLAIN,
+            $pair->format->keyType,
+            'The quoting is read off the key behind its tag, not off the tag.',
+        );
+        $this->assertFalse($pair->wasChanged, 'A freshly parsed pair is not changed.');
+    }
+
+    public function testParseRulesOutABlockScalarForAKeyBehindATagAsWell(): void
+    {
+        $stringParser = new YamlStringParser();
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturnMap([
+            [YamlNull::class, $this->createStub(YamlNullParser::class)],
+            [YamlBoolean::class, $this->createStub(YamlBooleanParser::class)],
+            [YamlNumber::class, $this->createStub(YamlNumberParser::class)],
+            [YamlString::class, $stringParser],
+        ]);
+        $nodeParsers->method('getParsersForTag')->willReturn([$stringParser]);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$stringParser]),
+        );
+
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $pair = $parser->parse(
+            $this->createYaml('!!str |: v', setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            '|',
+            $pair->key,
+            'A block scalar can never be a mapping key, whether a tag is written in front of it or not.',
+        );
+    }
+
+    public function testParseThrowsOnAKeyThatIsNothingButATag(): void
+    {
+        $parser = new YamlFlowMappingKeyValuePairParser()
+            ->setNodeParsers($this->createStub(NodeParserCollection::class))
+        ;
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Can not parse flow mapping entry "!Foo: v". A mapping key can not be empty.',
+        );
+
+        $parser->parse($this->createYaml('!Foo: v', setLength: true), $this->createStub(YamlFlowMapping::class));
     }
 
     /**

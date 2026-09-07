@@ -1388,6 +1388,26 @@ final class YamlStringParserTest extends TestCase
         ]);
     }
 
+    public function testGetTags(): void
+    {
+        $parser = new YamlStringParser();
+
+        $this->assertSame(['!!str', '!!binary'], $parser->getTags(), 'The string parser answers to the two tags whose value is text.');
+    }
+
+    public function testParseReadsAnEmptyYamlStringAsTheEmptyScalar(): void
+    {
+        $parser = new YamlStringParser();
+
+        $node = $parser->parse($this->createYaml('', setLength: true));
+
+        $this->assertSame(
+            '',
+            $node->data,
+            'A "!!str" routes an empty YAML string here, and a scalar that holds nothing is the empty string.',
+        );
+    }
+
     /**
      * @return null|array{comment: string, spacesBefore: int, leadingSpaces: int}
      */

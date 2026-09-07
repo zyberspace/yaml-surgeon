@@ -298,6 +298,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                     YamlFlowSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
                     YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
@@ -336,6 +337,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                     YamlFlowSequenceItemParser::OPTION_FIRST_LINE_COLUMN => $expectedColumn,
                     YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))

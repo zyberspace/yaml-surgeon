@@ -13,7 +13,9 @@ use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlNumber;
+use YamlSurgeon\NodeParser\AbstractNodeParser;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlNumberParser;
@@ -30,6 +32,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlNumber::class)]
 #[UsesClass(NumberFormat::class)]
 #[UsesClass(ParserException::class)]
+#[UsesClass(Tag::class)]
 final class YamlNumberParserTest extends TestCase
 {
     use CreateYamlTrait;
@@ -1107,5 +1110,90 @@ final class YamlNumberParserTest extends TestCase
         $this->assertSame('Above', $numberNode->lineComment?->comment, 'The comment line above should be read.');
         $this->assertSame(2, $numberNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
         $this->assertSame('Behind', $numberNode->trailingComment->comment, 'The comment behind should be read.');
+    }
+
+    public function testGetTags(): void
+    {
+        $parser = new YamlNumberParser();
+
+        $this->assertSame(['!!int', '!!float'], $parser->getTags(), 'The number parser answers to both numeric tags.');
+    }
+
+    #[DataProvider('provideParseReadsTheFloatTagCases')]
+    public function testParseReadsTheFloatTag(
+        string $yaml,
+        string $tagName,
+        NumberType $expectedType,
+        float|int $expectedData,
+    ): void {
+        $parser = new YamlNumberParser();
+
+        $node = $parser->parse($this->createYaml($yaml, setLength: true), options: [
+            AbstractNodeParser::OPTION_TAG => new Tag($tagName, ' ', 0),
+        ]);
+
+        $this->assertSame($expectedType, $node->format->type, 'The tag decides the type the format records.');
+        $this->assertSame($expectedData, $node->data, 'The tag decides whether the data is an int or a float.');
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     tagName: string,
+     *     expectedType: NumberType,
+     *     expectedData: float|int
+     * }>
+     */
+    public static function provideParseReadsTheFloatTagCases(): iterable
+    {
+        yield 'an integer behind "!!float" is the float it asks for' => [
+            'yaml' => '3',
+            'tagName' => '!!float',
+            'expectedType' => NumberType::FLOAT,
+            'expectedData' => 3.0,
+        ];
+
+        yield 'an integer behind the verbatim spelling of "!!float" is that float as well' => [
+            'yaml' => '3',
+            'tagName' => '!<tag:yaml.org,2002:float>',
+            'expectedType' => NumberType::FLOAT,
+            'expectedData' => 3.0,
+        ];
+
+        yield 'an integer behind "!!int" stays what it is' => [
+            'yaml' => '3',
+            'tagName' => '!!int',
+            'expectedType' => NumberType::INTEGER,
+            'expectedData' => 3,
+        ];
+
+        yield 'an integer behind any other tag stays what it is' => [
+            'yaml' => '3',
+            'tagName' => '!Foo',
+            'expectedType' => NumberType::INTEGER,
+            'expectedData' => 3,
+        ];
+
+        // Routing never narrows: a float written as one keeps its spelling, and "!!float" has nothing to change
+        yield 'a float behind "!!float" keeps the spelling it was written with' => [
+            'yaml' => '3.5',
+            'tagName' => '!!float',
+            'expectedType' => NumberType::FLOAT,
+            'expectedData' => 3.5,
+        ];
+
+        yield 'a hexadecimal behind "!!float" keeps a format a float could not hold' => [
+            'yaml' => '0x1A',
+            'tagName' => '!!float',
+            'expectedType' => NumberType::HEXADECIMAL,
+            'expectedData' => 26,
+        ];
+
+        yield 'a float written as one behind "!!int" is not narrowed to an integer' => [
+            'yaml' => '3.5',
+            'tagName' => '!!int',
+            'expectedType' => NumberType::FLOAT,
+            'expectedData' => 3.5,
+        ];
     }
 }
