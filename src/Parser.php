@@ -23,7 +23,7 @@ readonly class Parser
         return $this->doParse(new YamlDataHolder(filepath: $filename));
     }
 
-    public function parse(string $yaml): YamlDocumentCollection
+    public function parseString(string $yaml): YamlDocumentCollection
     {
         return $this->doParse(new YamlDataHolder(yamlString: $yaml));
     }

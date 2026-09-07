@@ -63,12 +63,12 @@ final class ParserTest extends TestCase
         ;
 
         $parser = new Parser($nodeParsers);
-        $result = $parser->parse("foo: bar\n");
+        $result = $parser->parseString("foo: bar\n");
 
         $this->assertSame($documents, $result);
     }
 
-    public function testParseThrowsErrorIfYamlDocumentCollectionParserDoesNotReturnYamlDocumentCollection(): void
+    public function testParseStringThrowsErrorIfYamlDocumentCollectionParserDoesNotReturnYamlDocumentCollection(): void
     {
         $notACollection = $this->createStub(YamlString::class);
 
@@ -86,7 +86,7 @@ final class ParserTest extends TestCase
         $this->expectExceptionMessage('YamlDocumentCollection parser did not return a YamlDocumentCollection');
 
         $parser = new Parser($nodeParsers);
-        $parser->parse("foo: bar\n");
+        $parser->parseString("foo: bar\n");
     }
 
     public function testDoParseIsProtected(): void
