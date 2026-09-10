@@ -1268,6 +1268,53 @@ final class YamlStringParserTest extends TestCase
         );
     }
 
+    public function testParseReadsATrailingCommentThatContinuesBelowAQuotedValueOnItsKeysLine(): void
+    {
+        $yaml = <<<'YAML'
+            'v' # first
+                   # second
+
+            YAML;
+
+        $stringNode = new YamlStringParser()->parse(
+            $this->createYaml($yaml, setLength: true),
+            null,
+            [YamlStringParser::OPTION_FIRST_LINE_COLUMN => 3],
+        );
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame('v', $stringNode->data, 'The comment should not end up in the value.');
+        $this->assertSame(
+            "first\nsecond",
+            $stringNode->trailingComment?->comment,
+            'The column the region starts at is counted in front of a quoted scalar as well.',
+        );
+    }
+
+    public function testParseReadsATrailingCommentThatContinuesBelowTheClosingLineOfAQuotedScalarSpanningLines(): void
+    {
+        $yaml = <<<'YAML'
+            'foo
+              bar' # first
+                   # second
+
+            YAML;
+
+        $stringNode = new YamlStringParser()->parse(
+            $this->createYaml($yaml, setLength: true),
+            null,
+            [YamlStringParser::OPTION_FIRST_LINE_COLUMN => 3],
+        );
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame('foo bar', $stringNode->data, 'The comment should not end up in the value.');
+        $this->assertSame(
+            "first\nsecond",
+            $stringNode->trailingComment?->comment,
+            'The column the region starts at only applies to its first line, not to the line the scalar closes on.',
+        );
+    }
+
     public function testParseReadsATrailingCommentThatContinuesBelowAContinuationLine(): void
     {
         $stringNode = new YamlStringParser()->parse(

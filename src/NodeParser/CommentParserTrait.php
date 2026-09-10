@@ -132,7 +132,7 @@ trait CommentParserTrait
 
             [$scalarYaml, $comment] = $this->stripTrailingComment(
                 $lineYaml,
-                $start === 0 ? $firstLineColumn : $start - $currentLineStart,
+                $start - $currentLineStart + ($currentLineStart === 0 ? $firstLineColumn : 0),
             );
 
             if ($comment !== null) {
