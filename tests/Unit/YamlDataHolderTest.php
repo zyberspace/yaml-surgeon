@@ -79,9 +79,19 @@ final class YamlDataHolderTest extends TestCase
     public function testFilepathWithNotExistingFileThrowsError(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Can not get size of file test.yaml.');
+        $this->expectExceptionMessage('File "test.yaml" does not exist.');
 
         new YamlDataHolder(filepath: 'test.yaml');
+    }
+
+    public function testFilepathToADirectoryThrowsError(): void
+    {
+        $filepath = sys_get_temp_dir();
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage(\sprintf('File "%s" does not exist.', $filepath));
+
+        new YamlDataHolder(filepath: $filepath);
     }
 
     public function testNotReadableFilepathWithBigFileThrowsError(): void

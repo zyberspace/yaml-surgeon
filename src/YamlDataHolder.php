@@ -102,8 +102,8 @@ readonly class YamlDataHolder
         // file
         if ($filepath !== null) {
             $fileSize = @filesize($filepath);
-            if ($fileSize === false) {
-                throw new \RuntimeException(\sprintf('Can not get size of file %s.', $filepath));
+            if ($fileSize === false || !is_file($filepath)) {
+                throw new \RuntimeException(\sprintf('File "%s" does not exist.', $filepath));
             }
             if ($memoryThreshold !== -1 && $fileSize > $memoryThreshold) {
                 $stream = @fopen($filepath, 'r');

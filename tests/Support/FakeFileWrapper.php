@@ -102,7 +102,7 @@ final class FakeFileWrapper
     }
 
     /**
-     * @return array{size: int}
+     * @return array{size: int, mode: int}
      */
     public function url_stat(string $path, int $flags): array
     {
@@ -110,6 +110,7 @@ final class FakeFileWrapper
 
         return [
             'size' => $options['size'],
+            'mode' => 0o100644, // Required for the is_file() check
         ];
     }
 
