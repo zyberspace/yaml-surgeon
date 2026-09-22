@@ -11,8 +11,8 @@ use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * A mapping written inline, as `{a: b}`. A separate node type from {@see YamlMapping} on purpose: the two layouts
- * have nothing in common but their data, so folding them together would put one dump path in front of two spellings.
+ * Holds a mapping written inline, as `{a: b}`. It is a separate node type from {@see YamlMapping} on purpose. The two
+ * layouts share nothing but their data, so merging them would force two spellings through one dump path.
  *
  * @template-extends YamlNode<YamlFlowMappingKeyValuePair[]>
  *
@@ -35,9 +35,10 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
     }
 
     /**
-     * A comment behind the last pair, as in `{a: b, # done` on one line and `}` on the next. Neither of the two
-     * comment positions every node has can hold it: {@see YamlNode::$lineComment} is the run in front of a node and
-     * {@see YamlNode::$trailingComment} the one behind its closer, so without this it would survive as bytes only.
+     * Holds a comment behind the last pair, as in `{a: b, # done` on one line and `}` on the next. Neither of the two
+     * comment properties every node has can hold it. {@see YamlNode::$lineComment} is the run in front of a node, and
+     * {@see YamlNode::$trailingComment} is the comment behind its closer. Without this property the comment would
+     * survive only as bytes.
      */
     public ?Comment $closingComment {
         set {
@@ -155,7 +156,7 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
             return;
         }
 
-        // Else add a new entry, in the plainest spelling there is: `{a: 1, b: 2}`
+        // A new key gets a new entry in the plainest spelling, so `{a: 1, b: 2}`
         $data = $this->data;
         $data[] = new YamlFlowMappingKeyValuePair(
             new FlowMappingKeyValuePairFormat(StringType::PLAIN, $data === [] ? '' : ' ', '', ' ', ''),
@@ -245,8 +246,8 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
         foreach ($this->data as $index => $keyValuePair) {
             $key = $keyValuePair->key;
 
-            // A duplicate key would silently overwrite the entry above it, the way a PHP array does. Symfony throws
-            // on one as well, and offsetSet() never adds one, so it can only come out of a parse.
+            // A duplicate key would silently overwrite the entry above it, the way a PHP array does. Symfony throws on
+            // one as well. offsetSet() never adds a duplicate, so only a parse can produce one.
             if (isset($this->keyToIndexMap[$key])) {
                 throw new ParserException(\sprintf('Duplicate key "%s" detected.', $key), $this->yaml);
             }

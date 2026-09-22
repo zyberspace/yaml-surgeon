@@ -28,9 +28,8 @@ interface BlockInterface
     }
 
     /**
-     * The anchor names the block parser saw inside this block. Can be over-approximated. A candidate that
-     * turns out to be no actual anchor can cost a non-needed parse of this block, but it's still cheaper than having
-     * a perfect .
+     * Holds the anchor names the block parser saw inside this block. The list may over-approximate. A candidate that
+     * turns out to be no anchor costs one unneeded parse of this block, which is still cheaper than an exact scan.
      *
      * @var string[]
      */

@@ -29,16 +29,16 @@ class YamlNullParser implements NodeParserInterface
 
         $value = trim($yaml->firstLine ?? '');
 
-        // An empty region is a null value, and this is the only parser that claims one. It covers a key without a
-        // value (`n:`) and an empty document (`---\n---\n`), both of which have no bytes left to detect anything
-        // from and would otherwise end in "No parser found for the given YAML".
+        // An empty YAML string is a null value, and this is the only parser that claims one. That covers a key without
+        // a value (`n:`) and an empty document (`---\n---\n`). Neither has bytes left to detect anything from, so
+        // without this check both would end in "No parser found for the given YAML".
         if ($value === '') {
             return true;
         }
 
-        // `null` is matched case-insensitively, same as symfony (see Inline::evaluateScalar()). The YAML 1.2 core
-        // schema only lists `null | Null | NULL`, so reading `nUlL` as null is a deliberate divergence from the spec
-        // to stay compatible with our benchmark.
+        // `null` is matched case-insensitively, as in Symfony (see Inline::evaluateScalar()). The YAML 1.2 core schema
+        // lists only `null | Null | NULL`, so reading `nUlL` as null diverges from the spec on purpose, to stay
+        // compatible with our benchmark.
         return $value === '~' || strtolower($value) === 'null';
     }
 

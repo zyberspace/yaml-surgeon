@@ -180,8 +180,8 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
         foreach ($this->data as $index => $keyValuePair) {
             $key = $keyValuePair->key;
 
-            // A duplicate key would silently overwrite the entry above it, the way a PHP array does. Symfony throws
-            // on one as well, and offsetSet() never adds one, so it can only come out of a parse.
+            // A duplicate key would silently overwrite the entry above it, the way a PHP array does. Symfony throws on
+            // one as well. offsetSet() never adds a duplicate, so only a parse can produce one.
             if (isset($this->keyToIndexMap[$key])) {
                 throw new ParserException(\sprintf('Duplicate key "%s" detected.', $key), $this->yaml);
             }

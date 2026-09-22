@@ -458,7 +458,8 @@ final class NodeParserCollectionTest extends TestCase
         $stayingParser = $this->createStub(NodeParserInterface::class);
         $stayingParser->method('willReturn')->willReturn('App\Parser\Parser2');
         $stayingParser->method('getTags')->willReturn(['!!seq']);
-        // Replaces the parser that registered last and so sits in front of the list, and claims no tag of its own
+        // This parser replaces the one that registered last and so sits in front of the list. It claims no tag of its
+        // own.
         $replacementParser = $this->createStub(NodeParserInterface::class);
         $replacementParser->method('willReturn')->willReturn('App\Parser\Parser2');
         $replacementParser->method('getTags')->willReturn([]);

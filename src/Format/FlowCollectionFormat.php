@@ -8,28 +8,28 @@ use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequence;
 
 /**
- * How a flow collection was spelled in the source, so that an edited {@see YamlFlowSequence} or {@see YamlFlowMapping}
- * can be dumped back in its original style: `[ 1 , 2 , ]` as `[ 1 , 2 , ]` and not as `[1, 2]`, `[   ]` as `[   ]` and
- * not as `[]`.
+ * Records how a flow collection was spelled in the source, so that an edited {@see YamlFlowSequence} or
+ * {@see YamlFlowMapping} dumps back in its original style. `[ 1 , 2 , ]` stays `[ 1 , 2 , ]` and does not become
+ * `[1, 2]`, and `[   ]` does not become `[]`.
  *
- * The whitespace around the entries themselves is not here, it belongs to the entries. This carries what is left:
- * the brackets, the comma behind the last entry, and the padding in front of the closer.
+ * The whitespace around the entries belongs to the entries. This DTO records the rest, which is the brackets, the
+ * comma behind the last entry and the padding in front of the closer.
  */
 readonly class FlowCollectionFormat
 {
     /**
-     * @param bool   $hasBraces                   Almost always true. Only false for mappings right inside a flow
-     *                                            sequence, e.g. `[a: b]`.
+     * @param bool   $hasBraces                   Whether the collection has brackets of its own. It is false only for
+     *                                            a mapping written right inside a flow sequence, such as `[a: b]`.
      * @param bool   $hasTrailingComma            Whether a comma follows the last entry, as in `[1, 2, ]`.
      * @param string $paddingBeforeClosingComment The whitespace from the last separator up to and including the line
-     *                                            break in front of the closing comment. Empty when the comment
-     *                                            trails the last entry's own line, and empty when there is none. The
-     *                                            spaces between that line break and the number sign are the
-     *                                            comment's own, so no byte has two owners.
-     * @param string $paddingBeforeCloser         The whitespace between the closing comment's last line break, or the
-     *                                            last separator when there is no such comment, and the closer. Holds
-     *                                            the whole inside of an empty collection, which is how `[]` and
-     *                                            `[   ]` differ.
+     *                                            break in front of the closing comment. It is empty when the comment
+     *                                            trails the last entry's own line, and when there is no comment. The
+     *                                            spaces between that line break and the '#' sign belong to the
+     *                                            comment, so no byte has two owners.
+     * @param string $paddingBeforeCloser         The whitespace in front of the closer, counted from the closing
+     *                                            comment's last line break, or from the last separator when there is
+     *                                            no such comment. It holds the whole inside of an empty collection,
+     *                                            which is how `[]` and `[   ]` differ.
      */
     public function __construct(
         public bool $hasBraces,
@@ -41,8 +41,8 @@ readonly class FlowCollectionFormat
     }
 
     /**
-     * Dropping the braces drops everything they can hold, so this is the one setter that normalizes instead of
-     * refusing.
+     * Dropping the braces drops everything they can hold, so this is the one setter that normalizes and does not
+     * refuse.
      */
     public function withHasBraces(bool $hasBraces): self
     {
@@ -59,8 +59,8 @@ readonly class FlowCollectionFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the collection has no braces to hold a comma. Use {@see withHasBraces()}
-     *                                   first, if needed.
+     * @throws \InvalidArgumentException When the collection has no braces to hold a comma. Call
+     *                                   {@see withHasBraces()} first.
      */
     public function withHasTrailingComma(bool $hasTrailingComma): self
     {
@@ -72,7 +72,7 @@ readonly class FlowCollectionFormat
 
     /**
      * @throws \InvalidArgumentException When the padding is not whitespace, does not end in a line break, or the
-     *                                   collection has no braces to hold it. Use {@see withHasBraces()} first, if
+     *                                   collection has no braces to hold it. Call {@see withHasBraces()} first, if
      *                                   needed.
      */
     public function withPaddingBeforeClosingComment(string $paddingBeforeClosingComment): self
@@ -85,7 +85,7 @@ readonly class FlowCollectionFormat
 
     /**
      * @throws \InvalidArgumentException When the padding is not whitespace, or the collection has no braces to hold
-     *                                   it. Use {@see withHasBraces()} first, if needed.
+     *                                   it. Call {@see withHasBraces()} first, if needed.
      */
     public function withPaddingBeforeCloser(string $paddingBeforeCloser): self
     {
@@ -96,7 +96,7 @@ readonly class FlowCollectionFormat
     }
 
     /**
-     * @throws \InvalidArgumentException On wrong combinations. See withXXX methods above.
+     * @throws \InvalidArgumentException On an invalid combination. See the withX() methods above.
      */
     private function guard(): void
     {
@@ -107,7 +107,8 @@ readonly class FlowCollectionFormat
     }
 
     /**
-     * `[1, 2, ]`, `{   }` — brackets of its own, so it can carry a trailing comma and padding in front of the closer.
+     * `[1, 2, ]` and `{   }` have brackets of their own, so they can carry a trailing comma and padding in front of
+     * the closer.
      */
     private function guardBraced(): void
     {
@@ -116,8 +117,8 @@ readonly class FlowCollectionFormat
     }
 
     /**
-     * `a: b` as the single pair of `[a: b]` — the brackets belong to the collection around it, so there is no comma
-     * and no padding of its own to record.
+     * `a: b` as the single pair of `[a: b]` has no brackets of its own. They belong to the collection around it, so
+     * there is no comma and no padding to record.
      */
     private function guardBraceless(): void
     {
@@ -154,8 +155,8 @@ readonly class FlowCollectionFormat
     }
 
     /**
-     * The spaces in front of the number sign belong to the comment, so what is left in front of it always ends where
-     * the comment's own line begins.
+     * The spaces in front of the '#' sign belong to the comment, so the padding in front of them always ends where the
+     * comment's own line begins.
      */
     private function guardPaddingBeforeClosingCommentEndsALine(): void
     {

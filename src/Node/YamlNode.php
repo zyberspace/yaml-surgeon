@@ -26,8 +26,8 @@ abstract class YamlNode
     }
 
     /**
-     * This node and everything below it as plain PHP values, the way the Symfony YAML component would return it. So no
-     * nodes, no comments, no formatting.
+     * Returns this node and everything below it as plain PHP values, the way the Symfony YAML component would return
+     * it. So no nodes, no comments, no formatting.
      *
      * Note: This also means that the value returned here can not be used for re-dumping back into the YAML file while
      *       keeping the same form. This is strictly a faster way to read the actual data if you don't care about the
@@ -40,12 +40,12 @@ abstract class YamlNode
     public protected(set) bool $wasChanged = false;
 
     /**
-     * The anchor (`&example`) written in front of this node, if any.
+     * Holds the anchor (`&example`) written in front of this node, if any.
      */
     public ?Anchor $anchor {
         set {
-            // The document index holds one complete list per name, so the name this node gives up and the name it
-            // takes on both have to be discovered again.
+            // The document index holds one complete list per name, so both the name this node gives up and the name
+            // it takes on have to be discovered again
             $names = [];
             if ($this->anchor !== null) {
                 $names[] = $this->anchor->name;
@@ -68,7 +68,7 @@ abstract class YamlNode
     }
 
     /**
-     * The tag (`!!str`, `!Foo`) written in front of this node, if any.
+     * Holds the tag (`!!str`, `!Foo`) written in front of this node, if any.
      */
     public ?Tag $tag {
         set {

@@ -20,9 +20,9 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
     public const string EXPLICIT_KEY_PATTERN = '/^ *\? (?:[^:]|:(?!\s|$))*$/';
 
     /**
-     * Option for {@see self::parse()} to override the detected intentation for the first line.
-     * Set by {@see YamlSequenceItemParser} when the value of a sequence entry is a mapping, because it hands that
-     * value over with the "- " indicator cut off, so its first line starts in the middle of its line in the file.
+     * Overrides the indentation {@see self::parse()} detects for the first line. {@see YamlSequenceItemParser} sets it
+     * when the value of a sequence entry is a mapping. The item parser hands that value over with the "- " indicator
+     * cut off, so its first line starts in the middle of its line in the file.
      *
      * {@see BlockParser::parseBlocks()}
      */
@@ -40,23 +40,23 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
 
     public function supports(YamlReference $yaml): bool
     {
-        // The explicit key indicator (`? ...`) is read off the untrimmed line, because the space behind the question
-        // mark is what separates it from the plain scalar `?`, and trimming takes exactly that space off a bare
-        // `? ` line. Symfony tests the same two characters (see Parser::parse()).
+        // The explicit key indicator (`? ...`) is read off the untrimmed line. The space behind the question mark
+        // separates it from the plain scalar `?`, and trimming a bare `? ` line takes exactly that space off. Symfony
+        // tests the same two characters (see Parser::parse()).
         if (preg_match('/^ *\? /', $yaml->firstLine ?? '') === 1) {
             return true;
         }
 
         $firstLine = trim($yaml->firstLine ?? '');
 
-        // A scalar that is quoted from end to end is a scalar, its colons included, so `"a: b"` opens no mapping. The
-        // pattern below is not quote-aware and would claim it, which is why this check comes first. A quote that only
-        // opens the line is a mapping key (`"a: b": c`) and stays with the pattern.
+        // A scalar quoted from end to end is a scalar, colons included, so `"a: b"` opens no mapping. The pattern
+        // below ignores quotes and would claim it, so this check comes first. A quote that only opens the line starts
+        // a mapping key (`"a: b": c`), which the pattern handles.
         if (preg_match(YamlStringParser::QUOTED_SCALAR_PATTERN, $firstLine) === 1) {
             return false;
         }
 
-        // Match a key of any shape followed by a colon and whitespace / the line end.
+        // Matches a key of any shape, followed by a colon and whitespace or the line end
         return preg_match('/^(?!-\s|[{\[]).+?:(?:\s|$)/', $firstLine) === 1;
     }
 
@@ -92,7 +92,7 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
         foreach ($this->blockParser->parseBlocks($yaml, $firstLineIndentOption) as $block) {
             $blockYaml = $yaml->newFromSelf(start: $block->start, length: $block->length);
 
-            // Throw on explicit keys (`? ...`), we don't support them (same as symfony)
+            // Explicit keys (`? ...`) are not supported, as in Symfony
             [$contentYaml] = $this->stripLineComments($blockYaml);
             if (preg_match(self::EXPLICIT_KEY_PATTERN, $contentYaml->firstLine ?? '') === 1) {
                 throw new ParserException('Complex mappings are not supported.', $blockYaml);
@@ -127,7 +127,7 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
      */
     private function readFirstLineIndentOption(array $options): int
     {
-        // A region that starts at the beginning of its line carries no extra indentation
+        // A YAML string that starts at the beginning of its line carries no extra indentation
         $firstLineIndent = $options[self::OPTION_FIRST_LINE_INDENT] ?? 0;
 
         if (!\is_int($firstLineIndent)) {

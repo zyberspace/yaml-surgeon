@@ -5,22 +5,22 @@ declare(strict_types=1);
 namespace YamlSurgeon\Enum;
 
 /**
- * The source form of a string, following the YAML 1.2.2 spec (sections 7.3 and 8.1).
+ * Records the source form of a string, following the YAML 1.2.2 spec (sections 7.3 and 8.1).
  */
 enum StringType
 {
     /**
-     * An unquoted scalar, like `foo`.
+     * An unquoted scalar, such as `foo`.
      */
     case PLAIN;
 
     /**
-     * A scalar in single quotes, like `'foo'`.
+     * A scalar in single quotes, such as `'foo'`.
      */
     case SINGLE_QUOTED;
 
     /**
-     * A scalar in double quotes, like `"foo"`.
+     * A scalar in double quotes, such as `"foo"`.
      */
     case DOUBLE_QUOTED;
 

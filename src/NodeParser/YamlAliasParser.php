@@ -15,8 +15,8 @@ use YamlSurgeon\YamlReference;
 class YamlAliasParser extends AbstractNodeParser implements NodeParserInterface
 {
     /**
-     * The '*' indicator followed by an anchor name, which ends at the first space or at one of the five characters
-     * the spec keeps out of a name (YAML 1.2.2 section 6.9.2).
+     * Matches the '*' indicator followed by an anchor name. The name ends at the first whitespace or at one of the five
+     * characters the spec keeps out of a name (YAML 1.2.2 section 6.9.2).
      */
     public const string ALIAS_PATTERN = '/^\*[^\s\[\]{},]+/';
 
@@ -56,7 +56,7 @@ class YamlAliasParser extends AbstractNodeParser implements NodeParserInterface
             throw new ParserException('Can not parse alias "'.addslashes($alias).'". Not valid YAML.', $yaml);
         }
 
-        // The anchor this name refers to is looked up by the node, on the first read of its data
+        // The node looks up the anchor this name refers to on the first read of its data
         return new YamlAlias(substr($alias, 1), $parent, $yaml, $lineComment, $trailingComment);
     }
 }

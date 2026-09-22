@@ -50,7 +50,7 @@ final class BlockParserTest extends TestCase
         // Parse blocks
         $blocks = new BlockParser()->parseBlocks($yaml);
 
-        // Check if the number of blocks is correct
+        // The number of blocks has to match
         $this->assertCount(\count($expectedBlocks), $blocks, \sprintf(
             'Block parser should return exactly %s blocks',
             \count($expectedBlocks),

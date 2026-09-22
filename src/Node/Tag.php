@@ -5,27 +5,27 @@ declare(strict_types=1);
 namespace YamlSurgeon\Node;
 
 /**
- * The tag written in front of a node, e.g. `!!str` in `version: !!str 1`.
+ * Records the tag written in front of a node, such as `!!str` in `version: !!str 1`.
  */
 readonly class Tag
 {
     /**
-     * The namespace of the full tag handle, so that the verbatim `!<tag:yaml.org,2002:str>` and the shorthand `!!str`
-     * name the same tag (YAML 1.2.2 section 6.9.1).
+     * Holds the namespace of the full tag handle, so that the verbatim `!<tag:yaml.org,2002:str>` and the shorthand
+     * `!!str` name the same tag (YAML 1.2.2 section 6.9.1).
      *
      * @see self::resolvedName()
      */
     private const string FULL_HANDLE_NAMESPACE = 'tag:yaml.org,2002:';
 
     /**
-     * @param string $name            The tag as written, the leading '!' included — the number of '!' signs is part
-     *                                of the tag's identity, `!!str` and `!str` being two different tags.
-     * @param string $whitespaceAfter The whitespace between the tag and the node it decorates. A line break when the
-     *                                node starts on the line below it, and empty when there is no node behind it.
-     * @param int    $start           The offset of the first '!' in the YAML, which is what orders a tag against an
-     *                                anchor written next to it.
+     * @param string $name            The tag as written, with its leading '!'. The number of '!' signs is part of the
+     *                                tag's identity, so `!!str` and `!str` are two different tags.
+     * @param string $whitespaceAfter The whitespace between the tag and the node it decorates. It is a line break
+     *                                when the node starts on the line below, and empty when no node follows.
+     * @param int    $start           The offset of the first '!' in the YAML. It orders the tag against an anchor
+     *                                written next to it.
      *
-     * @throws \InvalidArgumentException On a name that could not be written back as one.
+     * @throws \InvalidArgumentException On a name that could not be written back as a tag.
      */
     public function __construct(
         public string $name,
@@ -36,9 +36,8 @@ readonly class Tag
     }
 
     /**
-     * Shorthand for the tag name. Used to find the correct parser for this tag. `!<tag:yaml.org,2002:str>` becomes
-     * `!!str` and `!<!Foo>` becomes `!Foo` (both variants defined in the YAML spec). If the tag is already defined as
-     * shorthand, it's returned as is.
+     * Returns the shorthand of the tag name, which picks the parser for this tag. `!<tag:yaml.org,2002:str>` becomes
+     * `!!str` and `!<!Foo>` becomes `!Foo`, the two handles the YAML spec defines. A shorthand comes back as is.
      */
     public function resolvedName(): string
     {
@@ -70,7 +69,7 @@ readonly class Tag
     }
 
     /**
-     * @throws \InvalidArgumentException When the whitespace is not valid whitespace.
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
      */
     public function withWhitespaceAfter(string $whitespaceAfter): self
     {
@@ -81,7 +80,7 @@ readonly class Tag
     }
 
     /**
-     * @throws \InvalidArgumentException On wrong values. See the withXXX methods above.
+     * @throws \InvalidArgumentException On an invalid value. See the withX() methods above.
      */
     private function guard(): void
     {
@@ -89,7 +88,7 @@ readonly class Tag
             throw new \InvalidArgumentException('Tag $name must start with a "!".');
         }
 
-        // A verbatim tag (`!<tag:yaml.org,2002:str>`) names a tag outright instead of resolving a handle
+        // A verbatim tag (`!<tag:yaml.org,2002:str>`) names a tag outright and resolves no handle
         if (str_starts_with($this->name, '!<')) {
             $this->guardVerbatim();
         } else {
@@ -122,7 +121,7 @@ readonly class Tag
      */
     private function guardShorthand(): void
     {
-        // A lone '!' is the non-specific tag and valid, but `!!` and `!e!` are a handle with no suffix behind it
+        // A lone '!' is the valid non-specific tag, but `!!` and `!e!` are handles with no suffix behind them
         if ($this->name !== '!' && str_ends_with($this->name, '!')) {
             throw new \InvalidArgumentException('Tag $name must not end with a "!".');
         }

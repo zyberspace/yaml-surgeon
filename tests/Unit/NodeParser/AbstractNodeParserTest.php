@@ -237,7 +237,7 @@ final class AbstractNodeParserTest extends TestCase
             $reflection = new \ReflectionClass($incompleteParser);
             $reflection->getMethod('findParserForYaml')->invoke($incompleteParser, $testYaml, false, false);
 
-            // We check that the exception is thrown via the expectException() call above
+            // The expectException() call above checks the exception
             // @phpstan-ignore catch.neverThrown
         } catch (ParserException $e) {
             $this->assertSame(
@@ -252,7 +252,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodeCutsAnAnchorOffTheRegionAndPresetsIt(): void
     {
-        // A region that begins in the middle of the YAML, the way the value of a key does
+        // The YAML string begins mid-line, the way the value of a key does
         $testYaml = $this->createYaml('x:   &base bar')->newFromSelf(2, 12);
         $node = $this->createStub(YamlNode::class);
 
@@ -397,7 +397,7 @@ final class AbstractNodeParserTest extends TestCase
     public static function provideCreateLazyYamlNodeMovesTheFirstLineColumnBehindTheAnchorCases(): iterable
     {
         yield 'the node begins behind the anchor on the same line' => [
-            // A region beginning in the middle of the YAML, so that the shift is measured and not just the offset
+            // The YAML string begins mid-line, so the test measures the shift and not just the offset
             'yaml' => 'x: &base bar',
             'regionStart' => 3,
             'firstLineColumn' => 3,
@@ -575,7 +575,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodeCutsATagOffTheRegionAndPresetsIt(): void
     {
-        // A region that begins in the middle of the YAML, the way the value of a key does
+        // The YAML string begins mid-line, the way the value of a key does
         $testYaml = $this->createYaml('x:   !!str bar')->newFromSelf(2, 12);
         $node = $this->createStub(YamlNode::class);
 
@@ -752,7 +752,7 @@ final class AbstractNodeParserTest extends TestCase
     public static function provideCreateLazyYamlNodeMovesTheFirstLineColumnBehindTheTagCases(): iterable
     {
         yield 'the node begins behind the tag on the same line' => [
-            // A region beginning in the middle of the YAML, so that the shift is measured and not just the offset
+            // The YAML string begins mid-line, so the test measures the shift and not just the offset
             'yaml' => 'x: !!str bar',
             'regionStart' => 3,
             'firstLineColumn' => 3,

@@ -54,13 +54,15 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         }
 
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
-        // Only a comment run is cut off the front. A blank line in front of an entry is the entry's own spacing,
-        // unlike in block style, where the block splitter hands it to the block that follows.
+
+        // Only a comment run is cut off the front. A blank line in front of an entry is the entry's own spacing. In
+        // block style the block splitter hands such a line to the block that follows.
         $entryYaml = $lineComment === null ? $yaml : $contentYaml;
-        // The comment lines that were cut off ended with their line break, so what is left starts a line of its own
+
+        // The cut comment lines ended with their line break, so the rest starts a line of its own
         $firstLineColumn = $entryYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
-        // An entry has no indicator of its own, so what surrounds its value is nothing but whitespace
+        // An entry has no indicator of its own, so only whitespace surrounds its value
         $text = (string) $entryYaml;
         $valueText = trim($text);
         $whitespaceBefore = substr($text, 0, \strlen($text) - \strlen(ltrim($text)));
@@ -95,8 +97,8 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
     }
 
     /**
-     * Null means "detect it", which is what every ordinary entry gets. The three cases below are the ones detection
-     * can not decide, because it never sees that the region is a flow entry.
+     * Returns null to let detection pick the parser, which is what every ordinary entry gets. Detection can not decide
+     * the three cases below, because it never sees that the YAML string is a flow entry.
      *
      * @return null|NodeParserInterface<YamlNode<mixed>>
      */
@@ -113,7 +115,7 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
             );
         }
 
-        // `[a: b]` is a mapping of a single pair, written without braces of its own
+        // `[a: b]` holds a mapping of a single pair, written without braces of its own
         if ($this->findPairColon($valueYaml) !== null) {
             return $this->nodeParsers->getParser(YamlFlowMapping::class);
         }

@@ -7,12 +7,11 @@ namespace YamlSurgeon\Format;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 
 /**
- * How one entry of a flow sequence was spaced out, so that an edited {@see YamlFlowSequenceItem} can be dumped back
- * the way it was written: `[ 1 , 2 ]` as `[ 1 , 2 ]` and not as `[1, 2]`.
+ * Records how one entry of a flow sequence was spaced, so that an edited {@see YamlFlowSequenceItem} dumps back the way
+ * it was written. `[ 1 , 2 ]` stays `[ 1 , 2 ]` and does not become `[1, 2]`.
  *
- * A flow entry has no indicator of its own, unlike the `-` of a block sequence entry, so its whole spelling is the
- * whitespace on either side of it. A line break is whitespace like any other here, which is what carries a flow
- * sequence written across several lines.
+ * A flow entry has no indicator of its own, unlike the `-` of a block sequence entry, so the whitespace on either side
+ * is its whole spelling. A line break counts as whitespace here, which is how a flow sequence spans several lines.
  */
 readonly class FlowSequenceItemFormat
 {
@@ -29,7 +28,7 @@ readonly class FlowSequenceItemFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the whitespace is not whitespace.
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
      */
     public function withWhitespaceBefore(string $whitespaceBefore): self
     {
@@ -40,7 +39,7 @@ readonly class FlowSequenceItemFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the whitespace is not whitespace.
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
      */
     public function withWhitespaceAfter(string $whitespaceAfter): self
     {
@@ -51,7 +50,7 @@ readonly class FlowSequenceItemFormat
     }
 
     /**
-     * @throws \InvalidArgumentException On wrong combinations. See withXXX methods above.
+     * @throws \InvalidArgumentException On an invalid combination. See the withX() methods above.
      */
     private function guard(): void
     {

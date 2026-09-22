@@ -9,8 +9,8 @@ use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Node\YamlString;
 
 /**
- * How a string was spelled in the source, so that an edited {@see YamlString} can be dumped back in its original
- * style: `'foo'` as `'foo'`, `|-` as `|-`, `>2+` as `>2+`, etc.
+ * Records how a string was spelled in the source, so that an edited {@see YamlString} dumps back in its original
+ * style. `'foo'` stays `'foo'`, `|-` stays `|-` and `>2+` stays `>2+`.
  */
 readonly class StringFormat
 {
@@ -19,22 +19,23 @@ readonly class StringFormat
      * @param null|ChompingIndicator $chomping                  What happens to the line breaks trailing a block scalar
      *                                                          body. Null for the styles that have no body.
      * @param null|int               $indentationIndicator      The digits of a `|2` header, or null when the header
-     *                                                          carries none and the indentation is detected instead.
-     * @param null|bool              $chompingBeforeIndentation `|-2` writes the chomping indicator first, `|2-` the
-     *                                                          indentation indicator. Null unless both are written.
-     * @param null|int               $bodyIndentation           How many spaces the body is indented by, counted from
-     *                                                          the node the block scalar hangs under, the same way the
-     *                                                          indentation indicator counts. The data holds the body
-     *                                                          with exactly those spaces taken off, so this is the only
-     *                                                          record of them. Null for the styles without a body, and
-     *                                                          for a body that has no line to take an indentation from.
-     * @param null|int               $continuationIndent        How many spaces the first continuation line of a scalar
-     *                                                          spanning lines is indented by, counted the same way.
-     *                                                          The data holds the folded scalar, which no longer shows
-     *                                                          where its lines were broken, so this is the only record
-     *                                                          of them. Null for a scalar written on one line, and for
-     *                                                          the two block scalar styles, which record their body
-     *                                                          indentation instead.
+     *                                                          has none and the indentation is detected instead.
+     * @param null|bool              $chompingBeforeIndentation True when the chomping indicator comes first, as in
+     *                                                          `|-2`, and false for `|2-`. Null unless the header
+     *                                                          writes both.
+     * @param null|int               $bodyIndentation           How many spaces indent the body, counted from the node
+     *                                                          the block scalar hangs under, the way the indentation
+     *                                                          indicator counts. The data holds the body with exactly
+     *                                                          those spaces taken off, so this is their only record.
+     *                                                          Null for the styles without a body, and for a body with
+     *                                                          no line to take an indentation from.
+     * @param null|int               $continuationIndent        How many spaces indent the first continuation line of a
+     *                                                          scalar spanning lines, counted the same way. The data
+     *                                                          holds the folded scalar, which no longer shows where its
+     *                                                          lines were broken, so this is their only record. Null
+     *                                                          for a scalar written on one line, and for the two block
+     *                                                          scalar styles, which record their body indentation
+     *                                                          instead.
      */
     public function __construct(
         public StringType $type,
@@ -72,9 +73,9 @@ readonly class StringFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type carries no block scalar body, or when writing the indicator
-     *                                   changes whether an order is needed. Use {@see withType()} first to switch the
-     *                                   type or to fill in the order, if needed.
+     * @throws \InvalidArgumentException When the type has no block scalar body, or when writing the indicator changes
+     *                                   whether an order is needed. Call {@see withType()} first to switch the type or
+     *                                   to fill in the order, if needed.
      */
     public function withChomping(?ChompingIndicator $chomping): self
     {
@@ -85,8 +86,8 @@ readonly class StringFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type carries no block scalar header, the indicator is negative, or
-     *                                   writing it changes whether an order is needed. Use {@see withType()} first to
+     * @throws \InvalidArgumentException When the type has no block scalar header, the indicator is negative, or
+     *                                   writing it changes whether an order is needed. Call {@see withType()} first to
      *                                   switch the type or to fill in the order, if needed.
      */
     public function withIndentationIndicator(?int $indentationIndicator): self
@@ -98,8 +99,8 @@ readonly class StringFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the header does not write both indicators but an order is passed, or when
-     *                                   it writes both and null is passed.
+     * @throws \InvalidArgumentException When an order is passed but the header does not write both indicators, or when
+     *                                   the header writes both and null is passed.
      */
     public function withChompingBeforeIndentation(?bool $chompingBeforeIndentation): self
     {
@@ -110,7 +111,7 @@ readonly class StringFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type has no block scalar body to indent. Use {@see withType()} first
+     * @throws \InvalidArgumentException When the type has no block scalar body to indent. Call {@see withType()} first
      *                                   to switch the type, if needed.
      */
     public function withBodyIndentation(?int $bodyIndentation): self
@@ -123,7 +124,7 @@ readonly class StringFormat
 
     /**
      * @throws \InvalidArgumentException When the type records a block scalar body indentation instead, or when the
-     *                                   indent is negative. Use {@see withType()} first to switch the type, if needed.
+     *                                   indent is negative. Call {@see withType()} first to switch the type, if needed.
      */
     public function withContinuationIndent(?int $continuationIndent): self
     {
@@ -134,7 +135,7 @@ readonly class StringFormat
     }
 
     /**
-     * @throws \InvalidArgumentException On wrong combinations. See withXXX methods above.
+     * @throws \InvalidArgumentException On an invalid combination. See the withX() methods above.
      */
     private function guard(): void
     {
@@ -148,8 +149,8 @@ readonly class StringFormat
     }
 
     /**
-     * `foo` — no header and no body, so none of the five block scalar properties are set. Only a
-     * scalar spanning lines carries anything: the indentation of its continuation lines.
+     * `foo` has no header and no body, so the four block scalar properties stay null. Only a scalar
+     * spanning lines records something, the indentation of its continuation lines.
      */
     private function guardPlain(): void
     {
@@ -157,8 +158,8 @@ readonly class StringFormat
     }
 
     /**
-     * `'foo'` — no header and no body, so none of the five block scalar properties are set. Only a
-     * scalar spanning lines carries anything: the indentation of its continuation lines.
+     * `'foo'` has no header and no body, so the four block scalar properties stay null. Only a scalar
+     * spanning lines records something, the indentation of its continuation lines.
      */
     private function guardSingleQuoted(): void
     {
@@ -166,8 +167,8 @@ readonly class StringFormat
     }
 
     /**
-     * `"foo"` — no header and no body, so none of the five block scalar properties are set. Only a
-     * scalar spanning lines carries anything: the indentation of its continuation lines.
+     * `"foo"` has no header and no body, so the four block scalar properties stay null. Only a scalar
+     * spanning lines records something, the indentation of its continuation lines.
      */
     private function guardDoubleQuoted(): void
     {
@@ -175,8 +176,9 @@ readonly class StringFormat
     }
 
     /**
-     * `|`, `|-2` — a chomping behavior always, an indentation indicator and an order only when written, and the body's
-     * indentation whenever the body has one. A body is no continuation line, so that property stays empty.
+     * `|` and `|-2` always record a chomping behavior. They record an indentation indicator and an order only when
+     * written, and the body's indentation whenever the body has one. A body is no continuation line, so
+     * `$continuationIndent` stays null.
      */
     private function guardLiteral(): void
     {
@@ -184,7 +186,7 @@ readonly class StringFormat
     }
 
     /**
-     * `>`, `>2+` — same header as the literal style.
+     * `>` and `>2+` have the same header as the literal style.
      */
     private function guardFolded(): void
     {
@@ -238,8 +240,8 @@ readonly class StringFormat
             );
         }
 
-        // The body of a block scalar is no continuation of its header line, so its indentation is recorded as the
-        // body indentation instead
+        // The body of a block scalar is no continuation of its header line, so its indentation goes into the body
+        // indentation
         if ($this->continuationIndent !== null) {
             throw new \InvalidArgumentException(\sprintf(
                 'StringFormat $continuationIndent must be null when $type is %s.',
@@ -252,7 +254,7 @@ readonly class StringFormat
 
     /**
      * Only a header that writes both indicators has an order to record. A clipping block scalar writes no chomping
-     * indicator at all, so `|2` has none either.
+     * indicator at all, so `|2` has no order either.
      */
     private function guardChompingBeforeIndentationMatchesHeader(): void
     {

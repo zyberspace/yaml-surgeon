@@ -76,8 +76,8 @@ class YamlDocumentCollection extends YamlNode implements \ArrayAccess, \Countabl
             throw new \InvalidArgumentException('YamlDocumentCollection only allows YamlDocuments as value.');
         }
 
-        // Documents are an ordered list, so the only valid offsets are an existing one or the next free one. Anything
-        // else would leave a gap and turn the data into an associative array.
+        // Documents are an ordered list, so the only valid offsets are an existing one or the next free one. Any other
+        // offset would leave a gap and turn the data into an associative array.
         if ($offset < 0 || $offset > \count($this->data)) {
             throw new \InvalidArgumentException(\sprintf(
                 'Can not set offset "%d" in YamlDocumentCollection. Offsets have to be consecutive, so the highest '
@@ -101,7 +101,7 @@ class YamlDocumentCollection extends YamlNode implements \ArrayAccess, \Countabl
             ));
         }
 
-        // Splice instead of unset, so the remaining documents stay a list without gaps
+        // array_splice() keeps the remaining documents a list without gaps, where unset() would not
         $data = $this->data;
         array_splice($data, $offset, 1);
         $this->data = $data;

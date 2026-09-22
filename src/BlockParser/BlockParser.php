@@ -12,12 +12,12 @@ class BlockParser implements BlockParserInterface
     use FlowCollectionParserTrait;
 
     /**
-     * A line whose last content is a block scalar header, so that the lines below it can be recognized as its body.
+     * Matches a line whose last content is a block scalar header, so that the lines below it count as its body.
      *
-     * The indicator has to sit directly behind the mapping colon (":"), behind the sequence entry indicator ("-"), or
-     * behind nothing but the line's indentation, an anchor and a tag excepted, which keeps the plain scalar of
-     * `a: b |` out while letting `a: !Foo |` in. A dash somewhere inside a plain scalar (`a: x - |`) does match,
-     * but only changes how the blank lines around it are grouped, and such a scalar is unsupported anyway.
+     * The indicator has to sit directly behind the mapping colon (":"), the sequence entry indicator ("-") or the
+     * line's indentation. Only an anchor or a tag may stand between them. That keeps the plain scalar of `a: b |` out
+     * and lets `a: !Foo |` in. A dash inside a plain scalar (`a: x - |`) does match. It only changes how the blank
+     * lines around it are grouped, and such a scalar is unsupported anyway.
      *
      * Easier to read variant: /(?:^ *|[:-] +)(?:[!&]\S* +)*[|>](?:\d+[+-]?|[+-]\d*)?$/
      */
@@ -32,7 +32,7 @@ class BlockParser implements BlockParserInterface
      *       dup: 1
      *     nothing: 2
      *
-     * would result in
+     * results in
      *
      *     [
      *       new Block(start: 0, length: 9, indent: 0),   // "foo: bar\n"
@@ -41,13 +41,12 @@ class BlockParser implements BlockParserInterface
      *       new Block(start: 33, length: 11, indent: 0), // "nothing: 2\n"
      *     ]
      *
-     * Note that empty lines, lines with only whitespace, and comment lines are ignored when checking the indentation,
-     * but are still included as part of the next block. The one exception is a comment line whose # sign sits in the
-     * same column as the trailing comment of the line above it. This continues the comment and makes it stay in the
-     * current block.
+     * The indentation check skips empty lines, lines with only whitespace and comment lines, but they still join the
+     * next block. A comment line whose '#' sign sits in the same column as the trailing comment of the line above is
+     * the exception. It continues that comment and stays in the current block.
      *
-     * Lines that close a flow style ("}", "]") may have the same indentation as the current block, and so may a block
-     * sequence entry ("- "). E.g.:
+     * A line that closes a flow collection ("}", "]") may have the same indentation as the current block, and so may
+     * a block sequence entry ("- "). For example,
      *
      *     foo:
      *     - first value
@@ -56,36 +55,36 @@ class BlockParser implements BlockParserInterface
      *       1, 2,
      *     ]
      *
-     * would result in
+     * results in
      *
      *     [
      *       new Block(start: 0, length: 34, indent: 0),  // "foo:\n- first value\n- second value\n"
      *       new Block(start: 34, length: 17, indent: 0), // "bar: [\n  1, 2,\n]\n"
      *     ]
      *
-     * A sequence entry only joins a block that was not started by an entry itself, so the entries of one sequence
-     * still split into one block each. Parsing the value of "foo" from the example above on its own gives
+     * A sequence entry only joins a block that no entry started, so the entries of one sequence still split into one
+     * block each. Parsing the value of "foo" from the example above on its own gives
      *
      *     [
      *       new Block(start: 0, length: 14, indent: 0),  // "- first value\n"
      *       new Block(start: 14, length: 15, indent: 0), // "- second value\n"
      *     ]
      *
-     * The body of a block scalar is the one place where the blank and comment-only rule above is turned around. A
-     * line whose last content is a header ("foo: |", "- >-", "|2", its trailing comment cut off first) opens a body
-     * that runs until the first line that is no longer more indented than that header. Inside it, blank lines are
-     * added to the block right away instead of being held back for the next one, and so are comment-only lines. Both
-     * belong to the scalar: under "+" chomping the blank lines are its value, and a "#" in its body is ordinary text.
+     * The body of a block scalar turns the blank and comment-only rule above around. A line whose last content is a
+     * header ("foo: |", "- >-", "|2", with its trailing comment cut off first) opens a body. The body runs until the
+     * first line that is no longer more indented than the header. Inside it, blank and comment-only lines join the
+     * block right away and are not held back for the next one. Both belong to the scalar, because under "+" chomping
+     * the blank lines are its value, and a '#' sign in its body is ordinary text.
      *
      *     a: |+
      *       x
      *     <- this blank line is part of the value of "a"
      *     b: 2
      *
-     * For sequences, the indentation of the first line can be overridden with the "$firstLineIndent" argument. The
-     * value of a sequence entry is handed over with the "- " indicator cut off, so the first line we get here begins
-     * in the middle of its line in the file and the indentation of that line can not be read correctly anymore. With
-     * $firstLineIndent this behavior can be fixed. Parsing the value of
+     * For sequences, the "$firstLineIndent" argument overrides the indentation of the first line. A sequence entry
+     * hands its value over with the "- " indicator cut off. The first line then begins in the middle of its line in
+     * the file, and its indentation can no longer be read from it. $firstLineIndent supplies the missing columns.
+     * Parsing the value of
      *
      *     - name: first
      *       type: second
@@ -97,13 +96,13 @@ class BlockParser implements BlockParserInterface
      *       new Block(start: 12, length: 15, indent: 2), // "  type: second\n"
      *     ]
      *
-     * Without it the first line would sit at indent 0, the second one would be more indented than it, and both
-     * would fold into one block.
+     * Without it the first line would sit at indent 0 and the second would be more indented, so both would fold into
+     * one block.
      *
-     * Every block also collects the anchor names in the lines it parses (in {@see BlockInterface::$possibleAnchors}),
-     * so that a later alias lookup can skip the whole branch without parsing it.
+     * Every block also collects the anchor names in its lines (in {@see BlockInterface::$possibleAnchors}), so that a
+     * later alias lookup can skip the whole branch without parsing it.
      *
-     * @param int $firstLineIndent Override first line indentation detection. See above.
+     * @param int $firstLineIndent Overrides the indentation detected for the first line. See above.
      */
     public function parseBlocks(YamlReference $yaml, int $firstLineIndent = 0): BlockCollectionInterface
     {
@@ -124,11 +123,11 @@ class BlockParser implements BlockParserInterface
             $lineLength = \strlen($line);
             $position += $lineLength;
 
-            // Read and reset right away, so we don't have to set first line to false on every "continue" paths below
+            // Read and reset right away, so no "continue" path below has to reset the flag
             $isCurrentLineFirstLine = $isFirstLine;
             $isFirstLine = false;
 
-            // Find line indentation
+            // Count the line's indentation
             $lineIndent = 0;
             for ($i = 0; $i < $lineLength; $i++) {
                 if ($line[$i] === ' ') {
@@ -138,20 +137,19 @@ class BlockParser implements BlockParserInterface
                 }
             }
 
-            // Allow overriding the line indentation for the first line
+            // The first line may carry an indentation override
             $blockDetectionLineIndent = $lineIndent + ($isCurrentLineFirstLine ? $firstLineIndent : 0);
 
-            // A flow collection ends where its closer says so, not where the indentation does, so a line inside one
-            // belongs to the block that opened it no matter how it is indented. Scanning is skipped for the lines
-            // that can not open one, which is nearly all of them.
+            // A flow collection ends at its closer, whatever the indentation, so a line inside one belongs to the
+            // block that opened it. The scan skips lines that can not open one, which is nearly all of them.
             $isInsideFlowCollection = $flowState['depth'] > 0;
             if ($isInsideFlowCollection || str_contains($line, '[') || str_contains($line, '{')) {
                 $flowState = $this->scanFlowLine($line, $flowState);
             }
 
-            // A quoted scalar ends at its closing quote and not where the indentation does, so the lines it spans
-            // belong to the block that opened it. The body of a block scalar is exempt: it is delimited by its own
-            // indentation, and a quote in it is ordinary text.
+            // A quoted scalar ends at its closing quote, whatever the indentation, so the lines it spans belong to the
+            // block that opened it. The body of a block scalar is exempt, because its own indentation delimits it and
+            // a quote in it is ordinary text.
             $isInsideQuotedScalar = $openQuote !== null;
             $staysInBlockScalarBody = $blockScalarBlock !== null && $blockDetectionLineIndent > $blockScalarIndent;
             $commentColumn = null;
@@ -160,8 +158,8 @@ class BlockParser implements BlockParserInterface
                 [$commentColumn, $openQuote, $lineAnchors] = $this->scanLine($line, $openQuote);
             }
 
-            // Empty lines, lines with only whitespace and comment lines are allowed to have a different indentation.
-            // Save them so they can be assigned to the next block.
+            // Empty lines, lines with only whitespace and comment lines may have any indentation. They are saved so
+            // they can join the next block.
             $isEmptyLine = trim($line) === '';
             $isCommentOnlyLine = true;
             if (!$isEmptyLine) {
@@ -178,8 +176,8 @@ class BlockParser implements BlockParserInterface
                 }
             }
             if ($isEmptyLine || $isCommentOnlyLine) {
-                // Inside a flow collection or a quoted scalar a blank or comment-only line is part of it, so holding
-                // it back for the next block would cut either in half.
+                // A blank or comment-only line inside a flow collection or a quoted scalar is part of it. Holding the
+                // line back for the next block would cut the collection or the scalar in half.
                 if (($isInsideFlowCollection || $isInsideQuotedScalar) && $currentBlock !== null) {
                     $currentBlock->length += $emptyLinesForNextBlockLength + $lineLength;
                     $emptyLinesForNextBlockStart = null;
@@ -188,9 +186,9 @@ class BlockParser implements BlockParserInterface
                     continue;
                 }
 
-                // A blank line inside a block scalar body is part of that body, and so is a comment line that is
-                // more indented than the header. Holding either back for the next block would move bytes the block
-                // scalar owns into the block that follows it.
+                // A blank line inside a block scalar body belongs to the body, and so does a comment line indented
+                // deeper than the header. Holding either back would move bytes the block scalar owns into the next
+                // block.
                 if (
                     $blockScalarBlock !== null
                     && ($isEmptyLine || $blockDetectionLineIndent > $blockScalarIndent)
@@ -200,8 +198,8 @@ class BlockParser implements BlockParserInterface
                     continue;
                 }
 
-                // A comment line whose # sign sits right below the trailing comment of the line above it continues
-                // that comment, so it stays with the current block instead of starting a new one.
+                // A comment line whose '#' sign sits right below the trailing comment of the line above continues
+                // that comment, so it stays with the current block.
                 if (
                     $currentBlock !== null
                     && $lineIndent === $trailingCommentColumn
@@ -220,8 +218,8 @@ class BlockParser implements BlockParserInterface
 
             $trailingCommentColumn = $commentColumn;
 
-            // A block scalar body ends at the first line that is not more indented than its header, so until then
-            // the header keeps owning the blank and comment-only lines below it.
+            // A block scalar body ends at the first line that is not more indented than its header. Until then the
+            // header owns the blank and comment-only lines below it.
             $opensBlockScalar = !$staysInBlockScalarBody && $this->isBlockScalarHeader($line, $trailingCommentColumn);
             if (!$staysInBlockScalarBody) {
                 $blockScalarBlock = null;
@@ -237,16 +235,15 @@ class BlockParser implements BlockParserInterface
             if (
                 $currentBlock !== null
                 && (
-                    // A line the flow collection above it has not closed yet, whatever its indentation
+                    // The flow collection above has not closed yet, so the line joins whatever its indentation
                     $isInsideFlowCollection
                     || $blockDetectionLineIndent > $currentBlock->indent
-                    // A quoted scalar may continue on a line as far left as its own block, but no further: an
-                    // under-indented line is no continuation, the same way Symfony refuses to read one.
+                    // A quoted scalar may continue as far left as its own block and no further. Symfony refuses an
+                    // under-indented continuation line as well.
                     || ($blockDetectionLineIndent === $currentBlock->indent && $isInsideQuotedScalar)
                     || ($blockDetectionLineIndent === $currentBlock->indent
-                        // Sequence entries ("- ") are allowed to have the same indent. But only if the current block
-                        // was not started by a sequence entry itself, so a sequence is still split into multiple
-                        // blocks.
+                        // A sequence entry ("- ") may have the same indent, unless a sequence entry started the
+                        // current block. That still splits a sequence into one block per entry.
                         //   foo:             <- First block
                         //   - first value    <- First block
                         //   - second value   <- First block
@@ -265,7 +262,7 @@ class BlockParser implements BlockParserInterface
                 continue;
             }
 
-            // Else start a new block
+            // Anything else starts a new block
             $currentBlock?->lock();
             $currentBlock = new Block(
                 $yaml->newFromSelf(
@@ -288,13 +285,13 @@ class BlockParser implements BlockParserInterface
     }
 
     /**
-     * Scans the line for any special behavior characters that change how a block is parsed.
+     * Scans the line for the characters that change how a block is parsed.
      *
-     * @param null|string $quote The quote an earlier line maybe left open (null if no quote is open).
+     * @param null|string $quote The quote an earlier line left open, or null if none is open.
      *
-     * @return array{0: null|int, 1: null|string, 2: string[]} The comment column, null when the line has no comment.
-     *                                                         The quote if it is still open. And any anchor names
-     *                                                         found on the line.
+     * @return array{0: null|int, 1: null|string, 2: string[]} The comment column, or null when the line has no
+     *                                                         comment. The quote, if it is still open. The anchor
+     *                                                         names found on the line.
      */
     private function scanLine(string $line, ?string $quote): array
     {
@@ -319,9 +316,9 @@ class BlockParser implements BlockParserInterface
                     $quote = $character;
                 }
 
-                // An anchor and a tag are written in front of a node, so whatever follows one still starts a node:
-                // the quote of `a: &x "b` opens a scalar spanning lines the way the one of `a: "b` does, and the
-                // anchor of `a: !Foo &x 1` is still discovered.
+                // An anchor or a tag stands in front of a node, so whatever follows one still starts a node. The
+                // quote of `a: &x "b` opens a scalar spanning lines just like the quote of `a: "b`, and the scan
+                // still finds the anchor of `a: !Foo &x 1`.
                 if (
                     ($character === '&' || $character === '!')
                     && $commentColumn === null
@@ -339,14 +336,14 @@ class BlockParser implements BlockParserInterface
                     continue;
                 }
             } elseif ($character === $quote) {
-                // A single-quoted string escapes its quote by doubling it -> Skip both characters
+                // A single-quoted string escapes its quote by doubling it, so both characters are skipped
                 if ($quote === '\'' && ($line[$i + 1] ?? '') === '\'') {
                     $i++;
                 } else {
                     $quote = null;
                 }
             } elseif ($character === '\\' && $quote === '"') {
-                // A double-quoted string escapes with a backslash -> Skip both characters
+                // A double-quoted string escapes with a backslash, so both characters are skipped
                 $i++;
             }
 
@@ -384,8 +381,8 @@ class BlockParser implements BlockParserInterface
     }
 
     /**
-     * Whether the line opens a block scalar (`foo: |`, `- >-`, `|2`), so that the lines below it are its body until
-     * one of them stops being more indented.
+     * Tells whether the line opens a block scalar (`foo: |`, `- >-`, `|2`). The lines below it then form its body
+     * until one of them stops being more indented.
      */
     private function isBlockScalarHeader(string $line, ?int $trailingCommentColumn): bool
     {

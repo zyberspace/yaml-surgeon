@@ -18,23 +18,22 @@ use YamlSurgeon\YamlReference;
 class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterface
 {
     /**
-     * The "-" indicator, followed by whitespace or the end of the line. Don't match "-1", "-.5" (numbers) or "--- foo"
-     * (document marker).
+     * Matches the "-" indicator followed by whitespace or the end of the line. It does not match the numbers "-1" and
+     * "-.5" or the document marker "--- foo".
      *
-     * The whitespace is "\s" and not a space, so a tab separates the indicator from its value as well. That follows
-     * symfony, whose own entry pattern is `#^\-((?P<leadspaces>\s+)(?P<value>.+))?$#u`. Narrowing it to a space would
-     * leave "-\tfoo" unclaimed, because {@see YamlStringParser} rejects it with its own "(?!-\s)" guard.
+     * The whitespace is "\s" rather than a space, so a tab separates the indicator from its value as well. Symfony
+     * does the same with its entry pattern `#^\-((?P<leadspaces>\s+)(?P<value>.+))?$#u`. A pattern limited to a space
+     * would leave "-\tfoo" unclaimed, because the "(?!-\s)" guard of {@see YamlStringParser} rejects it.
      *
-     * The end of the line is what makes a lone "-" an entry with an empty value. It is also why this parser has to
-     * run before {@see YamlStringParser}, which reads that "-" as a plain string.
+     * The line end makes a lone "-" an entry with an empty value. It is also why this parser has to run before
+     * {@see YamlStringParser}, which reads that "-" as a plain string.
      */
     public const string SEQUENCE_ENTRY_PATTERN = '/^-(\s|$)/';
 
     /**
-     * Option for {@see self::parse()} to override the detected intentation for the first line.
-     * Set by {@see YamlSequenceItemParser} when the value of a sequence entry when the value of a sequence entry is
-     * another sequence, because it hands that value over with the "- " indicator cut off, so its first line starts
-     * in the middle of its line in the file.
+     * Overrides the indentation {@see self::parse()} detects for the first line. {@see YamlSequenceItemParser} sets it
+     * when the value of a sequence entry is another sequence. The item parser hands that value over with the "- "
+     * indicator cut off, so its first line starts in the middle of its line in the file.
      *
      * {@see BlockParser::parseBlocks()}
      */
@@ -113,7 +112,7 @@ class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterfa
      */
     private function readFirstLineIndentOption(array $options): int
     {
-        // A region that starts at the beginning of its line carries no extra indentation
+        // A YAML string that starts at the beginning of its line carries no extra indentation
         $firstLineIndent = $options[self::OPTION_FIRST_LINE_INDENT] ?? 0;
 
         if (!\is_int($firstLineIndent)) {

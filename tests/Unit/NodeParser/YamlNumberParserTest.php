@@ -976,7 +976,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedExponentSign' => null,
         ];
 
-        // The casing is decided by the first cased letter, so a mixed case source keeps only what that one said
+        // The first letter decides the casing, so a mixed-case source keeps only that letter's casing
         yield 'mixed case hexadecimal' => [
             'yaml' => '0x1a2B',
             'expectedType' => NumberType::HEXADECIMAL,
@@ -1174,7 +1174,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedData' => 3,
         ];
 
-        // Routing never narrows: a float written as one keeps its spelling, and "!!float" has nothing to change
+        // Routing never narrows. A float written as one keeps its spelling, and "!!float" has nothing to change.
         yield 'a float behind "!!float" keeps the spelling it was written with' => [
             'yaml' => '3.5',
             'tagName' => '!!float',

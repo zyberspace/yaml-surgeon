@@ -9,17 +9,18 @@ use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Node\YamlNumber;
 
 /**
- * How a number was spelled in the source, so that an edited {@see YamlNumber} can be dumped back in
- * its original style: `0x1A` as `0x1A`, `1_000` as `1_000`, `1e3` as `1e3`, etc.
+ * Records how a number was spelled in the source, so that an edited {@see YamlNumber} dumps back in its original
+ * style. `0x1A` stays `0x1A`, `1_000` stays `1_000` and `1e3` stays `1e3`.
  */
 readonly class NumberFormat
 {
     /**
-     * @param NumberType      $type                Integer, float, octal, hexadecimal, etc.
-     * @param NumberSign      $sign                + / -
-     * @param bool            $splitByUnderscore   If the original number was split by an underscore, e.g. 1_000.
-     * @param null|bool       $lettersUseUppercase 0x1affff or 0x1AFFFF.
-     * @param null|NumberSign $exponentSign        Exponents have their own sign: `1E+3` / `1e-3`
+     * @param NumberType      $type                Integer, float, octal, hexadecimal and so on.
+     * @param NumberSign      $sign                "+", "-" or none.
+     * @param bool            $splitByUnderscore   Whether the number was split by an underscore, as in 1_000.
+     * @param null|bool       $lettersUseUppercase Whether letters are uppercase, as in 0x1AFFFF, or lowercase, as in
+     *                                             0x1affff.
+     * @param null|NumberSign $exponentSign        The exponent's own sign, as in `1E+3` or `1e-3`.
      */
     public function __construct(
         public NumberType $type,
@@ -73,7 +74,7 @@ readonly class NumberFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type can not carry a sign. Use {@see withType()} first to switch the
+     * @throws \InvalidArgumentException When the type can not carry a sign. Call {@see withType()} first to switch the
      *                                   type, if needed.
      */
     public function withSign(NumberSign $sign): self
@@ -85,8 +86,8 @@ readonly class NumberFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type has no digits to split.Use {@see withType()} first to switch the
-     *                                   type, if needed.
+     * @throws \InvalidArgumentException When the type has no digits to split. Call {@see withType()} first to switch
+     *                                   the type, if needed.
      */
     public function withSplitByUnderscore(bool $splitByUnderscore): self
     {
@@ -97,8 +98,8 @@ readonly class NumberFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type has no letters but not-null value is passed. Or the type needs a
-     *                                   casing and null is passed. Use {@see withType()} first to switch the type, if
+     * @throws \InvalidArgumentException When the type has no letters and a value is passed, or when the type needs a
+     *                                   casing and null is passed. Call {@see withType()} first to switch the type, if
      *                                   needed.
      */
     public function withLettersUseUppercase(?bool $lettersUseUppercase): self
@@ -110,8 +111,8 @@ readonly class NumberFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type has no exponent but not-null value is passed. Or the type is
-     *                                   exponential and null is passed. Use {@see withType()} first to switch the
+     * @throws \InvalidArgumentException When the type has no exponent and a sign is passed, or when the type is
+     *                                   exponential and null is passed. Call {@see withType()} first to switch the
      *                                   type, if needed.
      */
     public function withExponentSign(?NumberSign $exponentSign): self
@@ -123,7 +124,7 @@ readonly class NumberFormat
     }
 
     /**
-     * @throws \InvalidArgumentException On wrong combinations. See withXXX methods above.
+     * @throws \InvalidArgumentException On an invalid combination. See the withX() methods above.
      */
     private function guard(): void
     {
@@ -139,7 +140,7 @@ readonly class NumberFormat
     }
 
     /**
-     * `1`, `-1`, `1_000` — any sign, no letters, no exponent.
+     * `1`, `-1` and `1_000` take any sign, but no letters and no exponent.
      */
     private function guardInteger(): void
     {
@@ -148,7 +149,7 @@ readonly class NumberFormat
     }
 
     /**
-     * `1.5`, `-.5`, `1.` — any sign, no letters, no exponent.
+     * `1.5`, `-.5` and `1.` take any sign, but no letters and no exponent.
      */
     private function guardFloat(): void
     {
@@ -157,7 +158,7 @@ readonly class NumberFormat
     }
 
     /**
-     * `1e3`, `-1.5e-3` — any sign, and both an exponent sign and a casing for the `e`.
+     * `1e3` and `-1.5e-3` take any sign, and need both an exponent sign and a casing for the `e`.
      */
     private function guardExponential(): void
     {
@@ -171,7 +172,7 @@ readonly class NumberFormat
     }
 
     /**
-     * `0o14` — no sign, no exponent, and no casing to record: the `o` is required to be lowercase.
+     * `0o14` takes no sign and no exponent. It has no casing to record either, because the `o` has to be lowercase.
      */
     private function guardOctal(): void
     {
@@ -181,7 +182,7 @@ readonly class NumberFormat
     }
 
     /**
-     * `0x1A` — no sign, no exponent, and the casing of the first hex digit that is a letter.
+     * `0x1A` takes no sign and no exponent, and records the casing of the first hex digit that is a letter.
      */
     private function guardHexadecimal(): void
     {
@@ -191,7 +192,7 @@ readonly class NumberFormat
     }
 
     /**
-     * `.inf` — any sign and a casing, but no digits, so it can not be split by an underscore.
+     * `.inf` takes any sign and a casing. It has no digits, so no underscore can split it.
      */
     private function guardInfinity(): void
     {
@@ -201,7 +202,7 @@ readonly class NumberFormat
     }
 
     /**
-     * `.nan` — like infinity, but it can not carry a sign either.
+     * `.nan` behaves like infinity, except that it can not carry a sign.
      */
     private function guardNotANumber(): void
     {

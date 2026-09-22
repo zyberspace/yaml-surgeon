@@ -8,10 +8,10 @@ use YamlSurgeon\Exception\ReadException;
 use YamlSurgeon\Exception\SeekException;
 
 /**
- * We store a reference to the original yaml on each node. To save memory, the actual yaml is stored in this central
- * yaml data holder, and only the start position and length in the original yaml is stored on each node.
+ * We store a reference to the original YAML on each node. To save memory, the actual YAML is stored in this central
+ * YAML data holder, and only the start position and length in the original YAML is stored on each node.
  *
- * This allows us to only have one copy of the yaml in memory, and still be able to get the original yaml for each
+ * This allows us to only have one copy of the YAML in memory, and still be able to get the original YAML for each
  * node.
  *
  * @see YamlReference
@@ -23,9 +23,9 @@ readonly class YamlDataHolder
     public const int DEFAULT_LOCK_WAIT_TIMEOUT = 30_000;
 
     /**
-     * PHP's flock() either waits for a lock indefinitely or fails right away, so waiting a limited time for one means
-     * polling. This is the interval between two attempts, in microseconds. A process holding the lock is usually gone
-     * within a few milliseconds, so waiting longer than that between two attempts wastes most of the wait.
+     * PHP's flock() either waits for a lock forever or fails right away, so a limited wait has to poll. This is the
+     * interval between two attempts, in microseconds. A process holding the lock usually lets go within a few
+     * milliseconds, so a longer interval would waste most of the wait.
      */
     private const int LOCK_RETRY_INTERVAL = 1_000;
 
@@ -37,10 +37,10 @@ readonly class YamlDataHolder
     private bool $holdsFileLock;
 
     /**
-     * Initialize the yaml data holder. Either yaml, filepath or stream must be provided. Providing more than one
+     * Initialize the YAML data holder. Either YAML, filepath or stream must be provided. Providing more than one
      * option is not allowed.
      *
-     * @param int $memoryThreshold Max size of the raw yaml, including whitespace, until which its contents will be
+     * @param int $memoryThreshold Max size of the raw YAML, including whitespace, until which its contents will be
      *                             held in memory.
      *
      *                             When providing a file path, and the file is smaller than or equal to the threshold,
@@ -52,10 +52,10 @@ readonly class YamlDataHolder
      *                             will aquire an exclusive lock (aka write lock), forcing all readers to wait for the
      *                             file to update first.
      *
-     *                             When providing a yaml string, and it is larger than the threshold, its contents
+     *                             When providing a YAML string, and it is larger than the threshold, its contents
      *                             will be written into a temporary file, freeing up memory.
      *
-     *                             Set to -1 to always load the yaml into memory.
+     *                             Set to -1 to always load the YAML into memory.
      *                             Set to 0 to always read from the filesystem.
      *                             Default is 20 MB.
      * @param int $lockWaitTimeout Milliseconds to wait for the lock on the file passed via $filepath. See
@@ -129,11 +129,11 @@ readonly class YamlDataHolder
             }
         }
 
-        // At this point yaml string should not be null anymore. Either because it was directly provided as argument
+        // At this point YAML string should not be null anymore. Either because it was directly provided as argument
         // or because it was read from a file. Check to catch possible errors, introduced by future code changes.
         \assert($yamlString !== null);
 
-        // If a yaml string is provided, turn it into a stream and then read from it.
+        // If a YAML string is provided, turn it into a stream and then read from it.
         // php://temp will first create an in-memory stream and then automatically switch to a temporary file when
         // the provided memory threshold is reached.
         // See https://www.php.net/manual/en/wrappers.php.php#wrappers.php.memory

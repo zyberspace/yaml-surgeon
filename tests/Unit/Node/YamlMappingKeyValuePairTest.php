@@ -112,7 +112,8 @@ final class YamlMappingKeyValuePairTest extends TestCase
     }
 
     /**
-     * We override the data set property hook, so we test that updating the data still marks the node as changed.
+     * The class overrides the data set hook, so this test checks that updating the data still marks the node as
+     * changed.
      */
     public function testChangingDataMarksNodeAsChanged(): void
     {

@@ -5,22 +5,22 @@ declare(strict_types=1);
 namespace YamlSurgeon\Enum;
 
 /**
- * What a block scalar does with the line breaks that trail its body (YAML 1.2.2 section 8.1.1.2).
+ * Says what a block scalar does with the line breaks that trail its body (YAML 1.2.2 section 8.1.1.2).
  */
 enum ChompingIndicator
 {
     /**
-     * No indicator at all: a single trailing line break is kept, the rest is dropped.
+     * Without an indicator, a single trailing line break is kept and the rest are dropped.
      */
     case CLIP;
 
     /**
-     * `-`: every trailing line break is dropped.
+     * `-` drops every trailing line break.
      */
     case STRIP;
 
     /**
-     * `+`: every trailing line break is kept.
+     * `+` keeps every trailing line break.
      */
     case KEEP;
 }

@@ -44,7 +44,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
         if ($yaml->length === null) {
-            // YamlDocumentCollectionParser will always pass the yaml reference with a defined length
+            // YamlDocumentCollectionParser will always pass the YAML reference with a defined length
             throw new \InvalidArgumentException(
                 'YamlDocumentParser requires the length of yaml reference to be set.',
             );
@@ -79,7 +79,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
      */
     private function readStringOption(array $options, string $name): string
     {
-        // A document without that marker simply has none of it
+        // A document without that marker has an empty header or footer
         $value = $options[$name] ?? '';
 
         if (!\is_string($value)) {

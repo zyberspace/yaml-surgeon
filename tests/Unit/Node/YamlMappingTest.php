@@ -58,15 +58,15 @@ final class YamlMappingTest extends TestCase
      */
     public static function provideInvalidDataThrowsErrorCases(): iterable
     {
-        // No array
+        // A string is no array
         yield ['String'];
 
-        // No indexed array
+        // An associative array is no list
         yield [[
             'foo' => 'bar',
         ]];
 
-        // All elements must be an instance of YamlMappingKeyValuePair
+        // Every element has to be a YamlMappingKeyValuePair
         yield [[
             'foo',
             'bar',

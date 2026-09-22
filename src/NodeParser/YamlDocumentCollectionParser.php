@@ -33,8 +33,8 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
     }
 
     /**
-     * @throws ParserException If a parent is provided. While the interface allows a parent, a YamlDocumentCollection
-     *                         is the root element and can never have one.
+     * @throws ParserException If a parent is provided. The interface allows a parent, but a YamlDocumentCollection is
+     *                         the root element and can never have one.
      */
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
@@ -66,9 +66,9 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
             &$documents,
             &$setParentCallbacks,
         ): void {
-            // A region without any bytes is not a document. Happens before a leading marker and after a trailing end
-            // marker. A region that only holds a "---" line is a document though: an empty document is a valid null
-            // document and its bytes have to survive for dumping.
+            // A YAML string without any bytes is no document. That happens in front of a leading marker and behind a
+            // trailing end marker. A YAML string that holds only a "---" line is a document, though. An empty document
+            // is a valid null document, and its bytes have to survive for dumping.
             if ($end <= $start && !$forceCreationEvenWhenEmpty) {
                 return;
             }
@@ -97,8 +97,8 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
             $lineStart = $position;
             $position += \strlen($line);
 
-            // Directives introduce the document that follows them, so hold them back until we know where that is.
-            // Their scope is that single document; they are never inherited by later ones.
+            // Directives introduce the document that follows them, so they are held back until that document starts.
+            // Their scope is that single document, and later documents never inherit them.
             if ($this->isDirective($line)) {
                 $directiveRunStart ??= $lineStart;
                 $directiveRunText .= $line;
@@ -120,7 +120,7 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
             }
 
             if ($this->isDocumentEndMarker($line)) {
-                // An end marker closes the document it belongs to, so it stays part of the region it ends
+                // An end marker closes the document it belongs to, so it stays part of the YAML string it ends
                 $addDocument($regionStart, $position, $regionHeader, $line);
 
                 $regionStart = $position;
@@ -131,7 +131,7 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
                 continue;
             }
 
-            // Ordinary content. Any directive lines above it were not followed by a marker, so they are content too.
+            // The line is ordinary content. No marker followed the directive lines above it, so they are content too.
             $directiveRunStart = null;
             $directiveRunText = '';
         }
@@ -185,8 +185,8 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
             return false;
         }
 
-        // YAML requires whitespace or the end of the line after a marker, so "---foo" and "---# comment" are plain
-        // scalars and not markers at all.
+        // YAML requires whitespace or the line end behind a marker, so "---foo" and "---# comment" are plain scalars
+        // and no markers at all
         $rest = substr($line, \strlen($marker));
         if ($rest === '') {
             return true;
@@ -196,7 +196,7 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
             return false;
         }
 
-        // Only a comment is allowed to share the line with a marker
+        // Only a comment may share the line with a marker
         $rest = trim($rest);
         if ($rest === '' || str_starts_with($rest, '#')) {
             return true;

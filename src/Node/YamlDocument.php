@@ -36,7 +36,7 @@ class YamlDocument extends YamlNode
     }
 
     /**
-     * Every anchored node found so far, index by the anchor name. Latest definition first.
+     * Holds every anchored node found so far, indexed by the anchor name, with the latest definition first.
      *
      * Filled by {@see self::discoverAnchors()}.
      *
@@ -102,9 +102,8 @@ class YamlDocument extends YamlNode
     }
 
     /**
-     * Walks through the whole document in search of anchors with the desired names (multiple anchors can have the same
-     * name). Utilizes {@see PossibleAnchorsInterface::$possibleAnchors} to avoid parsing branches that have no chance
-     * of having the desired anchor defined.
+     * Walks the whole document in search of the anchors with the wanted name, of which there may be several. It uses
+     * {@see PossibleAnchorsInterface::$possibleAnchors} to skip parsing the branches that can not define the anchor.
      */
     private function discoverAnchors(string $name): void
     {

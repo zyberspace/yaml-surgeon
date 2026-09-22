@@ -17,33 +17,33 @@ abstract class AbstractNodeParser
     use CommentParserTrait;
 
     /**
-     * Option for {@see NodeParserInterface::parse()} carrying the candidate anchor names the block splitter saw in
-     * the block the selected YAML was cut out of, so that a {@see PossibleAnchorsInterface} node whose list lacks a
-     * wanted name is skipped whole when an alias is looked up. Over-approximated on purpose: a false positive costs
-     * one descent, a false negative would lose an anchor. Handed down rather than worked out where it is needed,
-     * because working it out means parsing the very branch the list exists to leave unparsed. Relayed by every
-     * parser that hands a value on.
+     * Holds the possible anchor names that the block splitter found in the block of the selected YAML, for
+     * {@see NodeParserInterface::parse()}. An alias lookup skips every {@see PossibleAnchorsInterface} node whose
+     * list does not contain the name it looks for. The list may contain names that are no anchors, but it never
+     * misses one. An extra name only means that one more node is parsed, while a missing name would lose an anchor.
+     * A node can not find the names itself, because that would parse the part of the document that the list should
+     * keep unparsed. So every parser that creates a node for a value sets this option for it.
      */
     public const string OPTION_RESOLVED_POSSIBLE_ANCHORS = 'resolvedPossibleAnchors';
 
     /**
-     * Option for {@see NodeParserInterface::parse()} saying that an '&' in front of the selected YAML is an anchor
-     * indicator and not the first characters of a plain scalar. The YAML alone can not say which, so
-     * {@see self::stripAnchor()} is asked for the cut only where this is set and trze. Passed by the two key/value
-     * pair parsers and the two item parsers, the four that cut a value out of what they are still reading.
+     * Tells {@see NodeParserInterface::parse()} that an '&' in front of the selected YAML is an anchor indicator and
+     * not the start of a plain scalar. The YAML alone can not tell the two apart, so {@see self::stripAnchor()} makes
+     * the cut only where this option is true. The two key/value pair parsers and the two item parsers pass it,
+     * because those four cut a value out of a line they are still reading.
      */
     public const string OPTION_CAN_CONTAIN_ANCHOR = 'canContainAnchor';
 
     /**
-     * Option for {@see NodeParserInterface::parse()} saying that a '!' in front of the selected YAML is a tag
-     * indicator. Passed by the four parsers that also pass {@see self::OPTION_CAN_CONTAIN_ANCHOR}, and additonaly by
-     * {@see YamlDocumentParser} for a document body, which allows a tag but no anchor.
+     * Tells {@see NodeParserInterface::parse()} that a '!' in front of the selected YAML is a tag indicator. The four
+     * parsers that pass {@see self::OPTION_CAN_CONTAIN_ANCHOR} pass it too. {@see YamlDocumentParser} also passes it
+     * for a document body, which allows a tag but no anchor.
      */
     public const string OPTION_CAN_CONTAIN_TAG = 'canContainTag';
 
     /**
-     * Option for {@see NodeParserInterface::parse()} carrying the {@see Tag} that was cut off the front of the
-     * selected YAML.
+     * Holds the {@see Tag} that was removed from the start of the selected YAML, for
+     * {@see NodeParserInterface::parse()}.
      */
     public const string OPTION_TAG = 'tag';
 
@@ -67,7 +67,7 @@ abstract class AbstractNodeParser
     /**
      * Creates a lazy yaml node. Returns the lazy node and a callable to set the parent.
      *
-     *     [$childNode, $setChildNodeParent] = $this->createLazyYamlNode($yaml);
+     *     [$childNode, $setParent] = $this->createLazyYamlNode($yaml);
      *     $setParent($parent);
      *
      * @param ?NodeParserInterface<YamlNode<mixed>> $parser        The parser to use. If null, a parser that supports
@@ -90,8 +90,8 @@ abstract class AbstractNodeParser
             [$yaml, $anchor, $tag] = $this->stripNodeProperties($yaml, $canContainAnchor, $canContainTag);
 
             if ($anchor !== null || $tag !== null) {
-                // The node starts further right on its line, or on the next one, and a trailing comment spanning
-                // lines compares the column of its '#' sign against where that first line begins
+                // The node starts further right on its line, or on the next line. A trailing comment spanning lines
+                // compares the column of its '#' sign against where that first line begins.
                 $parserOptions[self::OPTION_FIRST_LINE_COLUMN] = $this->shiftColumnPastNodeProperties(
                     $this->readFirstLineColumnOption($parserOptions),
                     $regionStart,
@@ -185,13 +185,13 @@ abstract class AbstractNodeParser
             }
         }
 
-        // A tag nobody supports the YAML behind still goes to its latest-registered claimant, so the error that
-        // parser throws names the type the tag asked for instead of the one detection would have picked
+        // When no claimant of the tag supports the YAML behind it, the latest-registered claimant still gets it. Its
+        // error then names the type the tag asked for, and not the type detection would have picked.
         return $parsersForTag[0] ?? null;
     }
 
     /**
-     * Removes the node properties written in front of a node from the selected YAML (anchors and tags).
+     * Removes the node properties written in front of a node, its anchor and its tag, from the selected YAML.
      *
      * @return array{0: YamlReference, 1: null|Anchor, 2: null|Tag}
      */
@@ -227,9 +227,9 @@ abstract class AbstractNodeParser
     }
 
     /**
-     * @return array{0: YamlReference, 1: null|Tag} The YAML without the tag, and the tag itself (if any).
+     * @return array{0: YamlReference, 1: null|Tag} The YAML without the tag, and the tag itself, if any.
      *
-     * @throws ParserException On a tag that could not be written back as one.
+     * @throws ParserException On a tag that could not be written back as a tag.
      */
     protected function stripTag(YamlReference $yaml): array
     {
@@ -240,17 +240,19 @@ abstract class AbstractNodeParser
         }
 
         if (($firstLine[$indicator + 1] ?? '') === '<') {
-            // Nothing in front of the '<' can be a '>': the line opens with the indentation and the two indicators
+            // Only the indentation and the two indicators stand in front of the '<', so none of them is a '>'
             $closingBracket = strpos($firstLine, '>');
-            // A verbatim tag that never closes on its line is no tag, and what it opens stays the scalar it looks
-            // like — the same call {@see self::stripAnchor()} makes for a '&' with no name behind it
+
+            // A verbatim tag that never closes on its line is no tag, and the text stays the scalar it looks like.
+            // {@see self::stripAnchor()} decides the same way for a '&' with no name behind it.
             if ($closingBracket === false) {
                 return [$yaml, null];
             }
 
             $nameLength = $closingBracket + 1 - $indicator;
         } else {
-            // A lone '!' is the non-specific tag, so unlike an anchor a tag may carry nothing behind its indicator
+            // A lone '!' is the non-specific tag, so a tag may have nothing behind its indicator, where an anchor may
+            // not
             $nameLength = 1 + strcspn($firstLine, " \r\n[]{},", $indicator + 1);
         }
 
@@ -281,7 +283,7 @@ abstract class AbstractNodeParser
     }
 
     /**
-     * @return array{0: YamlReference, 1: null|Anchor} The YAML without the anchor, and the anchor itself (if any).
+     * @return array{0: YamlReference, 1: null|Anchor} The YAML without the anchor, and the anchor itself, if any.
      */
     protected function stripAnchor(YamlReference $yaml): array
     {
@@ -292,6 +294,7 @@ abstract class AbstractNodeParser
         }
 
         $nameLength = strcspn($firstLine, " \r\n[]{},", $indicator + 1);
+
         // A '&' with no name behind it is no anchor and stays the plain scalar it looks like, in Symfony as well
         if ($nameLength === 0) {
             return [$yaml, null];
@@ -318,7 +321,7 @@ abstract class AbstractNodeParser
         $strippedText = (string) $yaml->newFromSelf($regionStart, $yaml->start - $regionStart);
         $lastLineBreak = strrpos($strippedText, "\n");
 
-        // What was cut ended a line, so the node opens the next one and its column is whatever indents it there
+        // The cut ended a line, so the node opens the next line and its column is its indentation there
         if ($lastLineBreak !== false) {
             return \strlen($strippedText) - $lastLineBreak - 1;
         }
@@ -345,7 +348,7 @@ abstract class AbstractNodeParser
             ));
         }
 
-        // Copied rather than handed back as it came in, so PHPStan sees a string[] and not a mixed[]
+        // The copy lets PHPStan see a string[] instead of a mixed[]
         $possibleAnchors = [];
         foreach ($option as $name) {
             if (!\is_string($name)) {
@@ -368,8 +371,8 @@ abstract class AbstractNodeParser
             return false;
         }
 
-        // The explicit key indicator is the one spelling the mapping parser claims that opens no mapping here: `? x`
-        // only starts one where a line starts, and `k: !Foo ? x` is the plain scalar "? x", tag and all
+        // The mapping parser claims the explicit key indicator, but it opens no mapping here. `? x` starts a mapping
+        // only at the start of a line, so `k: !Foo ? x` is the plain scalar "? x" with its tag.
         if (preg_match(YamlMappingParser::EXPLICIT_KEY_PATTERN, $remainingYaml->firstLine ?? '') === 1) {
             return false;
         }

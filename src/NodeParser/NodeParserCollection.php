@@ -40,8 +40,9 @@ class NodeParserCollection implements \IteratorAggregate
         $this->addParser(new YamlFlowSequenceItemParser()->setNodeParsers($this));
         $this->addParser(new YamlFlowMappingParser()->setNodeParsers($this));
         $this->addParser(new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this));
-        // Register block mapping and sequence parsers after their flow equivalent, so they have priority when deciding
-        // which parsers parses the tag content.
+
+        // The block mapping and sequence parsers register after their flow counterparts, so they come first when a tag
+        // picks the parser for its content
         $this->addParser(new YamlMappingParser($blockParser)->setNodeParsers($this));
         $this->addParser(new YamlSequenceParser($blockParser)->setNodeParsers($this));
 
@@ -57,8 +58,8 @@ class NodeParserCollection implements \IteratorAggregate
     {
         $willReturn = $parser->willReturn();
 
-        // If there is already a parser for the new parsers "willReturn" node class, make sure we do not only remove it
-        // from the parser list (see below), but also from the parsers by tag list.
+        // A parser already registered for the same node class is replaced in the parser list below. It has to leave
+        // the per-tag lists as well.
         $oldParser = $this->parsers[$willReturn] ?? null;
         if ($oldParser !== null) {
             foreach ($this->parsersByTag as $tag => $parsersForTag) {
@@ -69,7 +70,7 @@ class NodeParserCollection implements \IteratorAggregate
             }
         }
 
-        // Then add the new parser
+        // The new parser goes in front of every tag list it claims
         foreach ($parser->getTags() as $tag) {
             $this->parsersByTag[$tag] ??= [];
             array_unshift($this->parsersByTag[$tag], $parser);

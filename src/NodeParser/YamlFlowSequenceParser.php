@@ -25,8 +25,8 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
 
     public function supports(YamlReference $yaml): bool
     {
-        // One character decides: "[" is an indicator and can never start a plain scalar, so every line opening with
-        // one is a flow sequence or invalid YAML. Whether it is ever closed is parse()'s business.
+        // One character decides, because "[" is an indicator and can never start a plain scalar. So every line that
+        // opens with one is a flow sequence or invalid YAML. parse() checks whether the sequence ever closes.
         return str_starts_with(trim($yaml->firstLine ?? ''), '[');
     }
 
@@ -57,7 +57,7 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
         $itemParser = $this->nodeParsers->getParser(YamlFlowSequenceItem::class);
 
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
-        // The comment lines that were cut off ended with their line break, so what is left starts a line of its own
+        // The cut comment lines ended with their line break, so the rest starts a line of its own
         $firstLineColumn = $contentYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
         [$opener, $closer] = $this->findBrackets($contentYaml);

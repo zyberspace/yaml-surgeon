@@ -37,7 +37,7 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
         if ($yaml->length === null) {
-            // YamlSequence will always pass the yaml reference with a defined length
+            // YamlSequenceParser will always passe the YAML reference with a defined length
             throw new \InvalidArgumentException(
                 'YamlSequenceItemParser requires the length of yaml reference to be set.',
             );
@@ -57,8 +57,8 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 
-        // The indicator is the first character of the line. Everything the block parser hands over starts with one,
-        // except for a line that is no entry at all, like the "b: 2" of "- a\nb: 2".
+        // The indicator is the first character behind the indentation. Everything the block parser hands over starts
+        // with one, except a line that is no entry at all, such as the "b: 2" of "- a\nb: 2".
         $indicatorPosition = strspn($firstLine, ' ');
         if (($firstLine[$indicatorPosition] ?? '') !== '-') {
             throw new ParserException(
@@ -67,31 +67,32 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
             );
         }
 
-        // Skip the whitespace between the indicator and its value. Walking past the end of the first line is
-        // intentional: for "-\n  foo: bar" the value starts on the next line, and for a lone "-" there is no value
-        // at all, which leaves an empty region for the YamlNullParser to claim.
+        // The whitespace between the indicator and its value is skipped, past the end of the first line on purpose.
+        // For "-\n  foo: bar" the value starts on the next line. A lone "-" has no value at all, which leaves an empty
+        // YAML string for YamlNullParser to claim.
         $valuePosition = $indicatorPosition + 1;
         while ($valuePosition < $firstLineLength && ctype_space($firstLine[$valuePosition])) {
             $valuePosition++;
         }
 
-        // A value on the indicator's line begins in the middle of that line, so its indentation can not be read from
-        // the value region itself anymore and has to be passed on. A value on one of the following lines starts at
-        // the beginning of its line and keeps its indentation.
+        // A value on the indicator's line begins in the middle of that line. Its YAML string no longer shows the
+        // indentation, so the indentation is passed on. A value on a following line starts at the beginning of its
+        // line and keeps its indentation.
         $isOnIndicatorLine = $valuePosition < $firstLineLength;
         $firstLineIndent = $isOnIndicatorLine ? $valuePosition : 0;
 
         $valueStart = $contentYaml->start + $valuePosition;
         $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);
 
-        // A `? ` that opens a line is a complex mapping, while `- ? ` is the plain scalar "?" in Symfony. Detection
-        // never sees where a region starts, so the one spelling that is no line start picks its parser here, the way
+        // A `? ` that opens a line is a complex mapping, while Symfony reads `- ? ` as the plain scalar "?". Detection
+        // never sees where a YAML string starts, so this parser picks the parser for that spelling itself, the way
         // YamlMappingKeyValuePairParser does for `k: ? a`.
         $valueParser = $isOnIndicatorLine && trim($valueYaml->firstLine ?? '') === '?'
             ? $this->nodeParsers->getParser(YamlString::class)
             : $this->findParserForYaml($valueYaml, $isOnIndicatorLine, true);
+
         // An anchor or a tag in front of the value moves the node further right on the indicator's line, or onto the
-        // next one, which is where a block-splitting parser has to count its first line's indentation from
+        // next line. A block-splitting parser has to count its first line's indentation from there.
         [$nodeYaml] = $this->stripNodeProperties($valueYaml, $isOnIndicatorLine, true);
         $nodeIndent = $this->shiftColumnPastNodeProperties($firstLineIndent, $valueYaml->start, $nodeYaml);
 

@@ -14,8 +14,8 @@ class Comment
     public ?YamlNode $parent = null;
 
     /**
-     * Trimmed comment contents. Without the '#'. If the source comment spans multiple lines, they are joined here with
-     * a "\n" line break.
+     * Holds the trimmed comment text without the '#' sign. The lines of a comment spanning lines are joined with a "\n"
+     * line break.
      */
     public string $comment {
         set {
@@ -26,7 +26,7 @@ class Comment
     }
 
     /**
-     * The spaces in front of the '#' sign.
+     * Counts the spaces in front of the '#' sign.
      */
     public int $spacesBefore {
         set {
@@ -37,7 +37,7 @@ class Comment
     }
 
     /**
-     * The leading spaces in front of the actual comment (so after the '#' sign).
+     * Counts the spaces between the '#' sign and the comment text.
      */
     public int $leadingSpaces {
         set {

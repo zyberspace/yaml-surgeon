@@ -10,7 +10,7 @@ use YamlSurgeon\BlockParser\BlockParser;
 interface PossibleAnchorsInterface
 {
     /**
-     * The anchor names {@see BlockParser::parseBlocks()} saw inside this node's region.
+     * Holds the anchor names {@see BlockParser::parseBlocks()} saw inside this node's YAML string.
      *
      * @see Block::$possibleAnchors
      *

@@ -8,11 +8,11 @@ use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 
 /**
- * How one pair of a flow mapping was spelled, so that an edited {@see YamlFlowMappingKeyValuePair} can be dumped back
- * the way it was written: `{"a":1}` as `{"a":1}` and not as `{a: 1}`.
+ * Records how one pair of a flow mapping was spelled, so that an edited {@see YamlFlowMappingKeyValuePair} dumps back
+ * the way it was written. `{"a":1}` stays `{"a":1}` and does not become `{a: 1}`.
  *
- * The key's quoting has to be recorded here and not only on the block side, because a colon may be glued to its key
- * only when that key is quoted. Dumping `{"a":1}` without knowing about the quotes would write the invalid `{a:1}`.
+ * The key's quoting has to be recorded here too, because a colon may be glued to its key only when that key is
+ * quoted. Dumping `{"a":1}` without knowing about the quotes would write the invalid `{a:1}`.
  */
 readonly class FlowMappingKeyValuePairFormat
 {
@@ -22,8 +22,8 @@ readonly class FlowMappingKeyValuePairFormat
      * @param string     $whitespaceBefore      The whitespace between the opener or the comma in front of the pair
      *                                          and the key.
      * @param string     $whitespaceBeforeColon The whitespace between the key and the colon, as in `{b : c}`.
-     * @param string     $whitespaceAfterColon  The whitespace between the colon and the value. Empty for the glued
-     *                                          colon of `{"a":1}`, and for a pair without a value.
+     * @param string     $whitespaceAfterColon  The whitespace between the colon and the value. It is empty for the
+     *                                          glued colon of `{"a":1}` and for a pair without a value.
      * @param string     $whitespaceAfter       The whitespace between the value and the comma or closer behind it.
      */
     public function __construct(
@@ -37,7 +37,7 @@ readonly class FlowMappingKeyValuePairFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type is one a key can not have.
+     * @throws \InvalidArgumentException When a key can not have the type.
      */
     public function withKeyType(StringType $keyType): self
     {
@@ -48,7 +48,7 @@ readonly class FlowMappingKeyValuePairFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the whitespace is not whitespace.
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
      */
     public function withWhitespaceBefore(string $whitespaceBefore): self
     {
@@ -59,7 +59,7 @@ readonly class FlowMappingKeyValuePairFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the whitespace is not whitespace.
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
      */
     public function withWhitespaceBeforeColon(string $whitespaceBeforeColon): self
     {
@@ -70,7 +70,7 @@ readonly class FlowMappingKeyValuePairFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the whitespace is not whitespace.
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
      */
     public function withWhitespaceAfterColon(string $whitespaceAfterColon): self
     {
@@ -81,7 +81,7 @@ readonly class FlowMappingKeyValuePairFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the whitespace is not whitespace.
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
      */
     public function withWhitespaceAfter(string $whitespaceAfter): self
     {
@@ -92,7 +92,7 @@ readonly class FlowMappingKeyValuePairFormat
     }
 
     /**
-     * @throws \InvalidArgumentException On wrong combinations. See withXXX methods above.
+     * @throws \InvalidArgumentException On an invalid combination. See the withX() methods above.
      */
     private function guard(): void
     {
@@ -105,7 +105,7 @@ readonly class FlowMappingKeyValuePairFormat
     }
 
     /**
-     * `{a: 1}` — a key like any other, with nothing but its spacing to record.
+     * `{a: 1}` has an ordinary key, so only its spacing is recorded.
      */
     private function guardPlainKey(): void
     {
@@ -113,7 +113,7 @@ readonly class FlowMappingKeyValuePairFormat
     }
 
     /**
-     * `{'a': 1}` — the quotes are what allow `{'a':1}` to glue the colon on.
+     * `{'a': 1}` is quoted, and the quotes allow `{'a':1}` to glue the colon on.
      */
     private function guardSingleQuotedKey(): void
     {
@@ -121,7 +121,7 @@ readonly class FlowMappingKeyValuePairFormat
     }
 
     /**
-     * `{"a": 1}` — the JSON spelling, and the reason this type is recorded at all.
+     * `{"a": 1}` is the JSON spelling, and the reason this DTO records the key type at all.
      */
     private function guardDoubleQuotedKey(): void
     {

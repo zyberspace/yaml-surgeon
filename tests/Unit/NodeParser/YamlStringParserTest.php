@@ -210,9 +210,9 @@ final class YamlStringParserTest extends TestCase
     {
         $parser = new YamlStringParser();
 
-        // A mapping line is the worst case for this parser: it has to reject it, and an earlier pattern took
-        // exponential time doing so, aborting on pcre.backtrack_limit from a key length of 13 onwards. preg_match()
-        // returns false in that case, which `=== 1` silently reads as "not a string".
+        // A mapping line is the worst case for this parser, because the parser has to reject it. An earlier pattern
+        // took exponential time doing so and aborted on pcre.backtrack_limit from a key length of 13 onwards.
+        // preg_match() returns false then, which `=== 1` silently reads as "not a string".
         $this->assertFalse(
             $parser->supports($this->createYaml(str_repeat('a', 1000).': value')),
             'A long mapping line should not be interpreted as a string.',
@@ -1252,7 +1252,7 @@ final class YamlStringParserTest extends TestCase
 
     public function testParseReadsATrailingCommentThatContinuesBelowAValueOnItsKeysLine(): void
     {
-        // As in `k: v # first`, whose value region starts at column three
+        // The scalar starts at column three, like the value of `k: v # first`
         $stringNode = new YamlStringParser()->parse(
             $this->createYaml("v # first\n     # second\n", setLength: true),
             null,
@@ -1332,7 +1332,7 @@ final class YamlStringParserTest extends TestCase
 
     public function testParseReadsATrailingCommentNoFurtherThanItsOwnRegion(): void
     {
-        // The comment continues below the region, which belongs to whatever follows the scalar and not to it
+        // The comment continues below the YAML string. Those lines belong to whatever follows the scalar.
         $yaml = new YamlReference(new YamlDataHolder("foo\n  bar # first\n      # second\n"), length: 18);
 
         $stringNode = new YamlStringParser()->parse($yaml);

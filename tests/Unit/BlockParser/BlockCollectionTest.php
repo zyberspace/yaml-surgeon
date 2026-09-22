@@ -291,7 +291,7 @@ final class BlockCollectionTest extends TestCase
             $collection->add($block);
         }
 
-        // Add must not increase the internal pointer
+        // add() must not move the internal pointer
         $this->assertSame($collection->current(), $blocks[0]);
 
         // Test iteration

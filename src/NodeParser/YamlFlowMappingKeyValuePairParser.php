@@ -60,10 +60,12 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
         }
 
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
-        // Only a comment run is cut off the front. A blank line in front of an entry is the entry's own spacing,
-        // unlike in block style, where the block splitter hands it to the block that follows.
+
+        // Only a comment run is cut off the front. A blank line in front of an entry is the entry's own spacing. In
+        // block style the block splitter hands such a line to the block that follows.
         $entryYaml = $lineComment === null ? $yaml : $contentYaml;
-        // The comment lines that were cut off ended with their line break, so what is left starts a line of its own
+
+        // The cut comment lines ended with their line break, so the rest starts a line of its own
         $firstLineColumn = $entryYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
         $text = (string) $entryYaml;
@@ -134,8 +136,8 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
     }
 
     /**
-     * The same rule {@see YamlStringParser} unquotes by: a scalar quoted from end to end is quoted, one that merely
-     * starts with a quote is plain.
+     * Follows the rule {@see YamlStringParser} unquotes by. A scalar quoted from end to end is quoted, and a scalar
+     * that merely starts with a quote is plain.
      */
     private function readKeyType(string $key): StringType
     {
@@ -147,8 +149,8 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
     }
 
     /**
-     * Same as in block style: a PHP array key is a string or an integer, so an evaluable key is refused rather than
-     * widening what {@see YamlFlowMappingKeyValuePair::$key} can hold.
+     * Refuses an evaluable key, as block style does. A PHP array key is a string or an integer, and refusing the key
+     * keeps {@see YamlFlowMappingKeyValuePair::$key} from widening.
      */
     private function readKey(YamlReference $keyYaml, YamlReference $yaml, ?Tag $keyTag): int|string
     {
@@ -192,8 +194,8 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
     }
 
     /**
-     * Null means "detect it". Only the two cases detection can not decide are picked here, plus the colon it may not
-     * carry at all.
+     * Returns null to let detection pick the parser. This method decides only the two cases detection can not, and
+     * rejects the colon a quoted value or a collection may not carry.
      *
      * @return null|NodeParserInterface<YamlNode<mixed>>
      */
@@ -210,10 +212,10 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
             );
         }
 
-        // A plain value runs to the comma or the closing bracket, so a colon in it is ordinary text and `{a: b: c}`
-        // is the scalar `b: c`, as in Symfony. Detection can not read it that way — the colon would make a mapping
-        // out of it — so the string parser is picked here. Behind a quoted value or a closed collection there is no
-        // room for one, since a flow mapping has no spelling for a pair as a key.
+        // A plain value runs to the comma or the closing bracket, so a colon in it is ordinary text and `{a: b: c}` is
+        // the scalar `b: c`, as in Symfony. Detection would read the colon as a mapping, so the string parser takes
+        // the value. Behind a quoted value or a closed collection a colon is an error, because a flow mapping has no
+        // spelling for a pair as a key.
         if ($this->findPairColon($valueYaml) !== null) {
             if (\in_array($valueText[0], ['"', '\'', '[', '{'], true)) {
                 throw new ParserException(

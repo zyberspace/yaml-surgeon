@@ -14,20 +14,20 @@ use YamlSurgeon\YamlReference;
 class YamlAlias extends YamlNode
 {
     /**
-     * The alias name, without the '*'.
+     * Holds the alias name, without the '*'.
      */
     public string $name {
         set {
             $this->name = $value;
 
-            // Changing the name, changes the referenced anchor of this alias, so reset the resolved node.
+            // A new name points at a different anchor, so the resolved node needs to be reset
             // @phpstan-ignore assign.propertyType (Null is the unresolved state, which only this class ever sees)
             $this->data = null;
         }
     }
 
     /**
-     * The node this alias references. Resolved on first access.
+     * Holds the node this alias references. Resolved on first access.
      *
      * @var YamlNode<mixed>
      */
@@ -91,7 +91,7 @@ class YamlAlias extends YamlNode
      */
     private function resolveAnchoredNode(): YamlNode
     {
-        // Find the document
+        // The anchor index lives on the document
         $document = $this;
         while ($document !== null && !$document instanceof YamlDocument) {
             $document = $document->parent;
@@ -105,10 +105,11 @@ class YamlAlias extends YamlNode
         }
 
         // The lookup parses the branches that may hold the anchor, so a parse error from YAML the caller never asked
-        // for can surface here. Said plainly, instead of as a stray message about someone else's YAML.
+        // for can surface here. The wrapper names the alias, so the message does not look like a stray error about
+        // unrelated YAML.
         try {
-            // An alias only ever points backwards, which is what bounds the lookup by its own offset. A node built by
-            // hand carries none, so nothing bounds it and it sees the whole document.
+            // An alias only ever points backwards, so its own offset bounds the lookup. A node built by hand has no
+            // offset, so nothing bounds it and it sees the whole document.
             $anchoredNode = $document->findAnchoredNode($this->name, $this->yaml->start ?? PHP_INT_MAX);
         } catch (YamlSurgeonException $exception) {
             throw new ParserException(

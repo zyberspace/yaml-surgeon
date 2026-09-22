@@ -567,7 +567,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
 
         yield 'neither does an explicit key indicator' => ['yaml' => 'a: ? x', 'expectedStringParser' => true];
 
-        // Detection would read a mapping out of the colon, where flow style has a plain scalar running to the closer
+        // Detection would read the colon as a mapping, but in flow style a plain scalar runs to the closer
         yield 'a plain value carrying a colon' => ['yaml' => 'a: b: c', 'expectedStringParser' => true];
 
         yield 'an ordinary scalar is left to detection' => ['yaml' => 'a: 1', 'expectedStringParser' => false];
@@ -716,7 +716,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             YamlString::class => $stringParser,
         ];
 
-        // Detection is a separate lookup, so a key parser that claims nothing still leaves the value a parser
+        // Detection is a separate lookup, so the value still gets a parser when no key parser claims the key
         if ($detectedParser === null) {
             $detectedParser = $this->createStub(NodeParserInterface::class);
             $detectedParser->method('supports')->willReturn(true);

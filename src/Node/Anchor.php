@@ -5,18 +5,17 @@ declare(strict_types=1);
 namespace YamlSurgeon\Node;
 
 /**
- * The anchor written in front of a node, e.g. `&base` in `defaults: &base`.
+ * Records the anchor written in front of a node, such as `&base` in `defaults: &base`.
  */
 readonly class Anchor
 {
     /**
      * @param string $name            The anchor name, without the '&'.
-     * @param string $whitespaceAfter The whitespace between the anchor and the node it decorates. A line break when
-     *                                the node starts on the line below it, and empty when there is no node behind it.
-     * @param int    $start           The offset of the '&' in the YAML, which is what orders two anchors of the same
-     *                                name.
+     * @param string $whitespaceAfter The whitespace between the anchor and the node it decorates. It is a line break
+     *                                when the node starts on the line below, and empty when no node follows.
+     * @param int    $start           The offset of the '&' in the YAML. It orders two anchors of the same name.
      *
-     * @throws \InvalidArgumentException On a name that could not be written back as one.
+     * @throws \InvalidArgumentException On a name that could not be written back as an anchor.
      */
     public function __construct(
         public string $name,
@@ -38,7 +37,7 @@ readonly class Anchor
     }
 
     /**
-     * @throws \InvalidArgumentException When the whitespace is not valid whitespace.
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
      */
     public function withWhitespaceAfter(string $whitespaceAfter): self
     {
@@ -49,7 +48,7 @@ readonly class Anchor
     }
 
     /**
-     * @throws \InvalidArgumentException On wrong values. See the withXXX methods above.
+     * @throws \InvalidArgumentException On an invalid value. See the withX() methods above.
      */
     private function guard(): void
     {

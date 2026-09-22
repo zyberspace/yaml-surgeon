@@ -9,17 +9,17 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\YamlReference;
 
 /**
- * Walks a flow collection character by character, which is the only way to read one: a comma or a bracket inside a
+ * Walks a flow collection character by character, because no pattern can read one. A comma or a bracket inside a
  * quoted scalar, a comment or a nested collection is an ordinary character, so `["]", '}']` and `["x, y", 'z, w']`
  * defeat every pattern.
  *
- * {@see BlockParser} uses the same walk line by line, to keep a flow collection that spans
- * lines in one block no matter how its continuation lines are indented.
+ * {@see BlockParser} runs the same walk line by line. It keeps a flow collection that spans lines in one block, however
+ * its continuation lines are indented.
  */
 trait FlowCollectionParserTrait
 {
     /**
-     * The offsets of the opener the selected YAML starts with and of the closer matching it.
+     * Returns the offsets of the opener the selected YAML starts with and of the closer that matches it.
      *
      * @return array{0: int, 1: int}
      *
@@ -49,7 +49,7 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * Whether the selected YAML holds anything but whitespace and comments.
+     * Tells whether the selected YAML holds anything besides whitespace and comments.
      */
     protected function hasContent(YamlReference $yaml): bool
     {
@@ -57,8 +57,8 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * Nothing but whitespace and comments may follow a flow collection's closer, so `[1, 2] junk` fails loudly
-     * instead of losing the junk.
+     * Only whitespace and comments may follow a flow collection's closer. So `[1, 2] junk` fails loudly and does not
+     * lose the junk.
      *
      * @throws ParserException When anything else follows it.
      */
@@ -75,10 +75,11 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * The column an offset inside the selected YAML sits at, counted from the beginning of its own line.
+     * Returns the column of an offset inside the selected YAML, counted from the beginning of its own line.
      *
-     * A flow collection and its entries start in the middle of a line, so neither can take its column from the
-     * region it was cut out of. Only a trailing comment spanning lines needs it, to compare number sign columns.
+     * A flow collection and its entries start in the middle of a line, so neither can take its column from the YAML
+     * string it was cut out of. Only a trailing comment spanning lines needs the column, to compare the columns of
+     * its '#' signs.
      */
     protected function columnOf(YamlReference $yaml, int $offset, int $firstLineColumn): int
     {
@@ -96,9 +97,9 @@ trait FlowCollectionParserTrait
      * Cuts the inside of a flow collection into its entries, at the commas that are not quoted, commented out or
      * nested inside another collection.
      *
-     * A last entry that holds nothing but whitespace and comments is no entry at all, it is the spelling of the
-     * trailing comma in `[1, 2, ]`. An inside that holds no content anywhere is the empty collection `[]`, which is
-     * how it keeps its `[   ]` spelling apart from `[]`.
+     * A last entry that holds only whitespace and comments is no entry at all. It spells the trailing comma of
+     * `[1, 2, ]`. A collection with nothing inside is empty, and its padding keeps `[   ]` apart from
+     * `[]`.
      *
      * @return array{0: list<YamlReference>, 1: bool, 2: YamlReference} The entries, whether a trailing comma follows
      *                                                                  the last one, and the padding behind it
@@ -136,10 +137,10 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * The offset of the colon that separates a flow mapping entry's key from its value, or null when the entry
-     * carries none and is therefore a scalar.
+     * Returns the offset of the colon that separates a flow mapping entry's key from its value. It returns null when
+     * the entry has no such colon and is therefore a scalar.
      *
-     * A colon only separates when whitespace, the entry's end or one of `,]}` follows it, or when it is glued to a
+     * A colon separates only when whitespace, the entry's end or one of `,]}` follows it, or when it is glued to a
      * quoted key the way JSON writes `{"a":1}`. So `[x:y]` is the plain scalar `x:y`, exactly as in block style.
      */
     protected function findPairColon(YamlReference $entry): ?int
@@ -153,7 +154,7 @@ trait FlowCollectionParserTrait
      * Cuts the padding behind a flow collection's last entry into the whitespace in front of its closing comment, the
      * comment lines themselves, and the whitespace behind them.
      *
-     * The padding holds nothing but whitespace and comment lines, so every line is one or the other.
+     * The padding holds only whitespace and comment lines, so every line is one or the other.
      *
      * @return array{0: string, 1: null|YamlReference, 2: string}
      */
@@ -199,11 +200,10 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * How one line changes the flow state, for a caller that walks a file line by line.
+     * Applies one line to the flow state, for a caller that walks a file line by line.
      *
-     * The state carries across lines, the "what came before" of the rules below does not: a line is read as if it
-     * started a region. Only a plain scalar spanning lines inside a flow collection can tell the difference, and
-     * those are not folded yet anyway.
+     * The state carries across lines, but the rules below forget what came before, so each line reads as if it
+     * started a YAML string. Only a plain scalar spanning lines inside a flow collection can tell the difference.
      *
      * @param array{depth: int, quote: null|string} $state
      *
@@ -217,10 +217,10 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * The one character walk every method above shares.
+     * Runs the character walk that every method above shares.
      *
      * @param null|string $quote          The quote a scalar left open on an earlier line, if any
-     * @param bool        $stopWhenClosed Stop at the closer that brings the depth back to zero, for a walk that
+     * @param bool        $stopWhenClosed Stops at the closer that brings the depth back to zero, for a walk that
      *                                    starts on an opener
      *
      * @return array{
@@ -264,10 +264,10 @@ trait FlowCollectionParserTrait
 
             if ($quote !== null) {
                 if ($character === '\\' && $quote === '"') {
-                    // A double quoted scalar escapes with a backslash -> Skip both characters
+                    // A double-quoted scalar escapes with a backslash, so both characters are skipped
                     $i++;
                 } elseif ($character === $quote) {
-                    // A single quoted scalar escapes its quote by doubling it -> Skip both characters
+                    // A single-quoted scalar escapes its quote by doubling it, so both characters are skipped
                     if ($quote === '\'' && ($yaml[$i + 1] ?? '') === '\'') {
                         $i++;
                     } else {
@@ -319,8 +319,9 @@ trait FlowCollectionParserTrait
                 }
             } elseif (($character === ']' || $character === '}') && $depth > 0) {
                 $depth--;
+
                 // A walk that carries a depth in from an earlier line has no opener to compare against, so nothing
-                // mismatches there. Only the innermost mismatch is kept, since it is the one the writer made.
+                // mismatches there. Only the innermost mismatch is kept, because that is the one the writer made.
                 $expectedCloser = array_pop($expectedClosers) ?? $character;
 
                 if ($character !== $expectedCloser) {
@@ -357,8 +358,8 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * A comment opens behind whitespace, behind an opener or a comma, and at the very beginning. `[1,#c` is a
-     * comment, `[a#b]` is the plain scalar `a#b`.
+     * A comment opens behind whitespace, an opener or a comma, and at the very beginning. `[1,#c` holds a comment,
+     * while `[a#b]` holds the plain scalar `a#b`.
      */
     private function opensComment(string $previousCharacter): bool
     {
@@ -377,9 +378,9 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * Outside a flow collection a bracket only opens one where a node starts, so `a: b [c` is the plain scalar
-     * `b [c`. Behind a colon or a sequence indicator it also needs the whitespace that separates them, so `a:[1]`
-     * opens nothing either. Inside a collection every bracket counts, since a plain scalar can not hold one there.
+     * Outside a flow collection a bracket opens one only where a node starts, so `a: b [c` is the plain scalar
+     * `b [c`. Behind a colon or a sequence indicator the bracket also needs whitespace in between, so `a:[1]` opens
+     * nothing either. Inside a collection every bracket counts, because a plain scalar can not hold one there.
      */
     private function opensFlowCollection(string $previousCharacter, string $previousNonSpace): bool
     {
@@ -391,8 +392,8 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * @param null|int $quoteEnd The offset behind the last closing quote, so that the glued colon of `{"a":1}` is
-     *                           recognized while the one of `[x:y]` is not
+     * @param null|int $quoteEnd The offset behind the last closing quote. It lets the glued colon of `{"a":1}`
+     *                           separate while the colon of `[x:y]` does not
      */
     private function separatesPair(string $yaml, int $offset, ?int $quoteEnd): bool
     {

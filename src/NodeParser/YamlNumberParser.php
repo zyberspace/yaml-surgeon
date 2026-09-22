@@ -14,12 +14,12 @@ use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\YamlReference;
 
 /**
- * YAML spec v1.2 number parser. Parses integers, floats, octals, hexadecimals and even exponential notations like
- * `1e3`. Also handles `.inf` and `.nan`.
+ * Parses numbers per the YAML 1.2 spec. It reads integers, floats, octals, hexadecimals, exponential notation such as
+ * `1e3`, and `.inf` and `.nan`.
  *
  * Quirks for better compatibility with the Symfony YAML parser:
- *   1. Underscores, even though not in the v1.2 spec, are supported and still parsed as number. E.g. 1_000 or 1_000.3
- *   2. `0755` is not parsed as integer as per spec, but as string "0755".
+ *   1. Underscores parse as part of a number, such as 1_000 or 1_000.3, although the 1.2 spec has no such spelling.
+ *   2. `0755` is the string "0755" and not an integer.
  *
  * @template-implements NodeParserInterface<YamlNumber>
  */
@@ -28,14 +28,14 @@ class YamlNumberParser implements NodeParserInterface
     use CommentParserTrait;
 
     /**
-     * The characters an unsigned number can begin with: a digit, or the dot of ".5", ".inf" and ".nan". Nothing the
-     * core schema spells as a number begins with anything else, so this single character rejects the vast majority of
-     * the scalars {@see self::supports()} is handed, before one pattern runs.
+     * Lists the characters an unsigned number can begin with, a digit or the dot of ".5", ".inf" and ".nan". Every
+     * number the core schema spells begins with one of them. So this single character rejects most scalars
+     * {@see self::supports()} is handed, before any pattern runs.
      */
     private const string START_CHARACTERS = '.0123456789';
 
     /**
-     * Parse '0755' as string and not as an integer. We follow symfony behavior here, for maximum compatibility.
+     * Keeps '0755' a string and not an integer, as Symfony does.
      *
      * Rejects: 00 | 007 | 0755 | -0755 | 01 | 09 | 0_1
      */
@@ -64,8 +64,8 @@ class YamlNumberParser implements NodeParserInterface
     private const string FLOAT_PATTERN = '/^[-+]?(?:\.[0-9][0-9_]*|[0-9][0-9_]*(?:\.[0-9_]*)?)(?:[eE][-+]?[0-9][0-9_]*)?$/';
 
     /**
-     * Special pattern to determine if numbers matching the {@see self::FLOAT_PATTERN} above should be marked as type
-     * "float" or type "exponential". Also used to read the exponent sign.
+     * Tells whether a number that matches {@see self::FLOAT_PATTERN} above has the type "float" or "exponential". It
+     * also reads the exponent sign.
      */
     private const string EXPONENT_PATTERN = '/[eE]([-+]?)/';
 
@@ -123,14 +123,14 @@ class YamlNumberParser implements NodeParserInterface
             throw new ParserException(\sprintf('Can not parse "%s" as a number.', addslashes($source)), $yaml);
         }
 
-        // `!!float 3` is the float 3.0 in both benchmarks. A plain integer is the only spelling the tag changes:
-        // every other one is a float already, or carries a format NumberFormat would not let a float hold.
+        // `!!float 3` is the float 3.0 in both benchmarks. The tag changes only a plain integer, because every other
+        // spelling is a float already or carries a format that NumberFormat would not let a float hold.
         $tag = $options[AbstractNodeParser::OPTION_TAG] ?? null;
         if ($type === NumberType::INTEGER && $tag instanceof Tag && $tag->resolvedName() === '!!float') {
             $type = NumberType::FLOAT;
         }
 
-        // + / - / none?
+        // The sign is "+", "-" or none
         $sign = $this->readSign(substr($source, 0, 1));
 
         $format = new NumberFormat(
@@ -139,8 +139,8 @@ class YamlNumberParser implements NodeParserInterface
             splitByUnderscore: str_contains($source, '_'),
             lettersUseUppercase: match ($type) {
                 NumberType::INTEGER, NumberType::FLOAT, NumberType::OCTAL => null,
-                // The `x` is required to be lowercase, so the casing is the one of the first hex digit that is a
-                // letter. False when there is none, like in "0x123".
+                // The `x` has to be lowercase, so the first hex digit that is a letter sets the casing. It is false
+                // when there is no such digit, as in "0x123".
                 NumberType::HEXADECIMAL => $this->firstLetterIsUppercase(substr($source, 2)),
                 NumberType::EXPONENTIAL,
                 NumberType::INFINITY,
@@ -161,12 +161,12 @@ class YamlNumberParser implements NodeParserInterface
 
     private function parseNumberType(string $number): ?NumberType
     {
-        // .inf and .nan are the easiest types to check.
+        // .inf and .nan are the easiest types to check
         if (\in_array($number, [
             '.inf',
             '.Inf',
             '.INF',
-            // .inf allows an optional + / - sign.
+            // .inf allows an optional "+" or "-" sign
             '+.inf',
             '+.Inf',
             '+.INF',
@@ -185,7 +185,7 @@ class YamlNumberParser implements NodeParserInterface
             return NumberType::NOT_A_NUMBER;
         }
 
-        // Octals and hexadecimals need a specific prefix.
+        // Octals and hexadecimals need a specific prefix
         if (str_starts_with($number, '0o') && preg_match(self::OCTAL_PATTERN, $number) === 1) {
             return NumberType::OCTAL;
         }
@@ -216,7 +216,7 @@ class YamlNumberParser implements NodeParserInterface
     }
 
     /**
-     * The casing of the first cased letter, and false when there is no letter at all. Mixed casing is not preserved.
+     * Returns the casing of the first letter, or false when there is no letter. Mixed casing is not preserved.
      */
     private function firstLetterIsUppercase(string $text): bool
     {
@@ -258,8 +258,7 @@ class YamlNumberParser implements NodeParserInterface
     {
         $integer = filter_var($number, FILTER_VALIDATE_INT);
 
-        // If base 10 integer is out if PHP's integer range, use float instead. Else the number would get clamped to
-        // PHP_INT_MAX.
+        // A base 10 integer outside PHP's integer range becomes a float, because an int would clamp it to PHP_INT_MAX
         return $integer === false ? (float) $number : $integer;
     }
 }

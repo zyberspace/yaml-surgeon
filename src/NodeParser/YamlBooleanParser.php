@@ -29,10 +29,10 @@ class YamlBooleanParser implements NodeParserInterface
 
         $value = strtolower(trim($yaml->firstLine ?? ''));
 
-        // `true` and `false` are matched case-insensitively, same as symfony (see Inline::evaluateScalar()). The YAML
-        // 1.2 core schema only lists `true | True | TRUE` and `false | False | FALSE`, so reading `tRuE` as a boolean
-        // is a deliberate divergence from the spec to stay compatible with our benchmark.
-        // `yes`, `no`, `on`, `off`, `y` and `n` are YAML 1.1 and stay strings, again same as symfony.
+        // `true` and `false` are matched case-insensitively, as in Symfony (see Inline::evaluateScalar()). The YAML 1.2
+        // core schema lists only `true | True | TRUE` and `false | False | FALSE`, so reading `tRuE` as a boolean
+        // diverges from the spec on purpose, to stay compatible with our benchmark.
+        // `yes`, `no`, `on`, `off`, `y` and `n` are YAML 1.1 and stay strings, as in Symfony.
         return $value === 'true' || $value === 'false';
     }
 

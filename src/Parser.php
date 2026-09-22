@@ -19,7 +19,7 @@ readonly class Parser
     }
 
     /**
-     * @param int $memoryThreshold Max size of the raw yaml, including whitespace, until which the file contents will
+     * @param int $memoryThreshold Max size of the raw YAML, including whitespace, until which the file contents will
      *                             be held in memory.
      *
      *                             When the file is smaller than or equal to the threshold, its contents will be read
@@ -30,7 +30,7 @@ readonly class Parser
      *                             to read at the same time. Dumping will aquire an exclusive lock (aka write lock),
      *                             forcing all readers to wait for the file to update first.
      *
-     *                             Set to -1 to always load the yaml into memory.
+     *                             Set to -1 to always load the YAML into memory.
      *                             Set to 0 to always read from the filesystem.
      *                             Default is 20 MB.
      * @param int $lockWaitTimeout Milliseconds to wait for the lock on the file. See $memoryThreshold. Set to 0 to
@@ -50,11 +50,11 @@ readonly class Parser
     }
 
     /**
-     * @param int $memoryThreshold Max size of the raw yaml, including whitespace, until which its contents will be
-     *                             held in memory. When the yaml string is larger than the threshold, its contents
+     * @param int $memoryThreshold Max size of the raw YAML, including whitespace, until which its contents will be
+     *                             held in memory. When the YAML string is larger than the threshold, its contents
      *                             will be written into a temporary file, freeing up memory.
      *
-     *                             Set to -1 to always load the yaml into memory.
+     *                             Set to -1 to always load the YAML into memory.
      *                             Set to 0 to always write it into a temporary file.
      *                             Default is 20 MB.
      */
@@ -70,8 +70,8 @@ readonly class Parser
 
     protected function doParse(YamlDataHolder $yaml): YamlDocumentCollection
     {
-        // Init YamlDocumentCollection as the most parent object. A YAML file can hold multiple documents, so the
-        // collection is the root even when the file only contains a single one.
+        // A YAML file can hold several documents, so the YamlDocumentCollection is the root, even for a file with a
+        // single document
         $documents = $this->nodeParsers
             ->getParser(YamlDocumentCollection::class)
             ->parse(new YamlReference($yaml))

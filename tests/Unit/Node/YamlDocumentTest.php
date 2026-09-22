@@ -163,8 +163,8 @@ final class YamlDocumentTest extends TestCase
 
     public function testFindAnchoredNodeDoesNotSeeAnAnchorInAnotherDocument(): void
     {
-        // Anchor scope is per document (YAML 1.2.2 section 7.1), so a lookup may never leave its own body — which
-        // only shows where the name is defined in a sibling and nowhere else
+        // Anchor scope is per document (YAML 1.2.2 section 7.1), so a lookup may never leave its own body. Only a
+        // name defined in a sibling document and nowhere else can show that.
         $collection = $this->createStub(YamlDocumentCollection::class);
         $anchoredNode = $this->createStub(YamlNode::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')

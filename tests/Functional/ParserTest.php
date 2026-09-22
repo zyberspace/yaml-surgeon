@@ -48,7 +48,7 @@ final class ParserTest extends TestCase
     ];
 
     /**
-     * Fixtures the PHP YAML extension reads differently because it implements YAML 1.1, or refuses outright where
+     * Fixtures the PHP YAML extension reads differently, because it implements YAML 1.1 or refuses where
      * Symfony is lenient, so there is nothing to diff against.
      *
      * @var string[]
@@ -74,12 +74,12 @@ final class ParserTest extends TestCase
         // YamlMappingKeyValuePairParser::parse(), which picks the string parser for exactly that spelling.
         '0023_dash_on_the_keys_line.yaml',
         // The extension refuses a colon without a key in front of it, where Symfony reads the plain scalars ":" and
-        // ": v". A scanner error there, not a YAML 1.1 reading. See YamlStringParser::supports().
+        // ": v". That is a scanner error, not a YAML 1.1 reading. See YamlStringParser::supports().
         '0034_colons_without_a_key.yaml',
         // The extension refuses five flow spellings Symfony reads: an entry that is nothing but a comma (`[,]`,
         // `[1,,2]`), a key whose colon is glued to the closer (`{b:}`), the two indicators that start nothing in
         // flow style (`[- x, '? y']`), and a colon inside a plain value (`{a: b: c}`). All five are scanner errors
-        // there, not a YAML 1.1 reading.
+        // in the extension, not a YAML 1.1 reading.
         '0032_flow_collections_the_extension_refuses.yaml',
     ];
 
@@ -90,7 +90,7 @@ final class ParserTest extends TestCase
             $this->markTestSkipped(basename($yamlFile).' is parsed differently by the PHP YAML extension.');
         }
 
-        // var_export() because we want to check for the actual PHP type. Also the only way to test `.nan`.
+        // var_export() keeps the actual PHP type visible, and it is the only way to compare `.nan`
         $this->assertSame(
             var_export(yaml_parse_file($yamlFile, -1), true),
             var_export(new Parser()->parseFile($yamlFile)->dataOnly, true),
@@ -105,7 +105,7 @@ final class ParserTest extends TestCase
             $this->markTestSkipped(basename($yamlFile).' can not be parsed by the Symfony YAML component.');
         }
 
-        // Symfony only ever returns a single document, so compare it against the first one.
+        // Symfony only ever returns a single document, so it is compared against the first one
         $this->assertSame(
             var_export(SymfonyYaml::parseFile($yamlFile), true),
             var_export(new Parser()->parseFile($yamlFile)[0]->dataOnly, true),

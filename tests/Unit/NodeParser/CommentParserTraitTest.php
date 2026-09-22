@@ -518,7 +518,7 @@ final class CommentParserTraitTest extends TestCase
             }
         };
 
-        // The region is the value of `foo: bar   # First`, so its first line begins at column 5
+        // The YAML string is the value of `foo: bar   # First`, so its first line begins at column 5
         [, $comment] = $parser->strip($this->createYaml(<<<'YAML'
             bar   # First
                        # Second

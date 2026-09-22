@@ -36,15 +36,15 @@ interface NodeParserInterface
     public function supports(YamlReference $yaml): bool;
 
     /**
-     * The tags this parser answers to, as they are written, the leading '!' included.
+     * Returns the tags this parser answers to, as written, with the leading '!'.
      *
-     * A tag routes a YAML string to a specific parser, instead of finding the correct one via the
-     * {@see self::supports()) detection loop. So `!!str 1` becomes a string and not a number.
+     * A tag routes a YAML string straight to a parser, so the {@see self::supports()} detection loop does not pick
+     * one. That makes `!!str 1` a string and not a number.
      *
-     * Two parsers may claim the same tag — `!!seq` has a block and a flow spelling. In this case the parser is decided
-     * between all for this tag registed parsers by calling their {@see self::supports()} method. Registering a parser
-     * that claims a tag another one already claims puts it in front of that one, so a custom parser overrides a
-     * built-in claim.
+     * Two parsers may claim the same tag, because `!!seq` has a block and a flow spelling. Then the
+     * {@see self::supports()} methods of the parsers registered for the tag decide between them. A newly registered
+     * parser goes in front of every parser that already claims the same tag, so a custom parser overrides a built-in
+     * claim.
      *
      * @return string[]
      */

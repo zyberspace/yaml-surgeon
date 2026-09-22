@@ -14,8 +14,8 @@ use YamlSurgeon\YamlReference;
 class YamlMappingKeyValuePair extends YamlNode
 {
     /**
-     * The tag (`!!str`, `!Foo`) written in front of this pair's key, if any. A key is no node of its own, so it can
-     * not carry one the way {@see YamlNode::$tag} does.
+     * Holds the tag (`!!str`, `!Foo`) written in front of this pair's key, if any. A key is no node of its own, so it
+     * can not carry a tag the way {@see YamlNode::$tag} does.
      */
     public ?Tag $keyTag {
         set {

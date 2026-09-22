@@ -20,8 +20,8 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
     use FlowCollectionParserTrait;
 
     /**
-     * Set by {@see YamlFlowSequenceItemParser} to read a single pair written without braces, which is what the entry
-     * of `[a: b]` is: a flow mapping whose brackets belong to the sequence around it.
+     * Tells the parser to read a single pair written without braces. {@see YamlFlowSequenceItemParser} sets it for the
+     * entry of `[a: b]`, which is a flow mapping whose brackets belong to the sequence around it.
      */
     public const string OPTION_BRACELESS = 'braceless';
 
@@ -32,8 +32,8 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
 
     public function supports(YamlReference $yaml): bool
     {
-        // One character decides: "{" is an indicator and can never start a plain scalar. A pair without braces is
-        // never detected, {@see YamlFlowSequenceItemParser} reaches this parser directly for those.
+        // One character decides, because "{" is an indicator and can never start a plain scalar.A pair without braces
+        // is never detected, {@see YamlFlowSequenceItemParser} calls this parser directly for one.
         return str_starts_with(trim($yaml->firstLine ?? ''), '{');
     }
 
@@ -64,7 +64,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         $pairParser = $this->nodeParsers->getParser(YamlFlowMappingKeyValuePair::class);
 
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
-        // The comment lines that were cut off ended with their line break, so what is left starts a line of its own
+        // The cut comment lines ended with their line break, so the rest starts a line of its own
         $firstLineColumn = $contentYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
         if ($this->readBracelessOption($options)) {
@@ -97,7 +97,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
 
         return $this->createMapping(
             $pairParser,
-            // `{b: c,,d: e}` and `{,}` hold a comma too many, which is no pair, where `[1,,2]` holds a null entry
+            // `{b: c,,d: e}` and `{,}` hold a comma too many, which makes no pair, while `[1,,2]` holds a null entry
             array_filter($entryYamls, $this->hasContent(...)),
             new FlowCollectionFormat(true, $hasTrailingComma, $paddingBeforeClosingComment, $paddingBeforeCloser),
             $contentYaml,

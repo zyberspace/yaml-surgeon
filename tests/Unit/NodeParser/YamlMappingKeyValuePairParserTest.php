@@ -848,12 +848,12 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         int $expectedValueStartIndex,
         int $expectedValueLength,
     ): void {
-        // For our tests, we will always use the string parser for parsing the key
+        // These tests always parse the key with the string parser
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
 
-        // Mock the string parser for parsing the YAML key. We don't care about the result. The YAML string parser has
-        // its own tests for this. We only want to test if the key detection (start and end index) works correctly.
+        // The string parser for the key is mocked, because its result does not matter here and YamlStringParserTest
+        // covers it. This test only checks that the key detection finds the right start and end index.
         $keyNode = $this->createStub(YamlString::class);
         new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'Not part of this test');
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1235,8 +1235,8 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             ->with($this->callback(static fn (YamlReference $yaml): bool => (string) $yaml === "- web\n"))
             ->willReturn($value)
         ;
-        // The value has to go through detection, or `foo: &shared` with entries under it would be read as the plain
-        // scalar "- web" the way a value that really does share its key's line is
+        // The value has to go through detection. Otherwise `foo: &shared` with entries under it would read as the
+        // plain scalar "- web", the way a value that really shares its key's line does.
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 
         $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);

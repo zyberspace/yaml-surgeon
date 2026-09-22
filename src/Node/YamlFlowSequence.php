@@ -9,8 +9,8 @@ use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * A sequence written inline, as `[1, 2]`. A separate node type from {@see YamlSequence} on purpose: the two layouts
- * have nothing in common but their data, so folding them together would put one dump path in front of two spellings.
+ * Holds a sequence written inline, as `[1, 2]`. It is a separate node type from {@see YamlSequence} on purpose. The
+ * two layouts share nothing but their data, so merging them would force two spellings through one dump path.
  *
  * @template-extends YamlNode<YamlFlowSequenceItem[]>
  *
@@ -33,9 +33,10 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
     }
 
     /**
-     * A comment behind the last entry, as in `[1, 2, # done` on one line and `]` on the next. Neither of the two
-     * comment positions every node has can hold it: {@see YamlNode::$lineComment} is the run in front of a node and
-     * {@see YamlNode::$trailingComment} the one behind its closer, so without this it would survive as bytes only.
+     * Holds a comment behind the last entry, as in `[1, 2, # done` on one line and `]` on the next. Neither of the two
+     * comment properties every node has can hold it. {@see YamlNode::$lineComment} is the run in front of a node, and
+     * {@see YamlNode::$trailingComment} is the comment behind its closer. Without this property the comment would
+     * survive only as bytes.
      */
     public ?Comment $closingComment {
         set {
@@ -118,7 +119,8 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
 
         if ($offset === null) {
             $data = $this->data;
-            // An appended entry has no spelling of its own yet, so it gets the plainest one: `[1, 2]`
+
+            // An appended entry has no spelling of its own yet, so it gets the plainest one, as in `[1, 2]`
             $data[] = new YamlFlowSequenceItem(
                 new FlowSequenceItemFormat($data === [] ? '' : ' ', ''),
                 $value,
