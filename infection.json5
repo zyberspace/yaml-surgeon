@@ -32,7 +32,7 @@
             ignore: [
                 // The branch is only reached at the last index, because it needs a segment that no comma follows. A
                 // continue therefore ends the loop just like the break, and no test can kill this mutant.
-                "YamlSurgeon\\NodeParser\\FlowCollectionParserTrait::splitEntries::125",
+                "YamlSurgeon\\NodeParser\\FlowCollectionParserTrait::splitEntries::143",
                 // The loop only ever sets $isCommentOnlyLine to false and never back to true. A continue merely walks
                 // the rest of the line and ends with the same result.
                 "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::170"

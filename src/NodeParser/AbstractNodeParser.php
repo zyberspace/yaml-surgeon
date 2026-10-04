@@ -6,6 +6,7 @@ namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Anchor;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\PossibleAnchorsInterface;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlMapping;
@@ -47,6 +48,24 @@ abstract class AbstractNodeParser
      */
     public const string OPTION_TAG = 'tag';
 
+    /**
+     * Holds a {@see Comment} from the lines in front of the selected YAML. The node stores it as its line comment.
+     * The two item parsers use this option, because the comment above an item belongs to the item's value. Only set
+     * it when the selected YAML starts with no comment lines of its own. Otherwise it replaces the comment that the
+     * parser read. {@see self::createLazyYamlNode()} sets the comment on the node and removes the option before it
+     * calls the parser.
+     */
+    public const string OPTION_LINE_COMMENT = 'lineComment';
+
+    /**
+     * Holds a {@see Comment} from behind a key or a sequence indicator, when the value starts on a later line. The
+     * node stores it as its trailing comment. The two block parsers for pairs and items use this option for a block
+     * mapping, a block sequence or an empty value, because those never read a trailing comment themselves.
+     * {@see self::createLazyYamlNode()} sets the comment on the node and removes the option before it calls the
+     * parser.
+     */
+    public const string OPTION_TRAILING_COMMENT = 'trailingComment';
+
     protected ?NodeParserCollection $nodeParsers = null;
 
     /**
@@ -85,6 +104,10 @@ abstract class AbstractNodeParser
         $tag = null;
         $canContainAnchor = ($parserOptions[self::OPTION_CAN_CONTAIN_ANCHOR] ?? false) === true;
         $canContainTag = ($parserOptions[self::OPTION_CAN_CONTAIN_TAG] ?? false) === true;
+        $lineComment = $parserOptions[self::OPTION_LINE_COMMENT] ?? null;
+        unset($parserOptions[self::OPTION_LINE_COMMENT]);
+        $trailingComment = $parserOptions[self::OPTION_TRAILING_COMMENT] ?? null;
+        unset($parserOptions[self::OPTION_TRAILING_COMMENT]);
         if ($canContainAnchor || $canContainTag) {
             $regionStart = $yaml->start;
             [$yaml, $anchor, $tag] = $this->stripNodeProperties($yaml, $canContainAnchor, $canContainTag);
@@ -116,11 +139,19 @@ abstract class AbstractNodeParser
             $anchor,
             $tag,
             $possibleAnchors,
+            $lineComment,
+            $trailingComment,
         ): YamlNode {
             $node = $parser->parse($yaml, $lazy->parent, $parserOptions);
 
             $reflection->getProperty('anchor')->setRawValue($node, $anchor);
             $reflection->getProperty('tag')->setRawValue($node, $tag);
+            if ($lineComment instanceof Comment) {
+                $reflection->getProperty('lineComment')->setRawValue($node, $lineComment);
+            }
+            if ($trailingComment instanceof Comment) {
+                $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
+            }
             if ($node instanceof PossibleAnchorsInterface) {
                 $node->possibleAnchors = $possibleAnchors;
             }
@@ -133,6 +164,14 @@ abstract class AbstractNodeParser
         $reflection->getProperty('tag')->setRawValueWithoutLazyInitialization($lazy, $tag);
         if ($lazy instanceof PossibleAnchorsInterface) {
             $reflection->getProperty('possibleAnchors')->setRawValueWithoutLazyInitialization($lazy, $possibleAnchors);
+        }
+        if ($lineComment instanceof Comment) {
+            $reflection->getProperty('lineComment')->setRawValueWithoutLazyInitialization($lazy, $lineComment);
+            $lineComment->parent = $lazy;
+        }
+        if ($trailingComment instanceof Comment) {
+            $reflection->getProperty('trailingComment')->setRawValueWithoutLazyInitialization($lazy, $trailingComment);
+            $trailingComment->parent = $lazy;
         }
 
         $setParent = static function (YamlNode $parent) use ($reflection, $lazy): void {

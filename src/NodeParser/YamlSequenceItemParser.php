@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
@@ -75,6 +76,27 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
             $valuePosition++;
         }
 
+        // A comment behind the indicator (`- # c`) ends the indicator's line, so the value starts on a later line. The
+        // comment continues on each line below that has its '#' sign in the same column.
+        $indicatorLineComment = null;
+        if ($valuePosition < $firstLineLength && $firstLine[$valuePosition] === '#') {
+            $behindIndicatorStart = $contentYaml->start + $indicatorPosition + 1;
+            [, $indicatorLineComment] = $this->stripTrailingComment(
+                $contentYaml->newFromSelf($behindIndicatorStart, $yaml->start + $yaml->length - $behindIndicatorStart),
+                $indicatorPosition + 1,
+            );
+
+            /** @var Comment $indicatorLineComment */
+            $commentLineCount = substr_count($indicatorLineComment->comment, "\n") + 1;
+            $valuePosition = 0;
+            foreach ($contentYaml->lines() as $line) {
+                $valuePosition += \strlen($line);
+                if (--$commentLineCount === 0) {
+                    break;
+                }
+            }
+        }
+
         // A value on the indicator's line begins in the middle of that line. Its YAML string no longer shows the
         // indentation, so the indentation is passed on. A value on a following line starts at the beginning of its
         // line and keeps its indentation.
@@ -96,11 +118,28 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         [$nodeYaml] = $this->stripNodeProperties($valueYaml, $isOnIndicatorLine, true);
         $nodeIndent = $this->shiftColumnPastNodeProperties($firstLineIndent, $valueYaml->start, $nodeYaml);
 
+        $isBlockCollection = \in_array($valueParser->willReturn(), [YamlMapping::class, YamlSequence::class], true);
+
+        // The comment lines above the indicator belong to the value. A block mapping or block sequence never reads
+        // comment lines itself, because its first entry does. Any other value on a later line can start with its own
+        // comment lines. In that case the item keeps the comment lines above the indicator.
+        [$valueContentYaml, $ownLineComment] = $this->stripLineComments($nodeYaml);
+        $valueLineComment = $isBlockCollection || $ownLineComment === null ? $lineComment : null;
+
+        // The comment behind the indicator belongs to a block mapping, a block sequence or an empty value, because
+        // those never read a trailing comment themselves. Any other value can have its own trailing comment. In that
+        // case the item keeps the comment behind the indicator.
+        $valueTrailingComment = $isBlockCollection || trim($valueContentYaml->firstLine ?? '') === ''
+            ? $indicatorLineComment
+            : null;
+
         $valueParserOptions = array_merge(
             [
                 self::OPTION_FIRST_LINE_COLUMN => $firstLineIndent,
                 self::OPTION_CAN_CONTAIN_ANCHOR => $isOnIndicatorLine,
                 self::OPTION_CAN_CONTAIN_TAG => true,
+                self::OPTION_LINE_COMMENT => $valueLineComment,
+                self::OPTION_TRAILING_COMMENT => $valueTrailingComment,
                 YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
                 self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
             ],
@@ -117,7 +156,13 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
 
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, $valueParserOptions);
 
-        $sequenceItem = new YamlSequenceItem($value, $parent, $yaml, $lineComment);
+        $sequenceItem = new YamlSequenceItem(
+            $value,
+            $parent,
+            $yaml,
+            $valueLineComment === null ? $lineComment : null,
+            $valueTrailingComment === null ? $indicatorLineComment : null,
+        );
         $setValueParent($sequenceItem);
 
         return $sequenceItem;

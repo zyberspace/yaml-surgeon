@@ -292,6 +292,138 @@ final class AbstractNodeParserTest extends TestCase
         $this->assertFalse($node->wasChanged, 'Taking the anchor of a freshly parsed node does not change it.');
     }
 
+    public function testCreateLazyYamlNodePresetsTheLineCommentAndHandsItToTheNode(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $lineComment = $this->createStub(Comment::class);
+
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->method('parse')->willReturn($node);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('foo'),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_LINE_COMMENT => $lineComment],
+        );
+
+        $this->assertSame($lineComment, $lazyNode->lineComment, 'The node should carry the comment it was handed.');
+        $this->assertTrue(
+            new \ReflectionClass($lazyNode)->isUninitializedLazyObject($lazyNode),
+            'Reading the handed comment of a node must not parse it.',
+        );
+        $this->assertSame($lazyNode, $lineComment->parent, 'An edit to the comment should reach the node.');
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+
+        $this->assertSame($lineComment, $node->lineComment, 'The handed comment survives the node being parsed.');
+        $this->assertFalse($node->wasChanged, 'Handing a comment to a freshly parsed node does not change it.');
+    }
+
+    public function testCreateLazyYamlNodeKeepsTheLineCommentTheParserRead(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $lineComment = $this->createStub(Comment::class);
+        new \ReflectionObject($node)->getProperty('lineComment')->setRawValue($node, $lineComment);
+
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->method('parse')->willReturn($node);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('# own\nfoo'),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+
+        $this->assertSame(
+            $lineComment,
+            $node->lineComment,
+            'Without a comment handed to it, the node keeps the one its parser read.',
+        );
+    }
+
+    public function testCreateLazyYamlNodePresetsTheTrailingCommentAndHandsItToTheNode(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $trailingComment = $this->createStub(Comment::class);
+
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->method('parse')->willReturn($node);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('foo'),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_TRAILING_COMMENT => $trailingComment],
+        );
+
+        $this->assertSame(
+            $trailingComment,
+            $lazyNode->trailingComment,
+            'The node should carry the trailing comment it was handed.',
+        );
+        $this->assertTrue(
+            new \ReflectionClass($lazyNode)->isUninitializedLazyObject($lazyNode),
+            'Reading the handed trailing comment of a node must not parse it.',
+        );
+        $this->assertSame($lazyNode, $trailingComment->parent, 'An edit to the comment should reach the node.');
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+
+        $this->assertSame(
+            $trailingComment,
+            $node->trailingComment,
+            'The handed trailing comment survives the node being parsed.',
+        );
+        $this->assertFalse($node->wasChanged, 'Handing a comment to a freshly parsed node does not change it.');
+    }
+
+    public function testCreateLazyYamlNodeKeepsTheTrailingCommentTheParserRead(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $trailingComment = $this->createStub(Comment::class);
+        new \ReflectionObject($node)->getProperty('trailingComment')->setRawValue($node, $trailingComment);
+
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->method('parse')->willReturn($node);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('foo # own'),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+
+        $this->assertSame(
+            $trailingComment,
+            $node->trailingComment,
+            'Without a trailing comment handed to it, the node keeps the one its parser read.',
+        );
+    }
+
     public function testCreateLazyYamlNodeKeepsAnUnboundedRegionUnbounded(): void
     {
         $node = $this->createStub(YamlNode::class);

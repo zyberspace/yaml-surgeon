@@ -230,12 +230,12 @@ final class YamlFlowSequenceParserTest extends TestCase
             'expectedClosingComment' => null,
         ];
 
-        yield 'a closing comment trailing the last entry' => [
+        yield 'a comment behind the trailing comma, which belongs to the last entry' => [
             'yaml' => "[1, # done\n]",
             'expectedTrailingComma' => true,
             'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => '',
-            'expectedClosingComment' => 'done',
+            'expectedPaddingBeforeCloser' => "\n",
+            'expectedClosingComment' => null,
         ];
 
         yield 'a closing comment on a line of its own' => [
@@ -348,6 +348,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                 [
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
@@ -379,6 +380,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                 [
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
+                    YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
@@ -409,6 +411,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                 [
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 5,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
@@ -426,6 +429,68 @@ final class YamlFlowSequenceParserTest extends TestCase
 
         $this->assertInstanceOf(YamlFlowSequence::class, $sequence);
         new \ReflectionClass($sequence->data[0])->initializeLazyObject($sequence->data[0]);
+    }
+
+    /**
+     * A flow collection spanning lines is written like JSON, with the comment for an entry behind its comma:
+     *
+     *   [
+     *     80, # HTTP
+     *     443,
+     *   ]
+     *
+     * The comment on the line of a comma belongs to the entry in front of the comma, not to the entry on the next line.
+     * The comment behind the opener has no comma in front of it, so it stays with the first entry.
+     */
+    public function testParseGivesTheCommentBehindACommaToTheEntryInFrontOfIt(): void
+    {
+        $itemCalls = [];
+        $itemParser = $this->createMock(NodeParserInterface::class);
+        $itemParser->method('willReturn')->willReturn(YamlFlowSequenceItem::class);
+        $itemParser->expects($this->exactly(3))->method('parse')->willReturnCallback(
+            static function (YamlReference $yaml, ?YamlNode $parent, array $options) use (&$itemCalls): YamlNode {
+                $commentBehindComma = $options[YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA];
+                $itemCalls[] = [
+                    (string) $yaml,
+                    $commentBehindComma instanceof Comment ? $commentBehindComma->comment : null,
+                ];
+
+                return new YamlFlowSequenceItem(
+                    new FlowSequenceItemFormat('', ''),
+                    new YamlFlowSequence(new FlowCollectionFormat(true, false, '', ''), [], null),
+                    null,
+                );
+            },
+        );
+
+        $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection($itemParser));
+
+        $sequence = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                [ # Ports
+                  80, # HTTP
+                      # web
+                  # About 443
+                  443,
+                  8080, # Proxy
+                ]
+                YAML, setLength: true),
+        );
+
+        $this->assertInstanceOf(YamlFlowSequence::class, $sequence);
+        foreach ($sequence->data as $item) {
+            new \ReflectionClass($item)->initializeLazyObject($item);
+        }
+        $this->assertSame(
+            [
+                [" # Ports\n  80", "HTTP\nweb"],
+                ["\n  # About 443\n  443", null],
+                ["\n  8080", 'Proxy'],
+            ],
+            $itemCalls,
+            'Each item should get the comment behind its comma, and the next item should start behind that comment.',
+        );
+        $this->assertNull($sequence->closingComment, 'A comment behind the trailing comma is no closing comment.');
     }
 
     public function testGetTags(): void

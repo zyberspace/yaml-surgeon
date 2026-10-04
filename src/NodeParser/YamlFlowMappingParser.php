@@ -93,12 +93,42 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         [$entryYamls, $hasTrailingComma, $padding] = $this->splitEntries(
             $contentYaml->newFromSelf($opener + 1, $closer - $opener - 1),
         );
+
+        // `{b: c,,d: e}` and `{,}` hold a comma too many, which makes no pair, while `[1,,2]` holds a null entry
+        $entryYamls = array_filter($entryYamls, $this->hasContent(...));
+
+        // A comment on the line of a comma describes the pair in front of the comma. But splitEntries() ends that
+        // pair at the comma, so the comment is at the front of the next pair, which would read it as its own line
+        // comment. Only this parser sees both pairs, so it cuts the comment off the next pair and gives it to the
+        // pair in front. The comment then belongs to no pair's YAML string, like the comma.
+        //
+        //   {
+        //     http: 80, # HTTP    pair 0 is "\n  http: 80"
+        //     https: 443,         pair 1 is " # HTTP\n  https: 443" before the cut and "\n  https: 443" after it
+        //   }
+        $commentsBehindCommas = [];
+        $previousIndex = null;
+        foreach ($entryYamls as $index => $entryYaml) {
+            if ($previousIndex !== null) {
+                [$entryYamls[$index], $commentsBehindCommas[$previousIndex]] = $this->stripCommentBehindComma(
+                    $entryYaml,
+                    $this->columnOf($contentYaml, $entryYaml->start, $firstLineColumn),
+                );
+            }
+            $previousIndex = $index;
+        }
+        if ($hasTrailingComma && $previousIndex !== null) {
+            [$padding, $commentsBehindCommas[$previousIndex]] = $this->stripCommentBehindComma(
+                $padding,
+                $this->columnOf($contentYaml, $padding->start, $firstLineColumn),
+            );
+        }
+
         [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
 
         return $this->createMapping(
             $pairParser,
-            // `{b: c,,d: e}` and `{,}` hold a comma too many, which makes no pair, while `[1,,2]` holds a null entry
-            array_filter($entryYamls, $this->hasContent(...)),
+            $entryYamls,
             new FlowCollectionFormat(true, $hasTrailingComma, $paddingBeforeClosingComment, $paddingBeforeCloser),
             $contentYaml,
             $firstLineColumn,
@@ -108,6 +138,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             $lineComment,
             $trailingComment,
             $commentRun === null ? null : $this->stripLineComments($commentRun)[1],
+            $commentsBehindCommas,
         );
     }
 
@@ -116,6 +147,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
      * @param array<int, YamlReference>            $entryYamls
      * @param string[]                             $possibleAnchors
      * @param null|YamlNode<mixed>                 $parent
+     * @param array<int, null|Comment>             $commentsBehindCommas
      */
     private function createMapping(
         NodeParserInterface $pairParser,
@@ -129,10 +161,11 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         ?Comment $lineComment,
         ?Comment $trailingComment = null,
         ?Comment $closingComment = null,
+        array $commentsBehindCommas = [],
     ): YamlFlowMapping {
         $keyValuePairs = [];
         $setParentCallbacks = [];
-        foreach ($entryYamls as $entryYaml) {
+        foreach ($entryYamls as $index => $entryYaml) {
             /** @var YamlFlowMappingKeyValuePair $keyValuePair */
             [$keyValuePair, $setParent] = $this->createLazyYamlNode(
                 $entryYaml,
@@ -144,6 +177,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
                         $firstLineColumn,
                     ),
                     self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $possibleAnchors,
+                    self::OPTION_COMMENT_BEHIND_COMMA => $commentsBehindCommas[$index] ?? null,
                 ],
             );
 

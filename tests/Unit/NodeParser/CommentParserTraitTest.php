@@ -578,6 +578,118 @@ final class CommentParserTraitTest extends TestCase
         $this->assertSame('First', $comment->comment, 'Content in the aligned column ends the comment.');
     }
 
+    /**
+     * The YAML string starts behind a comma of a flow collection. A comment on the line of the comma belongs to the
+     * entry in front of the comma, so it is cut off the entry that follows:
+     *
+     *   [
+     *     80, # HTTP
+     *     443,
+     *   ]
+     *
+     * @param array{comment: string, spacesBefore: int, leadingSpaces: int} $expectedComment
+     */
+    #[DataProvider('provideStripCommentBehindCommaCases')]
+    public function testStripCommentBehindComma(
+        string $yaml,
+        int $firstLineColumn,
+        string $expectedContent,
+        ?array $expectedComment,
+    ): void {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml, int $firstLineColumn): array
+            {
+                return $this->stripCommentBehindComma($yaml, $firstLineColumn);
+            }
+        };
+
+        [$content, $comment] = $parser->strip($this->createYaml($yaml, setLength: true), $firstLineColumn);
+
+        $this->assertSame($expectedContent, (string) $content, 'The content should start behind the comment.');
+
+        if ($expectedComment === null) {
+            $this->assertNull($comment, 'There is no comment on the line of the comma.');
+
+            return;
+        }
+
+        $this->assertInstanceOf(Comment::class, $comment, 'The comment behind the comma should be read.');
+        $this->assertSame($expectedComment['comment'], $comment->comment, 'The comment content should be read.');
+        $this->assertSame(
+            $expectedComment['spacesBefore'],
+            $comment->spacesBefore,
+            'The spaces between the comma and the \'#\' sign should be counted.',
+        );
+        $this->assertSame(
+            $expectedComment['leadingSpaces'],
+            $comment->leadingSpaces,
+            'The spaces between the \'#\' sign and the comment text should be counted.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     firstLineColumn: int,
+     *     expectedContent: string,
+     *     expectedComment: null|array{comment: string, spacesBefore: int, leadingSpaces: int},
+     * }>
+     */
+    public static function provideStripCommentBehindCommaCases(): iterable
+    {
+        yield 'a comment behind the comma' => [
+            'yaml' => " #  HTTP\n  443",
+            'firstLineColumn' => 5,
+            'expectedContent' => "\n  443",
+            'expectedComment' => ['comment' => 'HTTP', 'spacesBefore' => 1, 'leadingSpaces' => 2],
+        ];
+
+        yield 'a comment continued on a line whose \'#\' sign sits in the same column' => [
+            'yaml' => <<<'YAML'
+                  # HTTP
+                    # web
+                  # About 443
+                  443
+                YAML,
+            'firstLineColumn' => 2,
+            'expectedContent' => "\n  # About 443\n  443",
+            'expectedComment' => ['comment' => "HTTP\nweb", 'spacesBefore' => 2, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a comment with a CRLF line break' => [
+            'yaml' => " # HTTP\r\n  443",
+            'firstLineColumn' => 5,
+            'expectedContent' => "\r\n  443",
+            'expectedComment' => ['comment' => 'HTTP', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a comment that ends the YAML string' => [
+            'yaml' => ' # HTTP',
+            'firstLineColumn' => 5,
+            'expectedContent' => '',
+            'expectedComment' => ['comment' => 'HTTP', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'an entry on the line of the comma' => [
+            'yaml' => ' 443 # HTTPS',
+            'firstLineColumn' => 5,
+            'expectedContent' => ' 443 # HTTPS',
+            'expectedComment' => null,
+        ];
+
+        yield 'a comment on a line of its own, which belongs to the next entry' => [
+            'yaml' => "\n  # About 443\n  443",
+            'firstLineColumn' => 5,
+            'expectedContent' => "\n  # About 443\n  443",
+            'expectedComment' => null,
+        ];
+    }
+
     public function testReadFirstLineColumnOptionDefaultsToZero(): void
     {
         $parser = new class {

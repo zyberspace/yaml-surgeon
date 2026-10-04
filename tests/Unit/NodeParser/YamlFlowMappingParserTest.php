@@ -376,6 +376,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 [
                     YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA => null,
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
@@ -408,6 +409,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 [
                     YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
+                    YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA => null,
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
@@ -439,6 +441,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 [
                     YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 5,
                     YamlFlowMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA => null,
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
@@ -457,6 +460,70 @@ final class YamlFlowMappingParserTest extends TestCase
 
         $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
         new \ReflectionClass($mapping->data[0])->initializeLazyObject($mapping->data[0]);
+    }
+
+    /**
+     * A flow collection spanning lines is written like JSON, with the comment for a pair behind its comma:
+     *
+     *   {
+     *     http: 80, # HTTP
+     *     https: 443,
+     *   }
+     *
+     * The comment on the line of a comma belongs to the pair in front of the comma, not to the pair on the next line.
+     * A comma too many makes no pair, so the comment behind it goes to the last pair in front of it. The comment behind
+     * the opener has no comma in front of it, so it stays with the first pair.
+     */
+    public function testParseGivesTheCommentBehindACommaToThePairInFrontOfIt(): void
+    {
+        $pairCalls = [];
+        $pairParser = $this->createMock(NodeParserInterface::class);
+        $pairParser->method('willReturn')->willReturn(YamlFlowMappingKeyValuePair::class);
+        $pairParser->expects($this->exactly(3))->method('parse')->willReturnCallback(
+            function (YamlReference $yaml, ?YamlNode $parent, array $options) use (&$pairCalls): YamlNode {
+                $commentBehindComma = $options[YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA];
+                $pairCalls[] = [
+                    (string) $yaml,
+                    $commentBehindComma instanceof Comment ? $commentBehindComma->comment : null,
+                ];
+
+                return new YamlFlowMappingKeyValuePair(
+                    new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+                    'a',
+                    $this->createStub(YamlString::class),
+                    null,
+                );
+            },
+        );
+
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection($pairParser));
+
+        $mapping = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                { # Settings
+                  a: 1, # A
+                        # more
+                  # About b
+                  b: 2,, # B
+                  c: 3, # C
+                }
+                YAML, setLength: true),
+        );
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        foreach ($mapping->data as $pair) {
+            new \ReflectionClass($pair)->initializeLazyObject($pair);
+        }
+        $this->assertSame(
+            [
+                [" # Settings\n  a: 1", "A\nmore"],
+                ["\n  # About b\n  b: 2", 'B'],
+                ["\n  c: 3", 'C'],
+            ],
+            $pairCalls,
+            'Each pair should get the comment behind its comma, and the next pair should start behind that comment.',
+        );
+        $this->assertNull($mapping->closingComment, 'A comment behind the trailing comma is no closing comment.');
     }
 
     public function testGetTags(): void

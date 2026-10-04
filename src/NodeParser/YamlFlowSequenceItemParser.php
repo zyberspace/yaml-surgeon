@@ -6,6 +6,7 @@ namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
@@ -72,11 +73,33 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         $valueYaml = $entryYaml->newFromSelf($valueStart, \strlen($valueText));
 
         $valueParser = $this->resolveValueParser($valueYaml, $valueText);
+
+        // The comment lines in front of the entry belong to the value. The value can also have its own comment lines,
+        // behind its anchor or tag. In that case the item keeps the comment lines in front of the entry.
+        [$nodeYaml] = $this->stripNodeProperties($valueYaml, true, true);
+        [, $ownLineComment] = $this->stripLineComments($nodeYaml);
+        $valueLineComment = $ownLineComment === null ? $lineComment : null;
+
+        // The comment behind the comma describes this entry, but the YAML string of this entry ends at the comma
+        // and does not hold it. So the sequence parser cuts it off the next entry and passes it in. It belongs to the
+        // value, unless the value ends in a trailing comment of its own. A node holds only one trailing comment, so
+        // in that case the item keeps the comment behind the comma.
+        //
+        //   80, # HTTP    the value gets "HTTP"
+        //
+        //   80 # own      the value keeps "own"
+        //   , # HTTP      the item gets "HTTP"
+        $commentBehindComma = $options[self::OPTION_COMMENT_BEHIND_COMMA] ?? null;
+        $commentBehindComma = $commentBehindComma instanceof Comment ? $commentBehindComma : null;
+        $valueTrailingComment = $this->endsInComment($valueYaml) ? null : $commentBehindComma;
+
         $valueOptions = [
             self::OPTION_FIRST_LINE_COLUMN => $this->columnOf($entryYaml, $valueStart, $firstLineColumn),
             self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
             self::OPTION_CAN_CONTAIN_ANCHOR => true,
             self::OPTION_CAN_CONTAIN_TAG => true,
+            self::OPTION_LINE_COMMENT => $valueLineComment,
+            self::OPTION_TRAILING_COMMENT => $valueTrailingComment,
         ];
         if ($valueParser?->willReturn() === YamlFlowMapping::class) {
             $valueOptions[YamlFlowMappingParser::OPTION_BRACELESS] = true;
@@ -89,7 +112,8 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
             $value,
             $parent,
             $yaml,
-            $lineComment,
+            $valueLineComment === null ? $lineComment : null,
+            $valueTrailingComment === null ? $commentBehindComma : null,
         );
         $setValueParent($item);
 

@@ -181,6 +181,48 @@ trait CommentParserTrait
     }
 
     /**
+     * Cuts the comment behind a comma of a flow collection off the YAML string that follows the comma. A comment on
+     * the line of the comma describes the entry in front of the comma, but that entry's YAML string ends at the
+     * comma and does not hold the comment. So the collection parser makes this cut and gives the comment to that
+     * entry.
+     *
+     *   [
+     *     80, # HTTP
+     *     443,
+     *   ]
+     *
+     * -> new Comment("HTTP") for the entry 80, not for the entry 443
+     *
+     * @return array{0: YamlReference, 1: null|Comment} The YAML behind the comment, which starts with the line break
+     *                                                  of its last line, and the comment itself, if any
+     */
+    protected function stripCommentBehindComma(YamlReference $yaml, int $firstLineColumn): array
+    {
+        $firstLine = $yaml->firstLine ?? '';
+        $numberSign = strspn($firstLine, ' ');
+
+        if (($firstLine[$numberSign] ?? '') !== '#') {
+            return [$yaml, null];
+        }
+
+        $comments = $this->readTrailingCommentLines($yaml, $firstLine, $numberSign, $firstLineColumn);
+
+        $commentLength = 0;
+        $commentLineCount = \count($comments);
+        foreach ($yaml->lines($commentLineCount) as $line) {
+            $commentLength += --$commentLineCount === 0 ? \strlen(rtrim($line, "\r\n")) : \strlen($line);
+        }
+
+        return [
+            $yaml->newFromSelf(
+                start: $yaml->start + $commentLength,
+                length: $yaml->length === null ? null : $yaml->length - $commentLength,
+            ),
+            new Comment(implode("\n", $comments), $numberSign, strspn($firstLine, ' ', $numberSign + 1)),
+        ];
+    }
+
+    /**
      * @param array<string, mixed> $options
      *
      * @throws ParserException If the option is set but not an integer.

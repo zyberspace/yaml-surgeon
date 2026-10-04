@@ -12,7 +12,9 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
@@ -30,7 +32,9 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlFlowSequenceItemParser::class)]
+#[UsesClass(Anchor::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(Tag::class)]
 #[UsesClass(FlowCollectionFormat::class)]
 #[UsesClass(FlowSequenceItemFormat::class)]
 #[UsesClass(YamlFlowMapping::class)]
@@ -189,7 +193,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         ];
     }
 
-    public function testParseKeepsACommentInFrontOfTheEntry(): void
+    public function testParseHandsACommentInFrontOfTheEntryToTheValue(): void
     {
         $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
 
@@ -201,13 +205,109 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
         $this->assertSame(
             'about the entry below',
-            $item->lineComment?->comment,
-            'A comment run in front of an entry belongs to that entry.',
+            $item->value->lineComment?->comment,
+            'A comment run in front of an entry should describe its value.',
         );
+        $this->assertNull($item->lineComment, 'The item should give the comment run in front of it to its value.');
         $this->assertSame(
             '  ',
             $item->format->whitespaceBefore,
             'Only the whitespace behind the comment is the entry\'s own.',
+        );
+    }
+
+    #[DataProvider('provideParseKeepsACommentInFrontOfTheEntryWhenTheValueOpensWithItsOwnCases')]
+    public function testParseKeepsACommentInFrontOfTheEntryWhenTheValueOpensWithItsOwn(string $yaml): void
+    {
+        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $item = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowSequence::class));
+
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
+        $this->assertSame(
+            'in front of the entry',
+            $item->lineComment?->comment,
+            'A value opening with comment lines behind its anchor or tag should leave the item the comment in front.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string}>
+     */
+    public static function provideParseKeepsACommentInFrontOfTheEntryWhenTheValueOpensWithItsOwnCases(): iterable
+    {
+        yield 'behind a tag' => [
+            'yaml' => <<<'YAML'
+
+                  # in front of the entry
+                  !!str
+                  # behind the tag
+                  1
+                YAML,
+        ];
+
+        yield 'behind an anchor' => [
+            'yaml' => <<<'YAML'
+
+                  # in front of the entry
+                  &x
+                  # behind the anchor
+                  1
+                YAML,
+        ];
+    }
+
+    /**
+     * A flow collection spanning lines is written like JSON, with the comment for an entry behind its comma:
+     *
+     *   [
+     *     80, # HTTP
+     *     443,
+     *   ]
+     *
+     * The sequence parser cuts the comment behind the comma and gives it to the entry in front of the comma. The entry
+     * gives it on to its value, the way it does with the comment lines in front of it.
+     */
+    public function testParseHandsTheCommentBehindTheCommaToTheValue(): void
+    {
+        $comment = new Comment('HTTP', 1, 1);
+        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $item = $parser->parse(
+            $this->createYaml("\n  80", setLength: true),
+            $this->createStub(YamlFlowSequence::class),
+            [YamlFlowSequenceItemParser::OPTION_COMMENT_BEHIND_COMMA => $comment],
+        );
+
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
+        $this->assertSame(
+            $comment,
+            $item->value->trailingComment,
+            'The comment behind the comma should describe the value in front of the comma.',
+        );
+        $this->assertNull($item->trailingComment, 'The item should give the comment behind the comma to its value.');
+    }
+
+    /**
+     * `80 # own` followed by `, # HTTP` on the next line gives the value a trailing comment of its own. A node holds
+     * only one trailing comment, so the item keeps the comment behind the comma.
+     */
+    public function testParseKeepsTheCommentBehindTheCommaWhenTheValueEndsInItsOwn(): void
+    {
+        $comment = new Comment('HTTP', 1, 1);
+        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $item = $parser->parse(
+            $this->createYaml("\n  80 # own\n  ", setLength: true),
+            $this->createStub(YamlFlowSequence::class),
+            [YamlFlowSequenceItemParser::OPTION_COMMENT_BEHIND_COMMA => $comment],
+        );
+
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
+        $this->assertSame(
+            $comment,
+            $item->trailingComment,
+            'A value with a trailing comment of its own should leave the item the comment behind the comma.',
         );
     }
 

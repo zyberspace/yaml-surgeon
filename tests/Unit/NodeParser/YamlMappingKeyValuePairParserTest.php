@@ -23,6 +23,7 @@ use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlNumber;
+use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
@@ -387,7 +388,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
         $valueParser = $this->createMock(YamlStringParser::class);
         $valueParser->expects($this->once())->method('supports')->willReturn(true);
-        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->exactly(2))->method('willReturn')->willReturn(YamlString::class);
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 
         $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
@@ -414,7 +415,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $yamlStringParser = $this->createMock(YamlStringParser::class);
         $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
         $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
-        $yamlStringParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $yamlStringParser->expects($this->exactly(2))->method('willReturn')->willReturn(YamlString::class);
 
         $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
         $nodeParsers->expects($this->never())->method('getIterator');
@@ -447,7 +448,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $yamlStringParser = $this->createMock(YamlStringParser::class);
         $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
         $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
-        $yamlStringParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $yamlStringParser->expects($this->exactly(2))->method('willReturn')->willReturn(YamlString::class);
 
         $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
         $nodeParsers->expects($this->never())->method('getIterator');
@@ -498,7 +499,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
         $valueParser = $this->createMock(YamlStringParser::class);
         $valueParser->expects($this->once())->method('supports')->willReturn(true);
-        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->exactly(2))->method('willReturn')->willReturn(YamlString::class);
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 
         $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
@@ -619,7 +620,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
         $valueParser = $this->createMock(YamlStringParser::class);
         $valueParser->expects($this->once())->method('supports')->willReturn(true);
-        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->exactly(2))->method('willReturn')->willReturn(YamlString::class);
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 
         $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
@@ -759,7 +760,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
         $valueParser = $this->createMock(YamlStringParser::class);
         $valueParser->expects($this->once())->method('supports')->willReturn(true);
-        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->exactly(2))->method('willReturn')->willReturn(YamlString::class);
         $valueParser->expects($this->never())->method('parse');
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 
@@ -795,7 +796,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                 - baz
 
                 YAML,
-            'expectedValue' => "# A comment is no value\n- baz\n",
+            'expectedValue' => "- baz\n",
         ];
 
         yield 'value on a single line' => [
@@ -889,7 +890,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         // iterates over all available parsers via the `getIterator` method, which we then mock here.
         $valueParser = $this->createMock(YamlStringParser::class);
         $valueParser->expects($this->once())->method('supports')->willReturn(true);
-        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->exactly(2))->method('willReturn')->willReturn(YamlString::class);
         $valueParser->expects($this->never())->method('parse');
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([
             $valueParser,
@@ -1091,7 +1092,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         ];
     }
 
-    public function testParseReadsTheLineCommentAndFindsTheKeyBehindIt(): void
+    public function testParseHandsTheLineCommentToTheValueAndFindsTheKeyBehindIt(): void
     {
         $keyNode = $this->createStub(YamlString::class);
         new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
@@ -1104,7 +1105,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
         $valueParser = $this->createMock(YamlStringParser::class);
         $valueParser->expects($this->once())->method('supports')->willReturn(true);
-        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->exactly(2))->method('willReturn')->willReturn(YamlString::class);
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 
         $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
@@ -1119,12 +1120,343 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
         $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
         $this->assertSame('foo', $keyValuePair->key, 'The key should be read from the first content line.');
-        $this->assertSame('A comment', $keyValuePair->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertSame(
+            'A comment',
+            $keyValuePair->value->lineComment?->comment,
+            'The comment line above the key should belong to the value.',
+        );
+        $this->assertNull($keyValuePair->lineComment, 'The pair should give the comment line above it to its value.');
         $this->assertNull(
             $keyValuePair->trailingComment,
             'A trailing comment belongs to the value, not to the key value pair.',
         );
         $this->assertSame("bar\n", (string) $keyValuePair->value->yaml, 'The value region should start behind the key.');
+    }
+
+    /**
+     * A scalar reads the comment lines in front of it, so "Above the value" belongs to the scalar. The pair keeps
+     * "Above the key", because a node holds only one line comment and the scalar's own comment would replace it.
+     */
+    public function testParseKeepsTheCommentAboveTheKeyWhenTheScalarHasItsOwn(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $keyValuePair = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                # Above the key
+                foo:
+                  # Above the value
+                  bar
+
+                YAML, setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
+        $this->assertSame(
+            'Above the key',
+            $keyValuePair->lineComment?->comment,
+            'A scalar with its own comment lines should leave the pair the comment lines above the key.',
+        );
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $valueNodeClass
+     */
+    #[DataProvider('provideParseHandsTheLineCommentToABlockCollectionThatOpensWithCommentsCases')]
+    public function testParseHandsTheLineCommentToABlockCollectionThatOpensWithComments(string $valueNodeClass): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($valueNodeClass);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $keyValuePair = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                # Above the key
+                foo:
+                  # Above the first entry
+                  a: 1
+
+                YAML, setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
+        $this->assertSame(
+            'Above the key',
+            $keyValuePair->value->lineComment?->comment,
+            'A block collection should get the comment lines above the key, because its first entry reads its own.',
+        );
+        $this->assertNull($keyValuePair->lineComment, 'The pair should give the comment lines above it to its value.');
+    }
+
+    /**
+     * @return iterable<string, array{valueNodeClass: class-string<YamlNode<mixed>>}>
+     */
+    public static function provideParseHandsTheLineCommentToABlockCollectionThatOpensWithCommentsCases(): iterable
+    {
+        yield 'block mapping' => ['valueNodeClass' => YamlMapping::class];
+
+        yield 'block sequence' => ['valueNodeClass' => YamlSequence::class];
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $valueNodeClass
+     */
+    #[DataProvider('provideParseHandsTheCommentBehindTheKeyToTheValueCases')]
+    public function testParseHandsTheCommentBehindTheKeyToTheValue(
+        string $yaml,
+        string $valueNodeClass,
+        string $expectedComment,
+        string $expectedValueYaml,
+    ): void {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($valueNodeClass);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $keyValuePair = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
+        $this->assertSame(
+            $expectedComment,
+            $keyValuePair->value->trailingComment?->comment,
+            'The comment behind the key should be the trailing comment of the value.',
+        );
+        $this->assertNull(
+            $keyValuePair->trailingComment,
+            'The pair should give the comment behind the key to its value.',
+        );
+        $this->assertSame(
+            $expectedValueYaml,
+            (string) $keyValuePair->value->yaml,
+            'The value should start on the line below the comment.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     valueNodeClass: class-string<YamlNode<mixed>>,
+     *     expectedComment: string,
+     *     expectedValueYaml: string
+     * }>
+     */
+    public static function provideParseHandsTheCommentBehindTheKeyToTheValueCases(): iterable
+    {
+        yield 'block mapping' => [
+            'yaml' => <<<'YAML'
+                foo: # Behind the key
+                  a: 1
+
+                YAML,
+            'valueNodeClass' => YamlMapping::class,
+            'expectedComment' => 'Behind the key',
+            'expectedValueYaml' => "  a: 1\n",
+        ];
+
+        yield 'block sequence' => [
+            'yaml' => <<<'YAML'
+                foo: # Behind the key
+                  - a
+
+                YAML,
+            'valueNodeClass' => YamlSequence::class,
+            'expectedComment' => 'Behind the key',
+            'expectedValueYaml' => "  - a\n",
+        ];
+
+        yield 'empty value' => [
+            'yaml' => "foo: # Behind the key\n",
+            'valueNodeClass' => YamlNull::class,
+            'expectedComment' => 'Behind the key',
+            'expectedValueYaml' => '',
+        ];
+
+        yield 'comment over more than one line' => [
+            'yaml' => <<<'YAML'
+                foo: # Behind the key
+                     # and below it
+                  a: 1
+
+                YAML,
+            'valueNodeClass' => YamlMapping::class,
+            'expectedComment' => "Behind the key\nand below it",
+            'expectedValueYaml' => "  a: 1\n",
+        ];
+
+        yield 'comment above the first entry' => [
+            'yaml' => <<<'YAML'
+                foo: # Behind the key
+                  # Above the first entry
+                  a: 1
+
+                YAML,
+            'valueNodeClass' => YamlMapping::class,
+            'expectedComment' => 'Behind the key',
+            'expectedValueYaml' => "  # Above the first entry\n  a: 1\n",
+        ];
+    }
+
+    public function testParseReadsTheCommentBehindTheKeyOnlyInsideThePair(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlNull::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $keyValuePair = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                foo: # Behind the key
+                     # Outside the pair
+
+                YAML)->newFromSelf(0, 22),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
+        $this->assertSame(
+            'Behind the key',
+            $keyValuePair->value->trailingComment?->comment,
+            'The comment behind the key should end where the YAML string of the pair ends.',
+        );
+    }
+
+    public function testParseDetectsTheValueBehindItsTag(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $stringParser = $this->createStub(YamlStringParser::class);
+        $stringParser->method('supports')->willReturn(true);
+        $stringParser->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturnMap([
+            [YamlNull::class, $this->createStub(YamlNullParser::class)],
+            [YamlBoolean::class, $this->createStub(YamlBooleanParser::class)],
+            [YamlNumber::class, $this->createStub(YamlNumberParser::class)],
+            [YamlString::class, $stringParser],
+            [YamlMapping::class, $this->createStub(YamlMappingParser::class)],
+        ]);
+        $nodeParsers->method('getParsersForTag')->willReturn([]);
+        $value = $this->createStub(YamlNode::class);
+
+        $flowParser = $this->createMock(NodeParserInterface::class);
+        $flowParser->method('supports')->willReturnCallback(
+            static fn (YamlReference $yaml): bool => str_starts_with(trim((string) $yaml), '['),
+        );
+        $flowParser->method('willReturn')->willReturn($value::class);
+        $flowParser->expects($this->once())->method('parse')->willReturn($value);
+
+        $catchAllParser = $this->createMock(NodeParserInterface::class);
+        $catchAllParser->method('supports')->willReturn(true);
+        $catchAllParser->method('willReturn')->willReturn($value::class);
+        $catchAllParser->expects($this->never())->method('parse');
+
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$flowParser, $catchAllParser]),
+        );
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $keyValuePair = $parser->parse(
+            $this->createYaml('foo: !Foo [1, 2]', setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
+        $this->assertSame(
+            '!Foo',
+            $keyValuePair->value->tag?->name,
+            'Detection has to see through a tag, or `foo: !Foo [1, 2]` would stay a plain scalar.',
+        );
+
+        new \ReflectionClass($keyValuePair->value)->initializeLazyObject($keyValuePair->value);
+    }
+
+    public function testParseKeepsTheCommentBehindTheKeyForAScalarOnALaterLine(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $keyValuePair = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                foo: # Behind the key
+                  bar # Behind the value
+
+                YAML, setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
+        $this->assertSame(
+            'Behind the key',
+            $keyValuePair->trailingComment?->comment,
+            'A scalar can have its own trailing comment, so the pair should keep the comment behind the key.',
+        );
+        $this->assertSame(
+            "  bar # Behind the value\n",
+            (string) $keyValuePair->value->yaml,
+            'The value should start on the line below the comment.',
+        );
     }
 
     public function testParseRulesOutABlockScalarForTheKeyAndRelaysTheParentIndentToTheValue(): void
@@ -1147,7 +1479,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
         $valueParser = $this->createMock(YamlStringParser::class);
         $valueParser->expects($this->once())->method('supports')->willReturn(true);
-        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->exactly(2))->method('willReturn')->willReturn(YamlString::class);
         $valueParser->expects($this->once())->method('parse')
             ->with(
                 $this->anything(),
@@ -1188,7 +1520,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
         $valueParser = $this->createMock(YamlStringParser::class);
         $valueParser->expects($this->once())->method('supports')->willReturn(true);
-        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->exactly(2))->method('willReturn')->willReturn(YamlString::class);
         $valueParser->expects($this->once())->method('parse')
             ->with(
                 $this->anything(),
@@ -1295,7 +1627,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
         $valueParser = $this->createMock(YamlStringParser::class);
         $valueParser->expects($this->once())->method('supports')->willReturn(true);
-        $valueParser->expects($this->once())->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->exactly(2))->method('willReturn')->willReturn(YamlString::class);
         $valueParser->expects($this->once())->method('parse')
             ->with(
                 $this->anything(),

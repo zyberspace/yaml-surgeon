@@ -7,6 +7,7 @@ namespace YamlSurgeon\NodeParser;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlFlowMapping;
@@ -103,6 +104,25 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
         $valueStart = $colon + 1 + \strlen($whitespaceAfterColon);
         $valueYaml = $pairYaml->newFromSelf($valueStart, \strlen($valueText));
 
+        // The comment lines in front of the pair belong to the value. The value can also have its own comment lines,
+        // behind its anchor or tag. In that case the pair keeps the comment lines in front of it.
+        [$nodeYaml] = $this->stripNodeProperties($valueYaml, true, true);
+        [, $ownLineComment] = $this->stripLineComments($nodeYaml);
+        $valueLineComment = $ownLineComment === null ? $lineComment : null;
+
+        // The comment behind the comma describes this pair, but the YAML string of this pair ends at the comma
+        // and does not hold it. So the mapping parser cuts it off the next pair and passes it in. It belongs to the
+        // value, unless the value ends in a trailing comment of its own. A node holds only one trailing comment, so
+        // in that case the pair keeps the comment behind the comma.
+        //
+        //   http: 80, # HTTP    the value gets "HTTP"
+        //
+        //   http: 80 # own      the value keeps "own"
+        //   , # HTTP            the pair gets "HTTP"
+        $commentBehindComma = $options[self::OPTION_COMMENT_BEHIND_COMMA] ?? null;
+        $commentBehindComma = $commentBehindComma instanceof Comment ? $commentBehindComma : null;
+        $valueTrailingComment = $this->endsInComment($valueYaml) ? null : $commentBehindComma;
+
         [$value, $setValueParent] = $this->createLazyYamlNode(
             $valueYaml,
             $this->resolveValueParser($valueYaml, $valueText),
@@ -111,6 +131,8 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
                 self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
                 self::OPTION_CAN_CONTAIN_ANCHOR => true,
                 self::OPTION_CAN_CONTAIN_TAG => true,
+                self::OPTION_LINE_COMMENT => $valueLineComment,
+                self::OPTION_TRAILING_COMMENT => $valueTrailingComment,
             ],
         );
 
@@ -126,8 +148,8 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
             $value,
             $parent,
             $yaml,
-            $lineComment,
-            null,
+            $valueLineComment === null ? $lineComment : null,
+            $valueTrailingComment === null ? $commentBehindComma : null,
             $keyTag,
         );
         $setValueParent($keyValuePair);

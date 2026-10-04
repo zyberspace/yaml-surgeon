@@ -13,6 +13,7 @@ use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\Node\YamlString;
@@ -461,7 +462,7 @@ final class YamlSequenceItemParserTest extends TestCase
         new \ReflectionClass($item->value)->initializeLazyObject($item->value);
     }
 
-    public function testParseReadsTheLineCommentAndFindsTheIndicatorBehindIt(): void
+    public function testParseHandsTheLineCommentToTheValueAndFindsTheIndicatorBehindIt(): void
     {
         $value = $this->createStub(YamlNode::class);
         $valueParser = $this->createStub(NodeParserInterface::class);
@@ -482,9 +483,263 @@ final class YamlSequenceItemParserTest extends TestCase
         );
 
         $this->assertInstanceOf(YamlSequenceItem::class, $item);
-        $this->assertSame('A comment', $item->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertSame(
+            'A comment',
+            $item->value->lineComment?->comment,
+            'The comment line above the indicator should describe the value.',
+        );
+        $this->assertNull($item->lineComment, 'The item should give the comment line above it to its value.');
         $this->assertNull($item->trailingComment, 'The trailing comment belongs to the value, not to the item.');
         $this->assertSame("foo\n", (string) $item->value->yaml, 'The indicator should be cut off the content line.');
+    }
+
+    /**
+     * A scalar reads the comment lines in front of it, so "Above the value" belongs to the scalar. The item keeps
+     * "Above the indicator", because a node holds only one line comment and the scalar's own comment would replace it.
+     */
+    public function testParseKeepsTheCommentAboveTheIndicatorWhenTheScalarHasItsOwn(): void
+    {
+        $value = $this->createStub(YamlNode::class);
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($value::class);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                # Above the indicator
+                -
+                  # Above the value
+                  foo
+
+                YAML, setLength: true),
+            $this->createStub(YamlSequence::class),
+        );
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertSame(
+            'Above the indicator',
+            $item->lineComment?->comment,
+            'A value opening with comment lines of its own should leave the item its comment.',
+        );
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $valueNodeClass
+     */
+    #[DataProvider('provideParseHandsTheLineCommentToABlockCollectionThatOpensWithCommentsCases')]
+    public function testParseHandsTheLineCommentToABlockCollectionThatOpensWithComments(string $valueNodeClass): void
+    {
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($valueNodeClass);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                # Above the indicator
+                -
+                  # Above the first entry
+                  a: 1
+
+                YAML, setLength: true),
+            $this->createStub(YamlSequence::class),
+        );
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertSame(
+            'Above the indicator',
+            $item->value->lineComment?->comment,
+            'A block collection should get the comment lines above the indicator, because its first entry has its own.',
+        );
+        $this->assertNull($item->lineComment, 'The item should give the comment lines above it to its value.');
+    }
+
+    /**
+     * @return iterable<string, array{valueNodeClass: class-string<YamlNode<mixed>>}>
+     */
+    public static function provideParseHandsTheLineCommentToABlockCollectionThatOpensWithCommentsCases(): iterable
+    {
+        yield 'block mapping' => ['valueNodeClass' => YamlMapping::class];
+
+        yield 'block sequence' => ['valueNodeClass' => YamlSequence::class];
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $valueNodeClass
+     */
+    #[DataProvider('provideParseHandsTheCommentBehindTheIndicatorToTheValueCases')]
+    public function testParseHandsTheCommentBehindTheIndicatorToTheValue(
+        string $yaml,
+        string $valueNodeClass,
+        string $expectedComment,
+        string $expectedValueYaml,
+    ): void {
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($valueNodeClass);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlSequence::class));
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertSame(
+            $expectedComment,
+            $item->value->trailingComment?->comment,
+            'The comment behind the indicator should be the trailing comment of the value.',
+        );
+        $this->assertNull(
+            $item->trailingComment,
+            'The item should give the comment behind the indicator to its value.',
+        );
+        $this->assertSame(
+            $expectedValueYaml,
+            (string) $item->value->yaml,
+            'The value should start on the line below the comment.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     valueNodeClass: class-string<YamlNode<mixed>>,
+     *     expectedComment: string,
+     *     expectedValueYaml: string
+     * }>
+     */
+    public static function provideParseHandsTheCommentBehindTheIndicatorToTheValueCases(): iterable
+    {
+        yield 'block mapping' => [
+            'yaml' => <<<'YAML'
+                - # Behind the indicator
+                  a: 1
+
+                YAML,
+            'valueNodeClass' => YamlMapping::class,
+            'expectedComment' => 'Behind the indicator',
+            'expectedValueYaml' => "  a: 1\n",
+        ];
+
+        yield 'block sequence' => [
+            'yaml' => <<<'YAML'
+                - # Behind the indicator
+                  - a
+
+                YAML,
+            'valueNodeClass' => YamlSequence::class,
+            'expectedComment' => 'Behind the indicator',
+            'expectedValueYaml' => "  - a\n",
+        ];
+
+        yield 'indented indicator' => [
+            'yaml' => <<<'YAML'
+                  - # Behind the indicator
+                    a: 1
+
+                YAML,
+            'valueNodeClass' => YamlMapping::class,
+            'expectedComment' => 'Behind the indicator',
+            'expectedValueYaml' => "    a: 1\n",
+        ];
+
+        yield 'empty value' => [
+            'yaml' => "- # Behind the indicator\n",
+            'valueNodeClass' => YamlNull::class,
+            'expectedComment' => 'Behind the indicator',
+            'expectedValueYaml' => '',
+        ];
+
+        yield 'comment over more than one line' => [
+            'yaml' => <<<'YAML'
+                - # Behind the indicator
+                  # and below it
+                  a: 1
+
+                YAML,
+            'valueNodeClass' => YamlMapping::class,
+            'expectedComment' => "Behind the indicator\nand below it",
+            'expectedValueYaml' => "  a: 1\n",
+        ];
+
+        yield 'comment above the first entry' => [
+            'yaml' => <<<'YAML'
+                - # Behind the indicator
+                   # Above the first entry
+                   a: 1
+
+                YAML,
+            'valueNodeClass' => YamlMapping::class,
+            'expectedComment' => 'Behind the indicator',
+            'expectedValueYaml' => "   # Above the first entry\n   a: 1\n",
+        ];
+    }
+
+    public function testParseReadsTheCommentBehindTheIndicatorOnlyInsideTheItem(): void
+    {
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlNull::class);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                    - # Behind the indicator
+                      # Outside the item
+
+                YAML)->newFromSelf(0, 29),
+            $this->createStub(YamlSequence::class),
+        );
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertSame(
+            'Behind the indicator',
+            $item->value->trailingComment?->comment,
+            'The comment behind the indicator should end where the YAML string of the item ends.',
+        );
+    }
+
+    public function testParseKeepsTheCommentBehindTheIndicatorForAScalarOnALaterLine(): void
+    {
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                - # Behind the indicator
+                  foo # Behind the value
+
+                YAML, setLength: true),
+            $this->createStub(YamlSequence::class),
+        );
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertSame(
+            'Behind the indicator',
+            $item->trailingComment?->comment,
+            'A scalar can have its own trailing comment, so the item should keep the comment behind the indicator.',
+        );
+        $this->assertSame(
+            "  foo # Behind the value\n",
+            (string) $item->value->yaml,
+            'The value should start on the line below the comment.',
+        );
     }
 
     public function testParseDetectsTheValueBehindItsTag(): void

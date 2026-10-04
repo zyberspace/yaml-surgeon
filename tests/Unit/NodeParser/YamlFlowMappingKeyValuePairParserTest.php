@@ -13,6 +13,7 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlBoolean;
@@ -37,6 +38,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlFlowMappingKeyValuePairParser::class)]
+#[UsesClass(Anchor::class)]
 #[UsesClass(Comment::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
@@ -285,7 +287,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         yield 'a key that only starts with a quote' => ['yaml' => '"a" b: 1', 'expectedKeyType' => StringType::PLAIN];
     }
 
-    public function testParseKeepsACommentInFrontOfThePair(): void
+    public function testParseHandsACommentInFrontOfThePairToTheValue(): void
     {
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
@@ -297,9 +299,105 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
         $this->assertSame(
             'about the pair below',
-            $pair->lineComment?->comment,
-            'A comment run in front of a pair belongs to that pair.',
+            $pair->value->lineComment?->comment,
+            'The comment lines in front of a pair should belong to its value.',
         );
+        $this->assertNull($pair->lineComment, 'The pair should give the comment lines in front of it to its value.');
+    }
+
+    /**
+     * A flow collection spanning lines is written like JSON, with the comment for a pair behind its comma:
+     *
+     *   {
+     *     http: 80, # HTTP
+     *     https: 443,
+     *   }
+     *
+     * The mapping parser cuts the comment behind the comma and gives it to the pair in front of the comma. The pair
+     * gives it on to its value, the way it does with the comment lines in front of it.
+     */
+    public function testParseHandsTheCommentBehindTheCommaToTheValue(): void
+    {
+        $comment = new Comment('HTTP', 1, 1);
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse(
+            $this->createYaml("\n  http: 80", setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+            [YamlFlowMappingKeyValuePairParser::OPTION_COMMENT_BEHIND_COMMA => $comment],
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            $comment,
+            $pair->value->trailingComment,
+            'The comment behind the comma should describe the value in front of the comma.',
+        );
+        $this->assertNull($pair->trailingComment, 'The pair should give the comment behind the comma to its value.');
+    }
+
+    /**
+     * `http: 80 # own` followed by `, # HTTP` on the next line gives the value a trailing comment of its own. A node
+     * holds only one trailing comment, so the pair keeps the comment behind the comma.
+     */
+    public function testParseKeepsTheCommentBehindTheCommaWhenTheValueEndsInItsOwn(): void
+    {
+        $comment = new Comment('HTTP', 1, 1);
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse(
+            $this->createYaml("\n  http: 80 # own\n  ", setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+            [YamlFlowMappingKeyValuePairParser::OPTION_COMMENT_BEHIND_COMMA => $comment],
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            $comment,
+            $pair->trailingComment,
+            'A value with a trailing comment of its own should leave the pair the comment behind the comma.',
+        );
+    }
+
+    #[DataProvider('provideParseKeepsACommentInFrontOfThePairWhenTheValueOpensWithItsOwnCases')]
+    public function testParseKeepsACommentInFrontOfThePairWhenTheValueOpensWithItsOwn(string $yaml): void
+    {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowMapping::class));
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            'in front of the pair',
+            $pair->lineComment?->comment,
+            'A value with its own comment lines behind its anchor or tag should leave the pair the comment in front.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string}>
+     */
+    public static function provideParseKeepsACommentInFrontOfThePairWhenTheValueOpensWithItsOwnCases(): iterable
+    {
+        yield 'behind a tag' => [
+            'yaml' => <<<'YAML'
+
+                  # in front of the pair
+                  a: !!str
+                  # behind the tag
+                  1
+                YAML,
+        ];
+
+        yield 'behind an anchor' => [
+            'yaml' => <<<'YAML'
+
+                  # in front of the pair
+                  a: &x
+                  # behind the anchor
+                  1
+                YAML,
+        ];
     }
 
     #[DataProvider('provideParseThrowsOnAnUnreadablePairCases')]

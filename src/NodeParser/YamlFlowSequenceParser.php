@@ -72,11 +72,37 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
         [$entryYamls, $hasTrailingComma, $padding] = $this->splitEntries(
             $contentYaml->newFromSelf($opener + 1, $closer - $opener - 1),
         );
+
+        // A comment on the line of a comma describes the entry in front of the comma. But splitEntries() ends that
+        // entry at the comma, so the comment is at the front of the next entry, which would read it as its own line
+        // comment. Only this parser sees both entries, so it cuts the comment off the next entry and gives it to the
+        // entry in front. The comment then belongs to no entry's YAML string, like the comma.
+        //
+        //   [
+        //     80, # HTTP    entry 0 is "\n  80"
+        //     443,          entry 1 is " # HTTP\n  443" before the cut and "\n  443" after it
+        //   ]
+        $commentsBehindCommas = [];
+        foreach ($entryYamls as $index => $entryYaml) {
+            if ($index > 0) {
+                [$entryYamls[$index], $commentsBehindCommas[$index - 1]] = $this->stripCommentBehindComma(
+                    $entryYaml,
+                    $this->columnOf($contentYaml, $entryYaml->start, $firstLineColumn),
+                );
+            }
+        }
+        if ($hasTrailingComma) {
+            [$padding, $commentsBehindCommas[\count($entryYamls) - 1]] = $this->stripCommentBehindComma(
+                $padding,
+                $this->columnOf($contentYaml, $padding->start, $firstLineColumn),
+            );
+        }
+
         [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
 
         $items = [];
         $setParentCallbacks = [];
-        foreach ($entryYamls as $entryYaml) {
+        foreach ($entryYamls as $index => $entryYaml) {
             /** @var YamlFlowSequenceItem $item */
             [$item, $setParent] = $this->createLazyYamlNode(
                 $entryYaml,
@@ -88,6 +114,7 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
                         $firstLineColumn,
                     ),
                     self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
+                    self::OPTION_COMMENT_BEHIND_COMMA => $commentsBehindCommas[$index] ?? null,
                 ],
             );
 

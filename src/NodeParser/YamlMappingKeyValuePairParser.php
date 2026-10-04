@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlNumber;
+use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\YamlReference;
 
@@ -145,6 +147,27 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
             }
         }
 
+        // A comment behind the key (`k: # c`) ends the key's line, so the value starts on a later line. The comment
+        // continues on each line below that has its '#' sign in the same column.
+        $keyLineComment = null;
+        if ($i < $firstLineLength && $firstLine[$i] === '#') {
+            $behindKeyStart = $contentYaml->start + $keyLength + 1;
+            [, $keyLineComment] = $this->stripTrailingComment(
+                $contentYaml->newFromSelf($behindKeyStart, $yaml->start + $yaml->length - $behindKeyStart),
+                $keyLength + 1,
+            );
+
+            /** @var Comment $keyLineComment */
+            $commentLineCount = substr_count($keyLineComment->comment, "\n") + 1;
+            $i = 0;
+            foreach ($contentYaml->lines() as $line) {
+                $i += \strlen($line);
+                if (--$commentLineCount === 0) {
+                    break;
+                }
+            }
+        }
+
         // The rest of the YAML string is the value
         $valueStart = $contentYaml->start + $i;
         $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);
@@ -196,16 +219,42 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
             }
         }
 
+        $valueParser ??= $this->findParserForYaml($valueYaml, $isOnKeyLine, true);
+        $isBlockCollection = \in_array($valueParser->willReturn(), [YamlMapping::class, YamlSequence::class], true);
+
+        // The comment lines in front of the pair belong to the value. A block mapping or block sequence never reads
+        // comment lines itself, because its first entry does. Any other value can start with its own comment lines.
+        // In that case the pair keeps the comment lines in front of it.
+        [$valueContentYaml, $ownLineComment] = $this->stripLineComments($anchorlessYaml);
+        $valueLineComment = $isBlockCollection || $ownLineComment === null ? $lineComment : null;
+
+        // The comment behind the key belongs to a block mapping, a block sequence or an empty value, because those
+        // never read a trailing comment themselves. Any other value can have its own trailing comment. In that case
+        // the pair keeps the comment behind the key.
+        $valueTrailingComment = $isBlockCollection || trim($valueContentYaml->firstLine ?? '') === ''
+            ? $keyLineComment
+            : null;
+
         // A value on its key's line begins mid-line, and a trailing comment spanning lines needs that column
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, [
             self::OPTION_FIRST_LINE_COLUMN => $isOnKeyLine ? $i : 0,
             self::OPTION_CAN_CONTAIN_ANCHOR => $isOnKeyLine,
             self::OPTION_CAN_CONTAIN_TAG => true,
+            self::OPTION_LINE_COMMENT => $valueLineComment,
+            self::OPTION_TRAILING_COMMENT => $valueTrailingComment,
             YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
             self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
         ]);
 
-        $keyValuePair = new YamlMappingKeyValuePair($key, $value, $parent, $yaml, $lineComment, keyTag: $keyTag);
+        $keyValuePair = new YamlMappingKeyValuePair(
+            $key,
+            $value,
+            $parent,
+            $yaml,
+            $valueLineComment === null ? $lineComment : null,
+            $valueTrailingComment === null ? $keyLineComment : null,
+            $keyTag,
+        );
         $setValueParent($keyValuePair);
 
         return $keyValuePair;
@@ -256,8 +305,8 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
      */
     private function guardAgainstSequenceEntryAfterValue(YamlReference $yaml, string $firstLine, int $valueStart): void
     {
-        // The value starts on the next line, or the key's line holds only a comment behind the key
-        if ($valueStart >= \strlen($firstLine) || $firstLine[$valueStart] === '#') {
+        // The value starts on a later line
+        if ($valueStart >= \strlen($firstLine)) {
             return;
         }
 

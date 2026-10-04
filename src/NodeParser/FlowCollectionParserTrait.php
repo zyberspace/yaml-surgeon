@@ -6,6 +6,7 @@ namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -18,6 +19,15 @@ use YamlSurgeon\YamlReference;
  */
 trait FlowCollectionParserTrait
 {
+    /**
+     * Holds the {@see Comment} behind the comma that follows a flow entry, on the comma's own line. The two flow
+     * collection parsers cut it off the next entry and give it to the entry in front of the comma, because people
+     * write a comment on the line of the entry it describes.
+     *
+     * @see CommentParserTrait::stripCommentBehindComma()
+     */
+    public const string OPTION_COMMENT_BEHIND_COMMA = 'commentBehindComma';
+
     /**
      * Returns the offsets of the opener the selected YAML starts with and of the closer that matches it.
      *
@@ -54,6 +64,14 @@ trait FlowCollectionParserTrait
     protected function hasContent(YamlReference $yaml): bool
     {
         return $this->walkFlow((string) $yaml)['segmentHasContent'] !== [false];
+    }
+
+    /**
+     * Tells whether the last line of the selected YAML ends in a comment.
+     */
+    protected function endsInComment(YamlReference $yaml): bool
+    {
+        return $this->walkFlow((string) $yaml)['isInComment'];
     }
 
     /**
@@ -232,6 +250,7 @@ trait FlowCollectionParserTrait
      *     closer: null|int,
      *     pairColon: null|int,
      *     mismatch: null|array{0: string, 1: string},
+     *     isInComment: bool,
      * }
      */
     private function walkFlow(string $yaml, int $depth = 0, ?string $quote = null, bool $stopWhenClosed = false): array
@@ -354,6 +373,7 @@ trait FlowCollectionParserTrait
             'closer' => $closer,
             'pairColon' => $pairColon,
             'mismatch' => $mismatch,
+            'isInComment' => $isInComment,
         ];
     }
 
