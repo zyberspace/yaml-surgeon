@@ -493,6 +493,57 @@ final class YamlFlowSequenceParserTest extends TestCase
         $this->assertNull($sequence->closingComment, 'A comment behind the trailing comma is no closing comment.');
     }
 
+    public function testParseLeavesTheCommentBehindACommaWhenTheEntryInFrontEndsInAComment(): void
+    {
+        $itemCalls = [];
+        $itemParser = $this->createMock(NodeParserInterface::class);
+        $itemParser->method('willReturn')->willReturn(YamlFlowSequenceItem::class);
+        $itemParser->expects($this->exactly(3))->method('parse')->willReturnCallback(
+            static function (YamlReference $yaml, ?YamlNode $parent, array $options) use (&$itemCalls): YamlNode {
+                $itemCalls[] = [(string) $yaml, $options[YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA]];
+
+                return new YamlFlowSequenceItem(
+                    new FlowSequenceItemFormat('', ''),
+                    new YamlFlowSequence(new FlowCollectionFormat(true, false, '', ''), [], null),
+                    null,
+                );
+            },
+        );
+
+        $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection($itemParser));
+
+        $sequence = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                [
+                  80 # own
+                  , # HTTPS
+                  443,
+                  8080 # own
+                  , # done
+                ]
+                YAML, setLength: true),
+        );
+
+        $this->assertInstanceOf(YamlFlowSequence::class, $sequence);
+        foreach ($sequence->data as $item) {
+            new \ReflectionClass($item)->initializeLazyObject($item);
+        }
+        $this->assertSame(
+            [
+                ["\n  80 # own\n  ", null],
+                [" # HTTPS\n  443", null],
+                ["\n  8080 # own\n  ", null],
+            ],
+            $itemCalls,
+            'An item that ends in a comment of its own should not get the comment behind the next comma.',
+        );
+        $this->assertSame(
+            'done',
+            $sequence->closingComment?->comment,
+            'The comment behind the trailing comma should stay with the sequence.',
+        );
+    }
+
     public function testGetTags(): void
     {
         $parser = new YamlFlowSequenceParser();

@@ -288,29 +288,6 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         $this->assertNull($item->trailingComment, 'The item should give the comment behind the comma to its value.');
     }
 
-    /**
-     * `80 # own` followed by `, # HTTP` on the next line gives the value a trailing comment of its own. A node holds
-     * only one trailing comment, so the item keeps the comment behind the comma.
-     */
-    public function testParseKeepsTheCommentBehindTheCommaWhenTheValueEndsInItsOwn(): void
-    {
-        $comment = new Comment('HTTP', 1, 1);
-        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
-
-        $item = $parser->parse(
-            $this->createYaml("\n  80 # own\n  ", setLength: true),
-            $this->createStub(YamlFlowSequence::class),
-            [YamlFlowSequenceItemParser::OPTION_COMMENT_BEHIND_COMMA => $comment],
-        );
-
-        $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
-        $this->assertSame(
-            $comment,
-            $item->trailingComment,
-            'A value with a trailing comment of its own should leave the item the comment behind the comma.',
-        );
-    }
-
     #[DataProvider('provideParseRoutesTheValueCases')]
     public function testParseRoutesTheValue(string $yaml, ?string $expectedParserFor): void
     {

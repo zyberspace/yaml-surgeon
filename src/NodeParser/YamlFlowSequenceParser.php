@@ -82,17 +82,20 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
         //     80, # HTTP    entry 0 is "\n  80"
         //     443,          entry 1 is " # HTTP\n  443" before the cut and "\n  443" after it
         //   ]
+        //
+        // An entry that ends in a comment of its own (`80 # own` over `, # HTTP`) keeps that comment. The comment
+        // behind the comma is then on a line of its own, so it stays with the next entry.
         $commentsBehindCommas = [];
         foreach ($entryYamls as $index => $entryYaml) {
-            if ($index > 0) {
-                [$entryYamls[$index], $commentsBehindCommas[$index - 1]] = $this->stripCommentBehindComma(
+            if ($index > 0 && !$this->endsInComment($entryYamls[$index - 1])) {
+                [$entryYamls[$index], $commentsBehindCommas[$index - 1]] = $this->stripCommentBehindSeparator(
                     $entryYaml,
                     $this->columnOf($contentYaml, $entryYaml->start, $firstLineColumn),
                 );
             }
         }
-        if ($hasTrailingComma) {
-            [$padding, $commentsBehindCommas[\count($entryYamls) - 1]] = $this->stripCommentBehindComma(
+        if ($hasTrailingComma && !$this->endsInComment($entryYamls[\count($entryYamls) - 1])) {
+            [$padding, $commentsBehindCommas[\count($entryYamls) - 1]] = $this->stripCommentBehindSeparator(
                 $padding,
                 $this->columnOf($contentYaml, $padding->start, $firstLineColumn),
             );

@@ -216,11 +216,15 @@ class BlockParser implements BlockParserInterface
                 continue;
             }
 
-            $trailingCommentColumn = $commentColumn;
+            // A comment line below counts its column from the start of its line in the file. The first line can start
+            // behind a "- " indicator, so its comment column needs the first line indent added as well.
+            $trailingCommentColumn = $commentColumn === null || !$isCurrentLineFirstLine
+                ? $commentColumn
+                : $commentColumn + $firstLineIndent;
 
             // A block scalar body ends at the first line that is not more indented than its header. Until then the
             // header owns the blank and comment-only lines below it.
-            $opensBlockScalar = !$staysInBlockScalarBody && $this->isBlockScalarHeader($line, $trailingCommentColumn);
+            $opensBlockScalar = !$staysInBlockScalarBody && $this->isBlockScalarHeader($line, $commentColumn);
             if (!$staysInBlockScalarBody) {
                 $blockScalarBlock = null;
                 $blockScalarIndent = $blockDetectionLineIndent;

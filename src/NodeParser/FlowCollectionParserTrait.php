@@ -24,7 +24,7 @@ trait FlowCollectionParserTrait
      * collection parsers cut it off the next entry and give it to the entry in front of the comma, because people
      * write a comment on the line of the entry it describes.
      *
-     * @see CommentParserTrait::stripCommentBehindComma()
+     * @see CommentParserTrait::stripCommentBehindSeparator()
      */
     public const string OPTION_COMMENT_BEHIND_COMMA = 'commentBehindComma';
 
@@ -71,7 +71,7 @@ trait FlowCollectionParserTrait
      */
     protected function endsInComment(YamlReference $yaml): bool
     {
-        return $this->walkFlow((string) $yaml)['isInComment'];
+        return $this->walkFlow(rtrim((string) $yaml))['isInComment'];
     }
 
     /**

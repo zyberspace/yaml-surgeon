@@ -181,22 +181,23 @@ trait CommentParserTrait
     }
 
     /**
-     * Cuts the comment behind a comma of a flow collection off the YAML string that follows the comma. A comment on
-     * the line of the comma describes the entry in front of the comma, but that entry's YAML string ends at the
-     * comma and does not hold the comment. So the collection parser makes this cut and gives the comment to that
-     * entry.
+     * Cuts the comment behind a comma or a colon in flow style off the YAML string that follows the separator. The
+     * comment describes what stands in front of the separator, but that YAML string ends at the separator and does
+     * not hold the comment. So the parser that sees both sides makes the cut. That is the collection parser for a
+     * comma and the pair parser for a colon.
      *
-     *   [
-     *     80, # HTTP
-     *     443,
-     *   ]
+     *   {
+     *     http: # Port
+     *       80, # HTTP
+     *     https: 443,
+     *   }
      *
-     * -> new Comment("HTTP") for the entry 80, not for the entry 443
+     * -> new Comment("Port") cut off "80", and new Comment("HTTP") cut off "https: 443"
      *
      * @return array{0: YamlReference, 1: null|Comment} The YAML behind the comment, which starts with the line break
      *                                                  of its last line, and the comment itself, if any
      */
-    protected function stripCommentBehindComma(YamlReference $yaml, int $firstLineColumn): array
+    protected function stripCommentBehindSeparator(YamlReference $yaml, int $firstLineColumn): array
     {
         $firstLine = $yaml->firstLine ?? '';
         $numberSign = strspn($firstLine, ' ');

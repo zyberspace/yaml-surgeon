@@ -98,10 +98,15 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
             );
         }
 
-        $behindColon = substr($entryText, $colon - $pairYaml->start + 1);
+        [$behindColonYaml, $keyLineComment] = $this->stripCommentBehindSeparator(
+            $pairYaml->newFromSelf($colon + 1, $pairYaml->start + \strlen($entryText) - $colon - 1),
+            $this->columnOf($entryYaml, $colon + 1, $firstLineColumn),
+        );
+
+        $behindColon = (string) $behindColonYaml;
         $valueText = ltrim($behindColon);
         $whitespaceAfterColon = substr($behindColon, 0, \strlen($behindColon) - \strlen($valueText));
-        $valueStart = $colon + 1 + \strlen($whitespaceAfterColon);
+        $valueStart = $behindColonYaml->start + \strlen($whitespaceAfterColon);
         $valueYaml = $pairYaml->newFromSelf($valueStart, \strlen($valueText));
 
         // The comment lines in front of the pair belong to the value. The value can also have its own comment lines,
@@ -111,17 +116,18 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
         $valueLineComment = $ownLineComment === null ? $lineComment : null;
 
         // The comment behind the comma describes this pair, but the YAML string of this pair ends at the comma
-        // and does not hold it. So the mapping parser cuts it off the next pair and passes it in. It belongs to the
-        // value, unless the value ends in a trailing comment of its own. A node holds only one trailing comment, so
-        // in that case the pair keeps the comment behind the comma.
+        // and does not hold it. So the mapping parser cuts it off the next pair and passes it in for the value. An
+        // empty value also takes the comment behind the colon, unless it already holds the one behind the comma. In
+        // every other case the pair keeps the comment behind the colon.
         //
-        //   http: 80, # HTTP    the value gets "HTTP"
+        //   http: # HTTP        the value gets "HTTP"
+        //   ,
         //
-        //   http: 80 # own      the value keeps "own"
-        //   , # HTTP            the pair gets "HTTP"
+        //   http: # HTTP        the pair gets "HTTP"
+        //     80
         $commentBehindComma = $options[self::OPTION_COMMENT_BEHIND_COMMA] ?? null;
         $commentBehindComma = $commentBehindComma instanceof Comment ? $commentBehindComma : null;
-        $valueTrailingComment = $this->endsInComment($valueYaml) ? null : $commentBehindComma;
+        $valueTrailingComment = $commentBehindComma ?? ($valueText === '' ? $keyLineComment : null);
 
         [$value, $setValueParent] = $this->createLazyYamlNode(
             $valueYaml,
@@ -149,7 +155,7 @@ class YamlFlowMappingKeyValuePairParser extends AbstractNodeParser implements No
             $parent,
             $yaml,
             $valueLineComment === null ? $lineComment : null,
-            $valueTrailingComment === null ? $commentBehindComma : null,
+            $valueTrailingComment === $keyLineComment ? null : $keyLineComment,
             $keyTag,
         );
         $setValueParent($keyValuePair);

@@ -337,25 +337,112 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
     }
 
     /**
-     * `http: 80 # own` followed by `, # HTTP` on the next line gives the value a trailing comment of its own. A node
-     * holds only one trailing comment, so the pair keeps the comment behind the comma.
+     * The YAML string is the pair in this flow mapping.
+     *
+     *   { http: # HTTP
+     *           # web
+     *       80 }
      */
-    public function testParseKeepsTheCommentBehindTheCommaWhenTheValueEndsInItsOwn(): void
+    public function testParseKeepsTheCommentBehindTheColonOnThePair(): void
     {
-        $comment = new Comment('HTTP', 1, 1);
+        $commentBehindComma = new Comment('Port', 1, 1);
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $pair = $parser->parse(
-            $this->createYaml("\n  http: 80 # own\n  ", setLength: true),
+            $this->createYaml(" http: # HTTP\n        # web\n    80", setLength: true),
             $this->createStub(YamlFlowMapping::class),
-            [YamlFlowMappingKeyValuePairParser::OPTION_COMMENT_BEHIND_COMMA => $comment],
+            [
+                YamlFlowMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => 1,
+                YamlFlowMappingKeyValuePairParser::OPTION_COMMENT_BEHIND_COMMA => $commentBehindComma,
+            ],
         );
 
         $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
         $this->assertSame(
-            $comment,
-            $pair->trailingComment,
-            'A value with a trailing comment of its own should leave the pair the comment behind the comma.',
+            "HTTP\nweb",
+            $pair->trailingComment?->comment,
+            'The pair should keep the comment behind the colon, with the line below whose \'#\' sign is aligned.',
+        );
+        $this->assertSame(
+            1,
+            $pair->trailingComment->spacesBefore,
+            'The spaces between the colon and the \'#\' sign should be counted.',
+        );
+        $this->assertSame(
+            $commentBehindComma,
+            $pair->value->trailingComment,
+            'The value should get the comment behind the comma.',
+        );
+        $this->assertSame(
+            "\n    ",
+            $pair->format->whitespaceAfterColon,
+            'The whitespace after the colon should hold only what sits between the comment and the value.',
+        );
+        $this->assertSame('80', (string) $pair->value->yaml, 'The value should start behind the comment.');
+    }
+
+    #[DataProvider('provideParseHandsACommentToAnEmptyValueCases')]
+    public function testParseHandsACommentToAnEmptyValue(
+        string $yaml,
+        ?Comment $commentBehindComma,
+        string $expectedComment,
+    ): void {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+            [YamlFlowMappingKeyValuePairParser::OPTION_COMMENT_BEHIND_COMMA => $commentBehindComma],
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            $expectedComment,
+            $pair->value->trailingComment?->comment,
+            'An empty value should take the comment.',
+        );
+        $this->assertNull($pair->trailingComment, 'The pair should give the comment to its empty value.');
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, commentBehindComma: null|Comment, expectedComment: string}>
+     */
+    public static function provideParseHandsACommentToAnEmptyValueCases(): iterable
+    {
+        yield 'the comment behind the colon' => [
+            'yaml' => "\n  http: # HTTP\n",
+            'commentBehindComma' => null,
+            'expectedComment' => 'HTTP',
+        ];
+
+        yield 'the comment behind the comma' => [
+            'yaml' => "\n  http:",
+            'commentBehindComma' => new Comment('HTTP', 1, 1),
+            'expectedComment' => 'HTTP',
+        ];
+    }
+
+    public function testParseKeepsTheCommentBehindTheColonWhenTheEmptyValueHoldsTheOneBehindTheComma(): void
+    {
+        $commentBehindComma = new Comment('Port', 1, 1);
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse(
+            $this->createYaml("\n  http: # HTTP\n", setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+            [YamlFlowMappingKeyValuePairParser::OPTION_COMMENT_BEHIND_COMMA => $commentBehindComma],
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            $commentBehindComma,
+            $pair->value->trailingComment,
+            'The empty value should get the comment behind the comma.',
+        );
+        $this->assertSame(
+            'HTTP',
+            $pair->trailingComment?->comment,
+            'The pair should keep the comment behind the colon.',
         );
     }
 

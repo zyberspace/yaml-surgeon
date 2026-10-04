@@ -271,6 +271,7 @@ final class YamlSequenceParserTest extends TestCase
                 $this->anything(),
                 $this->anything(),
                 [
+                    YamlSequenceParser::OPTION_FIRST_LINE_COLUMN => 0,
                     YamlStringParser::OPTION_PARENT_INDENT => 4,
                     YamlSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 ],
@@ -346,6 +347,74 @@ final class YamlSequenceParserTest extends TestCase
         );
 
         $parser->parse($yamlReference);
+    }
+
+    public function testParseTellsOnlyTheFirstItemWhereItsLineBegins(): void
+    {
+        $firstBlock = new class implements BlockInterface {
+            /**
+             * @var string[]
+             */
+            public array $possibleAnchors = [];
+
+            public bool $locked = true;
+
+            public int $indent = 2;
+
+            public int $start = 0;
+
+            public int $length = 4;
+
+            public function read(?int $limit = null): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+
+            public function lock(): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+        };
+        $secondBlock = clone $firstBlock;
+        $secondBlock->start = 4;
+        $secondBlock->length = 6;
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->exactly(3))->method('valid')->willReturnOnConsecutiveCalls(true, true, false);
+        $blockCollection->expects($this->exactly(2))->method('current')
+            ->willReturnOnConsecutiveCalls($firstBlock, $secondBlock)
+        ;
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
+
+        $columns = [];
+        $itemParser = $this->createMock(YamlSequenceItemParser::class);
+        $itemParser->method('willReturn')->willReturn(YamlSequenceItem::class);
+        $itemParser->expects($this->exactly(2))->method('parse')->willReturnCallback(
+            function (YamlReference $yaml, ?YamlNode $parent, array $options) use (&$columns): YamlSequenceItem {
+                $columns[] = $options[YamlSequenceParser::OPTION_FIRST_LINE_COLUMN];
+
+                return new YamlSequenceItem($this->createStub(YamlNode::class), null);
+            },
+        );
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->exactly(2))->method('getParser')->willReturn($itemParser);
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers($nodeParsers);
+
+        // The YAML string is the value of `- - a\n  - b`, so its first line begins at column 2
+        $collection = $parser->parse($this->createYaml("- a\n  - b\n", setLength: true), options: [
+            YamlSequenceParser::OPTION_FIRST_LINE_INDENT => 2,
+        ]);
+
+        $this->assertInstanceOf(YamlSequence::class, $collection);
+        foreach ($collection->data as $entry) {
+            new \ReflectionClass($entry)->initializeLazyObject($entry);
+        }
+        $this->assertSame(
+            [2, 0],
+            $columns,
+            'Only the item on the first line should start at column 2, and every other item at column 0.',
+        );
     }
 
     public function testGetTags(): void

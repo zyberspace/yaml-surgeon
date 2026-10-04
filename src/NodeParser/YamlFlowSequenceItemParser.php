@@ -81,17 +81,9 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         $valueLineComment = $ownLineComment === null ? $lineComment : null;
 
         // The comment behind the comma describes this entry, but the YAML string of this entry ends at the comma
-        // and does not hold it. So the sequence parser cuts it off the next entry and passes it in. It belongs to the
-        // value, unless the value ends in a trailing comment of its own. A node holds only one trailing comment, so
-        // in that case the item keeps the comment behind the comma.
-        //
-        //   80, # HTTP    the value gets "HTTP"
-        //
-        //   80 # own      the value keeps "own"
-        //   , # HTTP      the item gets "HTTP"
+        // and does not hold it. So the sequence parser cuts it off the next entry and passes it in for the value.
         $commentBehindComma = $options[self::OPTION_COMMENT_BEHIND_COMMA] ?? null;
-        $commentBehindComma = $commentBehindComma instanceof Comment ? $commentBehindComma : null;
-        $valueTrailingComment = $this->endsInComment($valueYaml) ? null : $commentBehindComma;
+        $valueTrailingComment = $commentBehindComma instanceof Comment ? $commentBehindComma : null;
 
         $valueOptions = [
             self::OPTION_FIRST_LINE_COLUMN => $this->columnOf($entryYaml, $valueStart, $firstLineColumn),
@@ -113,7 +105,6 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
             $parent,
             $yaml,
             $valueLineComment === null ? $lineComment : null,
-            $valueTrailingComment === null ? $commentBehindComma : null,
         );
         $setValueParent($item);
 

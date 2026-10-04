@@ -58,6 +58,9 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 
+        // The cut comment lines ended with their line break, so the rest starts a line of its own
+        $firstLineColumn = $contentYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
+
         // The indicator is the first character behind the indentation. Everything the block parser hands over starts
         // with one, except a line that is no entry at all, such as the "b: 2" of "- a\nb: 2".
         $indicatorPosition = strspn($firstLine, ' ');
@@ -83,7 +86,7 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
             $behindIndicatorStart = $contentYaml->start + $indicatorPosition + 1;
             [, $indicatorLineComment] = $this->stripTrailingComment(
                 $contentYaml->newFromSelf($behindIndicatorStart, $yaml->start + $yaml->length - $behindIndicatorStart),
-                $indicatorPosition + 1,
+                $firstLineColumn + $indicatorPosition + 1,
             );
 
             /** @var Comment $indicatorLineComment */
@@ -101,7 +104,7 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         // indentation, so the indentation is passed on. A value on a following line starts at the beginning of its
         // line and keeps its indentation.
         $isOnIndicatorLine = $valuePosition < $firstLineLength;
-        $firstLineIndent = $isOnIndicatorLine ? $valuePosition : 0;
+        $firstLineIndent = $isOnIndicatorLine ? $firstLineColumn + $valuePosition : 0;
 
         $valueStart = $contentYaml->start + $valuePosition;
         $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);

@@ -1369,6 +1369,45 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
     }
 
+    /**
+     * In `- foo: # c` the pair starts behind the indicator, so the '#' sign of its comment sits two columns further
+     * right in the file than in the YAML string of the pair. The comment line below is aligned in the file.
+     */
+    public function testParseCountsTheColumnOfTheCommentBehindTheKeyFromTheColumnOfThePair(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlNull::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $keyValuePair = $parser->parse(
+            $this->createYaml(<<<'YAML'
+                foo: # Behind the key
+                       # Continued
+
+                YAML, setLength: true),
+            $this->createStub(YamlMapping::class),
+            [YamlMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => 2],
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
+        $this->assertSame(
+            "Behind the key\nContinued",
+            $keyValuePair->value->trailingComment?->comment,
+            'A comment line aligned in the file should continue the comment behind the key.',
+        );
+    }
+
     public function testParseDetectsTheValueBehindItsTag(): void
     {
         $keyNode = $this->createStub(YamlString::class);
@@ -1613,9 +1652,16 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[DataProvider('provideParsePassesTheValuesColumnOnCases')]
-    public function testParsePassesTheValuesColumnOn(string $yaml, int $expectedColumn, bool $expectedAnchor): void
-    {
+    public function testParsePassesTheValuesColumnOn(
+        string $yaml,
+        array $options,
+        int $expectedColumn,
+        bool $expectedAnchor,
+    ): void {
         $keyNode = $this->createStub(YamlString::class);
         new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
@@ -1645,25 +1691,36 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 
         $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
-        $keyValuePair = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+        $keyValuePair = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlMapping::class),
+            $options,
+        );
 
         $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
         new \ReflectionClass($keyValuePair->value)->initializeLazyObject($keyValuePair->value);
     }
 
     /**
-     * @return iterable<string, array{yaml: string, expectedColumn: int, expectedAnchor: bool}>
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     options: array<string, mixed>,
+     *     expectedColumn: int,
+     *     expectedAnchor: bool,
+     * }>
      */
     public static function provideParsePassesTheValuesColumnOnCases(): iterable
     {
         yield 'value on the key line' => [
             'yaml' => 'foo: bar',
+            'options' => [],
             'expectedColumn' => 5,
             'expectedAnchor' => true,
         ];
 
         yield 'value behind more than one space' => [
             'yaml' => 'foo:    bar',
+            'options' => [],
             'expectedColumn' => 8,
             'expectedAnchor' => true,
         ];
@@ -1674,8 +1731,26 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                   bar
 
                 YAML,
+            'options' => [],
             'expectedColumn' => 0,
             'expectedAnchor' => false,
+        ];
+
+        yield 'value of a pair behind a sequence indicator counts from the column of the pair' => [
+            'yaml' => 'foo: bar',
+            'options' => [YamlMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => 2],
+            'expectedColumn' => 7,
+            'expectedAnchor' => true,
+        ];
+
+        yield 'a pair behind comment lines starts its own line' => [
+            'yaml' => <<<'YAML'
+                # c
+                foo: bar
+                YAML,
+            'options' => [YamlMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => 2],
+            'expectedColumn' => 5,
+            'expectedAnchor' => true,
         ];
     }
 

@@ -962,6 +962,48 @@ final class BlockParserTest extends TestCase
                 ['start' => 0, 'length' => 11, 'indent' => 2],
             ],
         ];
+
+        yield 'The trailing comment of the first line counts its column from the first line indent too' => [
+            'blocksContent' => [
+                "k: v # c\n",
+                "       # d\n",
+                "  l: w\n",
+            ],
+            'firstLineIndent' => 2,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 20, 'indent' => 2],
+                ['start' => 20, 'length' => 7, 'indent' => 2],
+            ],
+        ];
+
+        yield 'The trailing comment of a following line counts its column from the start of its line' => [
+            'blocksContent' => [
+                "k: v\n",
+                "  l: w # c\n",
+                "       # d\n",
+                "  m: x\n",
+            ],
+            'firstLineIndent' => 2,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 5, 'indent' => 2],
+                ['start' => 5, 'length' => 22, 'indent' => 2],
+                ['start' => 27, 'length' => 7, 'indent' => 2],
+            ],
+        ];
+
+        yield 'A block scalar header with a comment on the first line still opens a body' => [
+            'blocksContent' => [
+                "k: | # c\n",
+                "    body\n",
+                "\n",
+                "  l: w\n",
+            ],
+            'firstLineIndent' => 2,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 19, 'indent' => 2],
+                ['start' => 19, 'length' => 7, 'indent' => 2],
+            ],
+        ];
     }
 
     /**

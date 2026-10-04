@@ -1,0 +1,9 @@
+# A value behind two indicators starts four columns into its line
+- - a: 1
+    b: 2
+  - - c # Trailing comment
+        # that continues
+    - d
+- - |2
+      body
+  - e

@@ -103,6 +103,8 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
                 $blockYaml,
                 $this->nodeParsers->getParser(YamlMappingKeyValuePair::class),
                 [
+                    // Only the first pair can start behind an indicator, as in `- k: v`
+                    self::OPTION_FIRST_LINE_COLUMN => $block->start === $yaml->start ? $firstLineIndentOption : 0,
                     YamlStringParser::OPTION_PARENT_INDENT => $block->indent,
                     self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $block->possibleAnchors,
                 ],

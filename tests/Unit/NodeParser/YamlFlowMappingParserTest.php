@@ -526,6 +526,93 @@ final class YamlFlowMappingParserTest extends TestCase
         $this->assertNull($mapping->closingComment, 'A comment behind the trailing comma is no closing comment.');
     }
 
+    /**
+     * @param list<array{0: string, 1: null|string}> $expectedPairCalls
+     */
+    #[DataProvider('provideParseLeavesTheCommentBehindACommaWhenThePairInFrontHoldsOneCases')]
+    public function testParseLeavesTheCommentBehindACommaWhenThePairInFrontHoldsOne(
+        string $yaml,
+        array $expectedPairCalls,
+        string $expectedClosingComment,
+    ): void {
+        $pairCalls = [];
+        $pairParser = $this->createMock(NodeParserInterface::class);
+        $pairParser->method('willReturn')->willReturn(YamlFlowMappingKeyValuePair::class);
+        $pairParser->expects($this->exactly(\count($expectedPairCalls)))->method('parse')->willReturnCallback(
+            function (YamlReference $yaml, ?YamlNode $parent, array $options) use (&$pairCalls): YamlNode {
+                $commentBehindComma = $options[YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA];
+                $pairCalls[] = [
+                    (string) $yaml,
+                    $commentBehindComma instanceof Comment ? $commentBehindComma->comment : null,
+                ];
+
+                return new YamlFlowMappingKeyValuePair(
+                    new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+                    'a',
+                    $this->createStub(YamlString::class),
+                    null,
+                );
+            },
+        );
+
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection($pairParser));
+
+        $mapping = $parser->parse($this->createYaml($yaml, setLength: true));
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        foreach ($mapping->data as $pair) {
+            new \ReflectionClass($pair)->initializeLazyObject($pair);
+        }
+        $this->assertSame($expectedPairCalls, $pairCalls, 'Each pair should get at most one comment behind a comma.');
+        $this->assertSame(
+            $expectedClosingComment,
+            $mapping->closingComment?->comment,
+            'The comment behind the trailing comma should stay with the mapping.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedPairCalls: list<array{0: string, 1: null|string}>,
+     *     expectedClosingComment: string,
+     * }>
+     */
+    public static function provideParseLeavesTheCommentBehindACommaWhenThePairInFrontHoldsOneCases(): iterable
+    {
+        yield 'a pair that ends in a comment of its own' => [
+            'yaml' => <<<'YAML'
+                {
+                  a: 1 # own
+                  , # B
+                  b: 2 # own
+                  , # done
+                }
+                YAML,
+            'expectedPairCalls' => [
+                ["\n  a: 1 # own\n  ", null],
+                [" # B\n  b: 2 # own\n  ", null],
+            ],
+            'expectedClosingComment' => 'done',
+        ];
+
+        yield 'a pair that already holds the comment behind a comma' => [
+            'yaml' => <<<'YAML'
+                {
+                  a: 1, # A
+                  , # B
+                  b: 2, # C
+                  , # done
+                }
+                YAML,
+            'expectedPairCalls' => [
+                ["\n  a: 1", 'A'],
+                [" # B\n  b: 2", 'C'],
+            ],
+            'expectedClosingComment' => 'done',
+        ];
+    }
+
     public function testGetTags(): void
     {
         $parser = new YamlFlowMappingParser();

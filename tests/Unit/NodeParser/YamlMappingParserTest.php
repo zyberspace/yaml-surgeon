@@ -403,6 +403,7 @@ final class YamlMappingParserTest extends TestCase
                 $this->anything(),
                 $this->anything(),
                 [
+                    YamlMappingParser::OPTION_FIRST_LINE_COLUMN => 0,
                     YamlStringParser::OPTION_PARENT_INDENT => 2,
                     YamlMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 ],
@@ -648,6 +649,74 @@ final class YamlMappingParserTest extends TestCase
             : b
 
             YAML));
+    }
+
+    public function testParseTellsOnlyTheFirstPairWhereItsLineBegins(): void
+    {
+        $firstBlock = new class implements BlockInterface {
+            /**
+             * @var string[]
+             */
+            public array $possibleAnchors = [];
+
+            public bool $locked = true;
+
+            public int $indent = 2;
+
+            public int $start = 0;
+
+            public int $length = 5;
+
+            public function read(?int $limit = null): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+
+            public function lock(): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+        };
+        $secondBlock = clone $firstBlock;
+        $secondBlock->start = 5;
+        $secondBlock->length = 7;
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->exactly(3))->method('valid')->willReturnOnConsecutiveCalls(true, true, false);
+        $blockCollection->expects($this->exactly(2))->method('current')
+            ->willReturnOnConsecutiveCalls($firstBlock, $secondBlock)
+        ;
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
+
+        $columns = [];
+        $pairParser = $this->createMock(YamlMappingKeyValuePairParser::class);
+        $pairParser->method('willReturn')->willReturn(YamlMappingKeyValuePair::class);
+        $pairParser->expects($this->exactly(2))->method('parse')->willReturnCallback(
+            function (YamlReference $yaml, ?YamlNode $parent, array $options) use (&$columns): YamlMappingKeyValuePair {
+                $columns[] = $options[YamlMappingParser::OPTION_FIRST_LINE_COLUMN];
+
+                return new YamlMappingKeyValuePair('foo', $this->createStub(YamlNode::class), null);
+            },
+        );
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->exactly(2))->method('getParser')->willReturn($pairParser);
+
+        $parser = new YamlMappingParser($blockParser)->setNodeParsers($nodeParsers);
+
+        // The YAML string is the value of `- a: 1\n  b: 2`, so its first line begins at column 2
+        $collection = $parser->parse($this->createYaml("a: 1\n  b: 2\n", setLength: true), options: [
+            YamlMappingParser::OPTION_FIRST_LINE_INDENT => 2,
+        ]);
+
+        $this->assertInstanceOf(YamlMapping::class, $collection);
+        foreach ($collection->data as $entry) {
+            new \ReflectionClass($entry)->initializeLazyObject($entry);
+        }
+        $this->assertSame(
+            [2, 0],
+            $columns,
+            'Only the pair on the first line should start at column 2, and every other pair at column 0.',
+        );
     }
 
     public function testGetTags(): void

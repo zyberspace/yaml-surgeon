@@ -63,6 +63,9 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 
+        // The cut comment lines ended with their line break, so the rest starts a line of its own
+        $firstLineColumn = $contentYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
+
         // A key is always written on one line, so a quote that opens it has to close on that line as well.
         if (
             preg_match(self::QUOTED_SCALAR_START_PATTERN, $firstLine, $matches) === 1
@@ -154,7 +157,7 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
             $behindKeyStart = $contentYaml->start + $keyLength + 1;
             [, $keyLineComment] = $this->stripTrailingComment(
                 $contentYaml->newFromSelf($behindKeyStart, $yaml->start + $yaml->length - $behindKeyStart),
-                $keyLength + 1,
+                $firstLineColumn + $keyLength + 1,
             );
 
             /** @var Comment $keyLineComment */
@@ -237,7 +240,7 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
 
         // A value on its key's line begins mid-line, and a trailing comment spanning lines needs that column
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, [
-            self::OPTION_FIRST_LINE_COLUMN => $isOnKeyLine ? $i : 0,
+            self::OPTION_FIRST_LINE_COLUMN => $isOnKeyLine ? $firstLineColumn + $i : 0,
             self::OPTION_CAN_CONTAIN_ANCHOR => $isOnKeyLine,
             self::OPTION_CAN_CONTAIN_TAG => true,
             self::OPTION_LINE_COMMENT => $valueLineComment,

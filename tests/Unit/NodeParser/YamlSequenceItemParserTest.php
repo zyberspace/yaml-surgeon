@@ -427,6 +427,112 @@ final class YamlSequenceItemParserTest extends TestCase
         new \ReflectionClass($item->value)->initializeLazyObject($item->value);
     }
 
+    /**
+     * In `- - foo` the inner item starts behind the outer indicator, so its value starts two columns further right in
+     * the file than in the YAML string of the item.
+     */
+    #[DataProvider('provideParseCountsTheValueColumnFromTheColumnOfTheItemCases')]
+    public function testParseCountsTheValueColumnFromTheColumnOfTheItem(string $yaml, int $expectedColumn): void
+    {
+        $value = $this->createStub(YamlNode::class);
+        $valueParser = $this->createMock(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($value::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => $expectedColumn,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
+                    YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
+                ],
+            )
+            ->willReturn($value)
+        ;
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlSequence::class),
+            [YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2],
+        );
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        new \ReflectionClass($item->value)->initializeLazyObject($item->value);
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedColumn: int}>
+     */
+    public static function provideParseCountsTheValueColumnFromTheColumnOfTheItemCases(): iterable
+    {
+        yield 'an item behind an indicator' => ['yaml' => "- foo\n", 'expectedColumn' => 4];
+
+        yield 'an item behind comment lines starts its own line' => [
+            'yaml' => <<<'YAML'
+                # c
+                - foo
+
+                YAML,
+            'expectedColumn' => 2,
+        ];
+    }
+
+    #[DataProvider('provideParseCountsTheCommentColumnFromTheColumnOfTheItemCases')]
+    public function testParseCountsTheCommentColumnFromTheColumnOfTheItem(string $yaml, int $firstLineColumn): void
+    {
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlNull::class);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlSequence::class),
+            [YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => $firstLineColumn],
+        );
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertSame(
+            "Behind the indicator\nContinued",
+            $item->value->trailingComment?->comment,
+            'A comment line aligned in the file should continue the comment behind the indicator.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, firstLineColumn: int}>
+     */
+    public static function provideParseCountsTheCommentColumnFromTheColumnOfTheItemCases(): iterable
+    {
+        yield 'an inner item of `- - # c`, which starts behind the outer indicator' => [
+            'yaml' => <<<'YAML'
+                - # Behind the indicator
+                    # Continued
+
+                YAML,
+            'firstLineColumn' => 2,
+        ];
+
+        yield 'an indented item' => [
+            'yaml' => <<<'YAML'
+                  - # Behind the indicator
+                    # Continued
+
+                YAML,
+            'firstLineColumn' => 0,
+        ];
+    }
+
     public function testParseRelaysTheParentIndentToTheValue(): void
     {
         $value = $this->createStub(YamlNode::class);

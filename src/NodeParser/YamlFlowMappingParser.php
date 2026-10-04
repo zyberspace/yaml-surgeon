@@ -94,9 +94,6 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             $contentYaml->newFromSelf($opener + 1, $closer - $opener - 1),
         );
 
-        // `{b: c,,d: e}` and `{,}` hold a comma too many, which makes no pair, while `[1,,2]` holds a null entry
-        $entryYamls = array_filter($entryYamls, $this->hasContent(...));
-
         // A comment on the line of a comma describes the pair in front of the comma. But splitEntries() ends that
         // pair at the comma, so the comment is at the front of the next pair, which would read it as its own line
         // comment. Only this parser sees both pairs, so it cuts the comment off the next pair and gives it to the
@@ -106,19 +103,37 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         //     http: 80, # HTTP    pair 0 is "\n  http: 80"
         //     https: 443,         pair 1 is " # HTTP\n  https: 443" before the cut and "\n  https: 443" after it
         //   }
+        //
+        // A pair that ends in a comment of its own (`http: 80 # own` over `, # HTTP`) keeps that comment. The comment
+        // behind the comma is then on a line of its own, so it stays with the next pair.
+        //
+        // `{b: c,,d: e}` and `{,}` hold a comma too many, which makes no pair, while `[1,,2]` holds a null entry. The
+        // comment behind such a comma goes to the last pair in front of it, so the empty entries are dropped only
+        // after the cut. A pair takes one comment behind a comma, and any further one stays with the next pair.
         $commentsBehindCommas = [];
         $previousIndex = null;
         foreach ($entryYamls as $index => $entryYaml) {
-            if ($previousIndex !== null) {
-                [$entryYamls[$index], $commentsBehindCommas[$previousIndex]] = $this->stripCommentBehindComma(
+            if (
+                $previousIndex !== null
+                && !isset($commentsBehindCommas[$previousIndex])
+                && !$this->endsInComment($entryYamls[$previousIndex])
+            ) {
+                [$entryYamls[$index], $commentsBehindCommas[$previousIndex]] = $this->stripCommentBehindSeparator(
                     $entryYaml,
                     $this->columnOf($contentYaml, $entryYaml->start, $firstLineColumn),
                 );
             }
-            $previousIndex = $index;
+            if ($this->hasContent($entryYamls[$index])) {
+                $previousIndex = $index;
+            }
         }
-        if ($hasTrailingComma && $previousIndex !== null) {
-            [$padding, $commentsBehindCommas[$previousIndex]] = $this->stripCommentBehindComma(
+        if (
+            $hasTrailingComma
+            && $previousIndex !== null
+            && !isset($commentsBehindCommas[$previousIndex])
+            && !$this->endsInComment($entryYamls[$previousIndex])
+        ) {
+            [$padding, $commentsBehindCommas[$previousIndex]] = $this->stripCommentBehindSeparator(
                 $padding,
                 $this->columnOf($contentYaml, $padding->start, $firstLineColumn),
             );
@@ -128,7 +143,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
 
         return $this->createMapping(
             $pairParser,
-            $entryYamls,
+            array_filter($entryYamls, $this->hasContent(...)),
             new FlowCollectionFormat(true, $hasTrailingComma, $paddingBeforeClosingComment, $paddingBeforeCloser),
             $contentYaml,
             $firstLineColumn,
