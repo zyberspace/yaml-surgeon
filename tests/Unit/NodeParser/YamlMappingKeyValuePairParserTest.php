@@ -530,6 +530,58 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $parser->parse($this->createYaml(': 2', setLength: true), $this->createStub(YamlMapping::class));
     }
 
+    #[DataProvider('provideParseThrowsErrorOnAKeyThatStartsWithTheAliasIndicatorCases')]
+    public function testParseThrowsErrorOnAKeyThatStartsWithTheAliasIndicator(string $yaml, string $expectedKey): void
+    {
+        $yamlNumberParser = $this->createMock(YamlNumberParser::class);
+        $yamlNumberParser->expects($this->once())->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->never())->method('supports');
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Can not parse mapping key "'.$expectedKey.'". A mapping key can not start with the alias indicator "*". '
+            .'Quote the key instead.',
+        );
+
+        $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedKey: string}>
+     */
+    public static function provideParseThrowsErrorOnAKeyThatStartsWithTheAliasIndicatorCases(): iterable
+    {
+        yield 'alias' => [
+            'yaml' => "*k: v\n",
+            'expectedKey' => '*k',
+        ];
+
+        yield 'alias with a space before the colon' => [
+            'yaml' => "*k : v\n",
+            'expectedKey' => '*k',
+        ];
+
+        yield 'indented alias' => [
+            'yaml' => "  *k: v\n",
+            'expectedKey' => '*k',
+        ];
+
+        yield 'lone indicator' => [
+            'yaml' => "*: v\n",
+            'expectedKey' => '*',
+        ];
+
+        yield 'indicator with a space behind it' => [
+            'yaml' => "* k: v\n",
+            'expectedKey' => '* k',
+        ];
+    }
+
     #[DataProvider('provideParseThrowsErrorOnAColonInAnUnquotedValueCases')]
     public function testParseThrowsErrorOnAColonInAnUnquotedValue(string $yaml): void
     {

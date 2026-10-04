@@ -1,0 +1,6 @@
+# A "!!str" tag lets a reserved indicator or the alias indicator start a plain scalar, as in Symfony.
+
+string tag: !!str @at sign
+string tag in flow style: [!!str @a, !!str `b]
+!!str @tagged key: v
+!!str *tagged key: v

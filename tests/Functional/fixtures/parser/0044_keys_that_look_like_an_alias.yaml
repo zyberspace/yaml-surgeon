@@ -1,0 +1,6 @@
+# Keys that look like an alias but are none.
+
+"*double quoted": v
+'*single quoted': v
+middle*star: v
+star at the end*: v

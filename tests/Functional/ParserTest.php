@@ -81,6 +81,10 @@ final class ParserTest extends TestCase
         // flow style (`[- x, '? y']`), and a colon inside a plain value (`{a: b: c}`). All five are scanner errors
         // in the extension, not a YAML 1.1 reading.
         '0032_flow_collections_the_extension_refuses.yaml',
+        // The extension refuses a plain scalar that starts with "@", "`" or "*" even behind a "!!str" tag, where
+        // Symfony reads the tag and the scalar as one string. That is a scanner error, not a YAML 1.1 reading. See
+        // YamlStringParser::parse() and YamlMappingKeyValuePairParser::parse().
+        '0045_reserved_indicators_and_aliases_behind_a_string_tag.yaml',
     ];
 
     #[DataProvider('yamlFilesProvider')]

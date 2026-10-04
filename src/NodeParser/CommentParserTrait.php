@@ -98,6 +98,8 @@ trait CommentParserTrait
      * visits each of its lines in turn. `a: foo\n  bar # c` is the scalar "foo bar", and so is `a: foo\n  bar\n  # c`.
      *
      * @return array{0: YamlReference, 1: null|Comment} The YAML of the scalar itself, and the comment behind it
+     *
+     * @throws ParserException When content follows the comment.
      */
     protected function stripScalarComment(YamlReference $yaml, int $firstLineColumn): array
     {
@@ -126,18 +128,25 @@ trait CommentParserTrait
             // stripLineComments() finds a comment whose '#' sign has no space in front of it.
             if ($start === $currentLineStart && ($line[strspn($line, ' ')] ?? '') === '#') {
                 [, $comment] = $this->stripLineComments($lineYaml);
+                $scalarYaml = $yaml->newFromSelf($yaml->start, $start);
+            } else {
+                [$lineScalarYaml, $comment] = $this->stripTrailingComment(
+                    $lineYaml,
+                    $start - $currentLineStart + ($currentLineStart === 0 ? $firstLineColumn : 0),
+                );
+                if ($comment === null) {
+                    continue;
+                }
 
-                return [$yaml->newFromSelf($yaml->start, $start), $comment];
+                $scalarYaml = $yaml->newFromSelf($yaml->start, $start + \strlen((string) $lineScalarYaml));
             }
 
-            [$scalarYaml, $comment] = $this->stripTrailingComment(
-                $lineYaml,
-                $start - $currentLineStart + ($currentLineStart === 0 ? $firstLineColumn : 0),
-            );
-
-            if ($comment !== null) {
-                return [$yaml->newFromSelf($yaml->start, $start + \strlen((string) $scalarYaml)), $comment];
+            // The comment ends the scalar, so a content line below it would belong to nothing and be lost
+            if ($this->holdsContentBelowFirstLine($lineYaml)) {
+                throw new ParserException('Can not parse scalar. A comment ends it, so no content can follow.', $yaml);
             }
+
+            return [$scalarYaml, $comment];
         }
 
         return [$yaml, null];

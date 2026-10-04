@@ -118,6 +118,12 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
                 $yaml,
             ),
             $numberParser->supports($keyYaml) => $numberParser->parse($keyYaml)->data,
+            // Symfony refuses an alias as a block mapping key, even when its anchor exists
+            str_starts_with(ltrim((string) $keyYaml, ' '), '*') => throw new ParserException(
+                'Can not parse mapping key "'.addslashes(trim((string) $keyYaml)).'". A mapping key can not start '
+                .'with the alias indicator "*". Quote the key instead.',
+                $yaml,
+            ),
             $stringParser->supports($keyYaml) => $stringParser->parse($keyYaml, options: $keyParserOptions)->data,
             // A key that matches the explicit key pattern (`? `) goes to the string parser directly. The mapping
             // parser has already ruled out an explicit key, so `? a: b` holds the ordinary string key `? a`, as in

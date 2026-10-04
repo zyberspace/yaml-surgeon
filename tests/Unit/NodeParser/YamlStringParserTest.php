@@ -13,7 +13,9 @@ use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\NodeParser\AbstractNodeParser;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlStringParser;
@@ -1354,6 +1356,228 @@ final class YamlStringParserTest extends TestCase
         $this->expectExceptionMessage('Can not parse plain multi-line scalar. A colon can not be used in it.');
 
         $parser->parse($yaml);
+    }
+
+    #[DataProvider('provideParseThrowsOnContentBelowACommentCases')]
+    public function testParseThrowsOnContentBelowAComment(string $yaml): void
+    {
+        $parser = new YamlStringParser();
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Can not parse scalar. A comment ends it, so no content can follow.');
+
+        $parser->parse($this->createYaml($yaml, setLength: true));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string}>
+     */
+    public static function provideParseThrowsOnContentBelowACommentCases(): iterable
+    {
+        yield 'plain scalar' => [
+            'yaml' => <<<'YAML'
+                foo # a
+                  bar
+
+                YAML,
+        ];
+
+        yield 'quoted scalar' => [
+            'yaml' => <<<'YAML'
+                'foo' # a
+                  bar
+
+                YAML,
+        ];
+
+        yield 'quoted scalar spanning lines' => [
+            'yaml' => <<<'YAML'
+                "foo
+                  bar" # a
+                  baz
+
+                YAML,
+        ];
+
+        yield 'comment behind a continuation line' => [
+            'yaml' => <<<'YAML'
+                foo
+                  bar # a
+                  baz
+
+                YAML,
+        ];
+
+        yield 'comment-only line' => [
+            'yaml' => <<<'YAML'
+                foo
+                  # a
+                  bar
+
+                YAML,
+        ];
+
+        yield 'content over a blank line' => [
+            'yaml' => <<<'YAML'
+                foo # a
+
+                  bar
+
+                YAML,
+        ];
+
+        yield 'content below a comment spanning lines' => [
+            'yaml' => <<<'YAML'
+                foo # a
+                    # b
+                  bar
+
+                YAML,
+        ];
+    }
+
+    #[DataProvider('provideParseThrowsOnAPlainScalarThatStartsWithAReservedIndicatorCases')]
+    public function testParseThrowsOnAPlainScalarThatStartsWithAReservedIndicator(
+        string $yaml,
+        ?string $tagName,
+        string $expectedIndicator,
+    ): void {
+        $options = [];
+        if ($tagName !== null) {
+            $tag = $this->createStub(Tag::class);
+            $tag->method('resolvedName')->willReturn($tagName);
+            $options[AbstractNodeParser::OPTION_TAG] = $tag;
+        }
+
+        $parser = new YamlStringParser();
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Can not parse plain scalar. The reserved indicator "'.$expectedIndicator.'" can not start it. Quote the '
+            .'scalar instead.',
+        );
+
+        $parser->parse($this->createYaml($yaml, setLength: true), null, $options);
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, tagName: null|string, expectedIndicator: string}>
+     */
+    public static function provideParseThrowsOnAPlainScalarThatStartsWithAReservedIndicatorCases(): iterable
+    {
+        yield 'at sign' => [
+            'yaml' => '@b',
+            'tagName' => null,
+            'expectedIndicator' => '@',
+        ];
+
+        yield 'backtick' => [
+            'yaml' => '`b',
+            'tagName' => null,
+            'expectedIndicator' => '`',
+        ];
+
+        yield 'percent sign' => [
+            'yaml' => '%b',
+            'tagName' => null,
+            'expectedIndicator' => '%',
+        ];
+
+        yield 'lone indicator' => [
+            'yaml' => '@',
+            'tagName' => null,
+            'expectedIndicator' => '@',
+        ];
+
+        yield 'indicator behind comment lines' => [
+            'yaml' => <<<'YAML'
+                # c
+                @b
+
+                YAML,
+            'tagName' => null,
+            'expectedIndicator' => '@',
+        ];
+
+        yield 'scalar spanning lines' => [
+            'yaml' => <<<'YAML'
+                @b
+                  c
+
+                YAML,
+            'tagName' => null,
+            'expectedIndicator' => '@',
+        ];
+
+        yield 'behind the binary tag' => [
+            'yaml' => '@b',
+            'tagName' => '!!binary',
+            'expectedIndicator' => '@',
+        ];
+
+        yield 'behind a custom tag' => [
+            'yaml' => '@b',
+            'tagName' => '!Foo',
+            'expectedIndicator' => '@',
+        ];
+    }
+
+    #[DataProvider('provideParseAcceptsAReservedIndicatorThatStartsNoPlainScalarCases')]
+    public function testParseAcceptsAReservedIndicatorThatStartsNoPlainScalar(
+        string $yaml,
+        ?string $tagName,
+        string $expectedData,
+    ): void {
+        $options = [];
+        if ($tagName !== null) {
+            $tag = $this->createStub(Tag::class);
+            $tag->method('resolvedName')->willReturn($tagName);
+            $options[AbstractNodeParser::OPTION_TAG] = $tag;
+        }
+
+        $node = new YamlStringParser()->parse($this->createYaml($yaml, setLength: true), null, $options);
+
+        $this->assertSame($expectedData, $node->data, 'The reserved indicator should stay part of the string.');
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, tagName: null|string, expectedData: string}>
+     */
+    public static function provideParseAcceptsAReservedIndicatorThatStartsNoPlainScalarCases(): iterable
+    {
+        yield 'single-quoted' => [
+            'yaml' => '\'@b\'',
+            'tagName' => null,
+            'expectedData' => '@b',
+        ];
+
+        yield 'double-quoted' => [
+            'yaml' => '"`b"',
+            'tagName' => null,
+            'expectedData' => '`b',
+        ];
+
+        yield 'inside a plain scalar' => [
+            'yaml' => 'b @c',
+            'tagName' => null,
+            'expectedData' => 'b @c',
+        ];
+
+        yield 'on a continuation line' => [
+            'yaml' => <<<'YAML'
+                b
+                  %c
+
+                YAML,
+            'tagName' => null,
+            'expectedData' => 'b %c',
+        ];
+
+        yield 'behind the string tag' => [
+            'yaml' => '@b',
+            'tagName' => '!!str',
+            'expectedData' => '@b',
+        ];
     }
 
     public function testParseResolvesTheIndentationIndicatorAgainstTheParentIndent(): void

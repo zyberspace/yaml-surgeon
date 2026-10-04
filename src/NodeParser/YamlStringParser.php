@@ -9,6 +9,7 @@ use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\YamlReference;
@@ -115,8 +116,8 @@ class YamlStringParser implements NodeParserInterface
     /**
      * @param array<string, mixed> $options {@see self::OPTION_PARENT_INDENT}, {@see self::OPTION_NO_BLOCK_SCALAR}
      *
-     * @throws ParserException On an unparsable block scalar, an unknown escape sequence, or an option of the wrong
-     *                         type.
+     * @throws ParserException On an unparsable block scalar, an unknown escape sequence, a plain scalar that starts
+     *                         with a reserved indicator, or an option of the wrong type.
      */
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
@@ -144,6 +145,20 @@ class YamlStringParser implements NodeParserInterface
             $string[0] === '\'' => StringType::SINGLE_QUOTED,
             default => StringType::DOUBLE_QUOTED,
         };
+
+        // Symfony accepts a reserved indicator behind "!!str", because it reads the tag and the scalar as one string
+        $tag = $options[AbstractNodeParser::OPTION_TAG] ?? null;
+        if (
+            $type === StringType::PLAIN
+            && \in_array(substr($string, 0, 1), ['@', '`', '%'], true)
+            && !($tag instanceof Tag && $tag->resolvedName() === '!!str')
+        ) {
+            throw new ParserException(
+                'Can not parse plain scalar. The reserved indicator "'.$string[0].'" can not start it. Quote the '
+                .'scalar instead.',
+                $yaml,
+            );
+        }
 
         [$string, $continuationIndent] = $this->foldScalarLines(
             $string,
