@@ -11,7 +11,9 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlDocument;
+use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\YamlReference;
 
@@ -256,5 +258,123 @@ final class YamlAliasTest extends TestCase
         $this->expectExceptionMessage('YamlAlias data must be the YamlNode it points at.');
 
         $alias->data = 'base'; // @phpstan-ignore assign.propertyType
+    }
+
+    public function testIssetAsksTheAnchoredNode(): void
+    {
+        $mapping = $this->createMock(YamlMapping::class);
+        $mapping->expects($this->once())->method('offsetExists')->with('title')->willReturn(true);
+        $document = $this->createStub(YamlDocument::class);
+        $document->method('findAnchoredNode')->willReturn($mapping);
+
+        $alias = new YamlAlias('base', $document);
+
+        $this->assertTrue(isset($alias['title']), 'An alias should ask the anchored node whether a key exists.');
+    }
+
+    public function testIssetIsFalseForAScalarAnchoredNode(): void
+    {
+        $document = $this->createStub(YamlDocument::class);
+        $document->method('findAnchoredNode')->willReturn($this->createStub(YamlString::class));
+
+        $alias = new YamlAlias('base', $document);
+
+        $this->assertFalse(isset($alias['title']), 'An alias that points at a scalar holds no keys.');
+    }
+
+    public function testOffsetGetReturnsTheNodeOfTheAnchoredNode(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $mapping = $this->createMock(YamlMapping::class);
+        $mapping->expects($this->once())->method('offsetGet')->with('title')->willReturn($node);
+        $document = $this->createStub(YamlDocument::class);
+        $document->method('findAnchoredNode')->willReturn($mapping);
+
+        $alias = new YamlAlias('base', $document);
+
+        $this->assertSame($node, $alias['title'], 'An alias should hand out the node the anchored node holds.');
+    }
+
+    public function testOffsetGetThrowsForAScalarAnchoredNode(): void
+    {
+        $document = $this->createStub(YamlDocument::class);
+        $document->method('findAnchoredNode')->willReturn($this->createStub(YamlString::class));
+
+        $alias = new YamlAlias('base', $document);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(
+            'YamlAlias can only be used as an array when its data is a mapping or a sequence.',
+        );
+
+        $alias->offsetGet('title');
+    }
+
+    public function testOffsetSetSetsTheNodeOnTheAnchoredNode(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $mapping = $this->createMock(YamlMapping::class);
+        $mapping->expects($this->once())->method('offsetSet')->with('title', $node);
+        $document = $this->createStub(YamlDocument::class);
+        $document->method('findAnchoredNode')->willReturn($mapping);
+
+        $alias = new YamlAlias('base', $document);
+
+        $alias['title'] = $node; // @phpstan-ignore offsetAssign.valueType
+    }
+
+    public function testOffsetSetWithoutKeyAppendsToTheAnchoredNode(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $sequence = $this->createMock(YamlSequence::class);
+        $sequence->expects($this->once())->method('offsetSet')->with(null, $node);
+        $document = $this->createStub(YamlDocument::class);
+        $document->method('findAnchoredNode')->willReturn($sequence);
+
+        $alias = new YamlAlias('base', $document);
+
+        $alias[] = $node; // @phpstan-ignore offsetAssign.valueType
+    }
+
+    public function testOffsetSetThrowsForAScalarAnchoredNode(): void
+    {
+        $document = $this->createStub(YamlDocument::class);
+        $document->method('findAnchoredNode')->willReturn($this->createStub(YamlString::class));
+
+        $alias = new YamlAlias('base', $document);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(
+            'YamlAlias can only be used as an array when its data is a mapping or a sequence.',
+        );
+
+        $alias['title'] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
+    }
+
+    public function testOffsetUnsetRemovesTheKeyFromTheAnchoredNode(): void
+    {
+        $mapping = $this->createMock(YamlMapping::class);
+        $mapping->expects($this->once())->method('offsetUnset')->with('title');
+        $document = $this->createStub(YamlDocument::class);
+        $document->method('findAnchoredNode')->willReturn($mapping);
+
+        $alias = new YamlAlias('base', $document);
+
+        unset($alias['title']);
+    }
+
+    public function testOffsetUnsetThrowsForAScalarAnchoredNode(): void
+    {
+        $document = $this->createStub(YamlDocument::class);
+        $document->method('findAnchoredNode')->willReturn($this->createStub(YamlString::class));
+
+        $alias = new YamlAlias('base', $document);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(
+            'YamlAlias can only be used as an array when its data is a mapping or a sequence.',
+        );
+
+        unset($alias['title']);
     }
 }

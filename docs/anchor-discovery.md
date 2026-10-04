@@ -26,7 +26,7 @@ $documents = new YamlSurgeon\Parser()->parseString(<<<'YAML'
 
     YAML);
 
-$alias = $documents[0]->data['use']; // a YamlAlias, nothing resolved yet
+$alias = $documents[0]['use'];       // a YamlAlias, nothing resolved yet
 $limits = $alias->data;              // the YamlMapping behind the second &shared-limits
 echo $limits['cpu']->data;           // 4
 ```
@@ -116,7 +116,7 @@ The trees below show every node by the key or path it sits under. `■` marks a 
 ### The First Lookup
 
 The first lookup searches for `&shared-limits`, the anchor of the alias `use: *shared-limits` at offset `158`.
-Reading `$documents[0]->data['use']` parses the body mapping, its pairs and the alias. All other values are still
+Reading `$documents[0]['use']` parses the body mapping, its pairs and the alias. All other values are still
 proxies when `$alias->data` starts the walk:
 
 ```text

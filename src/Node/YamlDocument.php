@@ -8,9 +8,13 @@ use YamlSurgeon\YamlReference;
 
 /**
  * @template-extends YamlNode<YamlNode<mixed>>
+ *
+ * @template-implements \ArrayAccess<int|string, YamlNode<mixed>>
  */
-class YamlDocument extends YamlNode
+class YamlDocument extends YamlNode implements \ArrayAccess
 {
+    use ForwardingArrayAccessTrait;
+
     public string $documentHeader {
         set {
             $this->documentHeader = $value;

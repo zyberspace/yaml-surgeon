@@ -10,9 +10,13 @@ use YamlSurgeon\YamlReference;
 
 /**
  * @template-extends YamlNode<YamlNode<mixed>>
+ *
+ * @template-implements \ArrayAccess<int|string, YamlNode<mixed>>
  */
-class YamlAlias extends YamlNode
+class YamlAlias extends YamlNode implements \ArrayAccess
 {
+    use ForwardingArrayAccessTrait;
+
     /**
      * Holds the alias name, without the '*'.
      */

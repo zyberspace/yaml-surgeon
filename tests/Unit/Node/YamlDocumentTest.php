@@ -13,6 +13,8 @@ use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -360,5 +362,121 @@ final class YamlDocumentTest extends TestCase
             $document->findAnchoredNode('base', 100),
             'A document whose body holds no children defines no anchors.',
         );
+    }
+
+    public function testIssetAsksTheBody(): void
+    {
+        $body = $this->createMock(YamlMapping::class);
+        $body->expects($this->once())->method('offsetExists')->with('title')->willReturn(true);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertTrue(isset($document['title']), 'A document should ask its body whether a key exists.');
+    }
+
+    public function testIssetIsFalseForAScalarBody(): void
+    {
+        $document = new YamlDocument(
+            '',
+            '',
+            $this->createStub(YamlString::class),
+            $this->createStub(YamlDocumentCollection::class),
+        );
+
+        $this->assertFalse(isset($document['title']), 'A document whose body is a scalar holds no keys.');
+    }
+
+    public function testOffsetGetReturnsTheNodeOfTheBody(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $body = $this->createMock(YamlMapping::class);
+        $body->expects($this->once())->method('offsetGet')->with('title')->willReturn($node);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertSame($node, $document['title'], 'A document should hand out the node its body holds.');
+    }
+
+    public function testOffsetGetThrowsForAScalarBody(): void
+    {
+        $document = new YamlDocument(
+            '',
+            '',
+            $this->createStub(YamlString::class),
+            $this->createStub(YamlDocumentCollection::class),
+        );
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(
+            'YamlDocument can only be used as an array when its data is a mapping or a sequence.',
+        );
+
+        $document->offsetGet('title');
+    }
+
+    public function testOffsetSetSetsTheNodeOnTheBody(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $body = $this->createMock(YamlMapping::class);
+        $body->expects($this->once())->method('offsetSet')->with('title', $node);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $document['title'] = $node; // @phpstan-ignore offsetAssign.valueType
+    }
+
+    public function testOffsetSetWithoutKeyAppendsToTheBody(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $body = $this->createMock(YamlSequence::class);
+        $body->expects($this->once())->method('offsetSet')->with(null, $node);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $document[] = $node; // @phpstan-ignore offsetAssign.valueType
+    }
+
+    public function testOffsetSetThrowsForAScalarBody(): void
+    {
+        $document = new YamlDocument(
+            '',
+            '',
+            $this->createStub(YamlString::class),
+            $this->createStub(YamlDocumentCollection::class),
+        );
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(
+            'YamlDocument can only be used as an array when its data is a mapping or a sequence.',
+        );
+
+        $document['title'] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
+    }
+
+    public function testOffsetUnsetRemovesTheKeyFromTheBody(): void
+    {
+        $body = $this->createMock(YamlMapping::class);
+        $body->expects($this->once())->method('offsetUnset')->with('title');
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        unset($document['title']);
+    }
+
+    public function testOffsetUnsetThrowsForAScalarBody(): void
+    {
+        $document = new YamlDocument(
+            '',
+            '',
+            $this->createStub(YamlString::class),
+            $this->createStub(YamlDocumentCollection::class),
+        );
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(
+            'YamlDocument can only be used as an array when its data is a mapping or a sequence.',
+        );
+
+        unset($document['title']);
     }
 }

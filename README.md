@@ -68,11 +68,10 @@ if ($frontMatter === null) {
 \assert($frontMatter instanceof Node\YamlDocument);
 
 // Manually traverse YAML nodes to the actual data
-\assert($frontMatter->data instanceof Node\YamlMapping);
-// YamlDocument -> YamlMapping -> 'title' -> YamlString -> Actual string
-echo 'Title: '.$frontMatter->data['title']->data.PHP_EOL;
-// YamlDocument -> YamlMapping -> 'tags' -> YamlSequence -> 2 -> YamlString -> Actual string
-echo 'Third tag: '.$frontMatter->data['tags'][2]->data.PHP_EOL;
+// YamlDocument / YamlMapping -> 'title' -> YamlString -> Actual string
+echo 'Title: '.$frontMatter['title']->data.PHP_EOL;
+// YamlDocument / YamlMapping -> 'tags' -> YamlSequence -> 2 -> YamlString -> Actual string
+echo 'Third tag: '.$frontMatter['tags'][2]->data.PHP_EOL;
 
 # Alternatively, output YAML data only, similar to Symfony YAML parser
 $data = $frontMatter->dataOnly;
