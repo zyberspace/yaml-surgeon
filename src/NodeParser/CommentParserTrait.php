@@ -16,9 +16,9 @@ use YamlSurgeon\YamlReference;
 trait CommentParserTrait
 {
     /**
-     * Holds the column where the first line starts, for a YAML string that starts after a key or a sequence indicator
-     * and not at the start of its line. Only a trailing comment over more than one line needs it, to compare the
-     * columns of its '#' signs.
+     * Holds the column where the first line starts, for a YAML string that starts after a key, a sequence indicator
+     * or a document marker and not at the start of its line. Only a trailing comment over more than one line needs
+     * it, to compare the columns of its '#' signs.
      */
     public const string OPTION_FIRST_LINE_COLUMN = 'firstLineColumn';
 

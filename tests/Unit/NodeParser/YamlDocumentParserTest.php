@@ -9,10 +9,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Node\Anchor;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
+use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -24,6 +28,8 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlDocumentParser::class)]
+#[UsesClass(Anchor::class)]
+#[UsesClass(Comment::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(YamlDocument::class)]
 #[UsesClass(ParserException::class)]
@@ -374,5 +380,218 @@ final class YamlDocumentParserTest extends TestCase
             (string) $document->data->yaml,
             'The tag belongs to the document, so the node behind it starts where the tag ends.',
         );
+    }
+
+    #[DataProvider('provideTheBodyIsToldTheColumnItStartsAtCases')]
+    public function testTheBodyIsToldTheColumnItStartsAt(string $yaml, string $header, int $expectedColumn): void
+    {
+        $body = $this->createStub(YamlNode::class);
+        $parsedOptions = null;
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($body::class);
+        $bodyParser->method('parse')->willReturnCallback(
+            static function (YamlReference $yaml, ?YamlNode $parent, array $options) use (&$parsedOptions, $body) {
+                $parsedOptions = $options;
+
+                return $body;
+            },
+        );
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser()->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
+        );
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        new \ReflectionClass($document->data)->initializeLazyObject($document->data);
+
+        $this->assertIsArray($parsedOptions);
+        $this->assertSame(
+            $expectedColumn,
+            $parsedOptions[YamlDocumentParser::OPTION_FIRST_LINE_COLUMN],
+            'The body has to be told the column of the line it starts on.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, header: string, expectedColumn: int}>
+     */
+    public static function provideTheBodyIsToldTheColumnItStartsAtCases(): iterable
+    {
+        yield 'no header' => [
+            'yaml' => "foo\n",
+            'header' => '',
+            'expectedColumn' => 0,
+        ];
+
+        yield 'a marker on a line of its own' => [
+            'yaml' => "---\nfoo\n",
+            'header' => "---\n",
+            'expectedColumn' => 0,
+        ];
+
+        yield 'content behind the marker' => [
+            'yaml' => "--- foo\n",
+            'header' => '--- ',
+            'expectedColumn' => 4,
+        ];
+
+        yield 'content behind the marker and its directives' => [
+            'yaml' => "%YAML 1.2\n--- foo\n",
+            'header' => "%YAML 1.2\n--- ",
+            'expectedColumn' => 4,
+        ];
+    }
+
+    #[DataProvider('provideAnAnchorIsOnlyCutOnTheLineOfTheMarkerCases')]
+    public function testAnAnchorIsOnlyCutOnTheLineOfTheMarker(
+        string $yaml,
+        string $header,
+        ?string $expectedAnchor,
+        string $expectedBody,
+    ): void {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($this->createStub(YamlNode::class)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser()->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame($expectedAnchor, $document->data->anchor?->name, 'The body has the expected anchor.');
+        $this->assertSame($expectedBody, (string) $document->data->yaml, 'The body has to start behind its anchor.');
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, header: string, expectedAnchor: null|string, expectedBody: string}>
+     */
+    public static function provideAnAnchorIsOnlyCutOnTheLineOfTheMarkerCases(): iterable
+    {
+        yield 'behind the marker' => [
+            'yaml' => "--- &a x\n",
+            'header' => '--- ',
+            'expectedAnchor' => 'a',
+            'expectedBody' => "x\n",
+        ];
+
+        yield 'below the marker' => [
+            'yaml' => "---\n&a x\n",
+            'header' => "---\n",
+            'expectedAnchor' => null,
+            'expectedBody' => "&a x\n",
+        ];
+
+        yield 'without a marker' => [
+            'yaml' => "&a x\n",
+            'header' => '',
+            'expectedAnchor' => null,
+            'expectedBody' => "&a x\n",
+        ];
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $nodeClass
+     */
+    #[DataProvider('provideParseThrowsErrorOnABlockCollectionOnTheLineOfTheMarkerCases')]
+    public function testParseThrowsErrorOnABlockCollectionOnTheLineOfTheMarker(string $yaml, string $nodeClass): void
+    {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($this->createStub($nodeClass)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('A block collection can not start on the line of a document marker.');
+
+        new YamlDocumentParser()->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => '--- '],
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, nodeClass: class-string<YamlNode<mixed>>}>
+     */
+    public static function provideParseThrowsErrorOnABlockCollectionOnTheLineOfTheMarkerCases(): iterable
+    {
+        yield 'a mapping' => [
+            'yaml' => "--- a: 1\n",
+            'nodeClass' => YamlMapping::class,
+        ];
+
+        yield 'a sequence' => [
+            'yaml' => "--- - a\n",
+            'nodeClass' => YamlSequence::class,
+        ];
+
+        yield 'a mapping behind an anchor' => [
+            'yaml' => "--- &a a: 1\n",
+            'nodeClass' => YamlMapping::class,
+        ];
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $nodeClass
+     */
+    #[DataProvider('provideABlockCollectionBelowTheLineOfTheMarkerIsAllowedCases')]
+    public function testABlockCollectionBelowTheLineOfTheMarkerIsAllowed(
+        string $yaml,
+        string $header,
+        string $nodeClass,
+    ): void {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($this->createStub($nodeClass)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser()->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertInstanceOf($nodeClass, $document->data, 'The body has to be the collection below the marker.');
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, header: string, nodeClass: class-string<YamlNode<mixed>>}>
+     */
+    public static function provideABlockCollectionBelowTheLineOfTheMarkerIsAllowedCases(): iterable
+    {
+        yield 'a mapping below the marker' => [
+            'yaml' => "---\na: 1\n",
+            'header' => "---\n",
+            'nodeClass' => YamlMapping::class,
+        ];
+
+        yield 'a mapping below an anchor behind the marker' => [
+            'yaml' => "--- &a\na: 1\n",
+            'header' => '--- ',
+            'nodeClass' => YamlMapping::class,
+        ];
+
+        yield 'a sequence below an anchor and a comment behind the marker' => [
+            'yaml' => "--- &a # c\n- a\n",
+            'header' => '--- ',
+            'nodeClass' => YamlSequence::class,
+        ];
+
+        yield 'a scalar behind the marker' => [
+            'yaml' => "--- foo\n",
+            'header' => '--- ',
+            'nodeClass' => YamlNode::class,
+        ];
     }
 }

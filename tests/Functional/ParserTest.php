@@ -45,6 +45,10 @@ final class ParserTest extends TestCase
         // `Yaml::PARSE_CUSTOM_TAGS` for a `!Foo` and then hands back a TaggedValue instead of the value, and it
         // decodes `!!binary` where we keep the source text. The PHP YAML extension resolves every row the way we do.
         '0041_tags_the_symfony_component_refuses.yaml',
+        // Symfony throws `ParseException: Multiple documents are not supported`. On a single document it drops the
+        // whole `---` line, so `--- plain` reads as null and `--- |+` loses its chomping. The PHP YAML extension and
+        // the spec read the content behind the marker as the root node, as we do.
+        '0046_content_behind_the_document_marker.yaml',
     ];
 
     /**

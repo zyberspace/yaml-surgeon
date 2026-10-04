@@ -31,14 +31,15 @@ abstract class AbstractNodeParser
      * Tells {@see NodeParserInterface::parse()} that an '&' in front of the selected YAML is an anchor indicator and
      * not the start of a plain scalar. The YAML alone can not tell the two apart, so {@see self::stripAnchor()} makes
      * the cut only where this option is true. The two key/value pair parsers and the two item parsers pass it,
-     * because those four cut a value out of a line they are still reading.
+     * because those four cut a value out of a line they are still reading. {@see YamlDocumentParser} passes it for a
+     * body that starts on the line of its "---" marker.
      */
     public const string OPTION_CAN_CONTAIN_ANCHOR = 'canContainAnchor';
 
     /**
      * Tells {@see NodeParserInterface::parse()} that a '!' in front of the selected YAML is a tag indicator. The four
-     * parsers that pass {@see self::OPTION_CAN_CONTAIN_ANCHOR} pass it too. {@see YamlDocumentParser} also passes it
-     * for a document body, which allows a tag but no anchor.
+     * parsers that pass {@see self::OPTION_CAN_CONTAIN_ANCHOR} pass it too. {@see YamlDocumentParser} passes it for
+     * every document body.
      */
     public const string OPTION_CAN_CONTAIN_TAG = 'canContainTag';
 

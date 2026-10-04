@@ -1,0 +1,18 @@
+--- &config !!map
+name: yaml-surgeon
+--- |
+  literal
+--- |+
+  kept
+
+--- >-
+  folded
+  text
+--- plain # comment
+--- plain spanning
+  two lines
+--- [1, 2]
+--- {a: 1}
+--- "quoted"
+--- &anchor value
+--- !!str 1

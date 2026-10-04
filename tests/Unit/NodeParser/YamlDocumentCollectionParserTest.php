@@ -277,6 +277,76 @@ final class YamlDocumentCollectionParserTest extends TestCase
             'expectedFooters' => [''],
         ];
 
+        yield 'content behind a marker starts the document' => [
+            'yaml' => <<<'YAML'
+                --- foo
+                bar
+
+                YAML,
+            'expectedHeaders' => ['--- '],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'every space behind the marker belongs to the header' => [
+            'yaml' => "---   foo\n",
+            'expectedHeaders' => ['---   '],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'content behind a marker with carriage returns' => [
+            'yaml' => "--- foo\r\n",
+            'expectedHeaders' => ['--- '],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'a comment behind a marker after content does not keep it in the header' => [
+            'yaml' => "--- foo # c\n",
+            'expectedHeaders' => ['--- '],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'a marker behind a comment on the marker line is part of that comment' => [
+            'yaml' => "--- # c --- foo\n",
+            'expectedHeaders' => ["--- # c --- foo\n"],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'content behind a marker with directives' => [
+            'yaml' => <<<'YAML'
+                %YAML 1.2
+                --- foo
+
+                YAML,
+            'expectedHeaders' => ["%YAML 1.2\n--- "],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'content behind a marker after another document' => [
+            'yaml' => <<<'YAML'
+                a: 1
+                --- [1, 2]
+
+                YAML,
+            'expectedHeaders' => ['', '--- '],
+            'expectedFooters' => ['', ''],
+        ];
+
+        yield 'an end marker may carry a comment' => [
+            'yaml' => <<<'YAML'
+                a: 1
+                ... # a comment
+
+                YAML,
+            'expectedHeaders' => [''],
+            'expectedFooters' => ["... # a comment\n"],
+        ];
+
+        yield 'an end marker may have trailing whitespace' => [
+            'yaml' => "a: 1\n... \n",
+            'expectedHeaders' => [''],
+            'expectedFooters' => ["... \n"],
+        ];
+
         // YAML requires whitespace or the end of the line after a marker, so none of the following are markers
         yield 'a comment glued to the marker' => [
             'yaml' => "---# c\n",
@@ -499,15 +569,6 @@ final class YamlDocumentCollectionParserTest extends TestCase
      */
     public static function provideInvalidMarkerThrowsErrorCases(): iterable
     {
-        yield 'content after a document marker' => [
-            'yaml' => <<<'YAML'
-                --- junk
-                foo: bar
-
-                YAML,
-            'expectedMessage' => 'Invalid YAML document marker "--- junk".',
-        ];
-
         yield 'content after an end marker' => [
             'yaml' => <<<'YAML'
                 foo: bar

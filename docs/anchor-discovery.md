@@ -93,7 +93,9 @@ iterates a collection, the collection parses its pairs or items, and the pair or
 value.
 
 The document body has no possible names. The body is the whole document, so its list would contain every anchor in
-the file. The walk always goes into the body.
+the file. The walk always goes into the body, but first it reads the anchor of the body itself. The body has one when
+its `&` sits behind the `---` marker, as in `--- &defaults`. No other anchor in the document starts before that one, so
+the body goes into the list first and every later hit goes in front of it.
 
 The walk can't run into itself, so it needs no guard against that. It never meets a node that is half parsed, because
 the `parse()` method of a collection only creates lazy children and never reads one. It also can't start a second
@@ -210,13 +212,14 @@ updating them. Removing an anchor (`$node->anchor = null`) and replacing it use 
 
 `BlockParser` adds a possible name wherever an `&` could start an anchor. Only `AbstractNodeParser::stripAnchor()`
 creates a real `Anchor`. `createLazyYamlNode()` calls it for a YAML string when the parser that created the string
-passed `OPTION_CAN_CONTAIN_ANCHOR`. Four parsers pass this option, each for a value that it cuts out of a line it is
+passed `OPTION_CAN_CONTAIN_ANCHOR`. Five parsers pass this option, each for a value that it cuts out of a line it is
 still reading:
 
 - `YamlMappingKeyValuePairParser`;
 - `YamlSequenceItemParser`;
 - `YamlFlowMappingKeyValuePairParser`;
-- `YamlFlowSequenceItemParser`.
+- `YamlFlowSequenceItemParser`;
+- `YamlDocumentParser`, for a document body that starts on the line of its `---` marker.
 
 The option follows the rule of Symfony, measured against `symfony/yaml` v8.1.6. What matters is the line the `&` is
 on, not the line where the node starts:
@@ -231,10 +234,14 @@ on, not the line where the node starts:
 | `k:\n  &x a: 1` | the key `'&x a'` | The `&` starts a line and is part of the key. |
 | `&x a: 1` at the document root | the key `'&x a'` | The `&` starts a line and is part of the key. |
 | `&x [1, 2]` at the document root | the plain scalar `'&x [1, 2]'` | The `&` starts a line of its own. |
+| `--- &x [1, 2]` | anchor `x` on the sequence | The `&` is on the marker's line. |
 | `a: [\n&x 1,\n*x]` | anchor `x` on `1` | In flow style, brackets define the structure, not lines. |
 
-So the root node of a document never has an anchor, and neither does a value whose first line starts with the `&`.
-This is why the walk only has to check the values that a collection returns.
+The `---` row is the one place where the parser differs from Symfony. Symfony drops the whole marker line and reads
+`--- &x [1, 2]` as `null`, so the parser follows the spec there.
+
+So the document body has an anchor only when its `&` is on the line of the `---` marker. Every other anchor sits on a
+value that a collection returns. This is why the walk checks the body and those values, and nothing else.
 
 ## Nodes That Contain Themselves
 

@@ -112,7 +112,9 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
                 $addDocument($regionStart, $cut, $regionHeader, '');
 
                 $regionStart = $cut;
-                $regionHeader = $directiveRunText.$line;
+                // Content behind the marker is the first line of the document, so it stays out of the header
+                $marker = preg_match('/^--- +(?=[^\s#])/', $line, $match) === 1 ? $match[0] : $line;
+                $regionHeader = $directiveRunText.$marker;
                 $directiveRunStart = null;
                 $directiveRunText = '';
 
@@ -158,12 +160,9 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
         return str_starts_with($line, '%');
     }
 
-    /**
-     * @throws ParserException If the line starts a marker but the rest of it is neither whitespace nor a comment.
-     */
     private function isDocumentMarker(string $line): bool
     {
-        return $this->matchesMarker($line, '---');
+        return $this->matchesMarker($line, '---', canCarryContent: true);
     }
 
     /**
@@ -171,13 +170,14 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
      */
     private function isDocumentEndMarker(string $line): bool
     {
-        return $this->matchesMarker($line, '...');
+        return $this->matchesMarker($line, '...', canCarryContent: false);
     }
 
     /**
-     * @throws ParserException If the line starts a marker but the rest of it is neither whitespace nor a comment.
+     * @throws ParserException If the marker can not carry content but the rest of the line is neither whitespace nor
+     *                         a comment.
      */
-    private function matchesMarker(string $line, string $marker): bool
+    private function matchesMarker(string $line, string $marker, bool $canCarryContent): bool
     {
         $line = rtrim($line, "\r\n");
 
@@ -196,7 +196,11 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
             return false;
         }
 
-        // Only a comment may share the line with a marker
+        if ($canCarryContent) {
+            return true;
+        }
+
+        // Only a comment may share the line with an end marker
         $rest = trim($rest);
         if ($rest === '' || str_starts_with($rest, '#')) {
             return true;

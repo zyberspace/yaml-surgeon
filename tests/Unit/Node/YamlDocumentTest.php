@@ -258,6 +258,31 @@ final class YamlDocumentTest extends TestCase
         );
     }
 
+    public function testFindAnchoredNodeFindsTheAnchorOfTheRootNode(): void
+    {
+        $anchoredNode = $this->createStub(YamlNode::class);
+        new \ReflectionObject($anchoredNode)->getProperty('anchor')
+            ->setRawValue($anchoredNode, new Anchor('base', ' ', 50))
+        ;
+
+        $body = $this->createStub(YamlMapping::class);
+        $body->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, new Anchor('base', "\n", 4));
+
+        $document = new YamlDocument('--- ', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertSame(
+            $body,
+            $document->findAnchoredNode('base', 30),
+            'An alias above the second definition resolves to the anchored root node.',
+        );
+        $this->assertSame(
+            $anchoredNode,
+            $document->findAnchoredNode('base', 100),
+            'An anchor below the root node is more recent than the anchor of the root node.',
+        );
+    }
+
     public function testFindAnchoredNodeSkipsABranchThatCanNotHoldTheName(): void
     {
         $branch = $this->createMock(YamlMapping::class);

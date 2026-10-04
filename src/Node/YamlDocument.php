@@ -113,6 +113,11 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     {
         $this->anchors[$name] = [];
 
+        // Check the root node first, because its anchor comes before every anchor below it
+        if ($this->data->anchor?->name === $name) {
+            $this->anchors[$name][] = $this->data;
+        }
+
         $this->collectAnchors($this->data, $name);
     }
 
