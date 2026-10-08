@@ -44,38 +44,17 @@ use YamlSurgeon\Node as Node;
 
 $parser = new Parser();
 $documents = $parser->parseFile('blog/posts/2026-03-14-test-blog-post.md');
-\assert($documents instanceof Node\YamlDocumentCollection);
+[$frontMatter, $markdownContent] = $documents;
 
-// Parse file returns a collection of the found YAML documents, even when only one document was found.
-// We use the `->raw` property to retrieve the actual Markdown content as is, without doing any YAML parsing on it. 
-[$frontMatter, $markdownContent] = match (count($documents)) {
-    // If only one document was found, we assume the first document is the Markdown file and there is no front matter
-    // in the file. 
-    1 => [null, $documents[0]->raw],
-
-    // Else use the first document as front matter, the second as the actual Markdown.
-    2 => [$documents[0], $documents[1]->raw],
-
-    // All other amounts of YAML documents are not supported.
-    default => throw new \RuntimeException('Unsupported amount of YAML documents found in markdown file.'),
-};
-
-if ($frontMatter === null) {
-    echo 'No Frontmatter found in blog post!'.PHP_EOL;
-    exit(1);
-}
-
-\assert($frontMatter instanceof Node\YamlDocument);
-
-// Manually traverse YAML nodes to the actual data
-// YamlDocument / YamlMapping -> 'title' -> YamlString -> Actual string
+// Traverse YAML Surgeons node tree. Last entry is a YamlString object.
+// Its `->data` property holds the actual string.
 echo 'Title: '.$frontMatter['title']->data.PHP_EOL;
-// YamlDocument / YamlMapping -> 'tags' -> YamlSequence -> 2 -> YamlString -> Actual string
 echo 'Third tag: '.$frontMatter['tags'][2]->data.PHP_EOL;
 
-# Alternatively, output YAML data only, similar to Symfony YAML parser
+# Alternatively, convert to a plain PHP array via `->dataOnly`, similar to the Symfony YAML parser.
 $data = $frontMatter->dataOnly;
 echo 'Title: '.$data['title'].PHP_EOL;
+echo 'Third tag: '.$data['tags'][2].PHP_EOL;
 print_r($data);
 // [
 //     'title' => 'Test Blog Post',
