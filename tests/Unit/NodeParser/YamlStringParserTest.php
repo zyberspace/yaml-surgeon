@@ -461,6 +461,26 @@ final class YamlStringParserTest extends TestCase
             'expectedData' => "a\u{10FFFF}b",
         ];
 
+        yield 'surrogate pair' => [
+            'yaml' => '"a\ud83d\ude00b"',
+            'expectedData' => "a\u{1F600}b",
+        ];
+
+        yield 'first surrogate pair' => [
+            'yaml' => '"a\uD800\uDC00b"',
+            'expectedData' => "a\u{10000}b",
+        ];
+
+        yield 'last surrogate pair' => [
+            'yaml' => '"a\uDBFF\uDFFFb"',
+            'expectedData' => "a\u{10FFFF}b",
+        ];
+
+        yield 'surrogate pair in mixed case' => [
+            'yaml' => '"a\uD83D\ude00b"',
+            'expectedData' => "a\u{1F600}b",
+        ];
+
         yield [
             'yaml' => '"a" "b"',
             'expectedData' => '"a" "b"',
@@ -528,6 +548,41 @@ final class YamlStringParserTest extends TestCase
         yield 'last surrogate' => [
             'yaml' => '"a\uDFFFb"',
             'expectedMessage' => 'Can not parse string. Escape sequence "\uDFFF" is not a valid unicode code point.',
+        ];
+
+        yield 'high surrogate alone' => [
+            'yaml' => '"a\uDBFFb"',
+            'expectedMessage' => 'Can not parse string. Escape sequence "\uDBFF" is not a valid unicode code point.',
+        ];
+
+        yield 'low surrogate alone' => [
+            'yaml' => '"a\uDC00b"',
+            'expectedMessage' => 'Can not parse string. Escape sequence "\uDC00" is not a valid unicode code point.',
+        ];
+
+        yield 'low surrogate in front of a high surrogate' => [
+            'yaml' => '"a\uDE00\uD83Db"',
+            'expectedMessage' => 'Can not parse string. Escape sequence "\uDE00" is not a valid unicode code point.',
+        ];
+
+        yield 'high surrogate in front of a high surrogate' => [
+            'yaml' => '"a\uD83D\uDBFFb"',
+            'expectedMessage' => 'Can not parse string. Escape sequence "\uD83D" is not a valid unicode code point.',
+        ];
+
+        yield 'high surrogate in front of a code point outside the surrogates' => [
+            'yaml' => '"a\uD83D\u0041b"',
+            'expectedMessage' => 'Can not parse string. Escape sequence "\uD83D" is not a valid unicode code point.',
+        ];
+
+        yield 'high surrogate in front of a low surrogate written as \U' => [
+            'yaml' => '"a\uD83D\U0000DE00b"',
+            'expectedMessage' => 'Can not parse string. Escape sequence "\uD83D" is not a valid unicode code point.',
+        ];
+
+        yield 'high surrogate at the end of the scalar' => [
+            'yaml' => '"a\uD83D"',
+            'expectedMessage' => 'Can not parse string. Escape sequence "\uD83D" is not a valid unicode code point.',
         ];
 
         yield 'first code point past U+10FFFF' => [

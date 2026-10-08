@@ -68,11 +68,17 @@ class YamlStringParser implements NodeParserInterface
     /**
      * Matches an escape sequence in a double-quoted scalar, per YAML 1.2.2 section 5.7.
      *
-     * Easier to read variant: /\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)/u
+     * A `\u` escape for a high surrogate directly followed by one for a low surrogate is one match, because together
+     * they encode one character. That is how JSON writes a character past U+FFFF.
+     *
+     * Easier to read variant:
+     * /\\(x[0-9a-fA-F]{2}|u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)/u
      *
      * @see https://yaml.org/spec/1.2.2/#57-escaped-characters
      */
-    private const string ESCAPE_SEQUENCE_PATTERN = '/\\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)/u';
+    private const string ESCAPE_SEQUENCE_PATTERN = '/\\\(x[0-9a-fA-F]{2}'
+        .'|u[dD][89abAB][0-9a-fA-F]{2}\\\u[dD][c-fC-F][0-9a-fA-F]{2}'
+        .'|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)/u';
 
     public function getPriority(): int
     {
@@ -569,14 +575,21 @@ class YamlStringParser implements NodeParserInterface
     }
 
     /**
-     * Turns the hexadecimal body of a `\xNN`, `\uNNNN` or `\UNNNNNNNN` escape into its PHP equivalent UTF-8 encoding.
+     * Turns the hexadecimal body of a `\xNN`, `\uNNNN` or `\UNNNNNNNN` escape, or of a surrogate pair
+     * `\uNNNN\uNNNN`, into its PHP equivalent UTF-8 encoding.
      */
     private function yamlCodePointToPHPUtf8(string $escapeSequence): string
     {
         $codePoint = \intval(substr($escapeSequence, 1), 16);
 
-        // A lone surrogate (U+D800 to U+DFFF) and anything past U+10FFFF have no UTF-8 encoding. Symfony wraps them
-        // with `% 0x200000` and emits bytes that are not valid UTF-8, so we diverge on purpose and refuse them.
+        // For a surrogate pair `intval()` stops at the second backslash, so it read the high surrogate only.
+        if (\strlen($escapeSequence) === 11) {
+            $codePoint = 0x10000 + (($codePoint - 0xD800) << 10) + \intval(substr($escapeSequence, 7), 16) - 0xDC00;
+        }
+
+        // A surrogate (U+D800 to U+DFFF) outside a pair and anything past U+10FFFF have no UTF-8 encoding. Symfony
+        // wraps them with `% 0x200000` and emits bytes that are not valid UTF-8, so we diverge on purpose and refuse
+        // them.
         if ($codePoint > 0x10FFFF || ($codePoint >= 0xD800 && $codePoint <= 0xDFFF)) {
             throw new ParserException(
                 'Can not parse string. Escape sequence "\\'.$escapeSequence.'" is not a valid unicode code point.',
