@@ -25,6 +25,7 @@ use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\NodeParser\AbstractMappingKeyValuePairParser;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -41,6 +42,7 @@ use YamlSurgeon\YamlReference;
 /**
  * @internal
  */
+#[CoversClass(AbstractMappingKeyValuePairParser::class)]
 #[CoversClass(YamlMappingKeyValuePairParser::class)]
 #[UsesClass(Anchor::class)]
 #[UsesClass(Tag::class)]
@@ -398,6 +400,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             $this->createStub(YamlMapping::class),
         );
 
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
         $this->assertSame(
             '? a',
             $keyValuePair->key,
@@ -953,6 +956,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $yamlReference = $this->createYaml($yaml, setLength: true);
         $keyValuePair = $parser->parse($yamlReference, $this->createStub(YamlMapping::class));
 
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
         $this->assertSame('Not part of this test', $keyValuePair->key, 'Key should be parsed.');
 
         $value = $keyValuePair->value;

@@ -1,0 +1,10 @@
+defaults: &defaults
+  host: localhost
+
+single_quoted:
+  '<<': *defaults
+double_quoted:
+  "<<": *defaults
+tagged:
+  !!str <<: *defaults
+flow: {"<<": *defaults, '<<x': 1}

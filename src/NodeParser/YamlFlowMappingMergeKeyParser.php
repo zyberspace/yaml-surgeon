@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\NodeParser;
+
+use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\YamlFlowMapping;
+use YamlSurgeon\Node\YamlFlowMappingMergeKey;
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\YamlReference;
+
+/**
+ * Reads a merge key of a flow mapping, as in `{<<: *base}`. A merge key is written like a key/value pair, so this
+ * parser reads it like one and only creates a different node. {@see YamlMappingMergeKeyParser::MERGE_KEY_PATTERN}
+ * decides which entries are merge keys.
+ *
+ * @template-extends AbstractFlowMappingKeyValuePairParser<YamlFlowMappingMergeKey>
+ */
+class YamlFlowMappingMergeKeyParser extends AbstractFlowMappingKeyValuePairParser
+{
+    public function getPriority(): int
+    {
+        return DefaultPriority::FLOW_MAPPING_MERGE_KEY_PARSER;
+    }
+
+    public function willReturn(): string
+    {
+        return YamlFlowMappingMergeKey::class;
+    }
+
+    /**
+     * @param YamlNode<mixed> $value
+     */
+    protected function createEntry(
+        FlowMappingKeyValuePairFormat $format,
+        int|string $key,
+        YamlNode $value,
+        YamlFlowMapping $parent,
+        YamlReference $yaml,
+        ?Comment $lineComment,
+        ?Comment $trailingComment,
+        ?Tag $keyTag,
+    ): YamlFlowMappingMergeKey {
+        return new YamlFlowMappingMergeKey($format, $value, $parent, $yaml, $lineComment, $trailingComment);
+    }
+}

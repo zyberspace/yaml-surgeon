@@ -49,6 +49,10 @@ final class ParserTest extends TestCase
         // whole `---` line, so `--- plain` reads as null and `--- |+` loses its chomping. The PHP YAML extension and
         // the spec read the content behind the marker as the root node, as we do.
         '0046_content_behind_the_document_marker.yaml',
+        // Symfony merges every spelling of `<<`, so a quoted or tagged `<<` merges there too. For the spec and the PHP
+        // YAML extension only a plain `<<` is a merge key, and the other spellings stay the ordinary key "<<", as
+        // here. Otherwise a file could not hold the key "<<" at all.
+        '0049_quoted_merge_keys_stay_plain_keys.yaml',
     ];
 
     /**
@@ -89,6 +93,9 @@ final class ParserTest extends TestCase
         // Symfony reads the tag and the scalar as one string. That is a scanner error, not a YAML 1.1 reading. See
         // YamlStringParser::parse() and YamlMappingKeyValuePairParser::parse().
         '0045_reserved_indicators_and_aliases_behind_a_string_tag.yaml',
+        // The extension merges an alias only. It drops a mapping written behind `<<:`, in flow and in block style,
+        // and an anchored one as well, where Symfony merges all of them. See MergeKeyTrait::$mergedCollections.
+        '0048_merge_keys_the_extension_drops.yaml',
     ];
 
     #[DataProvider('yamlFilesProvider')]

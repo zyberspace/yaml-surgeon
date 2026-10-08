@@ -9,6 +9,7 @@ use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\YamlReference;
 
@@ -87,7 +88,7 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
 
         $firstLineIndentOption = $this->readFirstLineIndentOption($options);
 
-        $keyValuePairs = [];
+        $entries = [];
         $setParentCallbacks = [];
         foreach ($this->blockParser->parseBlocks($yaml, $firstLineIndentOption) as $block) {
             $blockYaml = $yaml->newFromSelf(start: $block->start, length: $block->length);
@@ -98,10 +99,15 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
                 throw new ParserException('Complex mappings are not supported.', $blockYaml);
             }
 
-            /** @var YamlMappingKeyValuePair $keyValuePair */
-            [$keyValuePair, $setParent] = $this->createLazyYamlNode(
+            $entryClass = YamlMappingKeyValuePair::class;
+            if (preg_match(YamlMappingMergeKeyParser::MERGE_KEY_PATTERN, $contentYaml->firstLine ?? '') === 1) {
+                $entryClass = YamlMappingMergeKey::class;
+            }
+
+            /** @var YamlMappingKeyValuePair|YamlMappingMergeKey $entry */
+            [$entry, $setParent] = $this->createLazyYamlNode(
                 $blockYaml,
-                $this->nodeParsers->getParser(YamlMappingKeyValuePair::class),
+                $this->nodeParsers->getParser($entryClass),
                 [
                     // Only the first pair can start behind an indicator, as in `- k: v`
                     self::OPTION_FIRST_LINE_COLUMN => $block->start === $yaml->start ? $firstLineIndentOption : 0,
@@ -110,11 +116,11 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
                 ],
             );
 
-            $keyValuePairs[] = $keyValuePair;
+            $entries[] = $entry;
             $setParentCallbacks[] = $setParent;
         }
 
-        $mapping = new YamlMapping($keyValuePairs, $parent, $yaml);
+        $mapping = new YamlMapping($entries, $parent, $yaml);
         foreach ($setParentCallbacks as $setParent) {
             $setParent($mapping);
         }

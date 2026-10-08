@@ -4,32 +4,21 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
-use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Comment;
-use YamlSurgeon\Node\YamlBoolean;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
-use YamlSurgeon\Node\YamlNull;
-use YamlSurgeon\Node\YamlNumber;
-use YamlSurgeon\Node\YamlSequence;
-use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-implements NodeParserInterface<YamlMappingKeyValuePair>
+ * @template-extends AbstractMappingKeyValuePairParser<YamlMappingKeyValuePair>
  */
-class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodeParserInterface
+class YamlMappingKeyValuePairParser extends AbstractMappingKeyValuePairParser
 {
     public function getPriority(): int
     {
         return DefaultPriority::MAPPING_KEY_VALUE_PAIR_PARSER;
-    }
-
-    public function supports(YamlReference $yaml): false
-    {
-        // This parser can only be used in conjunction with the YamlMapping parser. It is never selected automatically.
-        return false;
     }
 
     public function willReturn(): string
@@ -37,318 +26,26 @@ class YamlMappingKeyValuePairParser extends AbstractNodeParser implements NodePa
         return YamlMappingKeyValuePair::class;
     }
 
-    public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
-    {
-        if ($yaml->length === null) {
-            // YamlMappingParser will always pass the YAML reference with a defined length
-            throw new \InvalidArgumentException(
-                'YamlMappingKeyValuePairParser requires the length of yaml reference to be set.',
-            );
-        }
-
-        if (!$parent instanceof YamlMapping) {
-            throw new \InvalidArgumentException(
-                'YamlMappingKeyValuePairParser can only be parsed with a parent of type YamlMapping.',
-            );
-        }
-
-        if ($this->nodeParsers === null) {
-            throw new ParserException('YamlMappingKeyValuePairParser requires the node parser collection to be set.');
-        }
-
-        // We trust the parent YamlMappingParser to provide the correct YAML snippet and expect the key on the first
-        // line that carries content. Everything after the key is our mapping entry "value" and doesn't have to be
-        // parsed by us.
-        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
-        $firstLine = $contentYaml->firstLine ?? '';
-        $firstLineLength = \strlen($firstLine);
-
-        // The cut comment lines ended with their line break, so the rest starts a line of its own
-        $firstLineColumn = $contentYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
-
-        // A key is always written on one line, so a quote that opens it has to close on that line as well.
-        if (
-            preg_match(self::QUOTED_SCALAR_START_PATTERN, $firstLine, $matches) === 1
-            && isset($matches['unclosed'])
-        ) {
-            throw new ParserException(
-                'Can not parse mapping key of "'.addslashes($firstLine).'". Quoted key is never closed.',
-            );
-        }
-
-        $keyLength = $this->findMappingColon($firstLine);
-
-        // `"foo: bar" baz` looks like a mapping to YamlMappingParser::supports() because of its colon, but it is none.
-        // Symfony reads it as the string `foo: bar` and drops the trailing ` baz`. We throw so that no bytes get lost
-        // silently.
-        if ($keyLength === null) {
-            throw new ParserException(
-                'Can not parse mapping key of "'.addslashes($firstLine).'". Not valid YAML.',
-            );
-        }
-
-        // Key found, parse it with the first of the scalar parsers that accepts it
-        // TODO: At which point do we just select against the whole node parsers selection?
-        //       Alternatively: $this->nodeParsers->withScalarParsersOnly() ?
-        $keyYaml = $contentYaml->newFromSelf($contentYaml->start, $keyLength);
-
-        [$keyYaml, $keyTag] = $this->stripTag($keyYaml);
-        if ((string) $keyYaml === '') {
-            throw new ParserException(
-                'Can not parse mapping key of "'.addslashes($firstLine).'". A mapping key can not be empty.',
-                $yaml,
-            );
-        }
-
-        // A block scalar can never be a mapping key, so `|: v` keeps the plain key "|" and does not resolve to a
-        // literal block scalar with an empty body
-        $keyParserOptions = [YamlStringParser::OPTION_NO_BLOCK_SCALAR => true];
-        $taggedKeyParser = $keyTag === null ? null : $this->findParserForTag($keyTag, $keyYaml);
-        $nullParser = $this->nodeParsers->getParser(YamlNull::class);
-        $booleanParser = $this->nodeParsers->getParser(YamlBoolean::class);
-        $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
-        $stringParser = $this->nodeParsers->getParser(YamlString::class);
-        $key = match (true) {
-            $taggedKeyParser !== null => $taggedKeyParser->parse($keyYaml, options: [
-                ...$keyParserOptions,
-                self::OPTION_TAG => $keyTag,
-            ])->data,
-            $nullParser->supports($keyYaml), $booleanParser->supports($keyYaml) => throw new ParserException(
-                'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
-                $yaml,
-            ),
-            $numberParser->supports($keyYaml) => $numberParser->parse($keyYaml)->data,
-            // Symfony refuses an alias as a block mapping key, even when its anchor exists
-            str_starts_with(ltrim((string) $keyYaml, ' '), '*') => throw new ParserException(
-                'Can not parse mapping key "'.addslashes(trim((string) $keyYaml)).'". A mapping key can not start '
-                .'with the alias indicator "*". Quote the key instead.',
-                $yaml,
-            ),
-            $stringParser->supports($keyYaml) => $stringParser->parse($keyYaml, options: $keyParserOptions)->data,
-            // A key that matches the explicit key pattern (`? `) goes to the string parser directly. The mapping
-            // parser has already ruled out an explicit key, so `? a: b` holds the ordinary string key `? a`, as in
-            // Symfony. The supports() call above can not take it, because the string parser rejects that pattern.
-            preg_match(
-                YamlMappingParser::EXPLICIT_KEY_PATTERN,
-                $keyYaml->firstLine ?? '',
-            ) === 1 => $stringParser->parse($keyYaml, options: $keyParserOptions)->data,
-            default => throw new ParserException('Can not parse mapping key "'.addslashes($keyYaml->read()).'".'),
-        };
-
-        if (!\is_string($key) && !\is_int($key)) {
-            $type = \gettype($key);
-
-            throw new ParserException(\sprintf(
-                'Can not parse mapping key "%s". Key has to either be a string or an integer, but was parsed to %s',
-                addslashes($keyYaml->read()),
-                match ($type) {
-                    'double' => 'float',
-                    default => $type,
-                },
-            ));
-        }
-
-        // Next skip all whitespace to find the position of the value
-        $i = $keyLength;
-        while (++$i <= $firstLineLength - 1) {
-            if (!ctype_space($firstLine[$i])) {
-                break;
-            }
-        }
-
-        // A comment behind the key (`k: # c`) ends the key's line, so the value starts on a later line. The comment
-        // continues on each line below that has its '#' sign in the same column.
-        $keyLineComment = null;
-        if ($i < $firstLineLength && $firstLine[$i] === '#') {
-            $behindKeyStart = $contentYaml->start + $keyLength + 1;
-            [, $keyLineComment] = $this->stripTrailingComment(
-                $contentYaml->newFromSelf($behindKeyStart, $yaml->start + $yaml->length - $behindKeyStart),
-                $firstLineColumn + $keyLength + 1,
-            );
-
-            /** @var Comment $keyLineComment */
-            $commentLineCount = substr_count($keyLineComment->comment, "\n") + 1;
-            $i = 0;
-            foreach ($contentYaml->lines() as $line) {
-                $i += \strlen($line);
-                if (--$commentLineCount === 0) {
-                    break;
-                }
-            }
-        }
-
-        // The rest of the YAML string is the value
-        $valueStart = $contentYaml->start + $i;
-        $valueYaml = $contentYaml->newFromSelf($valueStart, $yaml->start + $yaml->length - $valueStart);
-
-        // Strip the node properties (anchor only if we are still on the same line as the key)
-        $isOnKeyLine = $i < $firstLineLength;
-        [$anchorlessYaml] = $this->stripNodeProperties($valueYaml, $isOnKeyLine, true);
-
-        // Throw error on "bar: value\n- foo" invalid YAML, that the block parser may pass us.
-        // The block parser adds "-" sequences to the current block, even if they are on the same indention as the
-        // following is valid YAML:
-        //   bar:
-        //   - inner first value
-        //   - inner second value
-        //   foo: third value
-        $this->guardAgainstSequenceEntryAfterValue(
-            $contentYaml,
-            $firstLine,
-            $anchorlessYaml->start - $contentYaml->start,
-        );
-
-        // This parser decides what a value on its key's line may be, because detection can not see where the value
-        // starts
-        $valueFirstLine = $anchorlessYaml->firstLine ?? '';
-        $valueParser = null;
-        if ($isOnKeyLine && $anchorlessYaml->start < $contentYaml->start + $firstLineLength) {
-            // `k: a: b` puts a colon in an unquoted value, and Symfony rejects it too. The mapping parser's own
-            // detection exempts lines that open with "-" or "?". This check does not, because on a key's line neither
-            // indicator starts anything, so `k: - a: b` and `k: ? a: b` are rejected as well. A flow collection
-            // carries its colons inside its brackets and keeps them.
-            if (
-                !\in_array(substr($valueFirstLine, 0, 1), ['[', '{'], true)
-                && $this->findMappingColon($valueFirstLine) !== null
-            ) {
-                throw new ParserException(
-                    'Can not parse mapping value. A colon can not be used in an unquoted mapping value.',
-                    $yaml,
-                );
-            }
-
-            // Symfony reads `foo: ? bar` and `foo: - bar` as the strings "? bar" and "- bar", because neither
-            // indicator opens anything on a key's line. So the string parser takes the value. Otherwise it would
-            // route to YamlMappingParser, which rejects it, or to YamlSequenceParser, which reads a sequence.
-            if (
-                preg_match(YamlMappingParser::EXPLICIT_KEY_PATTERN, $valueFirstLine) === 1
-                || preg_match(YamlSequenceParser::SEQUENCE_ENTRY_PATTERN, $valueFirstLine) === 1
-            ) {
-                $valueParser = $stringParser;
-            }
-        }
-
-        $valueParser ??= $this->findParserForYaml($valueYaml, $isOnKeyLine, true);
-        $isBlockCollection = \in_array($valueParser->willReturn(), [YamlMapping::class, YamlSequence::class], true);
-
-        // The comment lines in front of the pair belong to the value. A block mapping or block sequence never reads
-        // comment lines itself, because its first entry does. Any other value can start with its own comment lines.
-        // In that case the pair keeps the comment lines in front of it.
-        [$valueContentYaml, $ownLineComment] = $this->stripLineComments($anchorlessYaml);
-        $valueLineComment = $isBlockCollection || $ownLineComment === null ? $lineComment : null;
-
-        // The comment behind the key belongs to a block mapping, a block sequence or an empty value, because those
-        // never read a trailing comment themselves. Any other value can have its own trailing comment. In that case
-        // the pair keeps the comment behind the key.
-        $valueTrailingComment = $isBlockCollection || trim($valueContentYaml->firstLine ?? '') === ''
-            ? $keyLineComment
-            : null;
-
-        // A value on its key's line begins mid-line, and a trailing comment spanning lines needs that column
-        [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, [
-            self::OPTION_FIRST_LINE_COLUMN => $isOnKeyLine ? $firstLineColumn + $i : 0,
-            self::OPTION_CAN_CONTAIN_ANCHOR => $isOnKeyLine,
-            self::OPTION_CAN_CONTAIN_TAG => true,
-            self::OPTION_LINE_COMMENT => $valueLineComment,
-            self::OPTION_TRAILING_COMMENT => $valueTrailingComment,
-            YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
-            self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
-        ]);
-
-        $keyValuePair = new YamlMappingKeyValuePair(
+    /**
+     * @param YamlNode<mixed> $value
+     */
+    protected function createEntry(
+        int|string $key,
+        YamlNode $value,
+        YamlMapping $parent,
+        YamlReference $yaml,
+        ?Comment $lineComment,
+        ?Comment $trailingComment,
+        ?Tag $keyTag,
+    ): YamlMappingKeyValuePair {
+        return new YamlMappingKeyValuePair(
             $key,
             $value,
             $parent,
             $yaml,
-            $valueLineComment === null ? $lineComment : null,
-            $valueTrailingComment === null ? $keyLineComment : null,
+            $lineComment,
+            $trailingComment,
             $keyTag,
         );
-        $setValueParent($keyValuePair);
-
-        return $keyValuePair;
-    }
-
-    /**
-     * Returns the offset of the colon that separates a mapping key from its value, or null when the line has none.
-     *
-     * A colon separates only when whitespace or the line end follows it, so `foo:bar` and `http://example.com` have
-     * none. A scalar quoted from the beginning of the line is skipped first, which keeps the colons of `"a: b": c`
-     * inside the key.
-     */
-    private function findMappingColon(string $line): ?int
-    {
-        $offset = 0;
-        if (preg_match(self::QUOTED_SCALAR_START_PATTERN, $line, $matches) === 1 && !isset($matches['unclosed'])) {
-            $offset = \strlen($matches[0]);
-        }
-
-        for ($length = \strlen($line); $offset < $length; $offset++) {
-            if ($line[$offset] === ':' && ($offset + 1 === $length || ctype_space($line[$offset + 1]))) {
-                return $offset;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Rejects the invalid "bar: value\n- foo" that the block parser may pass.
-     *
-     * The block parser keeps a "- " line at the key's indentation in the current block, because the following is
-     * valid YAML:
-     *
-     *   bar:
-     *   - inner first value
-     *   - inner second value
-     *   foo: third value
-     *
-     * Without this check, the following invalid YAML would parse as a string:
-     *
-     *   bar: value
-     *   - foo
-     *
-     * Symfony fails on the same YAML with "You cannot define a sequence item when in a mapping".
-     *
-     * @throws ParserException
-     */
-    private function guardAgainstSequenceEntryAfterValue(YamlReference $yaml, string $firstLine, int $valueStart): void
-    {
-        // The value starts on a later line
-        if ($valueStart >= \strlen($firstLine)) {
-            return;
-        }
-
-        // A quoted scalar that opens on the key's line and closes further down owns every line in between. A "-" in
-        // it is ordinary text, so `foo: "bar\n- baz"` is the scalar "bar - baz", in Symfony as well.
-        if (
-            preg_match(self::QUOTED_SCALAR_START_PATTERN, substr($firstLine, $valueStart), $matches) === 1
-            && isset($matches['unclosed'])
-        ) {
-            return;
-        }
-
-        $keyIndent = strspn($firstLine, ' ');
-        $isFirstLine = true;
-        foreach ($yaml->lines() as $line) {
-            if ($isFirstLine) {
-                $isFirstLine = false;
-
-                continue;
-            }
-
-            if (
-                // The line starts at the key's indentation
-                strspn($line, ' ') === $keyIndent
-                // and opens a block sequence entry with "- " or "-\n"
-                && ($line[$keyIndent] ?? '') === '-'
-                && ctype_space($line[$keyIndent + 1] ?? "\n")
-            ) {
-                throw new ParserException(
-                    'Can not parse mapping value. Invalid mixing of scalar value with block sequence start indicator.',
-                    $yaml,
-                );
-            }
-        }
     }
 }

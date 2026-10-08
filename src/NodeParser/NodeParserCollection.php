@@ -35,11 +35,13 @@ class NodeParserCollection implements \IteratorAggregate
         $this->addParser(new YamlStringParser());
         $this->addParser(new YamlAliasParser()->setNodeParsers($this));
         $this->addParser(new YamlMappingKeyValuePairParser()->setNodeParsers($this));
+        $this->addParser(new YamlMappingMergeKeyParser()->setNodeParsers($this));
         $this->addParser(new YamlSequenceItemParser()->setNodeParsers($this));
         $this->addParser(new YamlFlowSequenceParser()->setNodeParsers($this));
         $this->addParser(new YamlFlowSequenceItemParser()->setNodeParsers($this));
         $this->addParser(new YamlFlowMappingParser()->setNodeParsers($this));
         $this->addParser(new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this));
+        $this->addParser(new YamlFlowMappingMergeKeyParser()->setNodeParsers($this));
 
         // The block mapping and sequence parsers register after their flow counterparts, so they come first when a tag
         // picks the parser for its content

@@ -16,7 +16,11 @@ use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlFlowMappingMergeKey;
+use YamlSurgeon\Node\YamlFlowSequence;
+use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
 
 /**
  * @internal
@@ -51,7 +55,8 @@ final class YamlFlowMappingTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
-            'YamlFlowMapping data must be a non-associative array of YamlFlowMappingKeyValuePair elements.',
+            'YamlFlowMapping data must be a non-associative array of YamlFlowMappingKeyValuePair and '
+            .'YamlFlowMappingMergeKey elements.',
         );
 
         // @phpstan-ignore argument.type
@@ -88,7 +93,8 @@ final class YamlFlowMappingTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
-            'YamlFlowMapping data must be a non-associative array of YamlFlowMappingKeyValuePair elements.',
+            'YamlFlowMapping data must be a non-associative array of YamlFlowMappingKeyValuePair and '
+            .'YamlFlowMappingMergeKey elements.',
         );
 
         $yamlFlowMapping->data = 'A string';
@@ -127,7 +133,8 @@ final class YamlFlowMappingTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
-            'YamlFlowMapping data must be a non-associative array of YamlFlowMappingKeyValuePair elements.',
+            'YamlFlowMapping data must be a non-associative array of YamlFlowMappingKeyValuePair and '
+            .'YamlFlowMappingMergeKey elements.',
         );
 
         $yamlFlowMapping->data = $data;
@@ -136,9 +143,9 @@ final class YamlFlowMappingTest extends TestCase
     public function testUpdatingDataResetsKeyToIndexMap(): void
     {
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('foo');
         $barKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('bar');
 
         $yamlFlowMappingReflection = new \ReflectionClass(YamlFlowMapping::class);
         $keyToIndexMapReflection = $yamlFlowMappingReflection->getProperty('keyToIndexMap');
@@ -157,9 +164,9 @@ final class YamlFlowMappingTest extends TestCase
     public function testMethodMarkKeyToIndexMapAsOutdatedResetsKeyToIndexMap(): void
     {
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('foo');
         $barKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('bar');
 
         $yamlFlowMappingReflection = new \ReflectionClass(YamlFlowMapping::class);
         $keyToIndexMapReflection = $yamlFlowMappingReflection->getProperty('keyToIndexMap');
@@ -181,9 +188,9 @@ final class YamlFlowMappingTest extends TestCase
     public function testOffsetExistsBuildsKeyToIndexMap(): void
     {
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('foo');
         $barKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('bar');
 
         $yamlFlowMappingReflection = new \ReflectionClass(YamlFlowMapping::class);
         $keyToIndexMapReflection = $yamlFlowMappingReflection->getProperty('keyToIndexMap');
@@ -228,15 +235,43 @@ final class YamlFlowMappingTest extends TestCase
         $yamlFlowMapping[56.3]; // @phpstan-ignore expr.resultUnused,  offsetAccess.notFound
     }
 
+    public function testIssetThrowsErrorOnWrongOffsetType(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowMapping keys have to be either integers or strings.');
+
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        isset($yamlFlowMapping[56.3]); // @phpstan-ignore expr.resultUnused, isset.offset
+    }
+
+    public function testOffsetSetThrowsErrorOnWrongOffsetType(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowMapping keys have to be either integers or strings.');
+
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        // @phpstan-ignore offsetAssign.dimType, offsetAssign.valueType
+        $yamlFlowMapping[56.3] = $this->createStub(YamlNode::class);
+    }
+
+    public function testOffsetUnsetThrowsErrorOnWrongOffsetType(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowMapping keys have to be either integers or strings.');
+
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        unset($yamlFlowMapping[56.3]); // @phpstan-ignore unset.offset
+    }
+
     public function testOffsetGetThrowsErrorOnInvalidOffset(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlFlowMapping with keys foo, bar.');
 
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->exactly(4))->method(PropertyHook::get('key'))->willReturn('foo');
         $barKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->exactly(4))->method(PropertyHook::get('key'))->willReturn('bar');
 
         $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
             $fooKeyValuePair,
@@ -250,12 +285,12 @@ final class YamlFlowMappingTest extends TestCase
     {
         $fooValue = $this->createStub(YamlNode::class);
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('foo');
         $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($fooValue);
 
         $barValue = $this->createStub(YamlNode::class);
         $barKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('bar');
         $barKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($barValue);
 
         $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
@@ -289,7 +324,7 @@ final class YamlFlowMappingTest extends TestCase
     {
         $fooValue = $this->createStub(YamlNode::class);
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('foo');
         $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
         $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturn($fooValue);
         $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('value'));
@@ -297,7 +332,7 @@ final class YamlFlowMappingTest extends TestCase
         $barValue1 = $this->createStub(YamlNode::class);
         $barValue2 = $this->createStub(YamlNode::class);
         $barKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('bar');
         $barKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
         $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturnOnConsecutiveCalls(
             $barValue1,
@@ -323,14 +358,14 @@ final class YamlFlowMappingTest extends TestCase
     {
         $fooValue = $this->createStub(YamlNode::class);
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->exactly(4))->method(PropertyHook::get('key'))->willReturn('foo');
         $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
         $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturn($fooValue);
         $fooKeyValuePair->expects($this->never())->method(PropertyHook::set('value'));
 
         $barValue = $this->createStub(YamlNode::class);
         $barKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->exactly(4))->method(PropertyHook::get('key'))->willReturn('bar');
         $barKeyValuePair->expects($this->never())->method(PropertyHook::set('key'));
         $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturn($barValue);
         $barKeyValuePair->expects($this->never())->method(PropertyHook::set('value'));
@@ -363,9 +398,9 @@ final class YamlFlowMappingTest extends TestCase
         $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlFlowMapping with keys foo, bar.');
 
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->exactly(3))->method(PropertyHook::get('key'))->willReturn('foo');
         $barKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->exactly(3))->method(PropertyHook::get('key'))->willReturn('bar');
 
         $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
             $fooKeyValuePair,
@@ -378,11 +413,11 @@ final class YamlFlowMappingTest extends TestCase
     public function testUnsetRemovesCorrectKeyValuePair(): void
     {
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->exactly(4))->method(PropertyHook::get('key'))->willReturn('foo');
         $barKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $barKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('bar');
+        $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('bar');
         $anotherKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $anotherKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('another');
+        $anotherKeyValuePair->expects($this->exactly(4))->method(PropertyHook::get('key'))->willReturn('another');
 
         $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
             $fooKeyValuePair,
@@ -571,13 +606,13 @@ final class YamlFlowMappingTest extends TestCase
         $fooValue = $this->createMock(YamlNode::class);
         $fooValue->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('bar');
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn('foo');
+        $fooKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('foo');
         $fooKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($fooValue);
 
         $nestedValue = $this->createMock(YamlNode::class);
         $nestedValue->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['deep' => true]);
         $nestedKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
-        $nestedKeyValuePair->expects($this->once())->method(PropertyHook::get('key'))->willReturn(39);
+        $nestedKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn(39);
         $nestedKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($nestedValue);
 
         $format = $this->createStub(FlowCollectionFormat::class);
@@ -587,6 +622,438 @@ final class YamlFlowMappingTest extends TestCase
             ['foo' => 'bar', 39 => ['deep' => true]],
             $yamlFlowMapping->dataOnly,
             'The pairs should come out keyed and in order, with an integer key kept an integer.',
+        );
+    }
+
+    public function testAMergedKeyIsReadLikeAnOwnKey(): void
+    {
+        $ownValue = $this->createStub(YamlNode::class);
+        $ownPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $ownPair->method(PropertyHook::get('key'))->willReturn('own');
+        $ownPair->method(PropertyHook::get('value'))->willReturn($ownValue);
+
+        $mergedValue = $this->createStub(YamlNode::class);
+        $collection = $this->createStub(YamlMapping::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator(['merged' => $mergedValue]));
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
+
+        $yamlFlowMapping = new YamlFlowMapping(
+            $this->createStub(FlowCollectionFormat::class),
+            [$ownPair, $mergeKey],
+            null,
+        );
+
+        $this->assertTrue(isset($yamlFlowMapping['merged']), 'A merged key should exist in the mapping.');
+        $this->assertSame($mergedValue, $yamlFlowMapping['merged'], 'A merged key should hand out the merged value.');
+        $this->assertSame($ownValue, $yamlFlowMapping['own'], 'An own key should still hand out its own value.');
+        $this->assertCount(2, $yamlFlowMapping, 'The count should include the merged key.');
+        $this->assertSame(
+            ['own', 'merged'],
+            iterator_to_array($yamlFlowMapping->keys),
+            'The keys should include the merged key.',
+        );
+        $this->assertSame(
+            ['own' => $ownValue, 'merged' => $mergedValue],
+            iterator_to_array($yamlFlowMapping),
+            'Iterating should hand out the merged key as well.',
+        );
+    }
+
+    public function testAnOwnKeyBehindAMergeKeyKeepsThePlaceOfTheMergedKey(): void
+    {
+        $firstValue = $this->createStub(YamlNode::class);
+        $firstPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $firstPair->method(PropertyHook::get('key'))->willReturn('first');
+        $firstPair->method(PropertyHook::get('value'))->willReturn($firstValue);
+
+        $mergedValue = $this->createStub(YamlNode::class);
+        $collection = $this->createStub(YamlMapping::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([
+            'merged' => $mergedValue,
+            'overridden' => $this->createStub(YamlNode::class),
+        ]));
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
+
+        $ownValue = $this->createStub(YamlNode::class);
+        $ownPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $ownPair->method(PropertyHook::get('key'))->willReturn('overridden');
+        $ownPair->method(PropertyHook::get('value'))->willReturn($ownValue);
+
+        $yamlFlowMapping = new YamlFlowMapping(
+            $this->createStub(FlowCollectionFormat::class),
+            [$firstPair, $mergeKey, $ownPair],
+            null,
+        );
+
+        $this->assertSame($ownValue, $yamlFlowMapping['overridden'], 'An own key should win over a merged key.');
+        $this->assertSame(
+            ['first' => $firstValue, 'merged' => $mergedValue, 'overridden' => $ownValue],
+            iterator_to_array($yamlFlowMapping),
+            'The own key should sit where the merge key put it first, as in Symfony.',
+        );
+    }
+
+    public function testAnOwnKeyBehindAMergeKeyIsRead(): void
+    {
+        $mergedValue = $this->createStub(YamlNode::class);
+        $collection = $this->createStub(YamlMapping::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator(['merged' => $mergedValue]));
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
+
+        $ownValue = $this->createStub(YamlNode::class);
+        $ownPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $ownPair->method(PropertyHook::get('key'))->willReturn('own');
+        $ownPair->method(PropertyHook::get('value'))->willReturn($ownValue);
+
+        $yamlFlowMapping = new YamlFlowMapping(
+            $this->createStub(FlowCollectionFormat::class),
+            [$mergeKey, $ownPair],
+            null,
+        );
+
+        $this->assertSame(
+            ['merged' => $mergedValue, 'own' => $ownValue],
+            iterator_to_array($yamlFlowMapping),
+            'An own key behind a merge key should be read as well.',
+        );
+    }
+
+    public function testAnOwnKeyInFrontOfAMergeKeyKeepsItsPlace(): void
+    {
+        $ownValue = $this->createStub(YamlNode::class);
+        $ownPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $ownPair->method(PropertyHook::get('key'))->willReturn('overridden');
+        $ownPair->method(PropertyHook::get('value'))->willReturn($ownValue);
+
+        $mergedValue = $this->createStub(YamlNode::class);
+        $collection = $this->createStub(YamlMapping::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([
+            'merged' => $mergedValue,
+            'overridden' => $this->createStub(YamlNode::class),
+        ]));
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
+
+        $yamlFlowMapping = new YamlFlowMapping(
+            $this->createStub(FlowCollectionFormat::class),
+            [$ownPair, $mergeKey],
+            null,
+        );
+
+        $this->assertSame(
+            ['overridden' => $ownValue, 'merged' => $mergedValue],
+            iterator_to_array($yamlFlowMapping),
+            'An own key in front of the merge key should win and keep its own place.',
+        );
+    }
+
+    public function testTheFirstMergedCollectionWins(): void
+    {
+        $firstValue = $this->createStub(YamlNode::class);
+        $firstCollection = $this->createStub(YamlMapping::class);
+        $firstCollection->method('getIterator')->willReturn(new \ArrayIterator(['x' => $firstValue]));
+        $secondCollection = $this->createStub(YamlFlowMapping::class);
+        $secondCollection->method('getIterator')->willReturn(new \ArrayIterator([
+            'x' => $this->createStub(YamlNode::class),
+        ]));
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$firstCollection, $secondCollection]);
+
+        $yamlFlowMapping = new YamlFlowMapping(
+            $this->createStub(FlowCollectionFormat::class),
+            [$mergeKey],
+            null,
+        );
+
+        $this->assertSame(
+            ['x' => $firstValue],
+            iterator_to_array($yamlFlowMapping),
+            'A key in more than one merged collection should take the value of the first one.',
+        );
+    }
+
+    public function testSettingAMergedKeyChangesTheCollectionItComesFrom(): void
+    {
+        $ownPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $ownPair->method(PropertyHook::get('key'))->willReturn('own');
+
+        $newValue = $this->createStub(YamlNode::class);
+        $firstCollection = $this->createMock(YamlMapping::class);
+        $firstCollection->expects($this->once())->method('offsetExists')->with('merged')->willReturn(false);
+        $firstCollection->method('getIterator')->willReturn(new \ArrayIterator([]));
+        $secondCollection = $this->createMock(YamlFlowMapping::class);
+        $secondCollection->expects($this->once())->method('offsetExists')->with('merged')->willReturn(true);
+        $secondCollection->expects($this->once())->method('offsetSet')->with('merged', $newValue);
+        $secondCollection->method('getIterator')->willReturn(new \ArrayIterator([
+            'merged' => $this->createStub(YamlNode::class),
+        ]));
+        $thirdCollection = $this->createMock(YamlMapping::class);
+        $thirdCollection->expects($this->never())->method('offsetExists');
+        $thirdCollection->expects($this->never())->method('offsetSet');
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([
+            $firstCollection,
+            $secondCollection,
+            $thirdCollection,
+        ]);
+
+        $yamlFlowMapping = new YamlFlowMapping(
+            $this->createStub(FlowCollectionFormat::class),
+            [$ownPair, $mergeKey],
+            null,
+        );
+        $yamlFlowMapping['merged'] = $newValue; // @phpstan-ignore offsetAssign.valueType
+
+        $this->assertSame([$ownPair, $mergeKey], $yamlFlowMapping->data, 'Setting a merged key should not add a pair.');
+        $this->assertFalse($yamlFlowMapping->wasChanged, 'Only the collection the key comes from should change.');
+    }
+
+    public function testSettingAMergedIndexChangesTheSequenceItComesFrom(): void
+    {
+        $newValue = $this->createStub(YamlNode::class);
+        $sequence = $this->createMock(YamlSequence::class);
+        $sequence->expects($this->once())->method('offsetExists')->with(1)->willReturn(true);
+        $sequence->expects($this->once())->method('offsetSet')->with(1, $newValue);
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$sequence]);
+
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+        $yamlFlowMapping[1] = $newValue; // @phpstan-ignore offsetAssign.valueType
+
+        $this->assertSame([$mergeKey], $yamlFlowMapping->data, 'Setting a merged index should not add a pair.');
+    }
+
+    /**
+     * @param class-string<YamlFlowSequence|YamlSequence> $class
+     */
+    #[DataProvider('provideASequenceIsNotAskedForAStringKeyCases')]
+    public function testASequenceIsNotAskedForAStringKey(string $class): void
+    {
+        $sequence = $this->createMock($class);
+        $sequence->expects($this->never())->method('offsetExists');
+        $sequence->method('getIterator')->willReturn(new \ArrayIterator([]));
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$sequence]);
+
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+        $yamlFlowMapping['new'] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
+
+        $this->assertCount(2, $yamlFlowMapping->data, 'A string key no sequence can hold should be added as a pair.');
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $yamlFlowMapping->data[1]);
+    }
+
+    /**
+     * @return iterable<string, array{class: class-string<YamlFlowSequence|YamlSequence>}>
+     */
+    public static function provideASequenceIsNotAskedForAStringKeyCases(): iterable
+    {
+        yield 'block sequence' => ['class' => YamlSequence::class];
+
+        yield 'flow sequence' => ['class' => YamlFlowSequence::class];
+    }
+
+    public function testUnsettingAMergedKeyRemovesItFromTheCollectionItComesFrom(): void
+    {
+        $collection = $this->createMock(YamlMapping::class);
+        $collection->expects($this->once())->method('offsetExists')->with('merged')->willReturn(true);
+        $collection->expects($this->once())->method('offsetUnset')->with('merged');
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
+
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+        unset($yamlFlowMapping['merged']);
+
+        $this->assertSame([$mergeKey], $yamlFlowMapping->data, 'Unsetting a merged key should keep the merge key.');
+    }
+
+    public function testUnsettingAnOwnKeyBehindAMergeKeyRemovesItsPair(): void
+    {
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([]);
+        $ownPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $ownPair->method(PropertyHook::get('key'))->willReturn('own');
+
+        $yamlFlowMapping = new YamlFlowMapping(
+            $this->createStub(FlowCollectionFormat::class),
+            [$mergeKey, $ownPair],
+            null,
+        );
+        unset($yamlFlowMapping['own']);
+
+        $this->assertSame(
+            [$mergeKey],
+            $yamlFlowMapping->data,
+            'Unsetting an own key behind a merge key should remove its pair.',
+        );
+    }
+
+    public function testReadingAnUnknownKeyListsTheMergedKeys(): void
+    {
+        $collection = $this->createStub(YamlMapping::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([
+            'merged' => $this->createStub(YamlNode::class),
+        ]));
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
+
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlFlowMapping with keys merged.');
+
+        $yamlFlowMapping['doesnotexist']; // @phpstan-ignore expr.resultUnused
+    }
+
+    public function testUnsettingAnUnknownKeyListsTheMergedKeys(): void
+    {
+        $collection = $this->createStub(YamlMapping::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator([
+            'merged' => $this->createStub(YamlNode::class),
+        ]));
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
+
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlFlowMapping with keys merged.');
+
+        unset($yamlFlowMapping['doesnotexist']);
+    }
+
+    public function testADuplicateKeyBehindAMergeKeyThrowsError(): void
+    {
+        $firstPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $firstPair->method(PropertyHook::get('key'))->willReturn('z');
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $lastPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $lastPair->method(PropertyHook::get('key'))->willReturn('z');
+
+        $yamlFlowMapping = new YamlFlowMapping(
+            $this->createStub(FlowCollectionFormat::class),
+            [$firstPair, $mergeKey, $lastPair],
+            null,
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Duplicate key "z" detected.');
+
+        isset($yamlFlowMapping['z']); // @phpstan-ignore expr.resultUnused
+    }
+
+    public function testADuplicateKeyInFrontOfAMergeKeyThrowsError(): void
+    {
+        $firstPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $firstPair->method(PropertyHook::get('key'))->willReturn('z');
+        $secondPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $secondPair->method(PropertyHook::get('key'))->willReturn('z');
+
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
+            $firstPair,
+            $secondPair,
+            $this->createStub(YamlFlowMappingMergeKey::class),
+        ], null);
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Duplicate key "z" detected.');
+
+        isset($yamlFlowMapping['z']); // @phpstan-ignore expr.resultUnused
+    }
+
+    public function testASecondMergeKeyThrowsError(): void
+    {
+        $firstMergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $secondMergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+
+        $yamlFlowMapping = new YamlFlowMapping(
+            $this->createStub(FlowCollectionFormat::class),
+            [$firstMergeKey, $secondMergeKey],
+            null,
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'A mapping can hold only one merge key. Use a sequence to merge more than one collection, '
+            .'as in `<<: [*a, *b]`.',
+        );
+
+        isset($yamlFlowMapping['x']); // @phpstan-ignore expr.resultUnused
+    }
+
+    public function testIteratingADuplicateKeyThrowsError(): void
+    {
+        $firstPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $firstPair->method(PropertyHook::get('key'))->willReturn('z');
+        $secondPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $secondPair->method(PropertyHook::get('key'))->willReturn('z');
+
+        $yamlFlowMapping = new YamlFlowMapping(
+            $this->createStub(FlowCollectionFormat::class),
+            [$firstPair, $secondPair],
+            null,
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Duplicate key "z" detected.');
+
+        iterator_to_array($yamlFlowMapping);
+    }
+
+    public function testCountingADuplicateKeyThrowsError(): void
+    {
+        $firstPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $firstPair->method(PropertyHook::get('key'))->willReturn('z');
+        $secondPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $secondPair->method(PropertyHook::get('key'))->willReturn('z');
+
+        $yamlFlowMapping = new YamlFlowMapping(
+            $this->createStub(FlowCollectionFormat::class),
+            [$firstPair, $secondPair],
+            null,
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Duplicate key "z" detected.');
+
+        \count($yamlFlowMapping); // @phpstan-ignore function.resultUnused
+    }
+
+    public function testAMappingThatMergesItselfThrowsError(): void
+    {
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$yamlFlowMapping]);
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Circular reference detected. The mapping merges itself.');
+
+        iterator_to_array($yamlFlowMapping);
+    }
+
+    public function testAMappingCanBeIteratedInsideALoopOverItself(): void
+    {
+        $value = $this->createStub(YamlNode::class);
+        $collection = $this->createStub(YamlMapping::class);
+        $collection->method('getIterator')->willReturn(new \ArrayIterator(['merged' => $value]));
+        $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
+        $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
+
+        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+
+        $pairs = [];
+        foreach ($yamlFlowMapping as $outerKey => $outerValue) {
+            foreach ($yamlFlowMapping as $innerKey => $innerValue) {
+                $pairs[] = [$outerKey, $innerKey];
+            }
+        }
+
+        $this->assertSame(
+            [['merged', 'merged']],
+            $pairs,
+            'A nested loop over the same mapping is no circular reference.',
         );
     }
 }

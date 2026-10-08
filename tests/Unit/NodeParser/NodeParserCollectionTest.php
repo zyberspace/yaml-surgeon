@@ -22,10 +22,12 @@ use YamlSurgeon\NodeParser\YamlBooleanParser;
 use YamlSurgeon\NodeParser\YamlDocumentCollectionParser;
 use YamlSurgeon\NodeParser\YamlDocumentParser;
 use YamlSurgeon\NodeParser\YamlFlowMappingKeyValuePairParser;
+use YamlSurgeon\NodeParser\YamlFlowMappingMergeKeyParser;
 use YamlSurgeon\NodeParser\YamlFlowMappingParser;
 use YamlSurgeon\NodeParser\YamlFlowSequenceItemParser;
 use YamlSurgeon\NodeParser\YamlFlowSequenceParser;
 use YamlSurgeon\NodeParser\YamlMappingKeyValuePairParser;
+use YamlSurgeon\NodeParser\YamlMappingMergeKeyParser;
 use YamlSurgeon\NodeParser\YamlMappingParser;
 use YamlSurgeon\NodeParser\YamlNullParser;
 use YamlSurgeon\NodeParser\YamlNumberParser;
@@ -47,12 +49,14 @@ use YamlSurgeon\NodeParser\YamlStringParser;
 #[UsesClass(YamlAliasParser::class)]
 #[UsesClass(YamlMappingParser::class)]
 #[UsesClass(YamlMappingKeyValuePairParser::class)]
+#[UsesClass(YamlMappingMergeKeyParser::class)]
 #[UsesClass(YamlSequenceParser::class)]
 #[UsesClass(YamlSequenceItemParser::class)]
 #[UsesClass(YamlFlowSequenceParser::class)]
 #[UsesClass(YamlFlowSequenceItemParser::class)]
 #[UsesClass(YamlFlowMappingParser::class)]
 #[UsesClass(YamlFlowMappingKeyValuePairParser::class)]
+#[UsesClass(YamlFlowMappingMergeKeyParser::class)]
 final class NodeParserCollectionTest extends TestCase
 {
     public function testAddDefaultParsersAddsAtLeastOneParser(): void
@@ -75,7 +79,7 @@ final class NodeParserCollectionTest extends TestCase
         );
 
         // Check actual parser count for infection test
-        $this->assertCount(15, $collection, 'Parser list should contain 15 parsers after adding default parsers');
+        $this->assertCount(17, $collection, 'Parser list should contain 17 parsers after adding default parsers');
     }
 
     public function testAddParser(): void

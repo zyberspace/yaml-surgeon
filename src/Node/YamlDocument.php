@@ -126,12 +126,19 @@ class YamlDocument extends YamlNode implements \ArrayAccess
      */
     private function collectAnchors(YamlNode $node, string $name): void
     {
-        if (!$node instanceof \Traversable) {
+        if (
+            !$node instanceof YamlMapping
+            && !$node instanceof YamlFlowMapping
+            && !$node instanceof YamlSequence
+            && !$node instanceof YamlFlowSequence
+        ) {
             return;
         }
 
-        /** @var YamlNode<mixed> $child */
-        foreach ($node as $child) {
+        // The walk reads the entries and does not iterate the node. Iterating a mapping reads the keys of its merge
+        // keys, so it would read aliases, start a second walk and find the merged nodes a second time.
+        foreach ($node->data as $entry) {
+            $child = $entry->value;
             if ($child->anchor?->name === $name) {
                 array_unshift($this->anchors[$name], $child);
             }

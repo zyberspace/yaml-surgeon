@@ -9,6 +9,7 @@ use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlFlowMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\YamlReference;
 
@@ -57,11 +58,6 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
                 'YamlFlowMappingParser requires the length of yaml reference to be set.',
             );
         }
-        if ($this->nodeParsers === null) {
-            throw new ParserException('YamlFlowMappingParser requires the node parser collection to be set.');
-        }
-
-        $pairParser = $this->nodeParsers->getParser(YamlFlowMappingKeyValuePair::class);
 
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
         // The cut comment lines ended with their line break, so the rest starts a line of its own
@@ -69,7 +65,6 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
 
         if ($this->readBracelessOption($options)) {
             return $this->createMapping(
-                $pairParser,
                 [$contentYaml],
                 new FlowCollectionFormat(false, false, '', ''),
                 $contentYaml,
@@ -142,7 +137,6 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
 
         return $this->createMapping(
-            $pairParser,
             array_filter($entryYamls, $this->hasContent(...)),
             new FlowCollectionFormat(true, $hasTrailingComma, $paddingBeforeClosingComment, $paddingBeforeCloser),
             $contentYaml,
@@ -158,14 +152,12 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
     }
 
     /**
-     * @param NodeParserInterface<YamlNode<mixed>> $pairParser
-     * @param array<int, YamlReference>            $entryYamls
-     * @param string[]                             $possibleAnchors
-     * @param null|YamlNode<mixed>                 $parent
-     * @param array<int, null|Comment>             $commentsBehindCommas
+     * @param array<int, YamlReference> $entryYamls
+     * @param string[]                  $possibleAnchors
+     * @param null|YamlNode<mixed>      $parent
+     * @param array<int, null|Comment>  $commentsBehindCommas
      */
     private function createMapping(
-        NodeParserInterface $pairParser,
         array $entryYamls,
         FlowCollectionFormat $format,
         YamlReference $contentYaml,
@@ -178,13 +170,24 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         ?Comment $closingComment = null,
         array $commentsBehindCommas = [],
     ): YamlFlowMapping {
-        $keyValuePairs = [];
+        if ($this->nodeParsers === null) {
+            throw new ParserException('YamlFlowMappingParser requires the node parser collection to be set.');
+        }
+
+        $entries = [];
         $setParentCallbacks = [];
         foreach ($entryYamls as $index => $entryYaml) {
-            /** @var YamlFlowMappingKeyValuePair $keyValuePair */
-            [$keyValuePair, $setParent] = $this->createLazyYamlNode(
+            [$entryContentYaml] = $this->stripLineComments($entryYaml);
+
+            $entryClass = YamlFlowMappingKeyValuePair::class;
+            if (preg_match(YamlMappingMergeKeyParser::MERGE_KEY_PATTERN, $entryContentYaml->firstLine ?? '') === 1) {
+                $entryClass = YamlFlowMappingMergeKey::class;
+            }
+
+            /** @var YamlFlowMappingKeyValuePair|YamlFlowMappingMergeKey $entry */
+            [$entry, $setParent] = $this->createLazyYamlNode(
                 $entryYaml,
-                $pairParser,
+                $this->nodeParsers->getParser($entryClass),
                 [
                     self::OPTION_FIRST_LINE_COLUMN => $this->columnOf(
                         $contentYaml,
@@ -196,13 +199,13 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
                 ],
             );
 
-            $keyValuePairs[] = $keyValuePair;
+            $entries[] = $entry;
             $setParentCallbacks[] = $setParent;
         }
 
         $mapping = new YamlFlowMapping(
             $format,
-            $keyValuePairs,
+            $entries,
             $parent,
             $yaml,
             $lineComment,

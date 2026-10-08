@@ -71,6 +71,14 @@ interface DefaultPriority
     public const int MAPPING_KEY_VALUE_PAIR_PARSER = 0;
 
     /**
+     * Priority doesn't matter for the merge key parser, as it is only used directly by the {@see YamlMappingParser}
+     * and never considered for automatic detection.
+     *
+     * As with the {@see YamlDocumentParser}, {@see YamlMappingMergeKeyParser::supports()} will always return false.
+     */
+    public const int MAPPING_MERGE_KEY_PARSER = 0;
+
+    /**
      * Priority doesn't matter for the sequence item parser, as it is only used directly by the
      * {@see YamlSequenceParser} and never considered for automatic detection.
      *
@@ -94,6 +102,14 @@ interface DefaultPriority
      * false.
      */
     public const int FLOW_MAPPING_KEY_VALUE_PAIR_PARSER = 0;
+
+    /**
+     * Priority doesn't matter for the flow mapping merge key parser, as it is only used directly by the
+     * {@see YamlFlowMappingParser} and never considered for automatic detection.
+     *
+     * As with the {@see YamlDocumentParser}, {@see YamlFlowMappingMergeKeyParser::supports()} will always return false.
+     */
+    public const int FLOW_MAPPING_MERGE_KEY_PARSER = 0;
 
     /**
      * Priority doesn't matter for the document parser, as it is never considered when detecting a child node type,

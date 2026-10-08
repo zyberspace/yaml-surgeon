@@ -12,6 +12,8 @@ use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlString;
@@ -131,8 +133,11 @@ final class YamlDocumentTest extends TestCase
             ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
         ;
 
+        $pair = $this->createStub(YamlMappingKeyValuePair::class);
+        $pair->method(PropertyHook::get('value'))->willReturn($anchoredNode);
+
         $body = $this->createStub(YamlMapping::class);
-        $body->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$pair]);
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
@@ -151,8 +156,11 @@ final class YamlDocumentTest extends TestCase
             ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
         ;
 
+        $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
+        $anchoredNodePair->method(PropertyHook::get('value'))->willReturn($anchoredNode);
+
         $body = $this->createStub(YamlMapping::class);
-        $body->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$anchoredNodePair]);
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
@@ -173,13 +181,16 @@ final class YamlDocumentTest extends TestCase
             ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
         ;
 
+        $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
+        $anchoredNodePair->method(PropertyHook::get('value'))->willReturn($anchoredNode);
+
         $firstBody = $this->createStub(YamlMapping::class);
-        $firstBody->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($firstBody)->getProperty('data')->setRawValue($firstBody, [$anchoredNodePair]);
         new \ReflectionObject($firstBody)->getProperty('anchor')->setRawValue($firstBody, null);
         $first = new YamlDocument('', '', $firstBody, $collection);
 
         $secondBody = $this->createStub(YamlMapping::class);
-        $secondBody->method('getIterator')->willReturn(new \ArrayIterator([]));
+        new \ReflectionObject($secondBody)->getProperty('data')->setRawValue($secondBody, []);
         new \ReflectionObject($secondBody)->getProperty('anchor')->setRawValue($secondBody, null);
         $second = new YamlDocument("---\n", '', $secondBody, $collection);
 
@@ -201,8 +212,11 @@ final class YamlDocumentTest extends TestCase
             ->setRawValue($anchoredNode, new Anchor('base', ' ', 200))
         ;
 
+        $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
+        $anchoredNodePair->method(PropertyHook::get('value'))->willReturn($anchoredNode);
+
         $body = $this->createStub(YamlMapping::class);
-        $body->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$anchoredNodePair]);
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
@@ -220,8 +234,11 @@ final class YamlDocumentTest extends TestCase
             ->setRawValue($anchoredNode, new Anchor('base', ' ', 100))
         ;
 
+        $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
+        $anchoredNodePair->method(PropertyHook::get('value'))->willReturn($anchoredNode);
+
         $body = $this->createStub(YamlMapping::class);
-        $body->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$anchoredNodePair]);
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
@@ -240,8 +257,14 @@ final class YamlDocumentTest extends TestCase
         $winner = $this->createStub(YamlNode::class);
         new \ReflectionObject($winner)->getProperty('anchor')->setRawValue($winner, new Anchor('base', ' ', 50));
 
+        $shadowedPair = $this->createStub(YamlMappingKeyValuePair::class);
+        $shadowedPair->method(PropertyHook::get('value'))->willReturn($shadowed);
+
+        $winnerPair = $this->createStub(YamlMappingKeyValuePair::class);
+        $winnerPair->method(PropertyHook::get('value'))->willReturn($winner);
+
         $body = $this->createStub(YamlMapping::class);
-        $body->method('getIterator')->willReturn(new \ArrayIterator([$shadowed, $winner]));
+        new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$shadowedPair, $winnerPair]);
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
@@ -265,8 +288,11 @@ final class YamlDocumentTest extends TestCase
             ->setRawValue($anchoredNode, new Anchor('base', ' ', 50))
         ;
 
+        $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
+        $anchoredNodePair->method(PropertyHook::get('value'))->willReturn($anchoredNode);
+
         $body = $this->createStub(YamlMapping::class);
-        $body->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$anchoredNodePair]);
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, new Anchor('base', "\n", 4));
 
         $document = new YamlDocument('--- ', '', $body, $this->createStub(YamlDocumentCollection::class));
@@ -285,13 +311,19 @@ final class YamlDocumentTest extends TestCase
 
     public function testFindAnchoredNodeSkipsABranchThatCanNotHoldTheName(): void
     {
-        $branch = $this->createMock(YamlMapping::class);
-        $branch->expects($this->never())->method('getIterator');
+        $unreadPair = $this->createMock(YamlMappingKeyValuePair::class);
+        $unreadPair->expects($this->never())->method(PropertyHook::get('value'));
+
+        $branch = $this->createStub(YamlMapping::class);
+        new \ReflectionObject($branch)->getProperty('data')->setRawValue($branch, [$unreadPair]);
         new \ReflectionObject($branch)->getProperty('anchor')->setRawValue($branch, null);
         $branch->possibleAnchors = ['other'];
 
+        $branchPair = $this->createStub(YamlMappingKeyValuePair::class);
+        $branchPair->method(PropertyHook::get('value'))->willReturn($branch);
+
         $body = $this->createStub(YamlMapping::class);
-        $body->method('getIterator')->willReturn(new \ArrayIterator([$branch]));
+        new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$branchPair]);
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
@@ -309,13 +341,19 @@ final class YamlDocumentTest extends TestCase
             ->setRawValue($anchoredNode, new Anchor('base', ' ', 30))
         ;
 
+        $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
+        $anchoredNodePair->method(PropertyHook::get('value'))->willReturn($anchoredNode);
+
         $branch = $this->createStub(YamlMapping::class);
-        $branch->method('getIterator')->willReturn(new \ArrayIterator([$anchoredNode]));
+        new \ReflectionObject($branch)->getProperty('data')->setRawValue($branch, [$anchoredNodePair]);
         new \ReflectionObject($branch)->getProperty('anchor')->setRawValue($branch, null);
         $branch->possibleAnchors = ['base'];
 
+        $branchPair = $this->createStub(YamlMappingKeyValuePair::class);
+        $branchPair->method(PropertyHook::get('value'))->willReturn($branch);
+
         $body = $this->createStub(YamlMapping::class);
-        $body->method('getIterator')->willReturn(new \ArrayIterator([$branch]));
+        new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$branchPair]);
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
@@ -327,6 +365,32 @@ final class YamlDocumentTest extends TestCase
         );
     }
 
+    public function testFindAnchoredNodeFindsTheAnchorOnTheValueOfAMergeKeyWithoutMerging(): void
+    {
+        $anchoredNode = $this->createStub(YamlMapping::class);
+        new \ReflectionObject($anchoredNode)->getProperty('anchor')
+            ->setRawValue($anchoredNode, new Anchor('defaults', "\n", 10))
+        ;
+        new \ReflectionObject($anchoredNode)->getProperty('data')->setRawValue($anchoredNode, []);
+        $anchoredNode->possibleAnchors = [];
+
+        $mergeKey = $this->createMock(YamlMappingMergeKey::class);
+        $mergeKey->expects($this->never())->method(PropertyHook::get('mergedCollections'));
+        $mergeKey->method(PropertyHook::get('value'))->willReturn($anchoredNode);
+
+        $body = $this->createStub(YamlMapping::class);
+        new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$mergeKey]);
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
+
+        $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
+
+        $this->assertSame(
+            $anchoredNode,
+            $document->findAnchoredNode('defaults', 100),
+            'The walk should read the value of a merge key like the value of a pair, and merge nothing.',
+        );
+    }
+
     public function testFindAnchoredNodeWalksTheDocumentOnlyOncePerName(): void
     {
         $anchoredNode = $this->createStub(YamlNode::class);
@@ -334,10 +398,11 @@ final class YamlDocumentTest extends TestCase
             ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
         ;
 
-        $body = $this->createMock(YamlMapping::class);
-        $body->expects($this->once())->method('getIterator')
-            ->willReturn(new \ArrayIterator([$anchoredNode]))
-        ;
+        $pair = $this->createMock(YamlMappingKeyValuePair::class);
+        $pair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($anchoredNode);
+
+        $body = $this->createStub(YamlMapping::class);
+        new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$pair]);
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));
@@ -358,10 +423,11 @@ final class YamlDocumentTest extends TestCase
             ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
         ;
 
-        $body = $this->createMock(YamlMapping::class);
-        $body->expects($this->exactly(2))->method('getIterator')
-            ->willReturnCallback(static fn (): \ArrayIterator => new \ArrayIterator([$anchoredNode]))
-        ;
+        $pair = $this->createMock(YamlMappingKeyValuePair::class);
+        $pair->expects($this->exactly(2))->method(PropertyHook::get('value'))->willReturn($anchoredNode);
+
+        $body = $this->createStub(YamlMapping::class);
+        new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$pair]);
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument('', '', $body, $this->createStub(YamlDocumentCollection::class));

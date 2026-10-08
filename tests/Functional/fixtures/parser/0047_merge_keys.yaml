@@ -1,0 +1,54 @@
+defaults: &defaults
+  host: localhost
+  port: 5432
+
+development:
+  <<: *defaults
+  name: dev_db
+
+production:
+  name: prod_db
+  <<: *defaults # The host below still wins
+  host: db.example.com
+
+limits: &limits
+  cpu: 1
+  memory: 512
+logging: &logging
+  level: info
+  cpu: 4
+
+worker:
+  <<: [*limits, *logging]
+
+worker_with_a_block_list:
+  <<:
+    - *logging
+    - *limits
+
+base: &base
+  <<: *defaults
+  timeout: 30
+service:
+  <<: *base
+  timeout: 60
+
+servers:
+  - <<: *defaults
+    name: first
+  - name: second
+    <<: *defaults
+
+flow: {<<: *limits, cpu: 2}
+braceless: [<<: *logging]
+
+ports: &ports [80, 443]
+by_index:
+  <<: *ports
+
+codes: &codes {404: missing, 500: broken}
+errors:
+  500: failed
+  <<: *codes
+
+<<: *limits

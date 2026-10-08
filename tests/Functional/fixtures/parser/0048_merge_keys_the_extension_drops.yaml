@@ -1,0 +1,14 @@
+inline:
+  <<: {cpu: 1, memory: 1}
+  memory: 2
+
+block:
+  <<:
+    cpu: 1
+  memory: 2
+
+anchored:
+  <<: &anchored
+    cpu: 1
+  memory: 2
+reused: *anchored

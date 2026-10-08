@@ -23,6 +23,7 @@ use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\NodeParser\AbstractFlowMappingKeyValuePairParser;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -37,6 +38,7 @@ use YamlSurgeon\YamlReference;
 /**
  * @internal
  */
+#[CoversClass(AbstractFlowMappingKeyValuePairParser::class)]
 #[CoversClass(YamlFlowMappingKeyValuePairParser::class)]
 #[UsesClass(Anchor::class)]
 #[UsesClass(Comment::class)]

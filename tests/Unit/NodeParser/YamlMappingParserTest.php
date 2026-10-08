@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\Tests\Unit\NodeParser;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\BlockCollectionInterface;
@@ -14,6 +15,7 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
@@ -742,5 +744,105 @@ final class YamlMappingParserTest extends TestCase
             'A "!!map" routes an empty YAML string here, and a collection tag over no content is the empty '
                 .'collection.',
         );
+    }
+
+    /**
+     * @param class-string<YamlMappingKeyValuePair|YamlMappingMergeKey> $expectedClass
+     */
+    #[DataProvider('provideParsePicksTheMergeKeyParserOnlyForAPlainMergeKeyCases')]
+    public function testParsePicksTheMergeKeyParserOnlyForAPlainMergeKey(string $yaml, string $expectedClass): void
+    {
+        $block = new class(\strlen($yaml)) implements BlockInterface {
+            /**
+             * @var string[]
+             */
+            public array $possibleAnchors = [];
+
+            public bool $locked = true;
+
+            public int $indent = 0;
+
+            public int $start = 0;
+
+            public function __construct(
+                public int $length,
+            ) {
+            }
+
+            public function read(?int $limit = null): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+
+            public function lock(): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+        };
+        $blockCollection = $this->createStub(BlockCollectionInterface::class);
+        $blockCollection->method('valid')->willReturnOnConsecutiveCalls(true, false);
+        $blockCollection->method('current')->willReturn($block);
+        $blockParser = $this->createStub(BlockParserInterface::class);
+        $blockParser->method('parseBlocks')->willReturn($blockCollection);
+
+        $entryParser = $this->createStub(NodeParserInterface::class);
+        $entryParser->method('willReturn')->willReturn($expectedClass);
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->once())->method('getParser')->with($expectedClass)->willReturn($entryParser);
+
+        $mapping = new YamlMappingParser($blockParser)->setNodeParsers($nodeParsers)->parse($this->createYaml($yaml));
+
+        $this->assertInstanceOf(YamlMapping::class, $mapping);
+        $this->assertInstanceOf($expectedClass, $mapping->data[0]);
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedClass: class-string<YamlMappingKeyValuePair|YamlMappingMergeKey>,
+     * }>
+     */
+    public static function provideParsePicksTheMergeKeyParserOnlyForAPlainMergeKeyCases(): iterable
+    {
+        yield 'a merge key' => ['yaml' => "<<: *a\n", 'expectedClass' => YamlMappingMergeKey::class];
+
+        yield 'a merge key at the line end' => [
+            'yaml' => <<<'YAML'
+                <<:
+                  a: 1
+
+                YAML,
+            'expectedClass' => YamlMappingMergeKey::class,
+        ];
+
+        yield 'a merge key at the end of the YAML string' => [
+            'yaml' => '<<:',
+            'expectedClass' => YamlMappingMergeKey::class,
+        ];
+
+        yield 'a space in front of the colon' => ['yaml' => "<< : *a\n", 'expectedClass' => YamlMappingMergeKey::class];
+
+        yield 'an indented merge key' => ['yaml' => "  <<: *a\n", 'expectedClass' => YamlMappingMergeKey::class];
+
+        yield 'a merge key behind a comment line' => [
+            'yaml' => <<<'YAML'
+                # Defaults
+                <<: *a
+
+                YAML,
+            'expectedClass' => YamlMappingMergeKey::class,
+        ];
+
+        yield 'a third "<"' => ['yaml' => "<<<: a\n", 'expectedClass' => YamlMappingKeyValuePair::class];
+
+        yield 'a character in front' => ['yaml' => "a<<: b\n", 'expectedClass' => YamlMappingKeyValuePair::class];
+
+        yield 'a glued colon' => ['yaml' => "<<:x: y\n", 'expectedClass' => YamlMappingKeyValuePair::class];
+
+        yield 'a single-quoted key' => ['yaml' => "'<<': *a\n", 'expectedClass' => YamlMappingKeyValuePair::class];
+
+        yield 'a double-quoted key' => ['yaml' => "\"<<\": *a\n", 'expectedClass' => YamlMappingKeyValuePair::class];
+
+        yield 'a tagged key' => ['yaml' => "!!str <<: *a\n", 'expectedClass' => YamlMappingKeyValuePair::class];
     }
 }

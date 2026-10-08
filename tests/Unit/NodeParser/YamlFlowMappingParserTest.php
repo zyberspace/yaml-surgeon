@@ -15,6 +15,7 @@ use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlFlowMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
@@ -123,10 +124,13 @@ final class YamlFlowMappingParserTest extends TestCase
         // The pairs are lazy, and their reference is readable without initializing them
         $this->assertSame(
             $expectedEntries,
-            array_map(static fn (YamlFlowMappingKeyValuePair $pair): string => (string) $pair->yaml, $mapping->data),
+            array_map(
+                static fn (YamlFlowMappingKeyValuePair|YamlFlowMappingMergeKey $pair): string => (string) $pair->yaml,
+                $mapping->data,
+            ),
             'Each entry should be handed over as its own region.',
         );
-        $this->assertCount(\count($expectedEntries), $mapping, 'The mapping should hold one pair per entry.');
+        $this->assertCount(\count($expectedEntries), $mapping->data, 'The mapping should hold one pair per entry.');
     }
 
     /**
@@ -277,7 +281,7 @@ final class YamlFlowMappingParserTest extends TestCase
         $this->assertFalse($mapping->format->hasBraces, 'A single pair inside a sequence writes no braces of its own.');
         $this->assertFalse($mapping->format->hasTrailingComma, 'It carries no comma either.');
         $this->assertSame('', $mapping->format->paddingBeforeCloser, 'And no padding, because it has no closer.');
-        $this->assertCount(1, $mapping, 'The whole region is that one pair.');
+        $this->assertCount(1, $mapping->data, 'The whole region is that one pair.');
         $this->assertSame(
             'a: 1',
             (string) $mapping->data[0]->yaml,
@@ -339,7 +343,10 @@ final class YamlFlowMappingParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
         $this->assertSame(
             ['a: 1'],
-            array_map(static fn (YamlFlowMappingKeyValuePair $item): string => (string) $item->yaml, $mapping->data),
+            array_map(
+                static fn (YamlFlowMappingKeyValuePair|YamlFlowMappingMergeKey $item): string => (string) $item->yaml,
+                $mapping->data,
+            ),
             'The entries should be cut out of the window, not out of the document around it.',
         );
         $this->assertSame(
@@ -618,6 +625,66 @@ final class YamlFlowMappingParserTest extends TestCase
         $parser = new YamlFlowMappingParser();
 
         $this->assertSame(['!!map'], $parser->getTags(), 'The flow mapping parser answers to "!!map" as well.');
+    }
+
+    /**
+     * @param class-string<YamlFlowMappingKeyValuePair|YamlFlowMappingMergeKey> $expectedClass
+     */
+    #[DataProvider('provideParsePicksTheMergeKeyParserOnlyForAPlainMergeKeyCases')]
+    public function testParsePicksTheMergeKeyParserOnlyForAPlainMergeKey(string $yaml, string $expectedClass): void
+    {
+        $entryParser = $this->createStub(NodeParserInterface::class);
+        $entryParser->method('willReturn')->willReturn($expectedClass);
+        $nodeParsers = $this->createMock(NodeParserCollection::class);
+        $nodeParsers->expects($this->once())->method('getParser')->with($expectedClass)->willReturn($entryParser);
+
+        $mapping = new YamlFlowMappingParser()->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+        );
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        $this->assertInstanceOf($expectedClass, $mapping->data[0]);
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedClass: class-string<YamlFlowMappingKeyValuePair|YamlFlowMappingMergeKey>,
+     * }>
+     */
+    public static function provideParsePicksTheMergeKeyParserOnlyForAPlainMergeKeyCases(): iterable
+    {
+        yield 'a merge key' => ['yaml' => '{<<: *a}', 'expectedClass' => YamlFlowMappingMergeKey::class];
+
+        yield 'a merge key without a value' => ['yaml' => '{<<:}', 'expectedClass' => YamlFlowMappingMergeKey::class];
+
+        yield 'a space in front of the colon' => [
+            'yaml' => '{ << : *a}',
+            'expectedClass' => YamlFlowMappingMergeKey::class,
+        ];
+
+        yield 'a merge key behind a comment line' => [
+            'yaml' => <<<'YAML'
+                {
+                  # Defaults
+                  <<: *a
+                }
+                YAML,
+            'expectedClass' => YamlFlowMappingMergeKey::class,
+        ];
+
+        yield 'a third "<"' => ['yaml' => '{<<<: a}', 'expectedClass' => YamlFlowMappingKeyValuePair::class];
+
+        yield 'a character in front' => ['yaml' => '{a<<: b}', 'expectedClass' => YamlFlowMappingKeyValuePair::class];
+
+        yield 'a single-quoted key' => ['yaml' => "{'<<': *a}", 'expectedClass' => YamlFlowMappingKeyValuePair::class];
+
+        yield 'a double-quoted key with a glued colon' => [
+            'yaml' => '{"<<":*a}',
+            'expectedClass' => YamlFlowMappingKeyValuePair::class,
+        ];
+
+        yield 'a tagged key' => ['yaml' => '{!!str <<: *a}', 'expectedClass' => YamlFlowMappingKeyValuePair::class];
     }
 
     /**

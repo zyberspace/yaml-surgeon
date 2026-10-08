@@ -86,11 +86,9 @@ A lazy proxy answers both questions without being parsed. `createLazyYamlNode()`
 on the proxy in advance, and `instanceof` never parses a proxy. To go into a child, the walk iterates over it, and
 that parses it. A child that fails the second check stays a proxy.
 
-The walk only sees values, never key/value pairs or sequence items. When you iterate `YamlMapping` or
-`YamlFlowMapping`, they return `$pair->value`. `YamlSequence` and `YamlFlowSequence` return `$item->value`. The
-anchor belongs to the value, so in the example `&shared-limits` belongs to the value of `limits`. When the walk
-iterates a collection, the collection parses its pairs or items, and the pair or item parser sets the anchor on the
-value.
+The walk only checks values, never key/value pairs or sequence items. From each pair or item, it takes the value,
+because the anchor belongs to the value. In the example, `&shared-limits` belongs to the value of `limits`. When the
+walk takes the value, the pair or item is parsed, and its parser sets the anchor on the value.
 
 The document body has no possible names. The body is the whole document, so its list would contain every anchor in
 the file. The walk always goes into the body, but first it reads the anchor of the body itself. The body has one when

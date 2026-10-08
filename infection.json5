@@ -46,6 +46,14 @@
                 "YamlSurgeon\\NodeParser\\CommentParserTrait::stripScalarComment::121"
             ],
         },
+        "TrueValue": {
+            ignore: [
+                // The set of seen keys is only read with isset(), which is true for false as well. So the value
+                // stored for a key makes no difference and no test can kill this mutant.
+                "YamlSurgeon\\Node\\YamlMapping::guardUniqueKeys::301",
+                "YamlSurgeon\\Node\\YamlFlowMapping::guardUniqueKeys::371"
+            ],
+        },
         "FalseValue": {
             ignore: [
                 // The flag remembers whether a block sequence entry started the current block. It is only ever read
