@@ -11,7 +11,7 @@ use YamlSurgeon\Node\YamlNode;
 /**
  * @template-implements NodeDumperInterface<YamlDocumentCollection>
  */
-class YamlDocumentCollectionDumper implements NodeDumperInterface
+class YamlDocumentCollectionDumper extends AbstractNodeDumper implements NodeDumperInterface
 {
     public function willDump(): string
     {
@@ -29,6 +29,36 @@ class YamlDocumentCollectionDumper implements NodeDumperInterface
             return;
         }
 
-        throw new DumperException('Not implemented.');
+        if ($this->nodeDumpers === null) {
+            throw new DumperException('YamlDocumentCollectionDumper requires the node dumper collection to be set.');
+        }
+
+        $documentMarker = '---'.$node->format->lineBreak->value;
+
+        $previousDocument = null;
+        foreach ($node as $document) {
+            // Without a marker between them, two documents would read back as one
+            if ($previousDocument?->documentFooter === '' && $document->documentHeader === '') {
+                yield $documentMarker;
+            }
+
+            $isEmpty = true;
+            foreach ($this->nodeDumpers->getDumper($document::class)->dump($document, $forceRecreate) as $chunk) {
+                yield $chunk;
+
+                if ($chunk !== '') {
+                    $isEmpty = false;
+                }
+            }
+
+            // A document without a header, a body and a footer writes nothing, so it would vanish from the file. It
+            // gets a "---" of its own, unless the check above already wrote one in front of it. A lone document needs
+            // none, because an empty file reads back as one empty document.
+            if ($isEmpty && $previousDocument?->documentFooter !== '' && \count($node) > 1) {
+                yield $documentMarker;
+            }
+
+            $previousDocument = $document;
+        }
     }
 }

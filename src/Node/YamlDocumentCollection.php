@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
+use YamlSurgeon\Format\DocumentCollectionFormat;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -14,6 +15,14 @@ use YamlSurgeon\YamlReference;
  */
 class YamlDocumentCollection extends YamlNode implements \ArrayAccess, \Countable, \IteratorAggregate
 {
+    public DocumentCollectionFormat $format {
+        set {
+            $this->format = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
     /**
      * @var list<mixed>
      */
@@ -32,11 +41,15 @@ class YamlDocumentCollection extends YamlNode implements \ArrayAccess, \Countabl
      * @param YamlDocument[] $data
      */
     public function __construct(
+        DocumentCollectionFormat $format,
         array $data,
         ?YamlReference $yaml = null,
     ) {
         // Prevent setting the parent, as the YAML document collection is the root element and has no parent element
         parent::__construct($data, null, $yaml);
+
+        // Set the initial format without marking the node as changed
+        new \ReflectionClass($this)->getProperty('format')->setRawValue($this, $format);
     }
 
     public function offsetExists(mixed $offset): bool

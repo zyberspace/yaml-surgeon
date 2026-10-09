@@ -1,0 +1,2 @@
+# Keep the line breaks this fixture is about
+tests/Functional/fixtures/parser/0059_documents_with_crlf_line_breaks.yaml -text

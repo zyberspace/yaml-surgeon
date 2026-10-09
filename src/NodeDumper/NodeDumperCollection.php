@@ -16,7 +16,8 @@ class NodeDumperCollection
 
     public function addDefaultDumpers(): static
     {
-        $this->addDumper(new YamlDocumentCollectionDumper());
+        $this->addDumper(new YamlDocumentCollectionDumper()->setNodeDumpers($this));
+        $this->addDumper(new YamlDocumentDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlNullDumper());
         $this->addDumper(new YamlBooleanDumper());
         $this->addDumper(new YamlNumberDumper());

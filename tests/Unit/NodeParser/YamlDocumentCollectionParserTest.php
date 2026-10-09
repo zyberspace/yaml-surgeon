@@ -8,7 +8,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\DocumentCollectionFormat;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlNode;
@@ -24,6 +26,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlDocumentCollectionParser::class)]
+#[UsesClass(DocumentCollectionFormat::class)]
 #[UsesClass(YamlDocument::class)]
 #[UsesClass(YamlDocumentCollection::class)]
 #[UsesClass(ParserException::class)]
@@ -692,6 +695,56 @@ final class YamlDocumentCollectionParserTest extends TestCase
         $this->assertInstanceOf(YamlDocumentCollection::class, $documents);
         $this->assertCount(1, $documents, 'A stream without any bytes holds one empty document.');
         $this->assertSame('', (string) $documents[0]->yaml, 'The empty document should cover no bytes.');
+    }
+
+    #[DataProvider('provideTheFirstLineBreakDecidesTheFormatCases')]
+    public function testTheFirstLineBreakDecidesTheFormat(string $yaml, LineBreak $expectedLineBreak): void
+    {
+        $documentParser = $this->createStub(NodeParserInterface::class);
+        $documentParser->method('willReturn')->willReturn($this->createStub(YamlDocument::class)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($documentParser);
+
+        $documents = new YamlDocumentCollectionParser()
+            ->setNodeParsers($nodeParsers)
+            ->parse($this->createYaml($yaml))
+        ;
+
+        $this->assertInstanceOf(YamlDocumentCollection::class, $documents);
+        $this->assertSame(
+            $expectedLineBreak,
+            $documents->format->lineBreak,
+            'The collection should be written with the line break of its first line.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedLineBreak: LineBreak}>
+     */
+    public static function provideTheFirstLineBreakDecidesTheFormatCases(): iterable
+    {
+        yield 'line feed' => ['yaml' => "a: 1\nb: 2\n", 'expectedLineBreak' => LineBreak::LF];
+
+        yield 'carriage return and line feed' => ['yaml' => "a: 1\r\nb: 2\r\n", 'expectedLineBreak' => LineBreak::CRLF];
+
+        yield 'line feed in front of a carriage return and line feed' => [
+            'yaml' => "a: 1\nb: 2\r\n",
+            'expectedLineBreak' => LineBreak::LF,
+        ];
+
+        yield 'carriage return and line feed in front of a line feed' => [
+            'yaml' => "a: 1\r\nb: 2\n",
+            'expectedLineBreak' => LineBreak::CRLF,
+        ];
+
+        yield 'carriage return and line feed in front of a last line without one' => [
+            'yaml' => "a: 1\r\nb: 2",
+            'expectedLineBreak' => LineBreak::CRLF,
+        ];
+
+        yield 'no line break' => ['yaml' => 'a: 1', 'expectedLineBreak' => LineBreak::LF];
+
+        yield 'empty stream' => ['yaml' => '', 'expectedLineBreak' => LineBreak::LF];
     }
 
     public function testDocumentsAreParentedToTheCollectionAndStayLazy(): void

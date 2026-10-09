@@ -53,6 +53,10 @@ final class ParserTest extends TestCase
         // YAML extension only a plain `<<` is a merge key, and the other spellings stay the ordinary key "<<", as
         // here. Otherwise a file could not hold the key "<<" at all.
         '0049_quoted_merge_keys_stay_plain_keys.yaml',
+        // Symfony throws `ParseException: Multiple documents are not supported`
+        '0058_documents_with_scalar_roots.yaml',
+        // Symfony throws `ParseException: Multiple documents are not supported`
+        '0059_documents_with_crlf_line_breaks.yaml',
     ];
 
     /**

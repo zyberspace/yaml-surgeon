@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\NodeDumperCollectionException;
 use YamlSurgeon\Node\YamlBoolean;
+use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlNumber;
@@ -17,6 +18,7 @@ use YamlSurgeon\NodeDumper\NodeDumperCollection;
 use YamlSurgeon\NodeDumper\NodeDumperInterface;
 use YamlSurgeon\NodeDumper\YamlBooleanDumper;
 use YamlSurgeon\NodeDumper\YamlDocumentCollectionDumper;
+use YamlSurgeon\NodeDumper\YamlDocumentDumper;
 use YamlSurgeon\NodeDumper\YamlNullDumper;
 use YamlSurgeon\NodeDumper\YamlNumberDumper;
 use YamlSurgeon\NodeDumper\YamlStringDumper;
@@ -28,6 +30,7 @@ use YamlSurgeon\NodeDumper\YamlStringDumper;
 #[CoversClass(NodeDumperCollectionException::class)]
 #[UsesClass(YamlBooleanDumper::class)]
 #[UsesClass(YamlDocumentCollectionDumper::class)]
+#[UsesClass(YamlDocumentDumper::class)]
 #[UsesClass(YamlNullDumper::class)]
 #[UsesClass(YamlNumberDumper::class)]
 #[UsesClass(YamlStringDumper::class)]
@@ -46,6 +49,11 @@ final class NodeDumperCollectionTest extends TestCase
             YamlDocumentCollectionDumper::class,
             $collection->getDumper(YamlDocumentCollection::class),
             'The default dumpers should include the document collection dumper.',
+        );
+        $this->assertInstanceOf(
+            YamlDocumentDumper::class,
+            $collection->getDumper(YamlDocument::class),
+            'The default dumpers should include the document dumper.',
         );
         $this->assertInstanceOf(
             YamlNullDumper::class,

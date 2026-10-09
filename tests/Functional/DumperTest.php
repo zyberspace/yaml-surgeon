@@ -16,6 +16,19 @@ use YamlSurgeon\Parser;
 #[CoversNothing]
 final class DumperTest extends TestCase
 {
+    // TODO: Remove this constant once every fixture can be recreated
+    /**
+     * Fixtures that only contain nodes we can already regenerate.
+     *
+     * @var string[]
+     */
+    private const array RECREATABLE_FIXTURES = [
+        '0015_empty_documents.yaml',
+        '0039_empty_file.yaml',
+        '0058_documents_with_scalar_roots.yaml',
+        '0059_documents_with_crlf_line_breaks.yaml',
+    ];
+
     #[DataProvider('provideAnUnchangedFileIsDumpedByteForByteCases')]
     public function testAnUnchangedFileIsDumpedByteForByte(string $fixture): void
     {
@@ -41,6 +54,30 @@ final class DumperTest extends TestCase
         foreach ($fixtures as $fixture) {
             yield basename($fixture) => [
                 'fixture' => $fixture,
+            ];
+        }
+    }
+
+    #[DataProvider('provideARecreatedFileIsDumpedByteForByteCases')]
+    public function testARecreatedFileIsDumpedByteForByte(string $fixture): void
+    {
+        $documents = new Parser()->parseFile($fixture);
+
+        $this->assertSame(
+            file_get_contents($fixture),
+            new Dumper()->asString($documents, forceRecreate: true),
+            'A file regenerated from its nodes should be dumped exactly as it was read.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{fixture: string}>
+     */
+    public static function provideARecreatedFileIsDumpedByteForByteCases(): iterable
+    {
+        foreach (self::RECREATABLE_FIXTURES as $fixture) {
+            yield $fixture => [
+                'fixture' => __DIR__.'/fixtures/parser/'.$fixture,
             ];
         }
     }
