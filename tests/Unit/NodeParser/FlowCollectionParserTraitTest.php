@@ -353,6 +353,48 @@ final class FlowCollectionParserTraitTest extends TestCase
             'expectedPadding' => '',
         ];
 
+        yield 'a comma inside a collection behind a tag is no separator' => [
+            'yaml' => '!t [1, 2], 3',
+            'expectedEntries' => ['!t [1, 2]', ' 3'],
+            'expectedTrailingComma' => false,
+            'expectedPadding' => '',
+        ];
+
+        yield 'a comma inside a collection behind an anchor is no separator' => [
+            'yaml' => '&x {a: 1, b: 2}, 3',
+            'expectedEntries' => ['&x {a: 1, b: 2}', ' 3'],
+            'expectedTrailingComma' => false,
+            'expectedPadding' => '',
+        ];
+
+        yield 'a comma inside a collection glued to an anchor behind a colon is no separator' => [
+            'yaml' => 'a: &x[1, 2], b',
+            'expectedEntries' => ['a: &x[1, 2]', ' b'],
+            'expectedTrailingComma' => false,
+            'expectedPadding' => '',
+        ];
+
+        yield 'a comma inside a quoted scalar behind an anchor and a tag is no separator' => [
+            'yaml' => '&x !t "a, b", c',
+            'expectedEntries' => ['&x !t "a, b"', ' c'],
+            'expectedTrailingComma' => false,
+            'expectedPadding' => '',
+        ];
+
+        yield 'an ampersand that does not start a node is an ordinary character' => [
+            'yaml' => 'a &x [b, c',
+            'expectedEntries' => ['a &x [b', ' c'],
+            'expectedTrailingComma' => false,
+            'expectedPadding' => '',
+        ];
+
+        yield 'an exclamation mark that does not start a node is one too' => [
+            'yaml' => 'a!t "b, c"',
+            'expectedEntries' => ['a!t "b', ' c"'],
+            'expectedTrailingComma' => false,
+            'expectedPadding' => '',
+        ];
+
         yield 'a number sign behind a comma opens a comment' => [
             'yaml' => "1, # c, still the comment\n2",
             'expectedEntries' => ['1', " # c, still the comment\n2"],
@@ -443,6 +485,20 @@ final class FlowCollectionParserTraitTest extends TestCase
         yield 'the first qualifying colon wins' => ['yaml' => 'a: b: c', 'expectedColon' => 1];
 
         yield 'a colon in front of a nested collection' => ['yaml' => 'a: [1]', 'expectedColon' => 1];
+
+        yield 'a colon nested inside a collection behind a tag is not the pair colon' => [
+            'yaml' => '!t {a: b}',
+            'expectedColon' => null,
+        ];
+
+        yield 'a colon behind an anchored key' => ['yaml' => '&x a: b', 'expectedColon' => 4];
+
+        yield 'a colon at the end of an anchor name separates' => ['yaml' => '&x: b', 'expectedColon' => 2];
+
+        yield 'only the last of two colons at the end of an anchor name separates' => [
+            'yaml' => '&x:: b',
+            'expectedColon' => 3,
+        ];
     }
 
     #[DataProvider('provideSplitClosingPaddingCases')]

@@ -1,0 +1,9 @@
+services: {database: &db {host: localhost, port: 5432}, replica: *db}
+pairs: [&pair [1, 2], *pair]
+nested: [&outer [1, {c: d}], *outer]
+greetings: [&greeting "hello, world", *greeting]
+spanning: [
+  &spanning {a: 1,
+    b: 2},
+  *spanning,
+]

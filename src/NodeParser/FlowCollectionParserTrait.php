@@ -311,6 +311,19 @@ trait FlowCollectionParserTrait
 
             $hasContent = true;
 
+            if (($character === '&' || $character === '!') && $this->opensQuotedScalar($previousNonSpace)) {
+                // An anchor or a tag stands in front of a node, so whatever follows one still starts a node. A colon
+                // at the end of its name separates a pair, so `{&x: b}` keeps the key `&x`.
+                $i += strcspn($yaml, " \r\n[]{},", $i + 1);
+                if ($yaml[$i] === ':') {
+                    $i--;
+                }
+
+                $previousNonSpace = '';
+
+                continue;
+            }
+
             if (($character === '"' || $character === '\'') && $this->opensQuotedScalar($previousNonSpace)) {
                 $quote = $character;
             } elseif ($character === '[' || $character === '{') {
