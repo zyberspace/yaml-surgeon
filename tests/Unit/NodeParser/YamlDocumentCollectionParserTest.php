@@ -245,6 +245,103 @@ final class YamlDocumentCollectionParserTest extends TestCase
             'expectedFooters' => ['', ''],
         ];
 
+        yield 'a comment in front of the first marker joins its header' => [
+            'yaml' => <<<'YAML'
+                # c
+                ---
+                a: 1
+
+                YAML,
+            'expectedHeaders' => ["# c\n---\n"],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'an indented comment in front of the first marker joins its header' => [
+            'yaml' => <<<'YAML'
+                  # c
+                ---
+                a: 1
+
+                YAML,
+            'expectedHeaders' => ["  # c\n---\n"],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'a blank line in front of the first marker joins its header' => [
+            'yaml' => "\n---\na: 1\n",
+            'expectedHeaders' => ["\n---\n"],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'a comment after an end marker joins the header of the next document' => [
+            'yaml' => <<<'YAML'
+                a: 1
+                ...
+                # c
+                ---
+                b: 2
+
+                YAML,
+            'expectedHeaders' => ['', "# c\n---\n"],
+            'expectedFooters' => ["...\n", ''],
+        ];
+
+        yield 'a comment after content stays with that content' => [
+            'yaml' => <<<'YAML'
+                a: 1
+                # c
+                ---
+                b: 2
+
+                YAML,
+            'expectedHeaders' => ['', "---\n"],
+            'expectedFooters' => ['', ''],
+        ];
+
+        yield 'a comment between a directive and the marker' => [
+            'yaml' => <<<'YAML'
+                %YAML 1.2
+                # c
+                ---
+                a: 1
+
+                YAML,
+            'expectedHeaders' => ["%YAML 1.2\n# c\n---\n"],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'a comment in front of a directive' => [
+            'yaml' => <<<'YAML'
+                # c
+                %YAML 1.2
+                ---
+                a: 1
+
+                YAML,
+            'expectedHeaders' => ["# c\n%YAML 1.2\n---\n"],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'a comment after content and in front of directives stays with that content' => [
+            'yaml' => <<<'YAML'
+                a: 1
+                # c
+                %YAML 1.2
+                %TAG !e! tag:example.com,2000:
+                ---
+                b: 2
+
+                YAML,
+            'expectedHeaders' => ['', "%YAML 1.2\n%TAG !e! tag:example.com,2000:\n---\n"],
+            'expectedFooters' => ['', ''],
+        ];
+
+        yield 'a comment without a marker is ordinary content' => [
+            'yaml' => "# c\n",
+            'expectedHeaders' => [''],
+            'expectedFooters' => [''],
+        ];
+
         yield 'a trailing end marker does not open an empty document' => [
             'yaml' => <<<'YAML'
                 a: 1
@@ -253,6 +350,47 @@ final class YamlDocumentCollectionParserTest extends TestCase
                 YAML,
             'expectedHeaders' => [''],
             'expectedFooters' => ["...\n"],
+        ];
+
+        yield 'a comment after the last end marker joins its footer' => [
+            'yaml' => <<<'YAML'
+                a: 1
+                ...
+                # c
+
+                YAML,
+            'expectedHeaders' => [''],
+            'expectedFooters' => ["...\n# c\n"],
+        ];
+
+        yield 'a blank line after the last end marker joins its footer' => [
+            'yaml' => "a: 1\n...\n\n",
+            'expectedHeaders' => [''],
+            'expectedFooters' => ["...\n\n"],
+        ];
+
+        yield 'a directive after the last end marker is ordinary content' => [
+            'yaml' => <<<'YAML'
+                a: 1
+                ...
+                # c
+                %YAML 1.2
+
+                YAML,
+            'expectedHeaders' => ['', ''],
+            'expectedFooters' => ["...\n", ''],
+        ];
+
+        yield 'two end markers' => [
+            'yaml' => <<<'YAML'
+                a: 1
+                ...
+                b: 2
+                ...
+
+                YAML,
+            'expectedHeaders' => ['', ''],
+            'expectedFooters' => ["...\n", "...\n"],
         ];
 
         yield 'carriage returns are handled' => [
@@ -463,6 +601,35 @@ final class YamlDocumentCollectionParserTest extends TestCase
 
                 YAML,
             'expectedSlices' => ["a: 1\n", "---\nb: 2\n", "---\nc: 3\n"],
+        ];
+
+        yield 'comments around end markers' => [
+            'yaml' => <<<'YAML'
+                # c
+                ---
+                a: 1
+                ...
+                # d
+                ---
+                b: 2
+                ...
+                # e
+
+                YAML,
+            'expectedSlices' => ["# c\n---\na: 1\n...\n", "# d\n---\nb: 2\n...\n# e\n"],
+        ];
+
+        yield 'directives after content' => [
+            'yaml' => <<<'YAML'
+                a: 1
+                # c
+                %YAML 1.2
+                %TAG !e! tag:example.com,2000:
+                ---
+                b: 2
+
+                YAML,
+            'expectedSlices' => ["a: 1\n# c\n", "%YAML 1.2\n%TAG !e! tag:example.com,2000:\n---\nb: 2\n"],
         ];
 
         yield 'trailing blank lines stay with the last document' => [

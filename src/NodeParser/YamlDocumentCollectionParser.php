@@ -90,62 +90,106 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
         $position = $yaml->start;
         $regionStart = $yaml->start;
         $regionHeader = '';
-        $directiveRunStart = null;
-        $directiveRunText = '';
+        $prefixStart = null;
+        $prefixText = '';
+        $directiveStart = null;
+        $directiveText = '';
+        $endedDocument = null;
 
         foreach ($yaml->lines() as $line) {
             $lineStart = $position;
             $position += \strlen($line);
 
-            // Directives introduce the document that follows them, so they are held back until that document starts.
-            // Their scope is that single document, and later documents never inherit them.
-            if ($this->isDirective($line)) {
-                $directiveRunStart ??= $lineStart;
-                $directiveRunText .= $line;
+            // Directives, comments and blank lines are held back, because they may introduce the document that
+            // follows them. Directives are scoped to that single document, and later documents never inherit them.
+            $isDirective = $this->isDirective($line);
+            $content = trim($line);
+            if ($isDirective || $content === '' || str_starts_with($content, '#')) {
+                $prefixStart ??= $lineStart;
+                $prefixText .= $line;
+
+                if ($isDirective) {
+                    $directiveStart ??= $lineStart;
+                }
+
+                if ($directiveStart !== null) {
+                    $directiveText .= $line;
+                }
 
                 continue;
             }
 
             if ($this->isDocumentMarker($line)) {
-                $cut = $directiveRunStart ?? $lineStart;
+                // Comments and blank lines join the header only when nothing else stands in front of them, or they
+                // would be taken from the content they follow
+                [$cut, $prefix] = match (true) {
+                    $prefixStart === $regionStart => [$prefixStart, $prefixText],
+                    $directiveStart !== null => [$directiveStart, $directiveText],
+                    default => [$lineStart, ''],
+                };
+
+                if ($endedDocument !== null) {
+                    $addDocument(...$endedDocument);
+                    $endedDocument = null;
+                }
 
                 $addDocument($regionStart, $cut, $regionHeader, '');
 
                 $regionStart = $cut;
                 // Content behind the marker is the first line of the document, so it stays out of the header
                 $marker = preg_match('/^--- +(?=[^\s#])/', $line, $match) === 1 ? $match[0] : $line;
-                $regionHeader = $directiveRunText.$marker;
-                $directiveRunStart = null;
-                $directiveRunText = '';
+                $regionHeader = $prefix.$marker;
+                $prefixStart = null;
+                $prefixText = '';
+                $directiveStart = null;
+                $directiveText = '';
 
                 continue;
             }
 
             if ($this->isDocumentEndMarker($line)) {
-                // An end marker closes the document it belongs to, so it stays part of the YAML string it ends
-                $addDocument($regionStart, $position, $regionHeader, $line);
+                if ($endedDocument !== null) {
+                    $addDocument(...$endedDocument);
+                }
+
+                // An end marker closes the document it belongs to, so it stays part of the YAML string it ends. The
+                // document is added later, because the comments after the last end marker belong to its footer.
+                $endedDocument = [$regionStart, $position, $regionHeader, $line];
 
                 $regionStart = $position;
                 $regionHeader = '';
-                $directiveRunStart = null;
-                $directiveRunText = '';
+                $prefixStart = null;
+                $prefixText = '';
+                $directiveStart = null;
+                $directiveText = '';
 
                 continue;
             }
 
-            // The line is ordinary content. No marker followed the directive lines above it, so they are content too.
-            $directiveRunStart = null;
-            $directiveRunText = '';
+            // The line is ordinary content. No marker followed the lines held back above it, so they are content too.
+            $prefixStart = null;
+            $prefixText = '';
+            $directiveStart = null;
+            $directiveText = '';
         }
 
-        $addDocument(
-            $regionStart,
-            $position,
-            $regionHeader,
-            '',
-            // Force at least one empty document if we have none yet
-            $documents === [],
-        );
+        if ($endedDocument !== null && $prefixStart === $regionStart && $directiveStart === null) {
+            [$start, , $header, $footer] = $endedDocument;
+            $addDocument($start, $position, $header, $footer.$prefixText);
+        } else {
+            if ($endedDocument !== null) {
+                $addDocument(...$endedDocument);
+            }
+
+            $addDocument(
+                $regionStart,
+                $position,
+                $regionHeader,
+                '',
+                // Force at least one empty document if we have none yet
+                $documents === [],
+            );
+        }
 
         $collection = new YamlDocumentCollection($documents, $yaml);
         foreach ($setParentCallbacks as $setParent) {
