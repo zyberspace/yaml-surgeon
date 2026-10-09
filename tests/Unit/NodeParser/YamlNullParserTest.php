@@ -8,7 +8,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\LetterCase;
+use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\NodeParser\DefaultPriority;
@@ -22,6 +25,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlNullParser::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(NullFormat::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
@@ -246,6 +250,68 @@ final class YamlNullParserTest extends TestCase
 
         yield 'null with surrounding whitespace' => [
             'yaml' => "  null \n",
+        ];
+    }
+
+    #[DataProvider('provideParseFillsTheFormatCases')]
+    public function testParseFillsTheFormat(string $yaml, NullType $expectedType, ?LetterCase $expectedLetterCase): void
+    {
+        $nullNode = new YamlNullParser()->parse($this->createYaml($yaml));
+
+        $this->assertInstanceOf(YamlNull::class, $nullNode);
+        $this->assertSame($expectedType, $nullNode->format->type, 'The format should record the type of the source.');
+        $this->assertSame(
+            $expectedLetterCase,
+            $nullNode->format->letterCase,
+            'The format should record the letter casing of the source.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedType: NullType, expectedLetterCase: null|LetterCase}>
+     */
+    public static function provideParseFillsTheFormatCases(): iterable
+    {
+        yield 'empty value' => ['yaml' => '', 'expectedType' => NullType::EMPTY, 'expectedLetterCase' => null];
+
+        yield 'only whitespace' => ['yaml' => '  ', 'expectedType' => NullType::EMPTY, 'expectedLetterCase' => null];
+
+        yield 'tilde' => ['yaml' => '~', 'expectedType' => NullType::TILDE, 'expectedLetterCase' => null];
+
+        yield 'lowercase null' => [
+            'yaml' => 'null',
+            'expectedType' => NullType::WORD,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
+        ];
+
+        yield 'capitalized null' => [
+            'yaml' => 'Null',
+            'expectedType' => NullType::WORD,
+            'expectedLetterCase' => LetterCase::CAPITALIZED,
+        ];
+
+        yield 'uppercase null' => [
+            'yaml' => 'NULL',
+            'expectedType' => NullType::WORD,
+            'expectedLetterCase' => LetterCase::UPPERCASE,
+        ];
+
+        yield 'mixed case null is lowercase' => [
+            'yaml' => 'nUlL',
+            'expectedType' => NullType::WORD,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
+        ];
+
+        yield 'mixed case null with an uppercase first letter is capitalized' => [
+            'yaml' => 'NuLl',
+            'expectedType' => NullType::WORD,
+            'expectedLetterCase' => LetterCase::CAPITALIZED,
+        ];
+
+        yield 'null with surrounding whitespace' => [
+            'yaml' => "  NULL \n",
+            'expectedType' => NullType::WORD,
+            'expectedLetterCase' => LetterCase::UPPERCASE,
         ];
     }
 

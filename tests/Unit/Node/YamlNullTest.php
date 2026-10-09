@@ -7,6 +7,8 @@ namespace YamlSurgeon\Tests\Unit\Node;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Format\NullFormat;
+use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 
 /**
@@ -17,7 +19,7 @@ final class YamlNullTest extends TestCase
 {
     public function testDataCanBeNull(): void
     {
-        $yamlNull = new YamlNull(null, null);
+        $yamlNull = new YamlNull($this->createStub(NullFormat::class), null, null);
 
         // @phpstan-ignore method.alreadyNarrowedType
         $this->assertNull($yamlNull->data, 'A YamlNull holds null.');
@@ -26,11 +28,12 @@ final class YamlNullTest extends TestCase
     #[DataProvider('provideNonNullDataThrowsErrorCases')]
     public function testNonNullDataThrowsError(mixed $nonNullValue): void
     {
+        $yamlNull = new YamlNull($this->createStub(NullFormat::class), null, null);
+
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlNull data must be null.');
 
-        // @phpstan-ignore argument.type
-        new YamlNull($nonNullValue, null);
+        $yamlNull->data = $nonNullValue;
     }
 
     /**
@@ -63,9 +66,29 @@ final class YamlNullTest extends TestCase
         ];
     }
 
+    public function testChangingTheFormatMarksTheNullAsChanged(): void
+    {
+        $format = $this->createStub(NullFormat::class);
+        $newFormat = $this->createStub(NullFormat::class);
+        $parent = $this->createStub(YamlNode::class);
+        // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
+        new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
+
+        $nullNode = new YamlNull($format, null, $parent);
+
+        $this->assertSame($format, $nullNode->format, 'The null should keep the format it was parsed with.');
+        $this->assertFalse($nullNode->wasChanged, 'A freshly parsed null is not changed.');
+
+        $nullNode->format = $newFormat;
+
+        $this->assertSame($newFormat, $nullNode->format, 'Writing the format should store the new format.');
+        $this->assertTrue($nullNode->wasChanged, 'Writing the format should mark the null as changed.');
+        $this->assertTrue($parent->wasChanged, 'Writing the format should mark the parent as changed.');
+    }
+
     public function testDataOnlyIsNull(): void
     {
-        $yamlNull = new YamlNull(null, null);
+        $yamlNull = new YamlNull($this->createStub(NullFormat::class), null, null);
 
         // @phpstan-ignore method.alreadyNarrowedType
         $this->assertNull($yamlNull->dataOnly, 'A YamlNull is null as plain PHP data.');

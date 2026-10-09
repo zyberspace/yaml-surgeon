@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Format;
 
+use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Node\YamlNumber;
@@ -15,18 +16,18 @@ use YamlSurgeon\Node\YamlNumber;
 readonly class NumberFormat
 {
     /**
-     * @param NumberType      $type                Integer, float, octal, hexadecimal and so on.
-     * @param NumberSign      $sign                "+", "-" or none.
-     * @param bool            $splitByUnderscore   Whether the number was split by an underscore, as in 1_000.
-     * @param null|bool       $lettersUseUppercase Whether letters are uppercase, as in 0x1AFFFF, or lowercase, as in
-     *                                             0x1affff.
-     * @param null|NumberSign $exponentSign        The exponent's own sign, as in `1E+3` or `1e-3`.
+     * @param NumberType      $type              Integer, float, octal, hexadecimal and so on.
+     * @param NumberSign      $sign              "+", "-" or none.
+     * @param bool            $splitByUnderscore Whether the number was split by an underscore, as in 1_000.
+     * @param null|LetterCase $letterCase        The casing of the letters, as in `0x1A` or `0x1a`, `1E3` or `1e3`, and
+     *                                           `.INF`, `.Inf` or `.inf`.
+     * @param null|NumberSign $exponentSign      The exponent's own sign, as in `1E+3` or `1e-3`.
      */
     public function __construct(
         public NumberType $type,
         public NumberSign $sign,
         public bool $splitByUnderscore,
-        public ?bool $lettersUseUppercase,
+        public ?LetterCase $letterCase,
         public ?NumberSign $exponentSign,
     ) {
         $this->guard();
@@ -37,37 +38,41 @@ readonly class NumberFormat
         return match ($type) {
             NumberType::INTEGER, NumberType::FLOAT => clone ($this, [
                 'type' => $type,
-                'lettersUseUppercase' => null,
+                'letterCase' => null,
                 'exponentSign' => null,
             ]),
             NumberType::EXPONENTIAL => clone ($this, [
                 'type' => $type,
-                'lettersUseUppercase' => $this->lettersUseUppercase ?? false,
+                'letterCase' => $this->letterCase === LetterCase::UPPERCASE
+                    ? LetterCase::UPPERCASE
+                    : LetterCase::LOWERCASE,
                 'exponentSign' => $this->exponentSign ?? NumberSign::NONE,
             ]),
             NumberType::OCTAL => clone ($this, [
                 'type' => $type,
                 'sign' => NumberSign::NONE,
-                'lettersUseUppercase' => null,
+                'letterCase' => null,
                 'exponentSign' => null,
             ]),
             NumberType::HEXADECIMAL => clone ($this, [
                 'type' => $type,
                 'sign' => NumberSign::NONE,
-                'lettersUseUppercase' => $this->lettersUseUppercase ?? false,
+                'letterCase' => $this->letterCase === LetterCase::UPPERCASE
+                    ? LetterCase::UPPERCASE
+                    : LetterCase::LOWERCASE,
                 'exponentSign' => null,
             ]),
             NumberType::INFINITY => clone ($this, [
                 'type' => $type,
                 'splitByUnderscore' => false,
-                'lettersUseUppercase' => $this->lettersUseUppercase ?? false,
+                'letterCase' => $this->letterCase ?? LetterCase::LOWERCASE,
                 'exponentSign' => null,
             ]),
             NumberType::NOT_A_NUMBER => clone ($this, [
                 'type' => $type,
                 'sign' => NumberSign::NONE,
                 'splitByUnderscore' => false,
-                'lettersUseUppercase' => $this->lettersUseUppercase ?? false,
+                'letterCase' => $this->letterCase ?? LetterCase::LOWERCASE,
                 'exponentSign' => null,
             ]),
         };
@@ -98,13 +103,13 @@ readonly class NumberFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type has no letters and a value is passed, or when the type needs a
-     *                                   casing and null is passed. Call {@see withType()} first to switch the type, if
-     *                                   needed.
+     * @throws \InvalidArgumentException When the type has no letters and a value is passed, when the type needs a
+     *                                   casing and null is passed, or when the type has no capitalized spelling. Call
+     *                                   {@see withType()} first to switch the type, if needed.
      */
-    public function withLettersUseUppercase(?bool $lettersUseUppercase): self
+    public function withLetterCase(?LetterCase $letterCase): self
     {
-        $format = clone ($this, ['lettersUseUppercase' => $lettersUseUppercase]);
+        $format = clone ($this, ['letterCase' => $letterCase]);
         $format->guard();
 
         return $format;
@@ -145,7 +150,7 @@ readonly class NumberFormat
     private function guardInteger(): void
     {
         $this->guardHasNoExponentSign();
-        $this->guardHasNoLetterCasing();
+        $this->guardHasNoLetterCase();
     }
 
     /**
@@ -154,11 +159,12 @@ readonly class NumberFormat
     private function guardFloat(): void
     {
         $this->guardHasNoExponentSign();
-        $this->guardHasNoLetterCasing();
+        $this->guardHasNoLetterCase();
     }
 
     /**
-     * `1e3` and `-1.5e-3` take any sign, and need both an exponent sign and a casing for the `e`.
+     * `1e3` and `-1.5e-3` take any sign, and need both an exponent sign and a casing for the `e`. A single letter has
+     * no capitalized spelling.
      */
     private function guardExponential(): void
     {
@@ -168,7 +174,8 @@ readonly class NumberFormat
             );
         }
 
-        $this->guardHasLetterCasing();
+        $this->guardHasLetterCase();
+        $this->guardIsNotCapitalized();
     }
 
     /**
@@ -178,17 +185,19 @@ readonly class NumberFormat
     {
         $this->guardSignIsNone();
         $this->guardHasNoExponentSign();
-        $this->guardHasNoLetterCasing();
+        $this->guardHasNoLetterCase();
     }
 
     /**
-     * `0x1A` takes no sign and no exponent, and records the casing of the first hex digit that is a letter.
+     * `0x1A` takes no sign and no exponent, and records the casing of the first hex digit that is a letter. Hex
+     * digits have no capitalized spelling.
      */
     private function guardHexadecimal(): void
     {
         $this->guardSignIsNone();
         $this->guardHasNoExponentSign();
-        $this->guardHasLetterCasing();
+        $this->guardHasLetterCase();
+        $this->guardIsNotCapitalized();
     }
 
     /**
@@ -197,7 +206,7 @@ readonly class NumberFormat
     private function guardInfinity(): void
     {
         $this->guardHasNoExponentSign();
-        $this->guardHasLetterCasing();
+        $this->guardHasLetterCase();
         $this->guardIsNotSplitByUnderscore();
     }
 
@@ -208,7 +217,7 @@ readonly class NumberFormat
     {
         $this->guardSignIsNone();
         $this->guardHasNoExponentSign();
-        $this->guardHasLetterCasing();
+        $this->guardHasLetterCase();
         $this->guardIsNotSplitByUnderscore();
     }
 
@@ -230,21 +239,31 @@ readonly class NumberFormat
         }
     }
 
-    private function guardHasLetterCasing(): void
+    private function guardHasLetterCase(): void
     {
-        if ($this->lettersUseUppercase === null) {
+        if ($this->letterCase === null) {
             throw new \InvalidArgumentException(\sprintf(
-                'NumberFormat $lettersUseUppercase must not be null when $type is %s.',
+                'NumberFormat $letterCase must not be null when $type is %s.',
                 $this->type->name,
             ));
         }
     }
 
-    private function guardHasNoLetterCasing(): void
+    private function guardHasNoLetterCase(): void
     {
-        if ($this->lettersUseUppercase !== null) {
+        if ($this->letterCase !== null) {
             throw new \InvalidArgumentException(\sprintf(
-                'NumberFormat $lettersUseUppercase must be null when $type is %s.',
+                'NumberFormat $letterCase must be null when $type is %s.',
+                $this->type->name,
+            ));
+        }
+    }
+
+    private function guardIsNotCapitalized(): void
+    {
+        if ($this->letterCase === LetterCase::CAPITALIZED) {
+            throw new \InvalidArgumentException(\sprintf(
+                'NumberFormat $letterCase must not be CAPITALIZED when $type is %s.',
                 $this->type->name,
             ));
         }

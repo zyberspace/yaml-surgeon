@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Exception\ParserException;
@@ -744,7 +745,7 @@ final class YamlNumberParserTest extends TestCase
         NumberType $expectedType,
         NumberSign $expectedSign,
         bool $expectedSplitByUnderscore,
-        ?bool $expectedLettersUseUppercase,
+        ?LetterCase $expectedLetterCase,
         ?NumberSign $expectedExponentSign,
     ): void {
         $parser = new YamlNumberParser();
@@ -770,9 +771,9 @@ final class YamlNumberParserTest extends TestCase
             'The format should record whether the source is split by underscores.',
         );
         $this->assertSame(
-            $expectedLettersUseUppercase,
-            $format->lettersUseUppercase,
-            'The format should record the casing of the first cased letter of the source.',
+            $expectedLetterCase,
+            $format->letterCase,
+            'The format should record the letter casing of the source.',
         );
         $this->assertSame(
             $expectedExponentSign,
@@ -782,7 +783,14 @@ final class YamlNumberParserTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{yaml: string, expectedType: NumberType, expectedSign: NumberSign, expectedSplitByUnderscore: bool, expectedLettersUseUppercase: null|bool, expectedExponentSign: null|NumberSign}>
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedType: NumberType,
+     *     expectedSign: NumberSign,
+     *     expectedSplitByUnderscore: bool,
+     *     expectedLetterCase: null|LetterCase,
+     *     expectedExponentSign: null|NumberSign,
+     * }>
      */
     public static function provideParseFillsTheFormatCases(): iterable
     {
@@ -791,7 +799,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INTEGER,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -800,7 +808,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INTEGER,
             'expectedSign' => NumberSign::POSITIVE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -809,7 +817,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INTEGER,
             'expectedSign' => NumberSign::NEGATIVE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -819,7 +827,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INTEGER,
             'expectedSign' => NumberSign::POSITIVE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -828,7 +836,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INTEGER,
             'expectedSign' => NumberSign::NEGATIVE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -837,7 +845,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INTEGER,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => true,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -846,7 +854,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INTEGER,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => true,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -855,7 +863,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INTEGER,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => true,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -864,7 +872,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::FLOAT,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -873,7 +881,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::FLOAT,
             'expectedSign' => NumberSign::POSITIVE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -882,7 +890,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::FLOAT,
             'expectedSign' => NumberSign::NEGATIVE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -891,7 +899,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::FLOAT,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => true,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -900,7 +908,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::FLOAT,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => true,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -909,7 +917,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::EXPONENTIAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => false,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
             'expectedExponentSign' => NumberSign::NONE,
         ];
 
@@ -918,7 +926,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::EXPONENTIAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => true,
+            'expectedLetterCase' => LetterCase::UPPERCASE,
             'expectedExponentSign' => NumberSign::POSITIVE,
         ];
 
@@ -927,7 +935,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::EXPONENTIAL,
             'expectedSign' => NumberSign::NEGATIVE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => false,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
             'expectedExponentSign' => NumberSign::NEGATIVE,
         ];
 
@@ -936,7 +944,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::EXPONENTIAL,
             'expectedSign' => NumberSign::POSITIVE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => false,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
             'expectedExponentSign' => NumberSign::NONE,
         ];
 
@@ -945,7 +953,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::EXPONENTIAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => true,
-            'expectedLettersUseUppercase' => false,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
             'expectedExponentSign' => NumberSign::NONE,
         ];
 
@@ -954,7 +962,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::HEXADECIMAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => true,
+            'expectedLetterCase' => LetterCase::UPPERCASE,
             'expectedExponentSign' => null,
         ];
 
@@ -963,7 +971,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::HEXADECIMAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => false,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
             'expectedExponentSign' => null,
         ];
 
@@ -972,7 +980,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::HEXADECIMAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => true,
+            'expectedLetterCase' => LetterCase::UPPERCASE,
             'expectedExponentSign' => null,
         ];
 
@@ -982,7 +990,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::HEXADECIMAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => false,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
             'expectedExponentSign' => null,
         ];
 
@@ -991,7 +999,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::HEXADECIMAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => false,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
             'expectedExponentSign' => null,
         ];
 
@@ -1000,7 +1008,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::HEXADECIMAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => true,
-            'expectedLettersUseUppercase' => true,
+            'expectedLetterCase' => LetterCase::UPPERCASE,
             'expectedExponentSign' => null,
         ];
 
@@ -1009,7 +1017,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::OCTAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -1018,7 +1026,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::OCTAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => true,
-            'expectedLettersUseUppercase' => null,
+            'expectedLetterCase' => null,
             'expectedExponentSign' => null,
         ];
 
@@ -1027,7 +1035,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INFINITY,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => false,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
             'expectedExponentSign' => null,
         ];
 
@@ -1036,7 +1044,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INFINITY,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => true,
+            'expectedLetterCase' => LetterCase::CAPITALIZED,
             'expectedExponentSign' => null,
         ];
 
@@ -1045,7 +1053,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INFINITY,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => true,
+            'expectedLetterCase' => LetterCase::UPPERCASE,
             'expectedExponentSign' => null,
         ];
 
@@ -1054,7 +1062,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INFINITY,
             'expectedSign' => NumberSign::NEGATIVE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => false,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
             'expectedExponentSign' => null,
         ];
 
@@ -1063,7 +1071,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::INFINITY,
             'expectedSign' => NumberSign::POSITIVE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => true,
+            'expectedLetterCase' => LetterCase::UPPERCASE,
             'expectedExponentSign' => null,
         ];
 
@@ -1072,7 +1080,16 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::NOT_A_NUMBER,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => false,
+            'expectedLetterCase' => LetterCase::LOWERCASE,
+            'expectedExponentSign' => null,
+        ];
+
+        yield 'capitalized not a number' => [
+            'yaml' => '.NaN',
+            'expectedType' => NumberType::NOT_A_NUMBER,
+            'expectedSign' => NumberSign::NONE,
+            'expectedSplitByUnderscore' => false,
+            'expectedLetterCase' => LetterCase::CAPITALIZED,
             'expectedExponentSign' => null,
         ];
 
@@ -1081,7 +1098,7 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::NOT_A_NUMBER,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
-            'expectedLettersUseUppercase' => true,
+            'expectedLetterCase' => LetterCase::UPPERCASE,
             'expectedExponentSign' => null,
         ];
     }

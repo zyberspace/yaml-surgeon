@@ -6,8 +6,13 @@ namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\ChompingIndicator;
+use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlString;
 
@@ -15,6 +20,7 @@ use YamlSurgeon\Node\YamlString;
  * @internal
  */
 #[CoversClass(YamlString::class)]
+#[UsesClass(StringFormat::class)]
 final class YamlStringTest extends TestCase
 {
     public function testDataCanBeAString(): void
@@ -65,6 +71,395 @@ final class YamlStringTest extends TestCase
         $this->assertSame($newFormat, $yamlString->format, 'The string should carry the format it was given.');
         $this->assertTrue($yamlString->wasChanged, 'Changing the format marks the string as changed.');
         $this->assertTrue($parent->wasChanged, 'Changing the format marks the parent as changed too.');
+    }
+
+    #[DataProvider('provideChangingTheDataBringsTheQuotingInLineCases')]
+    public function testChangingTheDataBringsTheQuotingInLine(
+        StringFormat $format,
+        string $data,
+        StringType $expectedType,
+    ): void {
+        $yamlString = new YamlString($format, 'foo', null);
+
+        $yamlString->data = $data;
+
+        $this->assertSame($expectedType, $yamlString->format->type, 'The format should switch to a type that fits.');
+    }
+
+    /**
+     * @return iterable<string, array{format: StringFormat, data: string, expectedType: StringType}>
+     */
+    public static function provideChangingTheDataBringsTheQuotingInLineCases(): iterable
+    {
+        $plain = new StringFormat(StringType::PLAIN, null, null, null, null, null);
+        $singleQuoted = new StringFormat(StringType::SINGLE_QUOTED, null, null, null, null, null);
+
+        yield 'a plain string with a line break' => [
+            'format' => $plain,
+            'data' => "a\nb",
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
+
+        yield 'a plain string with a nul byte' => [
+            'format' => $plain,
+            'data' => "a\x00b",
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
+
+        yield 'a single-quoted string stays single-quoted' => [
+            'format' => $singleQuoted,
+            'data' => "it's: true",
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a single-quoted string with a backspace' => [
+            'format' => $singleQuoted,
+            'data' => "a\x08b",
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
+
+        yield 'a single-quoted string with a line break' => [
+            'format' => $singleQuoted,
+            'data' => "a\nb",
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
+
+        yield 'a single-quoted string with a unit separator' => [
+            'format' => $singleQuoted,
+            'data' => "a\x1Fb",
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
+
+        yield 'a single-quoted string with a delete character' => [
+            'format' => $singleQuoted,
+            'data' => "a\x7Fb",
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
+
+        yield 'a double-quoted string stays double-quoted' => [
+            'format' => new StringFormat(StringType::DOUBLE_QUOTED, null, null, null, null, null),
+            'data' => 'foo',
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
+
+        yield 'a literal block scalar stays a literal block scalar' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "a\nb\n",
+            'expectedType' => StringType::LITERAL,
+        ];
+    }
+
+    /**
+     * @param null|class-string<YamlNode<mixed>> $parentClass
+     */
+    #[DataProvider('provideAPlainStringIsQuotedWhenItWouldReadAsSomethingElseCases')]
+    public function testAPlainStringIsQuotedWhenItWouldReadAsSomethingElse(
+        ?string $parentClass,
+        string $data,
+        StringType $expectedType,
+    ): void {
+        $parent = null;
+        if ($parentClass !== null) {
+            $parent = $this->createStub($parentClass);
+            // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
+            new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
+        }
+
+        $yamlString = new YamlString(new StringFormat(StringType::PLAIN, null, null, null, null, null), 'foo', $parent);
+
+        $yamlString->data = $data;
+
+        $this->assertSame(
+            $expectedType,
+            $yamlString->format->type,
+            'A string should stay plain only when it reads back as itself.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     parentClass: null|class-string<YamlNode<mixed>>,
+     *     data: string,
+     *     expectedType: StringType,
+     * }>
+     */
+    public static function provideAPlainStringIsQuotedWhenItWouldReadAsSomethingElseCases(): iterable
+    {
+        yield 'a word' => [
+            'parentClass' => null,
+            'data' => 'foo',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'words with a space' => [
+            'parentClass' => null,
+            'data' => 'Hello World',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'the empty string' => [
+            'parentClass' => null,
+            'data' => '',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a leading space' => [
+            'parentClass' => null,
+            'data' => ' a',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a trailing space' => [
+            'parentClass' => null,
+            'data' => 'a ',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'an opening bracket' => [
+            'parentClass' => null,
+            'data' => '[a',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a comment sign' => [
+            'parentClass' => null,
+            'data' => '#a',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'an anchor' => [
+            'parentClass' => null,
+            'data' => '&x 1',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a reserved indicator' => [
+            'parentClass' => null,
+            'data' => '@x',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a sequence entry' => [
+            'parentClass' => null,
+            'data' => '- a',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a lone dash' => [
+            'parentClass' => null,
+            'data' => '-',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a dash in front of a word' => [
+            'parentClass' => null,
+            'data' => '-a',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'a dash behind a word' => [
+            'parentClass' => null,
+            'data' => 'a - b',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'an explicit key' => [
+            'parentClass' => null,
+            'data' => '? a',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a colon with nothing in front' => [
+            'parentClass' => null,
+            'data' => ': a',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a document marker' => [
+            'parentClass' => null,
+            'data' => '---',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a document end marker' => [
+            'parentClass' => null,
+            'data' => '...',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'two dashes in front of a word' => [
+            'parentClass' => null,
+            'data' => '--a',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'a mapping colon' => [
+            'parentClass' => null,
+            'data' => 'a: b',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a colon at the end' => [
+            'parentClass' => null,
+            'data' => 'a:',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a colon inside a word' => [
+            'parentClass' => null,
+            'data' => 'a:b',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'a comment' => [
+            'parentClass' => null,
+            'data' => 'a #b',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a comment sign inside a word' => [
+            'parentClass' => null,
+            'data' => 'a#b',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'a comma in block style' => [
+            'parentClass' => null,
+            'data' => 'Hello, World',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'a colon in front of a quote in block style' => [
+            'parentClass' => null,
+            'data' => 'a:\'b',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'a comma in a flow sequence' => [
+            'parentClass' => YamlFlowSequenceItem::class,
+            'data' => 'Hello, World',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a closing bracket in a flow sequence' => [
+            'parentClass' => YamlFlowSequenceItem::class,
+            'data' => 'a]',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a colon in front of a quote in a flow sequence' => [
+            'parentClass' => YamlFlowSequenceItem::class,
+            'data' => 'a:"b',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a word in a flow sequence' => [
+            'parentClass' => YamlFlowSequenceItem::class,
+            'data' => 'foo',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'a comma in a flow mapping' => [
+            'parentClass' => YamlFlowMappingKeyValuePair::class,
+            'data' => 'Hello, World',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a word in a flow mapping' => [
+            'parentClass' => YamlFlowMappingKeyValuePair::class,
+            'data' => 'foo',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'a tilde' => [
+            'parentClass' => null,
+            'data' => '~',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a null' => [
+            'parentClass' => null,
+            'data' => 'Null',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a boolean' => [
+            'parentClass' => null,
+            'data' => 'TRUE',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a false' => [
+            'parentClass' => null,
+            'data' => 'false',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'infinity' => [
+            'parentClass' => null,
+            'data' => '.Inf',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'positive infinity' => [
+            'parentClass' => null,
+            'data' => '+.inf',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'negative infinity' => [
+            'parentClass' => null,
+            'data' => '-.INF',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'not a number' => [
+            'parentClass' => null,
+            'data' => '.nan',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'an integer' => [
+            'parentClass' => null,
+            'data' => '1_000',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a float' => [
+            'parentClass' => null,
+            'data' => '.5',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'an exponential' => [
+            'parentClass' => null,
+            'data' => '1.5e3',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'an octal' => [
+            'parentClass' => null,
+            'data' => '0o17',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a hexadecimal' => [
+            'parentClass' => null,
+            'data' => '0x1A',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
+
+        yield 'a hexadecimal with an uppercase prefix' => [
+            'parentClass' => null,
+            'data' => '0X1A',
+            'expectedType' => StringType::PLAIN,
+        ];
+
+        yield 'a version number' => [
+            'parentClass' => null,
+            'data' => '1.2.3',
+            'expectedType' => StringType::PLAIN,
+        ];
     }
 
     public function testDataOnlyIsTheString(): void
