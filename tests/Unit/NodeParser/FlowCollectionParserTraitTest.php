@@ -248,6 +248,13 @@ final class FlowCollectionParserTraitTest extends TestCase
             'expectedPadding' => '',
         ];
 
+        yield 'a bracket behind a plain scalar opens no nested collection' => [
+            'yaml' => 'a [b, c',
+            'expectedEntries' => ['a [b', ' c'],
+            'expectedTrailingComma' => false,
+            'expectedPadding' => '',
+        ];
+
         yield 'the inside of the empty collection' => [
             'yaml' => '',
             'expectedEntries' => [],
@@ -536,192 +543,6 @@ final class FlowCollectionParserTraitTest extends TestCase
             'expectedComment' => " # a\n\n # b\n",
             'expectedAfter' => '',
         ];
-    }
-
-    #[DataProvider('provideScanFlowLineCases')]
-    public function testScanFlowLine(string $line, int $depth, ?string $quote, int $expectedDepth): void
-    {
-        $scanner = new class {
-            use FlowCollectionParserTrait;
-
-            /**
-             * @param array{depth: int, quote: null|string} $state
-             *
-             * @return array{depth: int, quote: null|string}
-             */
-            public function line(string $line, array $state): array
-            {
-                return $this->scanFlowLine($line, $state);
-            }
-        };
-        $state = $scanner->line($line, ['depth' => $depth, 'quote' => $quote]);
-
-        $this->assertSame($expectedDepth, $state['depth'], 'The depth should say whether a collection is still open.');
-    }
-
-    /**
-     * @return iterable<string, array{line: string, depth: int, quote: null|string, expectedDepth: int}>
-     */
-    public static function provideScanFlowLineCases(): iterable
-    {
-        yield 'a bracket behind a mapping colon opens a collection' => [
-            'line' => "a: [\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 1,
-        ];
-
-        yield 'a bracket behind a sequence indicator does too' => [
-            'line' => "- [1,\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 1,
-        ];
-
-        yield 'a bracket opening the line does too' => [
-            'line' => "[1,\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 1,
-        ];
-
-        yield 'a bracket inside a plain scalar does not' => [
-            'line' => "a: b [c\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 0,
-        ];
-
-        yield 'a bracket glued to a plain scalar does not either' => [
-            'line' => "a: foo[1]\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 0,
-        ];
-
-        yield 'a bracket glued to a mapping colon does not either' => [
-            'line' => "a:[1\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 0,
-        ];
-
-        yield 'a bracket glued to the colon of a quoted key opens a collection' => [
-            'line' => "\"a\":[1\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 1,
-        ];
-
-        yield 'a bracket glued to the colon of a quoted key and a space does too' => [
-            'line' => "\"a\" :{\"b\":1\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 1,
-        ];
-
-        yield 'a bracket glued to a plain scalar behind a quoted scalar does not' => [
-            'line' => "\"a\"x[1\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 0,
-        ];
-
-        yield 'a bracket glued to a colon behind a quoted scalar and more text does not' => [
-            'line' => "\"a\"x:[1\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 0,
-        ];
-
-        yield 'a collection opened and closed on one line' => [
-            'line' => "a: [1, 2]\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 0,
-        ];
-
-        yield 'a closer brings the depth back down' => [
-            'line' => "]\n",
-            'depth' => 1,
-            'quote' => null,
-            'expectedDepth' => 0,
-        ];
-
-        yield 'a stray closer outside a collection changes nothing' => [
-            'line' => "]\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 0,
-        ];
-
-        yield 'inside a collection every bracket counts' => [
-            'line' => "[1,\n",
-            'depth' => 1,
-            'quote' => null,
-            'expectedDepth' => 2,
-        ];
-
-        yield 'a closer inside a quoted scalar spanning lines does not close' => [
-            'line' => "x]\n",
-            'depth' => 1,
-            'quote' => '"',
-            'expectedDepth' => 1,
-        ];
-
-        yield 'the line closing that scalar closes the collection' => [
-            'line' => "y\"]\n",
-            'depth' => 1,
-            'quote' => '"',
-            'expectedDepth' => 0,
-        ];
-
-        yield 'a comment holds no brackets' => [
-            'line' => "a: 1 # [not a collection\n",
-            'depth' => 0,
-            'quote' => null,
-            'expectedDepth' => 0,
-        ];
-    }
-
-    public function testScanFlowLineCarriesAnOpenQuoteToTheNextLine(): void
-    {
-        $scanner = new class {
-            use FlowCollectionParserTrait;
-
-            /**
-             * @param array{depth: int, quote: null|string} $state
-             *
-             * @return array{depth: int, quote: null|string}
-             */
-            public function line(string $line, array $state): array
-            {
-                return $this->scanFlowLine($line, $state);
-            }
-        };
-        $scanner = new class {
-            use FlowCollectionParserTrait;
-
-            /**
-             * @param array{depth: int, quote: null|string} $state
-             *
-             * @return array{depth: int, quote: null|string}
-             */
-            public function line(string $line, array $state): array
-            {
-                return $this->scanFlowLine($line, $state);
-            }
-        };
-
-        $state = $scanner->line("a: [\"x\n", ['depth' => 0, 'quote' => null]);
-
-        $this->assertSame(1, $state['depth'], 'The collection is open after the first line.');
-        $this->assertSame('"', $state['quote'], 'The quoted scalar is open as well.');
-
-        $state = $scanner->line("y\"]\n", $state);
-
-        $this->assertSame(0, $state['depth'], 'The second line closes both.');
-        $this->assertNull($state['quote'], 'The quoted scalar is closed again.');
     }
 
     #[DataProvider('provideHasContentCases')]

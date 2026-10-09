@@ -55,9 +55,9 @@ one alias would undo the benefit of lazy parsing, where you only pay for the par
 decide whether a branch can hold the anchor without parsing that branch. Four parts of the parser make this possible:
 
 - **`BlockParser` collects possible anchor names.** Its `scanLine()` method already reads every character of a line,
-  to find open quotes and the column of a comment. When it finds an `&` at a place where a node can start, it also
-  reads the name behind it. The block stores these names in `Block::$possibleAnchors`. This page calls them the
-  **possible names** of a node.
+  to find open quotes, open flow collections and the column of a comment. When it finds an `&` at a place where a
+  node can start, it also reads the name behind it. The block stores these names in `Block::$possibleAnchors`. This
+  page calls them the **possible names** of a node.
 - **Collection nodes keep their possible names.** `YamlMapping`, `YamlSequence`, `YamlFlowMapping` and
   `YamlFlowSequence` implement `PossibleAnchorsInterface`. A parser passes the names on to its children with the
   `OPTION_RESOLVED_POSSIBLE_ANCHORS` option. `createLazyYamlNode()` sets them on the lazy proxy in advance, so

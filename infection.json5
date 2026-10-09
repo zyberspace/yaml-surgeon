@@ -35,7 +35,7 @@
                 "YamlSurgeon\\NodeParser\\FlowCollectionParserTrait::splitEntries::143",
                 // The loop only ever sets $isCommentOnlyLine to false and never back to true. A continue merely walks
                 // the rest of the line and ends with the same result.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::176"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::173"
             ],
         },
         "GreaterThanOrEqualTo": {
@@ -68,7 +68,7 @@
                 // past the last character of a line that holds nothing but spaces behind its indentation. Such a line
                 // is empty, and empty lines never reach this loop. Reading one character too far is unreachable, and
                 // no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::172"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::169"
             ],
         },
         "ReturnRemoval": {

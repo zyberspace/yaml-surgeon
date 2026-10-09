@@ -218,34 +218,12 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * Applies one line to the flow state, for a caller that walks a file line by line.
-     *
-     * The state carries across lines, but the rules below forget what came before, so each line reads as if it
-     * started a YAML string. Only a plain scalar spanning lines inside a flow collection can tell the difference.
-     *
-     * @param array{depth: int, quote: null|string} $state
-     *
-     * @return array{depth: int, quote: null|string}
-     */
-    protected function scanFlowLine(string $line, array $state): array
-    {
-        $scan = $this->walkFlow($line, $state['depth'], $state['quote'], isBlockLine: true);
-
-        return ['depth' => $scan['depth'], 'quote' => $scan['quote']];
-    }
-
-    /**
      * Runs the character walk that every method above shares.
      *
-     * @param null|string $quote          The quote a scalar left open on an earlier line, if any
-     * @param bool        $stopWhenClosed Stops at the closer that brings the depth back to zero, for a walk that
-     *                                    starts on an opener
-     * @param bool        $isBlockLine    Whether the walk starts on a line in block style, where a colon glued to a
-     *                                    bracket is part of a plain scalar
+     * @param bool $stopWhenClosed Stops at the closer that brings the depth back to zero, for a walk that starts on
+     *                             an opener
      *
      * @return array{
-     *     depth: int,
-     *     quote: null|string,
      *     commas: list<int>,
      *     segmentHasContent: list<bool>,
      *     opener: null|int,
@@ -255,13 +233,10 @@ trait FlowCollectionParserTrait
      *     isInComment: bool,
      * }
      */
-    private function walkFlow(
-        string $yaml,
-        int $depth = 0,
-        ?string $quote = null,
-        bool $stopWhenClosed = false,
-        bool $isBlockLine = false,
-    ): array {
+    private function walkFlow(string $yaml, bool $stopWhenClosed = false): array
+    {
+        $depth = 0;
+        $quote = null;
         $commas = [];
         $segmentHasContent = [];
         $hasContent = false;
@@ -339,12 +314,7 @@ trait FlowCollectionParserTrait
             if (($character === '"' || $character === '\'') && $this->opensQuotedScalar($previousNonSpace)) {
                 $quote = $character;
             } elseif ($character === '[' || $character === '{') {
-                $followsQuote = $quoteEnd === $i - 1;
-
-                if (
-                    $depth > 0
-                    || $this->opensFlowCollection($previousCharacter, $previousNonSpace, $followsQuote, $isBlockLine)
-                ) {
+                if ($depth > 0 || $this->opensFlowCollection($previousCharacter, $previousNonSpace)) {
                     $depth++;
                     $expectedClosers[] = $character === '[' ? ']' : '}';
 
@@ -355,9 +325,8 @@ trait FlowCollectionParserTrait
             } elseif (($character === ']' || $character === '}') && $depth > 0) {
                 $depth--;
 
-                // A walk that carries a depth in from an earlier line has no opener to compare against, so nothing
-                // mismatches there. Only the innermost mismatch is kept, because that is the one the writer made.
-                $expectedCloser = array_pop($expectedClosers) ?? $character;
+                // Only the innermost mismatch is kept, because that is the one the writer made
+                $expectedCloser = array_pop($expectedClosers);
 
                 if ($character !== $expectedCloser) {
                     $mismatch ??= [$expectedCloser === ']' ? '[' : '{', $character];
@@ -381,8 +350,6 @@ trait FlowCollectionParserTrait
         $segmentHasContent[] = $hasContent;
 
         return [
-            'depth' => $depth,
-            'quote' => $quote,
             'commas' => $commas,
             'segmentHasContent' => $segmentHasContent,
             'opener' => $opener,
@@ -414,25 +381,17 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * A bracket opens a collection only where a node starts, so `a: b [c` is the plain scalar `b [c`. Behind a
-     * sequence indicator the bracket also needs whitespace in between. Behind a colon it does too on a line in block
-     * style, so `a:[1]` is a plain scalar there, unless the key is quoted the way JSON writes `{"a":[1]}`. Inside a
-     * flow collection a plain scalar can not hold a bracket, so `{a:[1]}` is a pair. Every bracket nested in a
-     * collection counts.
-     *
-     * @param bool $followsQuote Whether the previous character sits right behind a closing quote
+     * A bracket opens a collection only where a node starts, so `a [b, c` splits at its comma. Behind a sequence
+     * indicator the bracket also needs whitespace in between. Inside a flow collection a plain scalar can not
+     * hold a bracket, so `{a:[1]}` is a pair. Every bracket nested in a collection counts.
      */
-    private function opensFlowCollection(
-        string $previousCharacter,
-        string $previousNonSpace,
-        bool $followsQuote,
-        bool $isBlockLine,
-    ): bool {
-        if ($previousNonSpace === '' || \in_array($previousNonSpace, ['[', '{', ','], true)) {
-            return true;
-        }
-
-        if ($previousCharacter === ':' && ($followsQuote || !$isBlockLine)) {
+    private function opensFlowCollection(string $previousCharacter, string $previousNonSpace): bool
+    {
+        if (
+            $previousNonSpace === ''
+            || $previousCharacter === ':'
+            || \in_array($previousNonSpace, ['[', '{', ','], true)
+        ) {
             return true;
         }
 

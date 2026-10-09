@@ -115,8 +115,9 @@ class BlockParser implements BlockParserInterface
         $emptyLinesForNextBlockStart = null;
         $emptyLinesForNextBlockLength = 0;
         $trailingCommentColumn = null;
-        $flowState = ['depth' => 0, 'quote' => null];
+        $flowDepth = 0;
         $openQuote = null;
+        $plainScalarColumn = null;
         $isFirstLine = true;
         foreach ($yaml->lines() as $line) {
             $lineStart = $position;
@@ -141,27 +142,23 @@ class BlockParser implements BlockParserInterface
             $blockDetectionLineIndent = $lineIndent + ($isCurrentLineFirstLine ? $firstLineIndent : 0);
 
             $isInsideQuotedScalar = $openQuote !== null;
+            $isInsideFlowCollection = $flowDepth > 0;
             $staysInBlockScalarBody = $blockScalarBlock !== null && $blockDetectionLineIndent > $blockScalarIndent;
+            $continuesPlainScalar = $plainScalarColumn !== null && $blockDetectionLineIndent > $plainScalarColumn;
 
-            // A flow collection ends at its closer, whatever the indentation, so a line inside one belongs to the
-            // block that opened it. The scan skips lines that can not open one, which is nearly all of them. A bracket
-            // inside a block scalar body or inside a quoted scalar opens nothing.
-            $isInsideFlowCollection = $flowState['depth'] > 0;
-            if (
-                $isInsideFlowCollection
-                || (!$staysInBlockScalarBody && !$isInsideQuotedScalar
-                    && (str_contains($line, '[') || str_contains($line, '{')))
-            ) {
-                $flowState = $this->scanFlowLine($line, $flowState);
-            }
-
-            // A quoted scalar ends at its closing quote, whatever the indentation, so the lines it spans belong to the
-            // block that opened it. The body of a block scalar is exempt, because its own indentation delimits it and
-            // a quote in it is ordinary text.
+            // A quoted scalar ends at its closing quote and a flow collection at its closer, whatever the indentation,
+            // so the lines they span belong to the block that opened them. The body of a block scalar is exempt,
+            // because its own indentation delimits it and a quote or a bracket in it is ordinary text.
             $commentColumn = null;
             $lineAnchors = [];
+            $linePlainScalarColumn = null;
             if (!$staysInBlockScalarBody) {
-                [$commentColumn, $openQuote, $lineAnchors] = $this->scanLine($line, $openQuote);
+                [$commentColumn, $openQuote, $flowDepth, $lineAnchors, $linePlainScalarColumn] = $this->scanLine(
+                    $line,
+                    $openQuote,
+                    $flowDepth,
+                    $continuesPlainScalar ? $plainScalarColumn : null,
+                );
             }
 
             // Empty lines, lines with only whitespace and comment lines may have any indentation. They are saved so
@@ -222,11 +219,14 @@ class BlockParser implements BlockParserInterface
                 continue;
             }
 
-            // A comment line below counts its column from the start of its line in the file. The first line can start
-            // behind a "- " indicator, so its comment column needs the first line indent added as well.
+            // A line below counts its columns from the start of its line in the file. The first line can start behind a
+            // "- " indicator, so its comment column and its plain scalar column need the first line indent added.
             $trailingCommentColumn = $commentColumn === null || !$isCurrentLineFirstLine
                 ? $commentColumn
                 : $commentColumn + $firstLineIndent;
+            $plainScalarColumn = $linePlainScalarColumn === null || !$isCurrentLineFirstLine
+                ? $linePlainScalarColumn
+                : $linePlainScalarColumn + $firstLineIndent;
 
             // A block scalar body ends at the first line that is not more indented than its header. Until then the
             // header owns the blank and comment-only lines below it.
@@ -297,82 +297,124 @@ class BlockParser implements BlockParserInterface
     /**
      * Scans the line for the characters that change how a block is parsed.
      *
-     * @param null|string $quote The quote an earlier line left open, or null if none is open.
+     * A line that continues a plain scalar starts no node anywhere, so `n: x` over `  'y` is the scalar `x 'y`.
      *
-     * @return array{0: null|int, 1: null|string, 2: string[]} The comment column, or null when the line has no
-     *                                                         comment. The quote, if it is still open. The anchor
-     *                                                         names found on the line.
+     * @param null|string $quote             The quote an earlier line left open, or null if none is open.
+     * @param int         $depth             The depth of the flow collections earlier lines left open.
+     * @param null|int    $plainScalarColumn The column a line has to be indented past to continue a plain scalar, as
+     *                                       returned for the line above, or null if this line continues none.
+     *
+     * @return array{0: null|int, 1: null|string, 2: int, 3: string[], 4: null|int} The comment column, the open
+     *                                                                              quote, the flow depth, the anchor
+     *                                                                              names, and the plain scalar column
+     *                                                                              for the line below. A column or
+     *                                                                              quote is null when there is none.
      */
-    private function scanLine(string $line, ?string $quote): array
+    private function scanLine(string $line, ?string $quote, int $depth, ?int $plainScalarColumn): array
     {
         $commentColumn = null;
         $anchors = [];
+        $endsInPlainScalar = $plainScalarColumn !== null;
+        $parentColumn = $plainScalarColumn;
+        $nodeColumn = null;
+        $quoteEnd = null;
         $previousCharacter = '';
         $previousNonSpace = '';
 
         for ($i = 0, $length = \strlen($line); $i < $length; $i++) {
             $character = $line[$i];
 
-            if ($quote === null) {
-                if ($character === '#' && ($previousCharacter === ' ' || $i === 0)) {
-                    $commentColumn ??= $i;
+            if ($quote !== null) {
+                if ($character === '\\' && $quote === '"') {
+                    // A double-quoted string escapes with a backslash, so both characters are skipped
+                    $i++;
+                } elseif ($character === $quote) {
+                    // A single-quoted string escapes its quote by doubling it, so both characters are skipped
+                    if ($quote === '\'' && ($line[$i + 1] ?? '') === '\'') {
+                        $i++;
+                    } else {
+                        $quote = null;
+                        $quoteEnd = $i + 1;
+                        $previousCharacter = $character;
+                        $previousNonSpace = $character;
+                    }
                 }
 
-                if (
-                    ($character === '"' || $character === '\'')
-                    && $commentColumn === null
-                    && $this->startsNodeInBlockStyle($previousCharacter, $previousNonSpace)
-                ) {
-                    $quote = $character;
+                continue;
+            }
+
+            if (ctype_space($character)) {
+                if ($quoteEnd === $i) {
+                    $quoteEnd++;
                 }
 
+                $previousCharacter = $character;
+
+                continue;
+            }
+
+            if (
+                $character === '#'
+                && ($depth > 0
+                    ? $this->opensComment($previousCharacter)
+                    : $previousCharacter === '' || $previousCharacter === ' ')
+            ) {
+                $commentColumn = $i;
+
+                break;
+            }
+
+            // A flow indicator only starts a node inside a flow collection, so `a: x, "b` is a plain scalar
+            $startsNode = $plainScalarColumn === null && ($depth > 0
+                ? $this->opensQuotedScalar($previousNonSpace)
+                : $previousNonSpace === ''
+                    || (\in_array($previousNonSpace, [':', '-'], true) && $previousCharacter === ' '));
+
+            // A continuation line has to be indented past the key or the sequence indicator in front of the plain
+            // scalar. A plain scalar that opens its line only has to keep that line's indentation.
+            if ($startsNode && $depth === 0) {
+                $endsInPlainScalar = !str_contains('"\'[{&!', $character);
+                $parentColumn ??= $i - 1;
+                $nodeColumn = $i;
+                if ($character === '-' && ctype_space($line[$i + 1] ?? "\n")) {
+                    $endsInPlainScalar = false;
+                    $parentColumn = $i;
+                }
+            }
+
+            if ($startsNode && ($character === '"' || $character === '\'')) {
+                $quote = $character;
+            } elseif ($startsNode && ($character === '&' || $character === '!')) {
                 // An anchor or a tag stands in front of a node, so whatever follows one still starts a node. The
                 // quote of `a: &x "b` opens a scalar spanning lines just like the quote of `a: "b`, and the scan
                 // still finds the anchor of `a: !Foo &x 1`.
-                if (
-                    ($character === '&' || $character === '!')
-                    && $commentColumn === null
-                    && $this->startsNodeInBlockStyle($previousCharacter, $previousNonSpace)
-                ) {
-                    $nameLength = strcspn($line, " \r\n[]{},", $i + 1);
-                    if ($character === '&' && $nameLength > 0) {
-                        $anchors[] = substr($line, $i + 1, $nameLength);
-                    }
-
-                    $i += $nameLength;
-                    $previousCharacter = $line[$i];
-                    $previousNonSpace = '';
-
-                    continue;
+                $nameLength = strcspn($line, " \r\n[]{},", $i + 1);
+                if ($character === '&' && $nameLength > 0) {
+                    $anchors[] = substr($line, $i + 1, $nameLength);
                 }
-            } elseif ($character === $quote) {
-                // A single-quoted string escapes its quote by doubling it, so both characters are skipped
-                if ($quote === '\'' && ($line[$i + 1] ?? '') === '\'') {
-                    $i++;
-                } else {
-                    $quote = null;
+
+                $i += $nameLength;
+                $previousCharacter = $line[$i];
+                $previousNonSpace = '';
+
+                continue;
+            } elseif ($character === '[' || $character === '{') {
+                // A colon glued to the closing quote of a key separates as in JSON, so `"a":[1` opens a collection
+                if ($startsNode || $depth > 0 || ($previousCharacter === ':' && $quoteEnd === $i - 1)) {
+                    $depth++;
                 }
-            } elseif ($character === '\\' && $quote === '"') {
-                // A double-quoted string escapes with a backslash, so both characters are skipped
-                $i++;
+            } elseif (($character === ']' || $character === '}') && $depth > 0) {
+                $depth--;
+            } elseif ($character === ':' && ctype_space($line[$i + 1] ?? "\n")) {
+                $endsInPlainScalar = false;
+                $parentColumn = $nodeColumn;
             }
 
             $previousCharacter = $character;
-            if ($character !== ' ') {
-                $previousNonSpace = $character;
-            }
+            $previousNonSpace = $character;
         }
 
-        return [$commentColumn, $quote, $anchors];
-    }
-
-    private function startsNodeInBlockStyle(string $previousCharacter, string $previousNonSpace): bool
-    {
-        if ($previousNonSpace === '' || \in_array($previousNonSpace, ['[', '{', ','], true)) {
-            return true;
-        }
-
-        return \in_array($previousNonSpace, [':', '-'], true) && $previousCharacter === ' ';
+        return [$commentColumn, $quote, $depth, $anchors, $endsInPlainScalar ? $parentColumn : null];
     }
 
     /**

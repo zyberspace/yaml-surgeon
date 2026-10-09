@@ -901,6 +901,389 @@ final class BlockParserTest extends TestCase
                 ['- y\n' => ['start' => 9, 'length' => 4, 'indent' => 0]],
             ],
         ];
+
+        yield 'A bracket behind a sequence indicator opens a flow collection' => [
+            'blocksContent' => [
+                "- [1,\n",
+                "2]\n",
+                "b: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["- [1,\n2]\n" => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ["b: 1\n" => ['start' => 9, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A bracket opening the line opens a flow collection' => [
+            'blocksContent' => [
+                "[1,\n",
+                "2]\n",
+                "b: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["[1,\n2]\n" => ['start' => 0, 'length' => 7, 'indent' => 0]],
+                ["b: 1\n" => ['start' => 7, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A bracket glued to a mapping colon opens no flow collection' => [
+            'blocksContent' => [
+                "a:[1\n",
+                "b: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["a:[1\n" => ['start' => 0, 'length' => 5, 'indent' => 0]],
+                ["b: 1\n" => ['start' => 5, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A bracket glued to the colon of a quoted key opens a flow collection, as in JSON' => [
+            'blocksContent' => [
+                "\"a\":[1,\n",
+                "2]\n",
+                "b: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["\"a\":[1,\n2]\n" => ['start' => 0, 'length' => 11, 'indent' => 0]],
+                ["b: 1\n" => ['start' => 11, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A bracket glued to the colon of a quoted key and a space opens one as well' => [
+            'blocksContent' => [
+                "\"a\" :{\"b\":1,\n",
+                "\"c\":2}\n",
+                "d: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["\"a\" :{\"b\":1,\n\"c\":2}\n" => ['start' => 0, 'length' => 20, 'indent' => 0]],
+                ["d: 1\n" => ['start' => 20, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A bracket glued to a plain scalar behind a quoted scalar opens no flow collection' => [
+            'blocksContent' => [
+                "\"a\"x[1\n",
+                "b: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["\"a\"x[1\n" => ['start' => 0, 'length' => 7, 'indent' => 0]],
+                ["b: 1\n" => ['start' => 7, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A bracket glued to a colon behind a quoted scalar and more text opens none either' => [
+            'blocksContent' => [
+                "\"a\"x:[1\n",
+                "b: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["\"a\"x:[1\n" => ['start' => 0, 'length' => 8, 'indent' => 0]],
+                ["b: 1\n" => ['start' => 8, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A stray closer outside a flow collection changes nothing' => [
+            'blocksContent' => [
+                "a: x]\n",
+                "b: [\n",
+                "1]\n",
+                "c: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["a: x]\n" => ['start' => 0, 'length' => 6, 'indent' => 0]],
+                ["b: [\n1]\n" => ['start' => 6, 'length' => 8, 'indent' => 0]],
+                ["c: 1\n" => ['start' => 14, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A bracket inside a trailing comment opens no flow collection' => [
+            'blocksContent' => [
+                "a: 1 # [c\n",
+                "b: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["a: 1 # [c\n" => ['start' => 0, 'length' => 10, 'indent' => 0]],
+                ["b: 1\n" => ['start' => 10, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'Inside a flow collection every bracket counts, even one behind a plain scalar' => [
+            'blocksContent' => [
+                "a: [x [y]\n",
+                "z]\n",
+                "b: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["a: [x [y]\nz]\n" => ['start' => 0, 'length' => 13, 'indent' => 0]],
+                ["b: 1\n" => ['start' => 13, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'Inside a flow collection a comment opens behind a comma as well' => [
+            'blocksContent' => [
+                "a: [1,#c ]\n",
+                "2]\n",
+                "b: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["a: [1,#c ]\n2]\n" => ['start' => 0, 'length' => 14, 'indent' => 0]],
+                ["b: 1\n" => ['start' => 14, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'Outside a flow collection a "#" sign behind a comma opens no trailing comment' => [
+            'blocksContent' => [
+                "a: x,#c\n",
+                "     #d\n",
+                "b: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["a: x,#c\n" => ['start' => 0, 'length' => 8, 'indent' => 0]],
+                ["     #d\nb: 1\n" => ['start' => 8, 'length' => 13, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A flow indicator outside a flow collection starts no node' => [
+            'blocksContent' => [
+                "- r: a[ \"b]\n",
+                "- p: 2\n",
+                "a: x, [b\n",
+                "c: x, \"d\n",
+                "e: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["- r: a[ \"b]\n" => ['start' => 0, 'length' => 12, 'indent' => 0]],
+                ["- p: 2\n" => ['start' => 12, 'length' => 7, 'indent' => 0]],
+                ["a: x, [b\n" => ['start' => 19, 'length' => 9, 'indent' => 0]],
+                ["c: x, \"d\n" => ['start' => 28, 'length' => 9, 'indent' => 0]],
+                ["e: 1\n" => ['start' => 37, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A quote opening a continuation line of a plain scalar opens no quoted scalar' => [
+            'blocksContent' => [
+                "n: x\n",
+                "  'y\n",
+                "m: y\n",
+            ],
+            'expectedBlocks' => [
+                ["n: x\n  'y\n" => ['start' => 0, 'length' => 10, 'indent' => 0]],
+                ["m: y\n" => ['start' => 10, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A quote behind a comma on a continuation line opens none either' => [
+            'blocksContent' => [
+                "- n: x\n",
+                "    j(', ').\n",
+                "- n: y\n",
+            ],
+            'expectedBlocks' => [
+                ["- n: x\n    j(', ').\n" => ['start' => 0, 'length' => 20, 'indent' => 0]],
+                ["- n: y\n" => ['start' => 20, 'length' => 7, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A bracket on a continuation line of a plain scalar opens no flow collection' => [
+            'blocksContent' => [
+                "n: x\n",
+                "  [y\n",
+                "m: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["n: x\n  [y\n" => ['start' => 0, 'length' => 10, 'indent' => 0]],
+                ["m: 1\n" => ['start' => 10, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'Every continuation line counts from the key in front of the plain scalar' => [
+            'blocksContent' => [
+                "n: x\n",
+                "  y\n",
+                "  'z\n",
+                "m: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["n: x\n  y\n  'z\n" => ['start' => 0, 'length' => 14, 'indent' => 0]],
+                ["m: 1\n" => ['start' => 14, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A blank line inside a plain scalar keeps its next line a continuation line' => [
+            'blocksContent' => [
+                "n: x\n",
+                "\n",
+                "  'y\n",
+                "m: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["n: x\n\n  'y\n" => ['start' => 0, 'length' => 11, 'indent' => 0]],
+                ["m: 1\n" => ['start' => 11, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'An anchor in front of a plain scalar leaves the key the column to pass' => [
+            'blocksContent' => [
+                "n: &a x\n",
+                "  'y\n",
+                "m: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["n: &a x\n  'y\n" => ['start' => 0, 'length' => 13, 'indent' => 0]],
+                ["m: 1\n" => ['start' => 13, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A plain scalar that opens its line continues on a line of the same indentation' => [
+            'blocksContent' => [
+                "k:\n",
+                "  x\n",
+                "  'y\n",
+                "m: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["k:\n  x\n  'y\n" => ['start' => 0, 'length' => 12, 'indent' => 0]],
+                ["m: 1\n" => ['start' => 12, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A plain scalar behind a sequence indicator continues on a line indented past the indicator' => [
+            'blocksContent' => [
+                "- x\n",
+                "  'y\n",
+                "- z\n",
+            ],
+            'expectedBlocks' => [
+                ["- x\n  'y\n" => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ["- z\n" => ['start' => 9, 'length' => 4, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A line indented as far as the key in front of a plain scalar continues nothing' => [
+            'blocksContent' => [
+                "- n: x\n",
+                "  \"c\n",
+                "d\"\n",
+                "- z\n",
+            ],
+            'expectedBlocks' => [
+                ["- n: x\n  \"c\nd\"\n" => ['start' => 0, 'length' => 15, 'indent' => 0]],
+                ["- z\n" => ['start' => 15, 'length' => 4, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A line indented one column further continues the plain scalar' => [
+            'blocksContent' => [
+                "- n: x\n",
+                "   \"c\n",
+                "- z\n",
+            ],
+            'expectedBlocks' => [
+                ["- n: x\n   \"c\n" => ['start' => 0, 'length' => 13, 'indent' => 0]],
+                ["- z\n" => ['start' => 13, 'length' => 4, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'The last of two sequence indicators is the column to pass' => [
+            'blocksContent' => [
+                "- - x\n",
+                "  \"y\n",
+                "z\"\n",
+                "- w\n",
+            ],
+            'expectedBlocks' => [
+                ["- - x\n  \"y\nz\"\n" => ['start' => 0, 'length' => 14, 'indent' => 0]],
+                ["- w\n" => ['start' => 14, 'length' => 4, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A dash glued to a plain scalar is no sequence indicator to pass' => [
+            'blocksContent' => [
+                "-x\n",
+                "  \"y\n",
+                "z\"\n",
+                "a: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["-x\n  \"y\n" => ['start' => 0, 'length' => 8, 'indent' => 0]],
+                ["z\"\n" => ['start' => 8, 'length' => 3, 'indent' => 0]],
+                ["a: 1\n" => ['start' => 11, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A quote behind a colon inside a comment line opens no quoted scalar' => [
+            'blocksContent' => [
+                "a: 1\n",
+                "# b: \"c\n",
+                "d: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["a: 1\n" => ['start' => 0, 'length' => 5, 'indent' => 0]],
+                ["# b: \"c\nd: 2\n" => ['start' => 5, 'length' => 13, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A line indented less than a plain scalar that opens its line continues nothing' => [
+            'blocksContent' => [
+                "k:\n",
+                "  x\n",
+                " \"y\n",
+                "z\"\n",
+                "m: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["k:\n  x\n \"y\nz\"\n" => ['start' => 0, 'length' => 14, 'indent' => 0]],
+                ["m: 1\n" => ['start' => 14, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A colon glued to the text behind it stays part of the plain scalar' => [
+            'blocksContent' => [
+                "k: a:b\n",
+                "  \"c\n",
+                "d\"\n",
+                "e: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["k: a:b\n  \"c\n" => ['start' => 0, 'length' => 12, 'indent' => 0]],
+                ["d\"\n" => ['start' => 12, 'length' => 3, 'indent' => 0]],
+                ["e: 1\n" => ['start' => 15, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A line ending in an indicator, a property, a quoted scalar or a collection ends no plain scalar' => [
+            'blocksContent' => [
+                "-\n",
+                "  \"x\n",
+                "y\"\n",
+                "k:\n",
+                "  \"x\n",
+                "y\"\n",
+                "a: &b\n",
+                "  \"x\n",
+                "y\"\n",
+                "c: !t\n",
+                "  \"x\n",
+                "y\"\n",
+                "d: \"e\"\n",
+                "  \"x\n",
+                "y\"\n",
+                "f: [g]\n",
+                "  \"x\n",
+                "y\"\n",
+                "h: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["-\n  \"x\ny\"\n" => ['start' => 0, 'length' => 10, 'indent' => 0]],
+                ["k:\n  \"x\ny\"\n" => ['start' => 10, 'length' => 11, 'indent' => 0]],
+                ["a: &b\n  \"x\ny\"\n" => ['start' => 21, 'length' => 14, 'indent' => 0]],
+                ["c: !t\n  \"x\ny\"\n" => ['start' => 35, 'length' => 14, 'indent' => 0]],
+                ["d: \"e\"\n  \"x\ny\"\n" => ['start' => 49, 'length' => 15, 'indent' => 0]],
+                ["f: [g]\n  \"x\ny\"\n" => ['start' => 64, 'length' => 15, 'indent' => 0]],
+                ["h: 1\n" => ['start' => 79, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
     }
 
     /**
@@ -1062,6 +1445,18 @@ final class BlockParserTest extends TestCase
             'expectedBlocks' => [
                 ['start' => 0, 'length' => 19, 'indent' => 2],
                 ['start' => 19, 'length' => 7, 'indent' => 2],
+            ],
+        ];
+
+        yield 'The plain scalar of the first line counts its column from the first line indent too' => [
+            'blocksContent' => [
+                "- n: x\n",
+                "    \"y\n",
+                "  z\"\n",
+            ],
+            'firstLineIndent' => 2,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 19, 'indent' => 2],
             ],
         ];
     }
