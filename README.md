@@ -18,12 +18,12 @@ composer require zyberspace/yaml-surgeon
 Usage
 -----
 
-1. [Parse Frontmatter of Markdown file](#parse_frontmatter_of_a_markdown_file)
+1. [Parse front matter of a Markdown file](#parse-front-matter-of-a-markdown-file)
 
-### Parse Frontmatter of a Markdown file
+### Parse front matter of a Markdown file
 
 A YAML file can contain multiple YAML "documents". Thanks to this fact and the lazy-load-by-default feature, YAML
-surgeon can parse and update the Frontmatter in Markdown files:
+Surgeon can parse and update the front matter in Markdown files:
 
 ```Markdown
 ---
@@ -35,23 +35,23 @@ tags: [markdown, yaml, tutorial]
 ---
 # Test blog post
 
-This is a *test* blog post with embedded `frontmatter` at the start of the file.
+This is a *test* blog post with embedded front matter at the start of the file.
 ```
 
 ```php
-use YamlSurgeon\Parser;
-use YamlSurgeon\Node as Node;
-
-$parser = new Parser();
+$parser = new \YamlSurgeon\Parser();
 $documents = $parser->parseFile('blog/posts/2026-03-14-test-blog-post.md');
+
+// YAML Surgeon always returns a list of documents.
 [$frontMatter, $markdownContent] = $documents;
 
-// Traverse YAML Surgeons node tree. Last entry is a YamlString object.
+// Traverse YAML Surgeon's node tree. Last entry is a YamlString object.
 // Its `->data` property holds the actual string.
 echo 'Title: '.$frontMatter['title']->data.PHP_EOL;
 echo 'Third tag: '.$frontMatter['tags'][2]->data.PHP_EOL;
 
-# Alternatively, convert to a plain PHP array via `->dataOnly`, similar to the Symfony YAML parser.
+// Alternatively, convert to a plain PHP array via `->dataOnly`.
+// Similar to the Symfony YAML parser.
 $data = $frontMatter->dataOnly;
 echo 'Title: '.$data['title'].PHP_EOL;
 echo 'Third tag: '.$data['tags'][2].PHP_EOL;
