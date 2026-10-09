@@ -1,0 +1,10 @@
+plain: 1 # TODO: raise
+quoted: 'x' # c: d
+double_quoted: "x" # c: d
+colon_at_the_end: b # c:
+tagged: !!str 2 # c: d
+nested:
+  key: value # see: below
+list:
+  - a # c: d
+  - k: v # c: d

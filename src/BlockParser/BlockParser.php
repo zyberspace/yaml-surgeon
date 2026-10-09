@@ -140,18 +140,24 @@ class BlockParser implements BlockParserInterface
             // The first line may carry an indentation override
             $blockDetectionLineIndent = $lineIndent + ($isCurrentLineFirstLine ? $firstLineIndent : 0);
 
+            $isInsideQuotedScalar = $openQuote !== null;
+            $staysInBlockScalarBody = $blockScalarBlock !== null && $blockDetectionLineIndent > $blockScalarIndent;
+
             // A flow collection ends at its closer, whatever the indentation, so a line inside one belongs to the
-            // block that opened it. The scan skips lines that can not open one, which is nearly all of them.
+            // block that opened it. The scan skips lines that can not open one, which is nearly all of them. A bracket
+            // inside a block scalar body or inside a quoted scalar opens nothing.
             $isInsideFlowCollection = $flowState['depth'] > 0;
-            if ($isInsideFlowCollection || str_contains($line, '[') || str_contains($line, '{')) {
+            if (
+                $isInsideFlowCollection
+                || (!$staysInBlockScalarBody && !$isInsideQuotedScalar
+                    && (str_contains($line, '[') || str_contains($line, '{')))
+            ) {
                 $flowState = $this->scanFlowLine($line, $flowState);
             }
 
             // A quoted scalar ends at its closing quote, whatever the indentation, so the lines it spans belong to the
             // block that opened it. The body of a block scalar is exempt, because its own indentation delimits it and
             // a quote in it is ordinary text.
-            $isInsideQuotedScalar = $openQuote !== null;
-            $staysInBlockScalarBody = $blockScalarBlock !== null && $blockDetectionLineIndent > $blockScalarIndent;
             $commentColumn = null;
             $lineAnchors = [];
             if (!$staysInBlockScalarBody) {
@@ -308,7 +314,7 @@ class BlockParser implements BlockParserInterface
             $character = $line[$i];
 
             if ($quote === null) {
-                if ($character === '#' && $previousCharacter === ' ') {
+                if ($character === '#' && ($previousCharacter === ' ' || $i === 0)) {
                     $commentColumn ??= $i;
                 }
 

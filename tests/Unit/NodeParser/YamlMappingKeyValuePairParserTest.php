@@ -148,16 +148,33 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $parser->parse($this->createYaml('Not relevant', setLength: true), $this->createStub(YamlMapping::class));
     }
 
-    public function testParseThrowsErrorIfTheFirstLineHasNoUnquotedColon(): void
+    #[DataProvider('provideParseThrowsErrorIfTheFirstLineHasNoUnquotedColonCases')]
+    public function testParseThrowsErrorIfTheFirstLineHasNoUnquotedColon(string $yaml, string $expectedMessage): void
     {
         $parser = new YamlMappingKeyValuePairParser()->setNodeParsers(
             $this->createStub(NodeParserCollection::class),
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse mapping key of "\"foo: bar\" baz". Not valid YAML.');
+        $this->expectExceptionMessage($expectedMessage);
 
-        $parser->parse($this->createYaml('"foo: bar" baz', setLength: true), $this->createStub(YamlMapping::class));
+        $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideParseThrowsErrorIfTheFirstLineHasNoUnquotedColonCases(): iterable
+    {
+        yield 'the only colon is inside a quoted scalar' => [
+            'yaml' => '"foo: bar" baz',
+            'expectedMessage' => 'Can not parse mapping key of "\"foo: bar\" baz". Not valid YAML.',
+        ];
+
+        yield 'the only colon is inside a comment' => [
+            'yaml' => 'foo # bar: baz',
+            'expectedMessage' => 'Can not parse mapping key of "foo # bar: baz". Not valid YAML.',
+        ];
     }
 
     #[DataProvider('provideParseThrowsErrorIfTheQuotedKeyIsNeverClosedCases')]
@@ -623,6 +640,10 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         yield 'behind an explicit key indicator, which starts nothing here' => ['yaml' => 'foo: ? a: b'];
 
         yield 'behind a sequence entry indicator, which starts nothing here either' => ['yaml' => 'foo: - a: b'];
+
+        yield 'in front of a comment' => ['yaml' => 'foo: a: b # c'];
+
+        yield 'behind a \'#\' sign without a space in front, which opens no comment' => ['yaml' => 'foo: a#b: c'];
     }
 
     #[DataProvider('provideParseKeepsTheColonOfAFlowCollectionValueCases')]
@@ -665,6 +686,79 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         yield 'a flow mapping' => ['yaml' => 'foo: {a: b}', 'expectedValueYaml' => '{a: b}'];
 
         yield 'a flow sequence' => ['yaml' => 'foo: [a: b]', 'expectedValueYaml' => '[a: b]'];
+    }
+
+    #[DataProvider('provideParseKeepsTheColonOfACommentOrAQuotedScalarSpanningLinesCases')]
+    public function testParseKeepsTheColonOfACommentOrAQuotedScalarSpanningLines(
+        string $yaml,
+        string $expectedValueYaml,
+    ): void {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createStub(YamlStringParser::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+
+        $keyValuePair = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertNotNull($keyValuePair->value->yaml);
+        $this->assertSame(
+            $expectedValueYaml,
+            (string) $keyValuePair->value->yaml,
+            'A colon in a comment or inside quotes opens no mapping, so the value keeps it.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedValueYaml: string}>
+     */
+    public static function provideParseKeepsTheColonOfACommentOrAQuotedScalarSpanningLinesCases(): iterable
+    {
+        yield 'a comment behind a plain value' => [
+            'yaml' => 'foo: 1 # TODO: raise',
+            'expectedValueYaml' => '1 # TODO: raise',
+        ];
+
+        yield 'a comment that ends with the colon' => [
+            'yaml' => 'foo: b # c:',
+            'expectedValueYaml' => 'b # c:',
+        ];
+
+        yield 'a comment behind a quoted value' => [
+            'yaml' => "foo: 'x' # c: d",
+            'expectedValueYaml' => "'x' # c: d",
+        ];
+
+        yield 'a single-quoted value spanning lines' => [
+            'yaml' => <<<'YAML'
+                foo: 'x: y
+                  z'
+
+                YAML,
+            'expectedValueYaml' => "'x: y\n  z'\n",
+        ];
+
+        yield 'a double-quoted value spanning lines' => [
+            'yaml' => <<<'YAML'
+                foo: "x: y
+                  z"
+
+                YAML,
+            'expectedValueYaml' => "\"x: y\n  z\"\n",
+        ];
     }
 
     public function testParseKeepsASequenceEntryIndicatorInsideAQuotedValueSpanningLines(): void
@@ -1150,6 +1244,22 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedKeyLength' => 3,
             'expectedValueStartIndex' => 5,
             'expectedValueLength' => 3,
+        ];
+
+        yield 'a quoted key holding what looks like a comment' => [
+            'yaml' => '"a # b": c',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 7,
+            'expectedValueStartIndex' => 9,
+            'expectedValueLength' => 1,
+        ];
+
+        yield 'a \'#\' sign without a space in front, which opens no comment' => [
+            'yaml' => 'a#b: c',
+            'expectedKeyStartIndex' => 0,
+            'expectedKeyLength' => 3,
+            'expectedValueStartIndex' => 5,
+            'expectedValueLength' => 1,
         ];
     }
 

@@ -1293,6 +1293,40 @@ final class AbstractNodeParserTest extends TestCase
         ];
     }
 
+    public function testCreateLazyYamlNodeAsksTheMappingParserAboutTheTaggedYamlWithoutItsComment(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $mappingParser = $this->createMock(NodeParserInterface::class);
+        $mappingParser->expects($this->once())->method('supports')
+            ->with($this->callback(static fn (YamlReference $yaml): bool => (string) $yaml === 'x'))
+            ->willReturn(false)
+        ;
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($mappingParser);
+
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($nodeParsers);
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('!Foo x # c: d', setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        $this->assertSame(
+            '!Foo',
+            $lazyNode->tag?->name,
+            'A colon in the comment behind a tagged value opens no mapping, so the value keeps its tag.',
+        );
+    }
+
     public function testFindParserForYamlDetectsThroughATag(): void
     {
         $nodeParser = $this->createMock(NodeParserInterface::class);

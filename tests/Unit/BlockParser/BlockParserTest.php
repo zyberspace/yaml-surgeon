@@ -454,6 +454,18 @@ final class BlockParserTest extends TestCase
             ],
         ];
 
+        yield 'A "#" sign glued to a plain scalar opens no trailing comment' => [
+            'blocksContent' => [
+                "a: v#w # one\n",
+                "       # continues it\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["a: v#w # one\n       # continues it\n" => ['start' => 0, 'length' => 35, 'indent' => 0]],
+                ["b: 2\n" => ['start' => 35, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
         yield 'A quote that opens no node leaves the lines below it alone' => [
             'blocksContent' => [
                 "a: b 'c\n",
@@ -524,6 +536,30 @@ final class BlockParserTest extends TestCase
             'expectedBlocks' => [
                 ["body: |\n  \"foo\n" => ['start' => 0, 'length' => 15, 'indent' => 0]],
                 ["after: 2\n" => ['start' => 15, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A bracket inside a block scalar body opens no flow collection' => [
+            'blocksContent' => [
+                "body: |\n",
+                "  [y\n",
+                "after: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["body: |\n  [y\n" => ['start' => 0, 'length' => 13, 'indent' => 0]],
+                ["after: 2\n" => ['start' => 13, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A bracket inside a quoted scalar spanning lines opens no flow collection' => [
+            'blocksContent' => [
+                "a: \"x\n",
+                "  [y, #z]\"\n",
+                "after: 2\n",
+            ],
+            'expectedBlocks' => [
+                ["a: \"x\n  [y, #z]\"\n" => ['start' => 0, 'length' => 17, 'indent' => 0]],
+                ["after: 2\n" => ['start' => 17, 'length' => 9, 'indent' => 0]],
             ],
         ];
 
@@ -607,6 +643,18 @@ final class BlockParserTest extends TestCase
             ],
             'expectedBlocks' => [
                 ['flow: [\n  [1], {a: 2}]\n' => ['start' => 0, 'length' => 23, 'indent' => 0]],
+                ['after: 3\n' => ['start' => 23, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A line that holds both bracket kinds opens a flow collection' => [
+            'blocksContent' => [
+                "flow: [{a: 1},\n",
+                "{b: 2}]\n",
+                "after: 3\n",
+            ],
+            'expectedBlocks' => [
+                ['flow: [{a: 1},\n{b: 2}]\n' => ['start' => 0, 'length' => 23, 'indent' => 0]],
                 ['after: 3\n' => ['start' => 23, 'length' => 9, 'indent' => 0]],
             ],
         ];
@@ -715,6 +763,18 @@ final class BlockParserTest extends TestCase
             ],
             'expectedBlocks' => [
                 ['#foo\n#\na: 1\n' => ['start' => 0, 'length' => 12, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A quote inside a comment line at the start of its line opens no quoted scalar' => [
+            'blocksContent' => [
+                "a: x\n",
+                "# by ','\n",
+                "b: 1\n",
+            ],
+            'expectedBlocks' => [
+                ["a: x\n" => ['start' => 0, 'length' => 5, 'indent' => 0]],
+                ["# by ','\nb: 1\n" => ['start' => 5, 'length' => 14, 'indent' => 0]],
             ],
         ];
 

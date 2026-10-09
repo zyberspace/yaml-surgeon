@@ -230,9 +230,19 @@ final class YamlMappingParserTest extends TestCase
             'A line that merely starts and ends with a quote is no quoted scalar, so its colon still opens a mapping.',
         );
 
-        $this->assertTrue(
+        $this->assertFalse(
             $parser->supports($this->createYaml('"foo: bar')),
-            'A quote that never closes is no quoted scalar either and is rejected in the key value pair parser.',
+            'A quote that does not close on the line opens a scalar spanning lines, so its colon opens no mapping.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml('"foo\": bar')),
+            'An escaped double quote closes nothing, so the colon behind it stays inside the scalar.',
+        );
+
+        $this->assertFalse(
+            $parser->supports($this->createYaml("'foo'': bar")),
+            'A doubled single quote closes nothing, so the colon behind it stays inside the scalar.',
         );
 
         $this->assertTrue(

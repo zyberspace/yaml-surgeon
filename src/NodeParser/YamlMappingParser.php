@@ -57,6 +57,12 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
             return false;
         }
 
+        // A quote that does not close on the line opens a scalar spanning lines, colons included. A key never spans
+        // lines.
+        if (preg_match(self::QUOTED_SCALAR_START_PATTERN, $firstLine, $matches) === 1 && isset($matches['unclosed'])) {
+            return false;
+        }
+
         // Matches a key of any shape, followed by a colon and whitespace or the line end
         return preg_match('/^(?!-\s|[{\[]).[^:\n]*+(?::(?!\s|$)[^:\n]*+)*+:(?:\s|$)/', $firstLine) === 1;
     }

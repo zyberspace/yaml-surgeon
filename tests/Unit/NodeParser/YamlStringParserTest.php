@@ -178,6 +178,26 @@ final class YamlStringParserTest extends TestCase
         );
 
         $this->assertTrue(
+            $parser->supports($this->createYaml('"foo: bar')),
+            'A double quote that does not close on the line holds the rest of it, its colon included.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml("'foo:")),
+            'A single quote that does not close on the line holds the rest of it, its colon included.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml('"foo\": bar')),
+            'An escaped double quote closes nothing, so the colon behind it stays inside the scalar.',
+        );
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml("'foo'': bar")),
+            'A doubled single quote closes nothing, so the colon behind it stays inside the scalar.',
+        );
+
+        $this->assertTrue(
             $parser->supports($this->createYaml(':')),
             'A colon with no key in front of it is the scalar ":".',
         );

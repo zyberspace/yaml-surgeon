@@ -281,16 +281,21 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
      *
      * A colon separates only when whitespace or the line end follows it, so `foo:bar` and `http://example.com` have
      * none. A scalar quoted from the beginning of the line is skipped first, which keeps the colons of `"a: b": c`
-     * inside the key.
+     * inside the key. A quote that does not close on the line holds the rest of it, and a comment ends the search.
      */
     private function findMappingColon(string $line): ?int
     {
         $offset = 0;
-        if (preg_match(self::QUOTED_SCALAR_START_PATTERN, $line, $matches) === 1 && !isset($matches['unclosed'])) {
+        if (preg_match(self::QUOTED_SCALAR_START_PATTERN, $line, $matches) === 1) {
+            if (isset($matches['unclosed'])) {
+                return null;
+            }
+
             $offset = \strlen($matches[0]);
         }
 
-        for ($length = \strlen($line); $offset < $length; $offset++) {
+        $commentStart = strpos($line, ' #', $offset);
+        for ($length = $commentStart === false ? \strlen($line) : $commentStart; $offset < $length; $offset++) {
             if ($line[$offset] === ':' && ($offset + 1 === $length || ctype_space($line[$offset + 1]))) {
                 return $offset;
             }

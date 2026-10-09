@@ -97,6 +97,11 @@ class YamlStringParser implements NodeParserInterface
             return true;
         }
 
+        // A quote that does not close on the line holds the rest of it, colons included
+        if (preg_match(self::QUOTED_SCALAR_START_PATTERN, $firstLine, $matches) === 1 && isset($matches['unclosed'])) {
+            return true;
+        }
+
         // Matches any run of characters in which no colon is followed by whitespace or the line end. A colon that
         // opens the line is the exception, because no key stands in front of it, so `:` and `: v` are the scalars
         // Symfony reads. YamlMappingParser routes mapping lines itself. A line that carries a mapping colon anywhere

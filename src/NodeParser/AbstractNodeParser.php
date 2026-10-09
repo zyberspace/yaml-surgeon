@@ -417,6 +417,8 @@ abstract class AbstractNodeParser
             return false;
         }
 
-        return $this->nodeParsers?->getParser(YamlMapping::class)->supports($remainingYaml) === true;
+        [$detectionYaml] = $this->stripTrailingComment($remainingYaml);
+
+        return $this->nodeParsers?->getParser(YamlMapping::class)->supports($detectionYaml) === true;
     }
 }
