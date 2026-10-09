@@ -4,3 +4,7 @@ The indicators start nothing here: [- x, '? y']
 A key without a value: {b:}
 A colon in a plain value is ordinary text: {a: b: c}
 And it runs to the closing bracket: [x: y: z]
+A plain key glued to a sequence: {a:[1,2]}
+And to a mapping: {a:{b: 1}}
+A space in front of that colon: {a :[1]}
+A pair without braces glued to a mapping: [x:{a: 1}]

@@ -505,8 +505,8 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
      */
     public static function provideParseThrowsOnAnUnreadablePairCases(): iterable
     {
-        $noColon = 'A colon only separates a key from its value when whitespace, a comma or a closing bracket '
-            .'follows it, or when the key is quoted.';
+        $noColon = 'A colon only separates a key from its value when whitespace, a comma or a bracket follows '
+            .'it, or when the key is quoted.';
 
         yield 'no colon at all' => [
             'yaml' => 'a',

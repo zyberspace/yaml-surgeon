@@ -158,7 +158,7 @@ trait FlowCollectionParserTrait
      * Returns the offset of the colon that separates a flow mapping entry's key from its value. It returns null when
      * the entry has no such colon and is therefore a scalar.
      *
-     * A colon separates only when whitespace, the entry's end or one of `,]}` follows it, or when it is glued to a
+     * A colon separates only when whitespace, the entry's end or one of `,[]{}` follows it, or when it is glued to a
      * quoted key the way JSON writes `{"a":1}`. So `[x:y]` is the plain scalar `x:y`, exactly as in block style.
      */
     protected function findPairColon(YamlReference $entry): ?int
@@ -229,7 +229,7 @@ trait FlowCollectionParserTrait
      */
     protected function scanFlowLine(string $line, array $state): array
     {
-        $scan = $this->walkFlow($line, $state['depth'], $state['quote']);
+        $scan = $this->walkFlow($line, $state['depth'], $state['quote'], isBlockLine: true);
 
         return ['depth' => $scan['depth'], 'quote' => $scan['quote']];
     }
@@ -240,6 +240,8 @@ trait FlowCollectionParserTrait
      * @param null|string $quote          The quote a scalar left open on an earlier line, if any
      * @param bool        $stopWhenClosed Stops at the closer that brings the depth back to zero, for a walk that
      *                                    starts on an opener
+     * @param bool        $isBlockLine    Whether the walk starts on a line in block style, where a colon glued to a
+     *                                    bracket is part of a plain scalar
      *
      * @return array{
      *     depth: int,
@@ -253,8 +255,13 @@ trait FlowCollectionParserTrait
      *     isInComment: bool,
      * }
      */
-    private function walkFlow(string $yaml, int $depth = 0, ?string $quote = null, bool $stopWhenClosed = false): array
-    {
+    private function walkFlow(
+        string $yaml,
+        int $depth = 0,
+        ?string $quote = null,
+        bool $stopWhenClosed = false,
+        bool $isBlockLine = false,
+    ): array {
         $commas = [];
         $segmentHasContent = [];
         $hasContent = false;
@@ -308,6 +315,10 @@ trait FlowCollectionParserTrait
             }
 
             if (ctype_space($character)) {
+                if ($quoteEnd === $i) {
+                    $quoteEnd++;
+                }
+
                 $previousCharacter = $character;
 
                 continue;
@@ -328,7 +339,12 @@ trait FlowCollectionParserTrait
             if (($character === '"' || $character === '\'') && $this->opensQuotedScalar($previousNonSpace)) {
                 $quote = $character;
             } elseif ($character === '[' || $character === '{') {
-                if ($depth > 0 || $this->opensFlowCollection($previousCharacter, $previousNonSpace)) {
+                $followsQuote = $quoteEnd === $i - 1;
+
+                if (
+                    $depth > 0
+                    || $this->opensFlowCollection($previousCharacter, $previousNonSpace, $followsQuote, $isBlockLine)
+                ) {
                     $depth++;
                     $expectedClosers[] = $character === '[' ? ']' : '}';
 
@@ -398,13 +414,25 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * Outside a flow collection a bracket opens one only where a node starts, so `a: b [c` is the plain scalar
-     * `b [c`. Behind a colon or a sequence indicator the bracket also needs whitespace in between, so `a:[1]` opens
-     * nothing either. Inside a collection every bracket counts, because a plain scalar can not hold one there.
+     * A bracket opens a collection only where a node starts, so `a: b [c` is the plain scalar `b [c`. Behind a
+     * sequence indicator the bracket also needs whitespace in between. Behind a colon it does too on a line in block
+     * style, so `a:[1]` is a plain scalar there, unless the key is quoted the way JSON writes `{"a":[1]}`. Inside a
+     * flow collection a plain scalar can not hold a bracket, so `{a:[1]}` is a pair. Every bracket nested in a
+     * collection counts.
+     *
+     * @param bool $followsQuote Whether the previous character sits right behind a closing quote
      */
-    private function opensFlowCollection(string $previousCharacter, string $previousNonSpace): bool
-    {
+    private function opensFlowCollection(
+        string $previousCharacter,
+        string $previousNonSpace,
+        bool $followsQuote,
+        bool $isBlockLine,
+    ): bool {
         if ($previousNonSpace === '' || \in_array($previousNonSpace, ['[', '{', ','], true)) {
+            return true;
+        }
+
+        if ($previousCharacter === ':' && ($followsQuote || !$isBlockLine)) {
             return true;
         }
 
@@ -412,8 +440,10 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * @param null|int $quoteEnd The offset behind the last closing quote. It lets the glued colon of `{"a":1}`
-     *                           separate while the colon of `[x:y]` does not
+     * A colon glued to a bracket separates as well, so `{a:[1]}` is a pair, as in Symfony.
+     *
+     * @param null|int $quoteEnd The offset behind the last closing quote and the whitespace behind it. It lets the
+     *                           glued colon of `{"a":1}` and `{"a" :1}` separate while the colon of `[x:y]` does not
      */
     private function separatesPair(string $yaml, int $offset, ?int $quoteEnd): bool
     {
@@ -421,7 +451,7 @@ trait FlowCollectionParserTrait
 
         return $next === ''
             || ctype_space($next)
-            || \in_array($next, [',', ']', '}'], true)
+            || \in_array($next, [',', '[', ']', '{', '}'], true)
             || $offset === $quoteEnd;
     }
 }

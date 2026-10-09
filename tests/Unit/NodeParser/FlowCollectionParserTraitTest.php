@@ -283,6 +283,20 @@ final class FlowCollectionParserTraitTest extends TestCase
             'expectedPadding' => '',
         ];
 
+        yield 'a comma inside a collection glued to the colon of a plain key is no separator' => [
+            'yaml' => 'a:[1, 2], b:{c: 1, d: 2}',
+            'expectedEntries' => ['a:[1, 2]', ' b:{c: 1, d: 2}'],
+            'expectedTrailingComma' => false,
+            'expectedPadding' => '',
+        ];
+
+        yield 'a bracket inside a plain value opens nothing, so its comma still separates' => [
+            'yaml' => 'a: b[c, d], e: f',
+            'expectedEntries' => ['a: b[c', ' d]', ' e: f'],
+            'expectedTrailingComma' => false,
+            'expectedPadding' => '',
+        ];
+
         yield 'a comma inside a double quoted scalar is no separator' => [
             'yaml' => '"x, y", z',
             'expectedEntries' => ['"x, y"', ' z'],
@@ -394,7 +408,19 @@ final class FlowCollectionParserTraitTest extends TestCase
 
         yield 'a glued colon behind a single quoted key' => ['yaml' => "'a':1", 'expectedColon' => 3];
 
+        yield 'a glued colon behind a quoted key and a space' => ['yaml' => '"a" :1', 'expectedColon' => 4];
+
+        yield 'a glued colon behind a quoted key and two spaces' => ['yaml' => '"a"  :1', 'expectedColon' => 5];
+
+        yield 'a glued colon behind a quoted key and a line break' => ['yaml' => "\"a\"\n:1", 'expectedColon' => 4];
+
+        yield 'a glued colon behind a quoted scalar and more text' => ['yaml' => '"a" x:1', 'expectedColon' => null];
+
         yield 'a glued colon behind a plain key is part of the scalar' => ['yaml' => 'x:y', 'expectedColon' => null];
+
+        yield 'a colon glued to a bracket' => ['yaml' => 'a:[1]', 'expectedColon' => 1];
+
+        yield 'a colon glued to a brace' => ['yaml' => 'a:{b: 1}', 'expectedColon' => 1];
 
         yield 'no colon at all' => ['yaml' => 'x', 'expectedColon' => null];
 
@@ -575,6 +601,34 @@ final class FlowCollectionParserTraitTest extends TestCase
 
         yield 'a bracket glued to a mapping colon does not either' => [
             'line' => "a:[1\n",
+            'depth' => 0,
+            'quote' => null,
+            'expectedDepth' => 0,
+        ];
+
+        yield 'a bracket glued to the colon of a quoted key opens a collection' => [
+            'line' => "\"a\":[1\n",
+            'depth' => 0,
+            'quote' => null,
+            'expectedDepth' => 1,
+        ];
+
+        yield 'a bracket glued to the colon of a quoted key and a space does too' => [
+            'line' => "\"a\" :{\"b\":1\n",
+            'depth' => 0,
+            'quote' => null,
+            'expectedDepth' => 1,
+        ];
+
+        yield 'a bracket glued to a plain scalar behind a quoted scalar does not' => [
+            'line' => "\"a\"x[1\n",
+            'depth' => 0,
+            'quote' => null,
+            'expectedDepth' => 0,
+        ];
+
+        yield 'a bracket glued to a colon behind a quoted scalar and more text does not' => [
+            'line' => "\"a\"x:[1\n",
             'depth' => 0,
             'quote' => null,
             'expectedDepth' => 0,

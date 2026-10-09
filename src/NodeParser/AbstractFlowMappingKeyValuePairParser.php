@@ -71,7 +71,7 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         if ($colon === null) {
             throw new ParserException(
                 'Can not parse flow mapping entry "'.addslashes($entryText).'". A colon only separates a key from '
-                .'its value when whitespace, a comma or a closing bracket follows it, or when the key is quoted.',
+                .'its value when whitespace, a comma or a bracket follows it, or when the key is quoted.',
                 $yaml,
             );
         }

@@ -315,6 +315,11 @@ final class YamlFlowSequenceItemParserTest extends TestCase
             'expectedParserFor' => YamlFlowMapping::class,
         ];
 
+        yield 'a single pair whose colon is glued to a collection does too' => [
+            'yaml' => 'x:[1, 2]',
+            'expectedParserFor' => YamlFlowMapping::class,
+        ];
+
         yield 'a sequence indicator starts nothing in flow style' => [
             'yaml' => '- x',
             'expectedParserFor' => YamlString::class,
