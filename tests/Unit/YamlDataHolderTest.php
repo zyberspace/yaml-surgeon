@@ -410,6 +410,31 @@ final class YamlDataHolderTest extends TestCase
         $this->assertFalse($yaml->readLine());
     }
 
+    public function testReadLineStopsAtTheMaxLength(): void
+    {
+        $yamlString = <<<'YAML'
+            foo: bar
+            baz:
+
+            YAML;
+
+        $yaml = new YamlDataHolder(yamlString: $yamlString);
+        $this->assertSame('foo', $yaml->readLine(3), 'The read should stop after the max length.');
+        $this->assertSame(": bar\n", $yaml->readLine(100), 'A max length past the line break should stop at it.');
+        $this->assertFalse($yaml->readLine(0), 'A max length of 0 should read nothing.');
+        $this->assertSame("baz:\n", $yaml->readLine(5), 'A max length that ends at the line break should read it.');
+    }
+
+    public function testReadLineThrowsOnANegativeMaxLength(): void
+    {
+        $yaml = new YamlDataHolder(yamlString: "foo: bar\n");
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Can\'t read less than 0 bytes. Given max length was -1.');
+
+        $yaml->readLine(-1);
+    }
+
     public function testBigFilesAreLockedWithASharedLock(): void
     {
         $filepath = tempnam(sys_get_temp_dir(), 'YamlDataHolderTest');

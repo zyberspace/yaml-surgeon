@@ -239,17 +239,29 @@ readonly class YamlDataHolder
      *         // ...
      *     }
      *
+     * @param null|int $maxLength Stops the read after that many bytes, even in the middle of a line. `null` reads the
+     *                            whole line, however long it is.
+     *
      * @return false|string The full content until the next line break, including the line break character(s).
-     *                      `false` if the stream has no more lines to read.
+     *                      `false` if the stream has no more lines to read, or if `$maxLength` is 0.
      *
      * @see https://www.php.net/manual/en/function.fgets.php
      */
-    public function readLine(): false|string
+    public function readLine(?int $maxLength = null): false|string
     {
-        // fgets() reads until a newline character is found or the end of the stream is reached. We can omit the length
-        // parameter as PHP will actually read until the of line, no matter how long the line is. This is the behavior
-        // since PHP 4.3. This is somehow not clearly reflected in the documentation.
-        return fgets($this->stream);
+        if ($maxLength === null) {
+            return fgets($this->stream);
+        }
+
+        if ($maxLength < 0) {
+            throw new \InvalidArgumentException(\sprintf(
+                'Can\'t read less than 0 bytes. Given max length was %s.',
+                $maxLength,
+            ));
+        }
+
+        // fgets() reads one byte less than its length argument
+        return fgets($this->stream, $maxLength + 1);
     }
 
     /**

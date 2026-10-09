@@ -135,7 +135,7 @@ final class YamlReferenceTest extends TestCase
     {
         $yaml = $this->createMock(YamlDataHolder::class);
         $yaml->expects($this->once())->method('seek')->with(0);
-        $yaml->expects($this->exactly(3))->method('readLine')->willReturnOnConsecutiveCalls(
+        $yaml->expects($this->exactly(3))->method('readLine')->with(null)->willReturnOnConsecutiveCalls(
             "foo: bar\n",
             "fuz: baz\n",
             false,
@@ -170,38 +170,47 @@ final class YamlReferenceTest extends TestCase
         );
     }
 
-    public function testLinesStopsAtLength(): void
+    public function testLinesReadsNoMoreThanTheBytesLeftInTheLength(): void
     {
         $yaml = $this->createMock(YamlDataHolder::class);
         $yaml->expects($this->once())->method('seek')->with(0);
-        $yaml->expects($this->exactly(2))->method('readLine')->willReturnOnConsecutiveCalls(
-            "foo: bar\n",
-            "fuz: baz\n",
-        );
+        $yaml->expects($this->exactly(3))->method('readLine')->willReturnMap([
+            [11, "foo: bar\n"],
+            [2, 'fu'],
+            [0, false],
+        ]);
 
         $reference = new YamlReference($yaml, 0, 11);
-        $this->assertSame(["foo: bar\n", 'fu'], iterator_to_array($reference->lines()));
+        $this->assertSame(
+            ["foo: bar\n", 'fu'],
+            iterator_to_array($reference->lines()),
+            'Each line should be read with the bytes the reference has left.',
+        );
     }
 
     public function testLinesStopsAtLengthWhenLengthIsLineLimit(): void
     {
         $yaml = $this->createMock(YamlDataHolder::class);
         $yaml->expects($this->once())->method('seek')->with(0);
-        $yaml->expects($this->exactly(3))->method('readLine')->willReturnOnConsecutiveCalls(
-            "foo: bar\n",
-            "fuz: baz\n",
-            false,
-        );
+        $yaml->expects($this->exactly(3))->method('readLine')->willReturnMap([
+            [18, "foo: bar\n"],
+            [9, "fuz: baz\n"],
+            [0, false],
+        ]);
 
         $reference = new YamlReference($yaml, 0, 18);
-        $this->assertSame(["foo: bar\n", "fuz: baz\n"], iterator_to_array($reference->lines()));
+        $this->assertSame(
+            ["foo: bar\n", "fuz: baz\n"],
+            iterator_to_array($reference->lines()),
+            'A length that ends at a line break should yield no empty line behind it.',
+        );
     }
 
     public function testFirstLinePropertyShouldReturnFirstLine(): void
     {
         $yaml = $this->createMock(YamlDataHolder::class);
         $yaml->expects($this->once())->method('seek')->with(0);
-        $yaml->expects($this->exactly(1))->method('readLine')->willReturn("foo: bar\n");
+        $yaml->expects($this->exactly(1))->method('readLine')->with(null)->willReturn("foo: bar\n");
 
         $reference = new YamlReference($yaml);
         $this->assertSame("foo: bar\n", $reference->firstLine);
@@ -211,7 +220,7 @@ final class YamlReferenceTest extends TestCase
     {
         $yaml = $this->createMock(YamlDataHolder::class);
         $yaml->expects($this->once())->method('seek')->with(0);
-        $yaml->expects($this->exactly(1))->method('readLine')->willReturn(false);
+        $yaml->expects($this->exactly(1))->method('readLine')->with(null)->willReturn(false);
 
         $reference = new YamlReference($yaml);
         $this->assertNull($reference->firstLine);
