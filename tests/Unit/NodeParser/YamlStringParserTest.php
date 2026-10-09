@@ -286,16 +286,6 @@ final class YamlStringParserTest extends TestCase
         ];
 
         yield [
-            'yaml' => '\'String with non-matching quotes."',
-            'expectedData' => '\'String with non-matching quotes."',
-        ];
-
-        yield [
-            'yaml' => '"String with non-matching quotes.\'',
-            'expectedData' => '"String with non-matching quotes.\'',
-        ];
-
-        yield [
             'yaml' => '"foo"',
             'expectedData' => 'foo',
         ];
@@ -318,16 +308,6 @@ final class YamlStringParserTest extends TestCase
         yield [
             'yaml' => "'foo'\n",
             'expectedData' => 'foo',
-        ];
-
-        yield [
-            'yaml' => "'foo\\\\'bar'",
-            'expectedData' => "'foo\\\\'bar'",
-        ];
-
-        yield [
-            'yaml' => "'foo\\'bar'",
-            'expectedData' => "'foo\\'bar'",
         ];
 
         yield [
@@ -506,28 +486,13 @@ final class YamlStringParserTest extends TestCase
         ];
 
         yield [
-            'yaml' => '"a" "b"',
-            'expectedData' => '"a" "b"',
-        ];
-
-        yield [
-            'yaml' => "'a' 'b'",
-            'expectedData' => "'a' 'b'",
-        ];
-
-        yield [
-            'yaml' => '"unclosed',
-            'expectedData' => '"unclosed',
-        ];
-
-        yield [
-            'yaml' => '"a\"',
-            'expectedData' => '"a\"',
-        ];
-
-        yield [
             'yaml' => 'b |',
             'expectedData' => 'b |',
+        ];
+
+        yield [
+            'yaml' => 'a\'b"',
+            'expectedData' => 'a\'b"',
         ];
     }
 
@@ -1336,13 +1301,6 @@ final class YamlStringParserTest extends TestCase
             'expectedData' => 'foo\bar',
             'expectedContinuationIndent' => 2,
         ];
-
-        yield 'a quote that never closes leaves a plain scalar' => [
-            'yaml' => "\"foo # x\n",
-            'options' => [],
-            'expectedData' => '"foo # x',
-            'expectedContinuationIndent' => null,
-        ];
     }
 
     public function testParseReadsATrailingCommentThatContinuesBelowAValueOnItsKeysLine(): void
@@ -1526,6 +1484,112 @@ final class YamlStringParserTest extends TestCase
                   bar
 
                 YAML,
+        ];
+    }
+
+    #[DataProvider('provideParseThrowsOnAQuotedScalarThatIsNotQuotedFromEndToEndCases')]
+    public function testParseThrowsOnAQuotedScalarThatIsNotQuotedFromEndToEnd(
+        string $yaml,
+        string $expectedMessage,
+    ): void {
+        $parser = new YamlStringParser();
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $parser->parse($this->createYaml($yaml, setLength: true));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideParseThrowsOnAQuotedScalarThatIsNotQuotedFromEndToEndCases(): iterable
+    {
+        yield 'unclosed double quote' => [
+            'yaml' => '"unclosed',
+            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+        ];
+
+        yield 'unclosed single quote' => [
+            'yaml' => "'unclosed",
+            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+        ];
+
+        yield 'lone quote' => [
+            'yaml' => '"',
+            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+        ];
+
+        yield 'single quote closed by a double quote' => [
+            'yaml' => '\'a"',
+            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+        ];
+
+        yield 'double quote closed by a single quote' => [
+            'yaml' => '"a\'',
+            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+        ];
+
+        yield 'escaped closing quote' => [
+            'yaml' => '"a\"',
+            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+        ];
+
+        yield 'doubled closing quote' => [
+            'yaml' => "'a''",
+            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+        ];
+
+        yield 'unclosed quote in front of a comment' => [
+            'yaml' => "\"a # c\n",
+            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+        ];
+
+        yield 'unclosed quote spanning lines' => [
+            'yaml' => <<<'YAML'
+                "a
+                  b
+
+                YAML,
+            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+        ];
+
+        yield 'second double-quoted scalar' => [
+            'yaml' => '"a" "b"',
+            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+        ];
+
+        yield 'second single-quoted scalar' => [
+            'yaml' => "'a' 'b'",
+            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+        ];
+
+        yield 'content glued to the closing quote' => [
+            'yaml' => '"a"b',
+            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+        ];
+
+        yield 'backslash in front of a single quote' => [
+            'yaml' => "'a\\'b'",
+            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+        ];
+
+        yield 'content on the line below' => [
+            'yaml' => <<<'YAML'
+                'a'
+                  b
+
+                YAML,
+            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+        ];
+
+        yield 'content behind a quoted scalar spanning lines' => [
+            'yaml' => <<<'YAML'
+                'a
+                  b' c
+
+                YAML,
+            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
         ];
     }
 

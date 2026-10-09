@@ -172,8 +172,7 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
     ): YamlNode;
 
     /**
-     * Follows the rule {@see YamlStringParser} unquotes by. A scalar quoted from end to end is quoted, and a scalar
-     * that merely starts with a quote is plain.
+     * Follows the rule {@see YamlStringParser} unquotes by, so only a scalar quoted from end to end is quoted.
      */
     private function readKeyType(string $key): StringType
     {

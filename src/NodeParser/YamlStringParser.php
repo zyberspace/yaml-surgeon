@@ -122,8 +122,9 @@ class YamlStringParser implements NodeParserInterface
     /**
      * @param array<string, mixed> $options {@see self::OPTION_PARENT_INDENT}, {@see self::OPTION_NO_BLOCK_SCALAR}
      *
-     * @throws ParserException On an unparsable block scalar, an unknown escape sequence, a plain scalar that starts
-     *                         with a reserved indicator, or an option of the wrong type.
+     * @throws ParserException On an unparsable block scalar, a quoted scalar that is not quoted from end to end, an
+     *                         unknown escape sequence, a plain scalar that starts with a reserved indicator, or an
+     *                         option of the wrong type.
      */
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
@@ -143,14 +144,24 @@ class YamlStringParser implements NodeParserInterface
             $this->readFirstLineColumnOption($options),
         );
 
-        // Only a scalar quoted from end to end gets unquoted. A scalar that merely starts and ends with a quote
-        // (`"a" "b"`) is plain and keeps every byte it was written with.
         $string = trim((string) $sourceYaml);
         $type = match (true) {
             preg_match(self::QUOTED_SCALAR_PATTERN, $string) !== 1 => StringType::PLAIN,
             $string[0] === '\'' => StringType::SINGLE_QUOTED,
             default => StringType::DOUBLE_QUOTED,
         };
+
+        // A plain scalar can not start with a quote, so this is a quoted scalar that is not quoted from end to end
+        if ($type === StringType::PLAIN && \in_array(substr($string, 0, 1), ['\'', '"'], true)) {
+            preg_match(self::MULTI_LINE_QUOTED_SCALAR_PATTERN, $string, $matches);
+
+            throw new ParserException(
+                isset($matches['unclosed'])
+                    ? 'Can not parse quoted scalar. Its closing quote is missing.'
+                    : 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+                $yaml,
+            );
+        }
 
         // Symfony accepts a reserved indicator behind "!!str", because it reads the tag and the scalar as one string
         $tag = $options[AbstractNodeParser::OPTION_TAG] ?? null;
