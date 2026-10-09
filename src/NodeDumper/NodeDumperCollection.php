@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\NodeDumper;
+
+use YamlSurgeon\Exception\NodeDumperCollectionException;
+use YamlSurgeon\Node\YamlNode;
+
+class NodeDumperCollection
+{
+    /**
+     * @var array<class-string<YamlNode<mixed>>, NodeDumperInterface<YamlNode<mixed>>>
+     */
+    protected array $dumpers = [];
+
+    public function addDefaultDumpers(): static
+    {
+        $this->addDumper(new YamlDocumentCollectionDumper());
+
+        return $this;
+    }
+
+    /**
+     * @template T of YamlNode<mixed>
+     *
+     * @param NodeDumperInterface<T> $dumper
+     */
+    public function addDumper(NodeDumperInterface $dumper): static
+    {
+        $this->dumpers[$dumper->willDump()] = $dumper;
+
+        return $this;
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $nodeClass
+     *
+     * @return NodeDumperInterface<YamlNode<mixed>>
+     */
+    public function getDumper(string $nodeClass): NodeDumperInterface
+    {
+        if (!isset($this->dumpers[$nodeClass])) {
+            throw new NodeDumperCollectionException(\sprintf('No dumper registered for %s.', $nodeClass));
+        }
+
+        return $this->dumpers[$nodeClass];
+    }
+}
