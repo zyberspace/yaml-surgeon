@@ -123,7 +123,7 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
 
         [$value, $setValueParent] = $this->createLazyYamlNode(
             $valueYaml,
-            $this->resolveValueParser($valueYaml, $valueText),
+            $this->resolveValueParser($nodeYaml),
             [
                 self::OPTION_FIRST_LINE_COLUMN => $this->columnOf($entryYaml, $valueStart, $firstLineColumn),
                 self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
@@ -234,16 +234,17 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
      *
      * @return null|NodeParserInterface<YamlNode<mixed>>
      */
-    private function resolveValueParser(YamlReference $valueYaml, string $valueText): ?NodeParserInterface
+    private function resolveValueParser(YamlReference $nodeYaml): ?NodeParserInterface
     {
-        if ($valueText === '' || $this->nodeParsers === null) {
+        $nodeText = (string) $nodeYaml;
+        if ($nodeText === '' || $this->nodeParsers === null) {
             return null;
         }
 
-        if ($valueText[0] === '|' || $valueText[0] === '>') {
+        if ($nodeText[0] === '|' || $nodeText[0] === '>') {
             throw new ParserException(
                 'Can not parse flow collection. A block scalar can not be written in flow style.',
-                $valueYaml,
+                $nodeYaml,
             );
         }
 
@@ -251,12 +252,12 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         // the scalar `b: c`, as in Symfony. Detection would read the colon as a mapping, so the string parser takes
         // the value. Behind a quoted value or a closed collection a colon is an error, because a flow mapping has no
         // spelling for a pair as a key.
-        if ($this->findPairColon($valueYaml) !== null) {
-            if (\in_array($valueText[0], ['"', '\'', '[', '{'], true)) {
+        if ($this->findPairColon($nodeYaml) !== null) {
+            if (\in_array($nodeText[0], ['"', '\'', '[', '{'], true)) {
                 throw new ParserException(
-                    'Can not parse flow mapping value "'.addslashes($valueText).'". Only a plain value may carry a '
+                    'Can not parse flow mapping value "'.addslashes($nodeText).'". Only a plain value may carry a '
                     .'colon.',
-                    $valueYaml,
+                    $nodeYaml,
                 );
             }
 
@@ -264,7 +265,7 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         }
 
         // In flow style neither indicator starts anything, so `{a: - x}` is the plain scalar it looks like
-        $firstLine = $valueYaml->firstLine ?? '';
+        $firstLine = $nodeYaml->firstLine ?? '';
         if (
             preg_match(YamlSequenceParser::SEQUENCE_ENTRY_PATTERN, $firstLine) === 1
             || preg_match(YamlMappingParser::EXPLICIT_KEY_PATTERN, $firstLine) === 1

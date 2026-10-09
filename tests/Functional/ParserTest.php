@@ -96,6 +96,11 @@ final class ParserTest extends TestCase
         // The extension merges an alias only. It drops a mapping written behind `<<:`, in flow and in block style,
         // and an anchored one as well, where Symfony merges all of them. See MergeKeyTrait::$mergedCollections.
         '0048_merge_keys_the_extension_drops.yaml',
+        // The extension ends an anchor name at the first character that is not a letter, a digit, "-" or "_", so it
+        // reads `[&v: 1]` as `[{'': 1}]` and refuses the rest, where Symfony reads the anchor `v:`. That is a scanner
+        // limit, not a YAML 1.1 reading, because YAML 1.1 allows a ":" in an anchor name as well. See
+        // AbstractNodeParser::stripAnchor().
+        '0056_anchor_names_ending_in_a_colon_in_flow_style.yaml',
     ];
 
     #[DataProvider('yamlFilesProvider')]

@@ -72,11 +72,11 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         $valueStart = $entryYaml->start + \strlen($whitespaceBefore);
         $valueYaml = $entryYaml->newFromSelf($valueStart, \strlen($valueText));
 
-        $valueParser = $this->resolveValueParser($valueYaml, $valueText);
+        [$nodeYaml] = $this->stripNodeProperties($valueYaml, true, true);
+        $valueParser = $this->resolveValueParser($nodeYaml);
 
         // The comment lines in front of the entry belong to the value. The value can also have its own comment lines,
         // behind its anchor or tag. In that case the item keeps the comment lines in front of the entry.
-        [$nodeYaml] = $this->stripNodeProperties($valueYaml, true, true);
         [, $ownLineComment] = $this->stripLineComments($nodeYaml);
         $valueLineComment = $ownLineComment === null ? $lineComment : null;
 
@@ -117,26 +117,27 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
      *
      * @return null|NodeParserInterface<YamlNode<mixed>>
      */
-    private function resolveValueParser(YamlReference $valueYaml, string $valueText): ?NodeParserInterface
+    private function resolveValueParser(YamlReference $nodeYaml): ?NodeParserInterface
     {
-        if ($valueText === '' || $this->nodeParsers === null) {
+        $nodeText = (string) $nodeYaml;
+        if ($nodeText === '' || $this->nodeParsers === null) {
             return null;
         }
 
-        if ($valueText[0] === '|' || $valueText[0] === '>') {
+        if ($nodeText[0] === '|' || $nodeText[0] === '>') {
             throw new ParserException(
                 'Can not parse flow collection. A block scalar can not be written in flow style.',
-                $valueYaml,
+                $nodeYaml,
             );
         }
 
         // `[a: b]` holds a mapping of a single pair, written without braces of its own
-        if ($this->findPairColon($valueYaml) !== null) {
+        if ($this->findPairColon($nodeYaml) !== null) {
             return $this->nodeParsers->getParser(YamlFlowMapping::class);
         }
 
         // In flow style neither indicator starts anything, so `[- x]` and `[? x]` are the plain scalars they look like
-        $firstLine = $valueYaml->firstLine ?? '';
+        $firstLine = $nodeYaml->firstLine ?? '';
         if (
             preg_match(YamlSequenceParser::SEQUENCE_ENTRY_PATTERN, $firstLine) === 1
             || preg_match(YamlMappingParser::EXPLICIT_KEY_PATTERN, $firstLine) === 1

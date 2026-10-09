@@ -559,6 +559,11 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             'yaml' => 'a: |',
             'expectedMessage' => 'Can not parse flow collection. A block scalar can not be written in flow style.',
         ];
+
+        yield 'a block scalar behind an anchor' => [
+            'yaml' => 'a: &x |',
+            'expectedMessage' => 'Can not parse flow collection. A block scalar can not be written in flow style.',
+        ];
     }
 
     public function testParseMakesThePairTheParentOfItsValue(): void
@@ -756,6 +761,16 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
 
         // Detection would read the colon as a mapping, but in flow style a plain scalar runs to the closer
         yield 'a plain value carrying a colon' => ['yaml' => 'a: b: c', 'expectedStringParser' => true];
+
+        yield 'a sequence indicator behind an anchor starts nothing either' => [
+            'yaml' => 'a: &x - y',
+            'expectedStringParser' => true,
+        ];
+
+        yield 'a colon at the end of an anchor name belongs to the name' => [
+            'yaml' => 'a: &x: c',
+            'expectedStringParser' => false,
+        ];
 
         yield 'an ordinary scalar is left to detection' => ['yaml' => 'a: 1', 'expectedStringParser' => false];
 

@@ -850,6 +850,20 @@ final class BlockParserTest extends TestCase
             ],
         ];
 
+        yield 'A blank line below the comment line that ends a block scalar body joins the next block' => [
+            'blocksContent' => [
+                "a: |\n",
+                "  x\n",
+                "# c\n",
+                "\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n  x\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ['# c\n\nb: 2\n' => ['start' => 9, 'length' => 10, 'indent' => 0]],
+            ],
+        ];
+
         yield 'A plain scalar that merely ends in an indicator opens no block scalar body' => [
             'blocksContent' => [
                 "a: b |\n",

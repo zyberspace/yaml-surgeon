@@ -191,14 +191,15 @@ class BlockParser implements BlockParserInterface
 
                 // A blank line inside a block scalar body belongs to the body, and so does a comment line indented
                 // deeper than the header. Holding either back would move bytes the block scalar owns into the next
-                // block.
-                if (
-                    $blockScalarBlock !== null
-                    && ($isEmptyLine || $blockDetectionLineIndent > $blockScalarIndent)
-                ) {
-                    $blockScalarBlock->length += $lineLength;
+                // block. Any other comment line ends the body, so the blank lines below it are no longer the body's.
+                if ($blockScalarBlock !== null) {
+                    if ($isEmptyLine || $blockDetectionLineIndent > $blockScalarIndent) {
+                        $blockScalarBlock->length += $lineLength;
 
-                    continue;
+                        continue;
+                    }
+
+                    $blockScalarBlock = null;
                 }
 
                 // A comment line whose '#' sign sits right below the trailing comment of the line above continues

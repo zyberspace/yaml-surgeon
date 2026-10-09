@@ -330,6 +330,21 @@ final class YamlFlowSequenceItemParserTest extends TestCase
             'expectedParserFor' => YamlString::class,
         ];
 
+        yield 'a sequence indicator behind an anchor starts nothing either' => [
+            'yaml' => '&x - y',
+            'expectedParserFor' => YamlString::class,
+        ];
+
+        yield 'a single pair behind an anchor still becomes a mapping without braces' => [
+            'yaml' => '&x a: 1',
+            'expectedParserFor' => YamlFlowMapping::class,
+        ];
+
+        yield 'a colon at the end of an anchor name belongs to the name' => [
+            'yaml' => '&x: 1',
+            'expectedParserFor' => null,
+        ];
+
         yield 'an ordinary scalar is left to detection' => ['yaml' => '1', 'expectedParserFor' => null];
 
         yield 'a glued colon is part of the scalar' => ['yaml' => 'x:y', 'expectedParserFor' => null];
@@ -482,6 +497,8 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         yield 'a folded one' => ['yaml' => '>'];
 
         yield 'one with a header' => ['yaml' => '|2-'];
+
+        yield 'one behind an anchor' => ['yaml' => '&x |'];
     }
 
     /**

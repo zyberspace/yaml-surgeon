@@ -1,0 +1,16 @@
+tasks:
+- msg: |
+    hello
+# - msg: disabled
+
+
+- debug: true
+literal: |
+  x
+# c
+
+folded: >
+  y
+# c
+
+next: 1
