@@ -32,9 +32,9 @@ class YamlStringParser implements NodeParserInterface
      * The "s" modifier lets a backslash escape the line break behind it, which is how a double-quoted scalar
      * continues a line. Without it `"foo \<newline>  bar"` would not match.
      *
-     * Easier to read variant: /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/s
+     * Easier to read variant: /^(?:"[^"\\]*+(?:\\.[^"\\]*+)*+"|'[^']*+(?:''[^']*+)*+')$/s
      */
-    public const string QUOTED_SCALAR_PATTERN = '/^(?:"(?:[^"\\\]|\\\.)*"|\'(?:[^\']|\'\')*\')$/s';
+    public const string QUOTED_SCALAR_PATTERN = '/^(?:"[^"\\\]*+(?:\\\.[^"\\\]*+)*+"|\'[^\']*+(?:\'\'[^\']*+)*+\')$/s';
 
     /**
      * Holds the indentation of the block that the scalar belongs to, for {@see self::parse()}. The indentation
@@ -103,7 +103,7 @@ class YamlStringParser implements NodeParserInterface
         // else and that nobody claims is a structure we don't support yet (`{a: b}`, `[a: b]`). Reading it as a plain
         // string would lose it silently, so this parser declines it and the parse fails loudly. The pattern also
         // declines the empty string, which leaves that to YamlNullParser alone.
-        return preg_match('/^(?!-\s|\? )(?::(?=\s|$)|[^:]|:(?!\s|$))(?:[^:]|:(?!\s|$))*$/', $firstLine) === 1;
+        return preg_match('/^(?!-\s|\? )[\s\S][^:]*+(?::(?!\s|$)[^:]*+)*+$/', $firstLine) === 1;
     }
 
     /**

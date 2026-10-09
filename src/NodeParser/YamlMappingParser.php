@@ -18,7 +18,7 @@ use YamlSurgeon\YamlReference;
  */
 class YamlMappingParser extends AbstractNodeParser implements NodeParserInterface
 {
-    public const string EXPLICIT_KEY_PATTERN = '/^ *\? (?:[^:]|:(?!\s|$))*$/';
+    public const string EXPLICIT_KEY_PATTERN = '/^ *\? [^:]*+(?::(?!\s|$)[^:]*+)*+$/';
 
     /**
      * Overrides the indentation {@see self::parse()} detects for the first line. {@see YamlSequenceItemParser} sets it
@@ -58,7 +58,7 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
         }
 
         // Matches a key of any shape, followed by a colon and whitespace or the line end
-        return preg_match('/^(?!-\s|[{\[]).+?:(?:\s|$)/', $firstLine) === 1;
+        return preg_match('/^(?!-\s|[{\[]).[^:\n]*+(?::(?!\s|$)[^:\n]*+)*+:(?:\s|$)/', $firstLine) === 1;
     }
 
     /**

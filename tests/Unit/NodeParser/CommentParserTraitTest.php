@@ -444,6 +444,18 @@ final class CommentParserTraitTest extends TestCase
             'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
         ];
 
+        yield 'a long double-quoted scalar keeps its number signs' => [
+            'yaml' => '"'.str_repeat('a # \"', 20_000).'" # A comment',
+            'expectedContent' => '"'.str_repeat('a # \"', 20_000).'"',
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a long single-quoted scalar keeps its number signs' => [
+            'yaml' => "'".str_repeat("a # ''", 20_000)."' # A comment",
+            'expectedContent' => "'".str_repeat("a # ''", 20_000)."'",
+            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
         yield 'an empty region' => [
             'yaml' => '',
             'expectedContent' => '',

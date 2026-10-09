@@ -188,6 +188,11 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedMessage' => 'Can not parse mapping key of "\"foo: bar". Quoted key is never closed.',
         ];
 
+        yield 'an escaped quote in front of the colon' => [
+            'yaml' => "'foo'' bar: baz",
+            'expectedMessage' => 'Can not parse mapping key of "\\\'foo\\\'\\\' bar: baz". Quoted key is never closed.',
+        ];
+
         yield 'closed quote later on the line' => [
             'yaml' => '"foo: \'bar: baz\': qux',
             'expectedMessage' => <<<'MESSAGE'

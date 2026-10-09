@@ -258,6 +258,26 @@ final class YamlMappingParserTest extends TestCase
         );
     }
 
+    public function testSupportsALongLine(): void
+    {
+        $parser = new YamlMappingParser($this->createStub(BlockParserInterface::class));
+
+        $this->assertTrue(
+            $parser->supports($this->createYaml(str_repeat('a', 1_000_000).': value')),
+            'A mapping line with a long key should be interpreted as mapping.',
+        );
+        $this->assertSame(PREG_NO_ERROR, preg_last_error(), 'Detecting a long line should not run into a PCRE error.');
+    }
+
+    public function testExplicitKeyPatternMatchesALongLine(): void
+    {
+        $this->assertSame(
+            1,
+            preg_match(YamlMappingParser::EXPLICIT_KEY_PATTERN, '? '.str_repeat('a:b ', 25_000)),
+            'A long explicit key should match the pattern.',
+        );
+    }
+
     public function testWillReturn(): void
     {
         $this->assertSame(

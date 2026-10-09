@@ -27,9 +27,9 @@ trait CommentParserTrait
      * quote belongs to the string, so the '#' sign of `"a # b"` opens no comment. The `unclosed` group catches a quote
      * that never closes.
      *
-     * Easier to read variant: /^\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?<unclosed>['"]))/
+     * Easier to read variant: /^\s*(?:"[^"\\]*+(?:\\.[^"\\]*+)*+"|'[^']*+(?:''[^']*+)*+'|(?<unclosed>['"]))/
      */
-    protected const string QUOTED_SCALAR_START_PATTERN = '/^\s*(?:"(?:[^"\\\]|\\\.)*"|\'(?:[^\']|\'\')*\'|(?<unclosed>[\'"]))/';
+    protected const string QUOTED_SCALAR_START_PATTERN = '/^\s*(?:"[^"\\\]*+(?:\\\.[^"\\\]*+)*+"|\'[^\']*+(?:\'\'[^\']*+)*+\'|(?<unclosed>[\'"]))/';
 
     /**
      * Runs {@see self::QUOTED_SCALAR_START_PATTERN} in multi-line mode, so that it finds the closing quote of a scalar

@@ -227,6 +227,30 @@ final class YamlStringParserTest extends TestCase
         );
     }
 
+    #[DataProvider('provideSupportsALongLineCases')]
+    public function testSupportsALongLine(string $yaml): void
+    {
+        $this->assertTrue(
+            new YamlStringParser()->supports($this->createYaml($yaml)),
+            'A long line should be interpreted as a string.',
+        );
+        $this->assertSame(PREG_NO_ERROR, preg_last_error(), 'Detecting a long line should not run into a PCRE error.');
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string}>
+     */
+    public static function provideSupportsALongLineCases(): iterable
+    {
+        yield 'a plain scalar' => ['yaml' => str_repeat('a', 100_000)];
+
+        yield 'a plain scalar with colons' => ['yaml' => str_repeat('a:b ', 25_000)];
+
+        yield 'a double-quoted scalar with escapes' => ['yaml' => '"'.str_repeat('a\"', 50_000).'"'];
+
+        yield 'a single-quoted scalar with escapes' => ['yaml' => "'".str_repeat("a''", 50_000)."'"];
+    }
+
     public function testWillReturn(): void
     {
         $this->assertSame(YamlString::class, new YamlStringParser()->willReturn());
@@ -680,6 +704,20 @@ final class YamlStringParserTest extends TestCase
         yield 'a quoted scalar with a comment behind it' => [
             'yaml' => '"a # b" # A comment',
             'expectedData' => 'a # b',
+            'expectedLineComment' => null,
+            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a long double-quoted scalar with a comment behind it' => [
+            'yaml' => '"'.str_repeat('a # \"', 20_000).'" # A comment',
+            'expectedData' => str_repeat('a # "', 20_000),
+            'expectedLineComment' => null,
+            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a long single-quoted scalar with a comment behind it' => [
+            'yaml' => "'".str_repeat("a # ''", 20_000)."' # A comment",
+            'expectedData' => str_repeat("a # '", 20_000),
             'expectedLineComment' => null,
             'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
         ];
