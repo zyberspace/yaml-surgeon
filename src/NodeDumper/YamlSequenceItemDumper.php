@@ -44,7 +44,8 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             throw new DumperException('YamlSequenceItemDumper requires the node dumper collection to be set.');
         }
 
-        // The item holds the bytes of these, in front of its value
+        // Comments, anchors and tags can not be written yet. This counts for the value too, because the item
+        // writes the bytes in front of its value.
         $value = $node->value;
         if (
             $node->lineComment !== null

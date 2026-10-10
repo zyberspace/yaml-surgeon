@@ -47,7 +47,8 @@ class YamlMappingKeyValuePairDumper extends AbstractNodeDumper implements NodeDu
             throw new DumperException('YamlMappingKeyValuePairDumper requires the node dumper collection to be set.');
         }
 
-        // The pair holds the bytes of these, in front of its value
+        // Comments, anchors and tags can not be written yet. This counts for the value too, because the pair
+        // writes the bytes in front of its value.
         $value = $node->value;
         if (
             $node->lineComment !== null

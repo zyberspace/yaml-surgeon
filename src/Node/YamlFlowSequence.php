@@ -176,6 +176,18 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
     }
 
     /**
+     * @param list<YamlFlowSequenceItem> $oldData
+     * @param list<YamlFlowSequenceItem> $newData
+     */
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        // A comma without an item in front of it is an item of its own, so `[,]` reads back as `[null]`
+        if ($newData === [] && $this->format->hasTrailingComma) {
+            $this->format = $this->format->withHasTrailingComma(false);
+        }
+    }
+
+    /**
      * @phpstan-assert int $offset
      *
      * @throws \InvalidArgumentException If the passed offset is not an integer.

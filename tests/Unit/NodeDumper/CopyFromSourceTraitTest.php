@@ -337,4 +337,61 @@ final class CopyFromSourceTraitTest extends TestCase
             'A node outside any block collection sat at column zero.',
         );
     }
+
+    #[DataProvider('provideMoveIndentationCases')]
+    public function testMoveIndentation(string $whitespace, int $shift, string $expectedWhitespace): void
+    {
+        $mover = new class {
+            use CopyFromSourceTrait;
+
+            public function move(string $whitespace, int $shift): string
+            {
+                return $this->moveIndentation($whitespace, $shift);
+            }
+        };
+
+        $this->assertSame(
+            $expectedWhitespace,
+            $mover->move($whitespace, $shift),
+            'Only the indentation of the line the whitespace ends on should move.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{whitespace: string, shift: int, expectedWhitespace: string}>
+     */
+    public static function provideMoveIndentationCases(): iterable
+    {
+        yield 'no line break' => ['whitespace' => '  ', 'shift' => 2, 'expectedWhitespace' => '  '];
+
+        yield 'not moved' => ['whitespace' => "\n  ", 'shift' => 0, 'expectedWhitespace' => "\n  "];
+
+        yield 'moved right' => ['whitespace' => "\n  ", 'shift' => 2, 'expectedWhitespace' => "\n    "];
+
+        yield 'moved left' => ['whitespace' => "\n    ", 'shift' => -2, 'expectedWhitespace' => "\n  "];
+
+        yield 'moved further left than the indentation' => [
+            'whitespace' => "\n  ",
+            'shift' => -4,
+            'expectedWhitespace' => "\n",
+        ];
+
+        yield 'line break without indentation moved right' => [
+            'whitespace' => "\n",
+            'shift' => 2,
+            'expectedWhitespace' => "\n  ",
+        ];
+
+        yield 'blank line in front moved right' => [
+            'whitespace' => " \n  \n  ",
+            'shift' => 2,
+            'expectedWhitespace' => " \n  \n    ",
+        ];
+
+        yield 'carriage return and line feed moved right' => [
+            'whitespace' => "\r\n  ",
+            'shift' => 2,
+            'expectedWhitespace' => "\r\n    ",
+        ];
+    }
 }

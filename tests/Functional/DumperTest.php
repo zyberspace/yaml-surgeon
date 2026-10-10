@@ -8,9 +8,18 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Dumper;
+use YamlSurgeon\Enum\NumberSign;
+use YamlSurgeon\Enum\NumberType;
+use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Format\NumberFormat;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\YamlDocumentCollection;
+use YamlSurgeon\Node\YamlFlowMapping;
+use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\Parser;
 
 /**
@@ -33,7 +42,8 @@ final class DumperTest extends TestCase
         '17-18',
         '20-21',
         '24-26',
-        '28-38',
+        '28-29',
+        '33-38',
         '40-52',
         '54-57',
     ];
@@ -236,9 +246,109 @@ final class DumperTest extends TestCase
         yield 'mapping replacing a scalar behind the document marker' => [
             'yaml' => "--- 1\n",
             'edit' => static function (YamlDocumentCollection $documents): void {
-                $documents[0]->data = new Parser()->parseString("a: 1\n")[0]->data;
+                $format = new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null);
+                $mapping = new YamlMapping([], null);
+                $mapping['a'] = new YamlNumber($format, 1, null);
+                $documents[0]->data = $mapping;
             },
             'expectedYaml' => "---\na: 1\n",
+        ];
+
+        yield 'item of a flow sequence spanning lines' => [
+            'yaml' => <<<'YAML'
+                ports: [
+                  80,
+                  443,
+                ]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $ports */
+                $ports = $documents[0]['ports'];
+                $ports[0]->data = 8080;
+            },
+            'expectedYaml' => <<<'YAML'
+                ports: [
+                  8080,
+                  443,
+                ]
+
+                YAML,
+        ];
+
+        yield 'mapping holding a flow sequence spanning lines copied two columns deeper' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b: 1
+                map:
+                    k: [
+                        1,
+                    ]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $map */
+                $map = $documents[0]['map'];
+
+                /** @var YamlFlowSequence $k */
+                $k = $map['k'];
+                $k[0]->data = 2;
+
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+                $a['c'] = $map;
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                  b: 1
+                  c:
+                      k: [
+                          2,
+                      ]
+                map:
+                    k: [
+                        2,
+                    ]
+
+                YAML,
+        ];
+
+        yield 'keys and values of a flow mapping that need another spelling' => [
+            'yaml' => "m: {a:[1, 2], 'b':3, c:}\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowMapping $m */
+                $m = $documents[0]['m'];
+                $format = new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null);
+                $m['a'] = new YamlNumber($format, 7, null);
+                $m['c'] = new YamlNumber($format, 8, null);
+                $m['d, e'] = new YamlNumber($format, 9, null);
+                $m['<<'] = new YamlNumber($format, 10, null);
+            },
+            'expectedYaml' => "m: {a: 7, 'b':3, c: 8, 'd, e': 9, '<<': 10}\n",
+        ];
+
+        yield 'pair added to a mapping without braces' => [
+            'yaml' => "s: [a: b, c]\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $s */
+                $s = $documents[0]['s'];
+
+                /** @var YamlFlowMapping $mapping */
+                $mapping = $s[0];
+                $format = new StringFormat(StringType::PLAIN, null, null, null, null, null);
+                $mapping['d'] = new YamlString($format, 'e', null);
+            },
+            'expectedYaml' => "s: [{a: b, d: e}, c]\n",
+        ];
+
+        yield 'last item removed in front of a trailing comma' => [
+            'yaml' => "s: [1, ]\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $s */
+                $s = $documents[0]['s'];
+                unset($s[0]);
+            },
+            'expectedYaml' => "s: [ ]\n",
         ];
     }
 
@@ -274,7 +384,10 @@ final class DumperTest extends TestCase
         copy(__DIR__.'/fixtures/parser/0035_anchors_and_aliases.yaml', $filename);
 
         $documents = new Parser()->parseFile($filename, memoryThreshold: 0);
-        new Dumper()->writeFile(new Parser()->parseString("replaced: true\n"), $filename);
+        new Dumper()->writeFile(
+            new YamlString(new StringFormat(StringType::PLAIN, null, null, null, null, null), 'replaced', null),
+            $filename,
+        );
 
         $this->assertStringEqualsFile(
             __DIR__.'/fixtures/parser/0035_anchors_and_aliases.yaml',

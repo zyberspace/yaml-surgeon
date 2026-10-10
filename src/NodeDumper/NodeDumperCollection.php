@@ -22,6 +22,10 @@ class NodeDumperCollection
         $this->addDumper(new YamlMappingKeyValuePairDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlSequenceDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlSequenceItemDumper()->setNodeDumpers($this));
+        $this->addDumper(new YamlFlowSequenceDumper()->setNodeDumpers($this));
+        $this->addDumper(new YamlFlowSequenceItemDumper()->setNodeDumpers($this));
+        $this->addDumper(new YamlFlowMappingDumper()->setNodeDumpers($this));
+        $this->addDumper(new YamlFlowMappingKeyValuePairDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlNullDumper());
         $this->addDumper(new YamlBooleanDumper());
         $this->addDumper(new YamlNumberDumper());

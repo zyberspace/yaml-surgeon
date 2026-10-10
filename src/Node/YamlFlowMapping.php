@@ -287,6 +287,11 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
         $this->markKeyToIndexMapAsOutdated();
+
+        // Without braces, `[a: b, c: d]` would read back as two mappings and `[]` as no mapping at all
+        if (!$this->format->hasBraces && \count($newData) !== 1) {
+            $this->format = $this->format->withHasBraces(true);
+        }
     }
 
     /**
