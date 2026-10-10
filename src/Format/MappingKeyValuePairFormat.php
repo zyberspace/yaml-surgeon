@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Format;
+
+use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlMappingMergeKey;
+
+/**
+ * Records how one pair of a block mapping was spelled, so that an edited {@see YamlMappingKeyValuePair} or
+ * {@see YamlMappingMergeKey} dumps back the way it was written. `"a" :   1` stays `"a" :   1` and does not become
+ * `a: 1`.
+ */
+readonly class MappingKeyValuePairFormat
+{
+    /**
+     * @param StringType $keyType               The quoting of the key, such as plain `a`, single-quoted `'true'` or
+     *                                          double-quoted `"a\tb"`. A key is never a block scalar.
+     * @param string     $blankLinesBefore      The blank lines in front of the pair, ahead of its comment lines, such
+     *                                          as the "\n" of `a: 1` over a blank line over `b: 2`. It is empty when
+     *                                          the pair follows the line above directly.
+     * @param string     $whitespaceBeforeColon The whitespace between the key and the colon, as in `a :`.
+     * @param string     $whitespaceAfterColon  The whitespace between the colon and the value or its properties, such
+     *                                          as the "   " of `a:   1`. When the value starts on a line below the key,
+     *                                          it holds the line break and the indentation of that line, as in `a:`
+     *                                          over `  [1, 2]`. It is empty when a comment follows the colon, when the
+     *                                          value is a block collection and when there is no value.
+     */
+    public function __construct(
+        public StringType $keyType,
+        public string $blankLinesBefore,
+        public string $whitespaceBeforeColon,
+        public string $whitespaceAfterColon,
+    ) {
+        $this->guard();
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the type is a block scalar.
+     */
+    public function withKeyType(StringType $keyType): self
+    {
+        $format = clone ($this, ['keyType' => $keyType]);
+        $format->guard();
+
+        return $format;
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does
+     *                                   not end in a line break.
+     */
+    public function withBlankLinesBefore(string $blankLinesBefore): self
+    {
+        $format = clone ($this, ['blankLinesBefore' => $blankLinesBefore]);
+        $format->guard();
+
+        return $format;
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or holds a line break.
+     */
+    public function withWhitespaceBeforeColon(string $whitespaceBeforeColon): self
+    {
+        $format = clone ($this, ['whitespaceBeforeColon' => $whitespaceBeforeColon]);
+        $format->guard();
+
+        return $format;
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
+     */
+    public function withWhitespaceAfterColon(string $whitespaceAfterColon): self
+    {
+        $format = clone ($this, ['whitespaceAfterColon' => $whitespaceAfterColon]);
+        $format->guard();
+
+        return $format;
+    }
+
+    /**
+     * @throws \InvalidArgumentException On an invalid combination. See the withX() methods above.
+     */
+    private function guard(): void
+    {
+        match ($this->keyType) {
+            StringType::PLAIN => $this->guardPlainKey(),
+            StringType::SINGLE_QUOTED => $this->guardSingleQuotedKey(),
+            StringType::DOUBLE_QUOTED => $this->guardDoubleQuotedKey(),
+            StringType::LITERAL, StringType::FOLDED => $this->guardBlockScalarKey(),
+        };
+    }
+
+    private function guardPlainKey(): void
+    {
+        $this->guardSpacingIsWhitespace();
+        $this->guardBlankLinesBeforeEndALine();
+        $this->guardKeyLineHasNoLineBreak();
+    }
+
+    private function guardSingleQuotedKey(): void
+    {
+        $this->guardSpacingIsWhitespace();
+        $this->guardBlankLinesBeforeEndALine();
+        $this->guardKeyLineHasNoLineBreak();
+    }
+
+    private function guardDoubleQuotedKey(): void
+    {
+        $this->guardSpacingIsWhitespace();
+        $this->guardBlankLinesBeforeEndALine();
+        $this->guardKeyLineHasNoLineBreak();
+    }
+
+    private function guardBlockScalarKey(): void
+    {
+        throw new \InvalidArgumentException(\sprintf(
+            'MappingKeyValuePairFormat $keyType must not be %s. A key is never a block scalar.',
+            $this->keyType->name,
+        ));
+    }
+
+    private function guardSpacingIsWhitespace(): void
+    {
+        $spacing = [
+            'blankLinesBefore' => $this->blankLinesBefore,
+            'whitespaceBeforeColon' => $this->whitespaceBeforeColon,
+            'whitespaceAfterColon' => $this->whitespaceAfterColon,
+        ];
+
+        foreach ($spacing as $name => $value) {
+            if (trim($value) !== '') {
+                throw new \InvalidArgumentException(\sprintf(
+                    'MappingKeyValuePairFormat $%s must be whitespace only.',
+                    $name,
+                ));
+            }
+        }
+    }
+
+    /**
+     * The spaces in front of the comment lines or the key belong to their line, so the blank lines end in a line
+     * break.
+     */
+    private function guardBlankLinesBeforeEndALine(): void
+    {
+        if ($this->blankLinesBefore !== '' && !str_ends_with($this->blankLinesBefore, "\n")) {
+            throw new \InvalidArgumentException(
+                'MappingKeyValuePairFormat $blankLinesBefore must end in a line break when it is not empty.',
+            );
+        }
+    }
+
+    private function guardKeyLineHasNoLineBreak(): void
+    {
+        if (str_contains($this->whitespaceBeforeColon, "\n")) {
+            throw new \InvalidArgumentException(
+                'MappingKeyValuePairFormat $whitespaceBeforeColon must not hold a line break.',
+            );
+        }
+    }
+}

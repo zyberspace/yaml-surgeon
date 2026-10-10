@@ -13,6 +13,7 @@ use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlFlowMapping;
@@ -25,6 +26,7 @@ use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
+use YamlSurgeon\Node\YamlString;
 
 /**
  * @internal
@@ -34,6 +36,8 @@ use YamlSurgeon\Node\YamlSequenceItem;
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlFlowMappingKeyValuePair::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
+#[UsesClass(StringFormat::class)]
+#[UsesClass(YamlString::class)]
 final class YamlFlowMappingTest extends TestCase
 {
     public function testValidDataGetsAccepted(): void
@@ -509,7 +513,7 @@ final class YamlFlowMappingTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 1, 1);
+        $closingComment = new Comment('done', 1, 1, []);
 
         $node = new YamlFlowMapping(
             $this->createStub(FlowCollectionFormat::class),
@@ -532,7 +536,7 @@ final class YamlFlowMappingTest extends TestCase
 
     public function testSettingAClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 1, 1);
+        $closingComment = new Comment('done', 1, 1, []);
 
         $node = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
         $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
@@ -546,7 +550,7 @@ final class YamlFlowMappingTest extends TestCase
 
     public function testAClosingCommentCanBeRemoved(): void
     {
-        $closingComment = new Comment('done', 1, 1);
+        $closingComment = new Comment('done', 1, 1, []);
 
         $node = new YamlFlowMapping(
             $this->createStub(FlowCollectionFormat::class),
@@ -566,7 +570,7 @@ final class YamlFlowMappingTest extends TestCase
 
     public function testEditingTheClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 1, 1);
+        $closingComment = new Comment('done', 1, 1, []);
 
         $node = new YamlFlowMapping(
             $this->createStub(FlowCollectionFormat::class),

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
+use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -81,6 +83,12 @@ class YamlFlowMappingKeyValuePair extends YamlNode
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('format')->setRawValue($this, $format);
         $reflection->getProperty('keyTag')->setRawValue($this, $keyTag);
+
+        // A new pair has no spelling of its own yet, so its key gets the quotes it needs
+        if ($yaml === null) {
+            $fittingFormat = $format->withKeyType($this->findFittingKeyType($key));
+            $reflection->getProperty('format')->setRawValue($this, $fittingFormat);
+        }
     }
 
     protected function guardData(mixed $data): void
@@ -129,11 +137,35 @@ class YamlFlowMappingKeyValuePair extends YamlNode
         // If key changed, force a rebuild of the key to index map on the next access
         if ($oldData[0] !== $newData[0]) {
             $this->parent?->markKeyToIndexMapAsOutdated();
+
+            $this->format = $this->format->withKeyType($this->findFittingKeyType($newData[0]));
         }
 
         // A new key alone leaves the value where it is, and reading a value that was not read yet would parse it
         if ($oldData[1] !== $newData[1]) {
             $this->adoptChild($newData[1]);
         }
+    }
+
+    /**
+     * Returns the quoting the key needs. A key is quoted the way a string value in a flow collection is, so `true` and
+     * `a, b` stay strings, and the quoting is never lowered again.
+     */
+    private function findFittingKeyType(int|string $key): StringType
+    {
+        if (\is_int($key)) {
+            return StringType::PLAIN;
+        }
+
+        // Below this pair, the string follows the rules of a flow collection
+        $keyNode = new YamlString(new StringFormat($this->format->keyType, null, null, null, null, null), '', $this);
+        $keyNode->data = $key;
+
+        // A plain "<<" is a merge key
+        if ($key === '<<' && $keyNode->format->type === StringType::PLAIN) {
+            return StringType::SINGLE_QUOTED;
+        }
+
+        return $keyNode->format->type;
     }
 }

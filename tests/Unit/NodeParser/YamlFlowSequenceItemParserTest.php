@@ -236,7 +236,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         $this->assertSame(
             $expectedWhitespaceBefore,
             $item->format->whitespaceBefore,
-            'The blank lines behind the comment lines should be recorded in front of the item.',
+            'The indentation in front of the item should be recorded.',
         );
     }
 
@@ -258,7 +258,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         yield 'blank lines around the comment lines' => [
             'yaml' => "\n \n  # c\n  # d\n\n  1",
             'expectedWhitespaceBeforeLineComment' => "\n \n",
-            'expectedWhitespaceBefore' => "\n  ",
+            'expectedWhitespaceBefore' => '  ',
         ];
 
         yield 'comment lines behind the opener' => [
@@ -270,7 +270,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         yield 'comment lines in a CRLF file' => [
             'yaml' => "\r\n  # c\r\n\r\n  1",
             'expectedWhitespaceBeforeLineComment' => "\r\n",
-            'expectedWhitespaceBefore' => "\r\n  ",
+            'expectedWhitespaceBefore' => '  ',
         ];
 
         yield 'blank lines without comment lines' => [
@@ -334,7 +334,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
      */
     public function testParseHandsTheCommentBehindTheCommaToTheValue(): void
     {
-        $comment = new Comment('HTTP', 1, 1);
+        $comment = new Comment('HTTP', 1, 1, []);
         $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
 
         $item = $parser->parse(

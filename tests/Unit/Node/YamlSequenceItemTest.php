@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequenceItem;
 
@@ -21,7 +22,7 @@ final class YamlSequenceItemTest extends TestCase
     {
         $value = $this->createStub(YamlNode::class);
 
-        $yamlSequenceItem = new YamlSequenceItem($value, null);
+        $yamlSequenceItem = new YamlSequenceItem($this->createStub(SequenceItemFormat::class), $value, null);
 
         $this->assertSame($value, $yamlSequenceItem->data, 'The value should be kept as the data of the item.');
     }
@@ -31,7 +32,7 @@ final class YamlSequenceItemTest extends TestCase
         $value1 = $this->createStub(YamlNode::class);
         $value2 = $this->createStub(YamlNode::class);
 
-        $yamlSequenceItem = new YamlSequenceItem($value1, null);
+        $yamlSequenceItem = new YamlSequenceItem($this->createStub(SequenceItemFormat::class), $value1, null);
         $yamlSequenceItem->data = $value2;
 
         $this->assertSame($value2, $yamlSequenceItem->data, 'The data should be replaced by the new value.');
@@ -40,7 +41,11 @@ final class YamlSequenceItemTest extends TestCase
     #[DataProvider('provideSettingDataWithInvalidDataThrowsErrorCases')]
     public function testSettingDataWithInvalidDataThrowsError(mixed $data): void
     {
-        $yamlSequenceItem = new YamlSequenceItem($this->createStub(YamlNode::class), null);
+        $yamlSequenceItem = new YamlSequenceItem(
+            $this->createStub(SequenceItemFormat::class),
+            $this->createStub(YamlNode::class),
+            null,
+        );
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlSequenceItem data must be a YamlNode.');
@@ -66,7 +71,11 @@ final class YamlSequenceItemTest extends TestCase
 
     public function testChangingDataMarksNodeAsChanged(): void
     {
-        $yamlSequenceItem = new YamlSequenceItem($this->createStub(YamlNode::class), null);
+        $yamlSequenceItem = new YamlSequenceItem(
+            $this->createStub(SequenceItemFormat::class),
+            $this->createStub(YamlNode::class),
+            null,
+        );
 
         $this->assertFalse($yamlSequenceItem->wasChanged, 'A freshly parsed item is not changed.');
 
@@ -79,7 +88,7 @@ final class YamlSequenceItemTest extends TestCase
     {
         $value = $this->createStub(YamlNode::class);
 
-        $yamlSequenceItem = new YamlSequenceItem($value, null);
+        $yamlSequenceItem = new YamlSequenceItem($this->createStub(SequenceItemFormat::class), $value, null);
 
         $this->assertSame($value, $yamlSequenceItem->value, 'The value variable should return the value.');
     }
@@ -89,7 +98,7 @@ final class YamlSequenceItemTest extends TestCase
         $value1 = $this->createStub(YamlNode::class);
         $value2 = $this->createStub(YamlNode::class);
 
-        $yamlSequenceItem = new YamlSequenceItem($value1, null);
+        $yamlSequenceItem = new YamlSequenceItem($this->createStub(SequenceItemFormat::class), $value1, null);
         $yamlSequenceItem->value = $value2;
 
         $this->assertSame($value2, $yamlSequenceItem->value, 'The value variable should return the new value.');
@@ -101,18 +110,47 @@ final class YamlSequenceItemTest extends TestCase
         $value = $this->createMock(YamlNode::class);
         $value->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('foo');
 
-        $yamlSequenceItem = new YamlSequenceItem($value, null);
+        $yamlSequenceItem = new YamlSequenceItem($this->createStub(SequenceItemFormat::class), $value, null);
 
         $this->assertSame('foo', $yamlSequenceItem->dataOnly, 'An item hands out the plain data of its value.');
     }
 
     public function testSettingTheValueMakesTheNodeItsParent(): void
     {
-        $node = new YamlSequenceItem($this->createStub(YamlNode::class), null);
+        $node = new YamlSequenceItem(
+            $this->createStub(SequenceItemFormat::class),
+            $this->createStub(YamlNode::class),
+            null,
+        );
         $value = $this->createStub(YamlNode::class);
 
         $node->data = $value;
 
         $this->assertSame($node, $value->parent, 'The node should become the parent of its new value.');
+    }
+
+    public function testTheFormatIsTakenFromTheConstructorWithoutMarkingTheNodeAsChanged(): void
+    {
+        $format = $this->createStub(SequenceItemFormat::class);
+
+        $item = new YamlSequenceItem($format, $this->createStub(YamlNode::class), null);
+
+        $this->assertSame($format, $item->format, 'The item should keep the format it was parsed with.');
+        $this->assertFalse($item->wasChanged, 'A freshly parsed item is not changed.');
+    }
+
+    public function testChangingTheFormatMarksTheNodeAsChanged(): void
+    {
+        $newFormat = $this->createStub(SequenceItemFormat::class);
+        $item = new YamlSequenceItem(
+            $this->createStub(SequenceItemFormat::class),
+            $this->createStub(YamlNode::class),
+            null,
+        );
+
+        $item->format = $newFormat;
+
+        $this->assertSame($newFormat, $item->format, 'The item should carry the format it was given.');
+        $this->assertTrue($item->wasChanged, 'Changing the format marks the item as changed.');
     }
 }

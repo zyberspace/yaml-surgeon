@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
@@ -20,6 +21,7 @@ use YamlSurgeon\Node\YamlSequenceItem;
 #[CoversClass(YamlSequence::class)]
 #[UsesClass(Comment::class)]
 #[UsesClass(YamlSequenceItem::class)]
+#[UsesClass(SequenceItemFormat::class)]
 final class YamlSequenceTest extends TestCase
 {
     public function testValidDataGetsAccepted(): void
@@ -282,7 +284,7 @@ final class YamlSequenceTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 0, 1);
+        $closingComment = new Comment('done', 0, 1, []);
 
         $node = new YamlSequence([], null, null, null, null, $closingComment);
 
@@ -297,7 +299,7 @@ final class YamlSequenceTest extends TestCase
 
     public function testSettingAClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 0, 1);
+        $closingComment = new Comment('done', 0, 1, []);
 
         $node = new YamlSequence([], null);
         $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
@@ -311,7 +313,7 @@ final class YamlSequenceTest extends TestCase
 
     public function testAClosingCommentCanBeRemoved(): void
     {
-        $node = new YamlSequence([], null, null, null, null, new Comment('done', 0, 1));
+        $node = new YamlSequence([], null, null, null, null, new Comment('done', 0, 1, []));
 
         $node->closingComment = null;
 
@@ -321,7 +323,7 @@ final class YamlSequenceTest extends TestCase
 
     public function testEditingTheClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 0, 1);
+        $closingComment = new Comment('done', 0, 1, []);
 
         $node = new YamlSequence([], null, null, null, null, $closingComment);
 

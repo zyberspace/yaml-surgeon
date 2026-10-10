@@ -19,7 +19,7 @@ use YamlSurgeon\YamlReference;
 trait WriteCommentsTrait
 {
     /**
-     * Returns the comment lines, each ending in a line break.
+     * Returns the comment lines, each ending in a line break, with the blank lines between and behind them.
      *
      * @param int $shift The number of columns the nearest block collection moved. The comment lines move by the same
      *                   number.
@@ -28,13 +28,15 @@ trait WriteCommentsTrait
     {
         $indentation = str_repeat(' ', max(0, $comment->spacesBefore + $shift));
 
+        $lines = explode("\n", $comment->comment);
         $written = '';
-        foreach (explode("\n", $comment->comment) as $line) {
+        foreach ($lines as $index => $line) {
+            $written .= $comment->blankLines[$index] ?? '';
             $written .= $indentation.'#'.($line === '' ? '' : str_repeat(' ', $comment->leadingSpaces).$line);
             $written .= $lineBreak->value;
         }
 
-        return $written;
+        return $written.($comment->blankLines[\count($lines)] ?? '');
     }
 
     /**

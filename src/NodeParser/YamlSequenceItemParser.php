@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
@@ -55,6 +56,7 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         }
 
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        $blankLinesBefore = $this->readBlankLinesInFront($yaml);
         $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 
@@ -132,9 +134,29 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         // The comment behind the indicator belongs to a block mapping, a block sequence or an empty value, because
         // those never read a trailing comment themselves. Any other value can have its own trailing comment. In that
         // case the item keeps the comment behind the indicator.
-        $valueTrailingComment = $isBlockCollection || trim($valueContentYaml->firstLine ?? '') === ''
-            ? $indicatorLineComment
-            : null;
+        $hasNoValue = trim($valueContentYaml->firstLine ?? '') === '';
+        $valueTrailingComment = $isBlockCollection || $hasNoValue ? $indicatorLineComment : null;
+
+        // A value on a line below the indicator keeps the line break and the indentation in front of it
+        $whitespaceAfterIndicator = '';
+        if ($isOnIndicatorLine) {
+            $whitespaceAfterIndicator = substr(
+                $firstLine,
+                $indicatorPosition + 1,
+                $valuePosition - $indicatorPosition - 1,
+            );
+        } elseif ($indicatorLineComment === null && !$isBlockCollection && !$hasNoValue) {
+            $whitespaceAfterIndicator = substr($firstLine, $indicatorPosition + 1);
+            foreach ($valueYaml->lines() as $line) {
+                if (trim($line) !== '') {
+                    $whitespaceAfterIndicator .= substr($line, 0, strspn($line, ' '));
+
+                    break;
+                }
+
+                $whitespaceAfterIndicator .= $line;
+            }
+        }
 
         $valueParserOptions = array_merge(
             [
@@ -160,6 +182,7 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, $valueParserOptions);
 
         $sequenceItem = new YamlSequenceItem(
+            new SequenceItemFormat($blankLinesBefore, $whitespaceAfterIndicator),
             $value,
             $parent,
             $yaml,

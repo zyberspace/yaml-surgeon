@@ -48,13 +48,32 @@ class Comment
         }
     }
 
-    public function __construct(string $comment, int $spacesBefore, int $leadingSpaces)
+    /**
+     * Holds the blank lines in front of a line of the comment, keyed by the index of that line, such as `[1 => "\n"]`
+     * for `# a` over a blank line over `# b`. The blank lines behind the last line are keyed by the number of lines.
+     * Only a comment on lines of its own has blank lines.
+     *
+     * @var array<int, string>
+     */
+    public array $blankLines {
+        set {
+            $this->blankLines = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    /**
+     * @param array<int, string> $blankLines
+     */
+    public function __construct(string $comment, int $spacesBefore, int $leadingSpaces, array $blankLines)
     {
         // Set the initial values without marking the comment as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('comment')->setRawValue($this, $comment);
         $reflection->getProperty('spacesBefore')->setRawValue($this, $spacesBefore);
         $reflection->getProperty('leadingSpaces')->setRawValue($this, $leadingSpaces);
+        $reflection->getProperty('blankLines')->setRawValue($this, $blankLines);
     }
 
     final protected function markAsChanged(): void

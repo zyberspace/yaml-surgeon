@@ -169,27 +169,6 @@ trait FlowCollectionParserTrait
     }
 
     /**
-     * Returns the blank lines in front of the comment lines that open a flow entry, and the blank lines behind them.
-     * {@see CommentParserTrait::stripLineComments()} cuts both off with the comment, but they are the entry's spacing.
-     *
-     *   [
-     *     # c     the entry is "\n  # c\n\n  1", so this returns "\n" and "\n"
-     *
-     *     1]
-     *
-     * @param YamlReference $contentYaml The entry from its first content line on.
-     *
-     * @return array{0: string, 1: string}
-     */
-    protected function readBlankLinesAroundLineComments(YamlReference $yaml, YamlReference $contentYaml): array
-    {
-        $commentRun = (string) $yaml->newFromSelf($yaml->start, $contentYaml->start - $yaml->start);
-        preg_match('/\A((?: *\r?\n)*).*?((?:^ *\r?\n)*)\z/sm', $commentRun, $matches);
-
-        return [$matches[1] ?? '', $matches[2] ?? ''];
-    }
-
-    /**
      * Cuts the padding behind a flow collection's last entry into the whitespace in front of its closing comment, the
      * comment lines themselves, and the whitespace behind them.
      *

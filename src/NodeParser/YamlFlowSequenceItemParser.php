@@ -63,14 +63,7 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         // The cut comment lines ended with their line break, so the rest starts a line of its own
         $firstLineColumn = $entryYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
-        $whitespaceBeforeLineComment = '';
-        $blankLinesBehindLineComment = '';
-        if ($lineComment !== null) {
-            [$whitespaceBeforeLineComment, $blankLinesBehindLineComment] = $this->readBlankLinesAroundLineComments(
-                $yaml,
-                $contentYaml,
-            );
-        }
+        $whitespaceBeforeLineComment = $lineComment === null ? '' : $this->readBlankLinesInFront($yaml);
 
         // An entry has no indicator of its own, so only whitespace surrounds its value
         $text = (string) $entryYaml;
@@ -112,7 +105,7 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         $item = new YamlFlowSequenceItem(
             new FlowSequenceItemFormat(
                 $whitespaceBeforeLineComment,
-                $blankLinesBehindLineComment.$whitespaceBefore,
+                $whitespaceBefore,
                 $whitespaceAfter,
             ),
             $value,

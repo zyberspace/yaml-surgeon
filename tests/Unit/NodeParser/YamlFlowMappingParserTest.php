@@ -393,6 +393,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 'a',
                 new YamlFlowMapping(new FlowCollectionFormat(true, false, '', ''), [], null),
                 null,
+                $this->createStub(YamlReference::class),
             ))
         ;
 
@@ -427,6 +428,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 'a',
                 new YamlFlowMapping(new FlowCollectionFormat(true, false, '', ''), [], null),
                 null,
+                $this->createStub(YamlReference::class),
             ))
         ;
 
@@ -460,6 +462,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 'a',
                 new YamlFlowMapping(new FlowCollectionFormat(true, false, '', ''), [], null),
                 null,
+                $this->createStub(YamlReference::class),
             ))
         ;
 
@@ -493,6 +496,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 'a',
                 $this->createStub(YamlString::class),
                 null,
+                $this->createStub(YamlReference::class),
             ))
         ;
 
@@ -536,6 +540,7 @@ final class YamlFlowMappingParserTest extends TestCase
                     'a',
                     $this->createStub(YamlString::class),
                     null,
+                    $this->createStub(YamlReference::class),
                 );
             },
         );
@@ -595,6 +600,7 @@ final class YamlFlowMappingParserTest extends TestCase
                     'a',
                     $this->createStub(YamlString::class),
                     null,
+                    $this->createStub(YamlReference::class),
                 );
             },
         );

@@ -9,7 +9,9 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlMappingMergeKey;
 use YamlSurgeon\NodeDumper\AbstractMappingKeyValuePairDumper;
@@ -22,6 +24,7 @@ use YamlSurgeon\NodeDumper\YamlMappingMergeKeyDumper;
  */
 #[CoversClass(YamlMappingMergeKeyDumper::class)]
 #[UsesClass(AbstractMappingKeyValuePairDumper::class)]
+#[UsesClass(MappingKeyValuePairFormat::class)]
 final class YamlMappingMergeKeyDumperTest extends TestCase
 {
     public function testWillDump(): void
@@ -41,6 +44,10 @@ final class YamlMappingMergeKeyDumperTest extends TestCase
 
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
         $reflection = new \ReflectionObject($mergeKey);
+        $reflection->getProperty('format')->setRawValue(
+            $mergeKey,
+            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+        );
         $reflection->getProperty('yaml')->setValue($mergeKey, null);
         $reflection->getProperty('lineComment')->setRawValue($mergeKey, null);
         $reflection->getProperty('trailingComment')->setRawValue($mergeKey, null);

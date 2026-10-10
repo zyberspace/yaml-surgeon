@@ -12,6 +12,7 @@ use YamlSurgeon\BlockParser\BlockCollectionInterface;
 use YamlSurgeon\BlockParser\BlockInterface;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
@@ -266,7 +267,11 @@ final class YamlSequenceParserTest extends TestCase
         $blockParser = $this->createMock(BlockParserInterface::class);
         $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
 
-        $item = new YamlSequenceItem($this->createStub(YamlNode::class), null);
+        $item = new YamlSequenceItem(
+            $this->createStub(SequenceItemFormat::class),
+            $this->createStub(YamlNode::class),
+            null,
+        );
         $itemParser = $this->createMock(YamlSequenceItemParser::class);
         $itemParser->method('willReturn')->willReturn(YamlSequenceItem::class);
         $itemParser->expects($this->once())->method('parse')
@@ -396,7 +401,11 @@ final class YamlSequenceParserTest extends TestCase
             function (YamlReference $yaml, ?YamlNode $parent, array $options) use (&$columns): YamlSequenceItem {
                 $columns[] = $options[YamlSequenceParser::OPTION_FIRST_LINE_COLUMN];
 
-                return new YamlSequenceItem($this->createStub(YamlNode::class), null);
+                return new YamlSequenceItem(
+                    $this->createStub(SequenceItemFormat::class),
+                    $this->createStub(YamlNode::class),
+                    null,
+                );
             },
         );
         $nodeParsers = $this->createMock(NodeParserCollection::class);

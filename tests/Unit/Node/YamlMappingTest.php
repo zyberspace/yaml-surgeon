@@ -10,6 +10,8 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\MappingKeyValuePairFormat;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequence;
@@ -27,6 +29,9 @@ use YamlSurgeon\Node\YamlString;
 #[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlMappingKeyValuePair::class)]
+#[UsesClass(MappingKeyValuePairFormat::class)]
+#[UsesClass(StringFormat::class)]
+#[UsesClass(YamlString::class)]
 final class YamlMappingTest extends TestCase
 {
     public function testValidDataGetsAccepted(): void
@@ -885,7 +890,7 @@ final class YamlMappingTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 0, 1);
+        $closingComment = new Comment('done', 0, 1, []);
 
         $node = new YamlMapping([], null, null, null, null, $closingComment);
 
@@ -900,7 +905,7 @@ final class YamlMappingTest extends TestCase
 
     public function testSettingAClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 0, 1);
+        $closingComment = new Comment('done', 0, 1, []);
 
         $node = new YamlMapping([], null);
         $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
@@ -914,7 +919,7 @@ final class YamlMappingTest extends TestCase
 
     public function testAClosingCommentCanBeRemoved(): void
     {
-        $node = new YamlMapping([], null, null, null, null, new Comment('done', 0, 1));
+        $node = new YamlMapping([], null, null, null, null, new Comment('done', 0, 1, []));
 
         $node->closingComment = null;
 
@@ -924,7 +929,7 @@ final class YamlMappingTest extends TestCase
 
     public function testEditingTheClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 0, 1);
+        $closingComment = new Comment('done', 0, 1, []);
 
         $node = new YamlMapping([], null, null, null, null, $closingComment);
 

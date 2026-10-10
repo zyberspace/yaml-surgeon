@@ -135,12 +135,9 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         yield 'forced' => ['forceRecreate' => true, 'wasChanged' => false];
     }
 
-    #[DataProvider('provideDumpQuotesAStringKeyLikeAStringValueInAFlowCollectionCases')]
-    public function testDumpQuotesAStringKeyLikeAStringValueInAFlowCollection(
-        string $key,
-        StringType $keyType,
-        StringType $expectedType,
-    ): void {
+    #[DataProvider('provideDumpWritesAStringKeyInTheQuotingItsFormatRecordsCases')]
+    public function testDumpWritesAStringKeyInTheQuotingItsFormatRecords(string $key, StringType $keyType): void
+    {
         $value = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
@@ -167,7 +164,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
             ->with(
                 $this->callback(
                     static fn (YamlString $keyNode): bool => $keyNode->data === $key
-                        && $keyNode->format->type === $expectedType,
+                        && $keyNode->format->type === $keyType,
                 ),
                 true,
             )
@@ -196,43 +193,22 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
                 new YamlFlowMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
                 false,
             ),
-            'A string key should be quoted the way a string value in a flow collection would be.',
+            'A string key should be written in the quoting its format records.',
         );
     }
 
     /**
-     * @return iterable<string, array{key: string, keyType: StringType, expectedType: StringType}>
+     * @return iterable<string, array{key: string, keyType: StringType}>
      */
-    public static function provideDumpQuotesAStringKeyLikeAStringValueInAFlowCollectionCases(): iterable
+    public static function provideDumpWritesAStringKeyInTheQuotingItsFormatRecordsCases(): iterable
     {
-        yield 'plain key' => [
-            'key' => 'a',
+        yield 'plain key' => ['key' => 'a', 'keyType' => StringType::PLAIN];
+
+        yield 'double-quoted key' => ['key' => 'a', 'keyType' => StringType::DOUBLE_QUOTED];
+
+        yield 'plain key behind a string tag that would read as a number without it' => [
+            'key' => '12',
             'keyType' => StringType::PLAIN,
-            'expectedType' => StringType::PLAIN,
-        ];
-
-        yield 'double-quoted key' => [
-            'key' => 'a',
-            'keyType' => StringType::DOUBLE_QUOTED,
-            'expectedType' => StringType::DOUBLE_QUOTED,
-        ];
-
-        yield 'key holding a comma' => [
-            'key' => 'a, b',
-            'keyType' => StringType::PLAIN,
-            'expectedType' => StringType::SINGLE_QUOTED,
-        ];
-
-        yield 'key that reads as a merge key' => [
-            'key' => '<<',
-            'keyType' => StringType::PLAIN,
-            'expectedType' => StringType::SINGLE_QUOTED,
-        ];
-
-        yield 'double-quoted key that would read as a merge key without quotes' => [
-            'key' => '<<',
-            'keyType' => StringType::DOUBLE_QUOTED,
-            'expectedType' => StringType::DOUBLE_QUOTED,
         ];
     }
 

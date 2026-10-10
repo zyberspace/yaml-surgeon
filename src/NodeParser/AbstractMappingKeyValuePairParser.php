@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlBoolean;
@@ -52,6 +54,7 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         // line that carries content. Everything after the key is our mapping entry "value" and doesn't have to be
         // parsed by us.
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        $blankLinesBefore = $this->readBlankLinesInFront($yaml);
         $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 
@@ -232,9 +235,25 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         // The comment behind the key belongs to a block mapping, a block sequence or an empty value, because those
         // never read a trailing comment themselves. Any other value can have its own trailing comment. In that case
         // the pair keeps the comment behind the key.
-        $valueTrailingComment = $isBlockCollection || trim($valueContentYaml->firstLine ?? '') === ''
-            ? $keyLineComment
-            : null;
+        $hasNoValue = trim($valueContentYaml->firstLine ?? '') === '';
+        $valueTrailingComment = $isBlockCollection || $hasNoValue ? $keyLineComment : null;
+
+        // A value on a line below the key keeps the line break and the indentation in front of it
+        $whitespaceAfterColon = '';
+        if ($isOnKeyLine) {
+            $whitespaceAfterColon = substr($firstLine, $keyLength + 1, $i - $keyLength - 1);
+        } elseif ($keyLineComment === null && !$isBlockCollection && !$hasNoValue) {
+            $whitespaceAfterColon = substr($firstLine, $keyLength + 1);
+            foreach ($valueYaml->lines() as $line) {
+                if (trim($line) !== '') {
+                    $whitespaceAfterColon .= substr($line, 0, strspn($line, ' '));
+
+                    break;
+                }
+
+                $whitespaceAfterColon .= $line;
+            }
+        }
 
         // A value on its key's line begins mid-line, and a trailing comment spanning lines needs that column
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, [
@@ -247,7 +266,19 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
             self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
         ]);
 
+        $keyText = trim((string) $keyYaml);
+        $keyLine = substr($firstLine, 0, $keyLength);
         $entry = $this->createEntry(
+            new MappingKeyValuePairFormat(
+                match (true) {
+                    preg_match(YamlStringParser::QUOTED_SCALAR_PATTERN, $keyText) !== 1 => StringType::PLAIN,
+                    $keyText[0] === '"' => StringType::DOUBLE_QUOTED,
+                    default => StringType::SINGLE_QUOTED,
+                },
+                $blankLinesBefore,
+                substr($keyLine, \strlen(rtrim($keyLine, ' '))),
+                $whitespaceAfterColon,
+            ),
             $key,
             $value,
             $parent,
@@ -267,6 +298,7 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
      * @return T
      */
     abstract protected function createEntry(
+        MappingKeyValuePairFormat $format,
         int|string $key,
         YamlNode $value,
         YamlMapping $parent,

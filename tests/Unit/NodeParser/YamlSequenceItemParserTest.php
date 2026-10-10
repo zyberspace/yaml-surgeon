@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlMapping;
@@ -39,6 +40,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlSequence::class)]
 #[UsesClass(YamlSequenceItem::class)]
+#[UsesClass(SequenceItemFormat::class)]
 final class YamlSequenceItemParserTest extends TestCase
 {
     use CreateYamlTrait;
@@ -883,5 +885,132 @@ final class YamlSequenceItemParserTest extends TestCase
         );
 
         new \ReflectionClass($item->value)->initializeLazyObject($item->value);
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $valueNodeClass
+     */
+    #[DataProvider('provideParseRecordsHowTheItemIsSpacedCases')]
+    public function testParseRecordsHowTheItemIsSpaced(
+        string $yaml,
+        string $valueNodeClass,
+        SequenceItemFormat $expectedFormat,
+    ): void {
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($valueNodeClass);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlSequence::class));
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertEquals($expectedFormat, $item->format, 'The whitespace around the item should be recorded.');
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     valueNodeClass: class-string<YamlNode<mixed>>,
+     *     expectedFormat: SequenceItemFormat,
+     * }>
+     */
+    public static function provideParseRecordsHowTheItemIsSpacedCases(): iterable
+    {
+        yield 'value behind the indicator' => [
+            'yaml' => "- a\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat('', ' '),
+        ];
+
+        yield 'spaces behind the indicator' => [
+            'yaml' => "  -   a\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat('', '   '),
+        ];
+
+        yield 'blank lines in front' => [
+            'yaml' => "\n  \n- a\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat("\n  \n", ' '),
+        ];
+
+        yield 'blank lines in front of the comment lines' => [
+            'yaml' => <<<'YAML'
+
+                # c
+
+                - a
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat("\n", ' '),
+        ];
+
+        yield 'scalar below the indicator' => [
+            'yaml' => <<<'YAML'
+                -
+                  a
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat('', "\n  "),
+        ];
+
+        yield 'scalar below the indicator and a blank line' => [
+            'yaml' => "-  \n\n    a\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat('', "  \n\n    "),
+        ];
+
+        yield 'scalar spanning lines below the indicator' => [
+            'yaml' => <<<'YAML'
+                -
+                  a
+
+                    b
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat('', "\n  "),
+        ];
+
+        yield 'block mapping below the indicator' => [
+            'yaml' => <<<'YAML'
+                -
+                  a: 1
+
+                YAML,
+            'valueNodeClass' => YamlMapping::class,
+            'expectedFormat' => new SequenceItemFormat('', ''),
+        ];
+
+        yield 'scalar below a comment behind the indicator' => [
+            'yaml' => <<<'YAML'
+                - # c
+                  a
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat('', ''),
+        ];
+
+        yield 'no value' => [
+            'yaml' => "-\n",
+            'valueNodeClass' => YamlNull::class,
+            'expectedFormat' => new SequenceItemFormat('', ''),
+        ];
+
+        yield 'tag on the indicator line' => [
+            'yaml' => <<<'YAML'
+                -  !t
+                  a
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat('', '  '),
+        ];
     }
 }

@@ -51,6 +51,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         }
 
         $value = $node->value;
+        $format = $node->format;
         $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
         $isValueCopied = !$forceRecreate && !$value->wasChanged && $value->yaml !== null;
 
@@ -60,36 +61,29 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
             $valueLineComment = null;
         }
 
-        foreach ([$node->lineComment, $valueLineComment] as $lineComment) {
-            if ($lineComment === null) {
-                continue;
-            }
-
-            // Behind a "-", the comment lines would have to stand in front of the indicator
-            if ($column !== 0) {
-                throw new DumperException('Not implemented.');
-            }
-
-            yield $this->writeLineComment($lineComment, $shift, $lineBreak);
+        // Behind a "-", the blank lines and the comment lines would have to stand in front of the indicator
+        if (
+            $column !== 0
+            && ($format->blankLinesBefore !== '' || $node->lineComment !== null || $valueLineComment !== null)
+        ) {
+            throw new DumperException('Not implemented.');
         }
 
-        $line = str_repeat(' ', $indent).$this->writeKey($node, $this->nodeDumpers).':';
+        if ($format->blankLinesBefore !== '') {
+            yield $format->blankLinesBefore;
+        }
+
+        foreach ([$node->lineComment, $valueLineComment] as $lineComment) {
+            if ($lineComment !== null) {
+                yield $this->writeLineComment($lineComment, $shift, $lineBreak);
+            }
+        }
+
+        $line = str_repeat(' ', $indent).$this->writeKey($node, $this->nodeDumpers).$format->whitespaceBeforeColon.':';
 
         yield $column !== 0 ? ltrim($line, ' ') : $line;
 
-        // A copied value from the line below a key or a "-" stays there, at the distance it had to them. A document's
-        // root node has no such distance.
         $isBlockCollection = ($value instanceof YamlMapping || $value instanceof YamlSequence) && $value->data !== [];
-        $startsLine = $isBlockCollection || (
-            !$forceRecreate
-            && !$value->wasChanged
-            && $value->yaml !== null
-            && (
-                $value->originalParent instanceof YamlMappingKeyValuePair
-                || $value->originalParent instanceof YamlSequenceItem
-            )
-            && $this->isAtLineStart($value->yaml)
-        );
 
         $valueIndent = $indent;
         if ($isBlockCollection) {
@@ -108,9 +102,30 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
             $valueIndent = $indent + $step;
         }
 
+        // A value from a line below the key stays there. A copy writes its own indentation, at the distance it had to
+        // its key or "-". A document's root node has no such distance, so a copy of it moves behind the key.
         [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
+        $isLineBelowKey = !$isBlockCollection && str_contains($format->whitespaceAfterColon, "\n");
+        $isCopiedFromBelow = !$forceRecreate
+            && !$value->wasChanged
+            && $value->yaml !== null
+            && (
+                $value->originalParent instanceof YamlMappingKeyValuePair
+                || $value->originalParent instanceof YamlSequenceItem
+            )
+            && $this->isAtLineStart($value->yaml);
+        $startsLine = $isBlockCollection || ($isCopiedFromBelow && ($properties !== '' || $isLineBelowKey));
+        $whitespaceAfterColon = match (true) {
+            $isLineBelowKey && ($properties !== '' || !$isValueCopied) => $this->moveIndentation(
+                $format->whitespaceAfterColon,
+                $shift,
+            ),
+            $format->whitespaceAfterColon === '', str_contains($format->whitespaceAfterColon, "\n") => ' ',
+            default => $format->whitespaceAfterColon,
+        };
+
         if ($properties !== '') {
-            $written = ' '.$properties;
+            $written = $whitespaceAfterColon.$properties;
 
             yield $written;
 
@@ -133,7 +148,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         $separator = match (true) {
             $isLineEnded && !$startsLine => $lineBreak->value.str_repeat(' ', $indent + 2),
             $isLineEnded => $lineBreak->value,
-            $properties === '' => $startsLine ? $lineBreak->value : ' ',
+            $properties === '' => $startsLine ? $lineBreak->value : $whitespaceAfterColon,
             $startsLine => str_contains($whitespace, "\n") ? $whitespace : $lineBreak->value,
             default => str_contains($whitespace, "\n") ? ' ' : $whitespace,
         };

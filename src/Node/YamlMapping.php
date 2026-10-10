@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
+use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -175,7 +177,12 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
 
         // Else add a new entry
         $data = $this->data;
-        $pair = new YamlMappingKeyValuePair($offset, $value, $this);
+        $pair = new YamlMappingKeyValuePair(
+            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            $offset,
+            $value,
+            $this,
+        );
         $pair->adoptChild($value);
         $data[] = $pair;
         $this->data = $data;

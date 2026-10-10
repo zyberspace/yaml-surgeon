@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
+use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -17,6 +19,16 @@ use YamlSurgeon\YamlReference;
 class YamlMappingMergeKey extends YamlNode
 {
     use MergeKeyTrait;
+
+    public MappingKeyValuePairFormat $format {
+        set {
+            $this->guardFormat($value);
+
+            $this->format = $value;
+
+            $this->markAsChanged();
+        }
+    }
 
     /**
      * @var YamlNode<mixed>
@@ -34,13 +46,19 @@ class YamlMappingMergeKey extends YamlNode
      * @param YamlNode<mixed> $value
      */
     public function __construct(
+        MappingKeyValuePairFormat $format,
         YamlNode $value,
         ?YamlMapping $parent,
         ?YamlReference $yaml = null,
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
     ) {
+        $this->guardFormat($format);
+
         parent::__construct($value, $parent, $yaml, $lineComment, $trailingComment);
+
+        // Set the initial format without marking the node as changed
+        new \ReflectionClass($this)->getProperty('format')->setRawValue($this, $format);
     }
 
     protected function guardData(mixed $data): void
@@ -57,5 +75,18 @@ class YamlMappingMergeKey extends YamlNode
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
         $this->adoptChild($newData);
+    }
+
+    /**
+     * @throws \InvalidArgumentException If the key type is not plain. A quoted `"<<"` is an ordinary key.
+     */
+    private function guardFormat(MappingKeyValuePairFormat $format): void
+    {
+        if ($format->keyType !== StringType::PLAIN) {
+            throw new \InvalidArgumentException(\sprintf(
+                'YamlMappingMergeKey format must have the key type PLAIN, %s given. A quoted "<<" is an ordinary key.',
+                $format->keyType->name,
+            ));
+        }
     }
 }

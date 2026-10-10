@@ -27,12 +27,16 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlReference::class)]
 final class WriteCommentsTraitTest extends TestCase
 {
+    /**
+     * @param array<int, string> $blankLines
+     */
     #[DataProvider('provideWriteLineCommentCases')]
     public function testWriteLineComment(
         string $text,
         int $spacesBefore,
         int $leadingSpaces,
         int $shift,
+        array $blankLines,
         string $expectedYaml,
     ): void {
         $comment = $this->createStub(Comment::class);
@@ -40,6 +44,7 @@ final class WriteCommentsTraitTest extends TestCase
         $reflection->getProperty('comment')->setRawValue($comment, $text);
         $reflection->getProperty('spacesBefore')->setRawValue($comment, $spacesBefore);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, $leadingSpaces);
+        $reflection->getProperty('blankLines')->setRawValue($comment, $blankLines);
 
         $writer = new class {
             use WriteCommentsTrait;
@@ -63,6 +68,7 @@ final class WriteCommentsTraitTest extends TestCase
      *     spacesBefore: int,
      *     leadingSpaces: int,
      *     shift: int,
+     *     blankLines: array<int, string>,
      *     expectedYaml: string,
      * }>
      */
@@ -73,6 +79,7 @@ final class WriteCommentsTraitTest extends TestCase
             'spacesBefore' => 2,
             'leadingSpaces' => 1,
             'shift' => 0,
+            'blankLines' => [],
             'expectedYaml' => "  # c\r\n",
         ];
 
@@ -81,6 +88,7 @@ final class WriteCommentsTraitTest extends TestCase
             'spacesBefore' => 0,
             'leadingSpaces' => 2,
             'shift' => 0,
+            'blankLines' => [],
             'expectedYaml' => "#  a:\r\n#    b\r\n#\r\n",
         ];
 
@@ -89,6 +97,7 @@ final class WriteCommentsTraitTest extends TestCase
             'spacesBefore' => 2,
             'leadingSpaces' => 0,
             'shift' => 2,
+            'blankLines' => [],
             'expectedYaml' => "    #c\r\n",
         ];
 
@@ -97,7 +106,26 @@ final class WriteCommentsTraitTest extends TestCase
             'spacesBefore' => 2,
             'leadingSpaces' => 1,
             'shift' => -4,
+            'blankLines' => [],
             'expectedYaml' => "# c\r\n",
+        ];
+
+        yield 'blank lines between the lines and behind the last one' => [
+            'text' => "a\nb",
+            'spacesBefore' => 2,
+            'leadingSpaces' => 1,
+            'shift' => 2,
+            'blankLines' => [1 => "\r\n", 2 => "  \r\n\r\n"],
+            'expectedYaml' => "    # a\r\n\r\n    # b\r\n  \r\n\r\n",
+        ];
+
+        yield 'blank lines in front of the first line' => [
+            'text' => 'c',
+            'spacesBefore' => 0,
+            'leadingSpaces' => 1,
+            'shift' => 0,
+            'blankLines' => [0 => "\r\n"],
+            'expectedYaml' => "\r\n# c\r\n",
         ];
     }
 

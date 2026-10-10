@@ -12,6 +12,7 @@ use YamlSurgeon\BlockParser\BlockCollectionInterface;
 use YamlSurgeon\BlockParser\BlockInterface;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
@@ -427,7 +428,13 @@ final class YamlMappingParserTest extends TestCase
         $blockParser = $this->createMock(BlockParserInterface::class);
         $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
 
-        $keyValuePair = new YamlMappingKeyValuePair('foo', $this->createStub(YamlNode::class), null);
+        $keyValuePair = new YamlMappingKeyValuePair(
+            $this->createStub(MappingKeyValuePairFormat::class),
+            'foo',
+            $this->createStub(YamlNode::class),
+            null,
+            $this->createStub(YamlReference::class),
+        );
         $keyValuePairParser = $this->createMock(YamlMappingKeyValuePairParser::class);
         $keyValuePairParser->method('willReturn')->willReturn(YamlMappingKeyValuePair::class);
         $keyValuePairParser->expects($this->once())->method('parse')
@@ -727,7 +734,13 @@ final class YamlMappingParserTest extends TestCase
             function (YamlReference $yaml, ?YamlNode $parent, array $options) use (&$columns): YamlMappingKeyValuePair {
                 $columns[] = $options[YamlMappingParser::OPTION_FIRST_LINE_COLUMN];
 
-                return new YamlMappingKeyValuePair('foo', $this->createStub(YamlNode::class), null);
+                return new YamlMappingKeyValuePair(
+                    $this->createStub(MappingKeyValuePairFormat::class),
+                    'foo',
+                    $this->createStub(YamlNode::class),
+                    null,
+                    $this->createStub(YamlReference::class),
+                );
             },
         );
         $nodeParsers = $this->createMock(NodeParserCollection::class);

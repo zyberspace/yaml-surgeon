@@ -10,7 +10,9 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\BlockParserInterface;
+use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
@@ -57,6 +59,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
+#[UsesClass(MappingKeyValuePairFormat::class)]
 final class YamlMappingKeyValuePairParserTest extends TestCase
 {
     use CreateYamlTrait;
@@ -2089,6 +2092,171 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         yield 'the explicit key indicator' => [
             'yaml' => 'foo: !Foo ? bar',
             'expectedValueYaml' => '? bar',
+        ];
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $valueNodeClass
+     */
+    #[DataProvider('provideParseRecordsHowThePairIsSpelledCases')]
+    public function testParseRecordsHowThePairIsSpelled(
+        string $yaml,
+        string $valueNodeClass,
+        MappingKeyValuePairFormat $expectedFormat,
+    ): void {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $yamlNumberParser = $this->createStub(YamlNumberParser::class);
+        $yamlNumberParser->method('supports')->willReturn(false);
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
+
+        $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn($valueNodeClass);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $keyValuePair = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
+        $this->assertEquals(
+            $expectedFormat,
+            $keyValuePair->format,
+            'The quoting of the key and the whitespace around the pair should be recorded.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     valueNodeClass: class-string<YamlNode<mixed>>,
+     *     expectedFormat: MappingKeyValuePairFormat,
+     * }>
+     */
+    public static function provideParseRecordsHowThePairIsSpelledCases(): iterable
+    {
+        yield 'plain key' => [
+            'yaml' => "foo: bar\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+        ];
+
+        yield 'spaces around the colon' => [
+            'yaml' => "foo  :   bar\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, '', '  ', '   '),
+        ];
+
+        yield 'indented key' => [
+            'yaml' => "  foo: bar\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+        ];
+
+        yield 'double-quoted key' => [
+            'yaml' => "\"foo\": bar\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::DOUBLE_QUOTED, '', '', ' '),
+        ];
+
+        yield 'single-quoted key' => [
+            'yaml' => "'foo' : bar\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::SINGLE_QUOTED, '', ' ', ' '),
+        ];
+
+        yield 'key that only starts with a quoted scalar' => [
+            'yaml' => "'a' b: c\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+        ];
+
+        yield 'blank lines in front' => [
+            'yaml' => "\n  \nfoo: bar\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, "\n  \n", '', ' '),
+        ];
+
+        yield 'blank lines in front of the comment lines' => [
+            'yaml' => <<<'YAML'
+
+                # c
+
+                foo: bar
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, "\n", '', ' '),
+        ];
+
+        yield 'scalar below the key' => [
+            'yaml' => <<<'YAML'
+                foo:
+                  bar
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, '', '', "\n  "),
+        ];
+
+        yield 'scalar below the key and a blank line' => [
+            'yaml' => "foo:  \n\n    bar\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, '', '', "  \n\n    "),
+        ];
+
+        yield 'scalar spanning lines below the key' => [
+            'yaml' => <<<'YAML'
+                foo:
+                  bar
+
+                    baz
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, '', '', "\n  "),
+        ];
+
+        yield 'block mapping below the key' => [
+            'yaml' => <<<'YAML'
+                foo:
+                  a: 1
+
+                YAML,
+            'valueNodeClass' => YamlMapping::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ''),
+        ];
+
+        yield 'scalar below a comment behind the key' => [
+            'yaml' => <<<'YAML'
+                foo: # c
+                  bar
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ''),
+        ];
+
+        yield 'no value' => [
+            'yaml' => "foo:\n",
+            'valueNodeClass' => YamlNull::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ''),
+        ];
+
+        yield 'tag on the key line' => [
+            'yaml' => <<<'YAML'
+                foo:  !t
+                  bar
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new MappingKeyValuePairFormat(StringType::PLAIN, '', '', '  '),
         ];
     }
 

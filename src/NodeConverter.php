@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace YamlSurgeon;
 
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
+use YamlSurgeon\Format\MappingKeyValuePairFormat;
+use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
@@ -60,7 +61,7 @@ class NodeConverter
             };
 
             $format = new FlowMappingKeyValuePairFormat(
-                keyType: StringType::PLAIN,
+                keyType: $entry->format->keyType,
                 whitespaceBeforeLineComment: '',
                 whitespaceBefore: $entries === [] ? '' : ' ',
                 whitespaceBeforeColon: '',
@@ -198,8 +199,16 @@ class NodeConverter
                 };
             }
 
+            $format = new MappingKeyValuePairFormat(
+                keyType: $entry->format->keyType,
+                blankLinesBefore: '',
+                whitespaceBeforeColon: '',
+                whitespaceAfterColon: ' ',
+            );
+
             if ($entry instanceof YamlFlowMappingMergeKey) {
                 $mergeKey = new YamlMappingMergeKey(
+                    format: $format,
                     value: $value,
                     parent: $blockMapping,
                     lineComment: $entry->lineComment,
@@ -212,6 +221,7 @@ class NodeConverter
             }
 
             $pair = new YamlMappingKeyValuePair(
+                format: $format,
                 key: $entry->key,
                 value: $value,
                 parent: $blockMapping,
@@ -266,6 +276,7 @@ class NodeConverter
             }
 
             $blockItem = new YamlSequenceItem(
+                format: new SequenceItemFormat(blankLinesBefore: '', whitespaceAfterIndicator: ' '),
                 value: $value,
                 parent: $blockSequence,
                 lineComment: $item->lineComment,

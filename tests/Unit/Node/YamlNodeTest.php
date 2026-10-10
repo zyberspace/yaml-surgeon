@@ -204,7 +204,7 @@ final class YamlNodeTest extends TestCase
 
     public function testChangingAnAttachedCommentMarksTheNodeAsChanged(): void
     {
-        $comment = new Comment('A comment', 0, 1);
+        $comment = new Comment('A comment', 0, 1, []);
         $node = new class('initial data', null, null, $comment) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;

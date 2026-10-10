@@ -39,21 +39,19 @@ final class DumperTest extends TestCase
      * @var string[]
      */
     private const array UNRECREATABLE_FIXTURES = [
-        '1',
         '3',
-        '7-10',
+        '7',
+        '10',
         '14',
         '17-18',
-        '20-21',
-        '24-25',
-        '29',
-        '33-35',
+        '25',
+        '33',
+        '35',
         '37',
-        '40-41',
-        '43-49',
+        '43',
+        '46',
         '51-52',
         '54',
-        '57',
         '60',
     ];
 
@@ -574,12 +572,12 @@ final class DumperTest extends TestCase
             'edit' => static function (YamlDocumentCollection $documents): void {
                 /** @var YamlFlowSequence $s */
                 $s = $documents[0]['s'];
-                $s[0]->trailingComment = new Comment('one', 1, 1);
+                $s[0]->trailingComment = new Comment('one', 1, 1, []);
 
                 /** @var YamlFlowSequence $t */
                 $t = $documents[0]['t'];
-                $t[1]->lineComment = new Comment('in front', 0, 1);
-                $t[1]->trailingComment = new Comment("two\nlines", 1, 1);
+                $t[1]->lineComment = new Comment('in front', 0, 1, []);
+                $t[1]->trailingComment = new Comment("two\nlines", 1, 1, []);
             },
             'expectedYaml' => <<<'YAML'
                 s: [1, # one
@@ -619,6 +617,66 @@ final class DumperTest extends TestCase
                   2]
 
                 YAML,
+        ];
+
+        yield 'block entries regenerated with their spacing and quoting' => [
+            'yaml' => <<<'YAML'
+                # Section
+
+                # with a gap
+                a  :   1
+
+                "q": 2
+                list:
+                  -   x
+
+                  -
+                    y
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]['a']->data = 3;
+                $documents[0]['q']->data = 4;
+
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+                $list[0]->data = 'z';
+                $list[1]->data = 'w';
+
+                /** @var YamlMapping $mapping */
+                $mapping = $documents[0]->data;
+
+                /** @var list<YamlMappingKeyValuePair> $pairs */
+                $pairs = $mapping->data;
+                $pairs[1]->key = 'true';
+            },
+            'expectedYaml' => <<<'YAML'
+                # Section
+
+                # with a gap
+                a  :   3
+
+                "true": 4
+                list:
+                  -   z
+
+                  -
+                    w
+
+                YAML,
+        ];
+
+        yield 'key renamed to one that needs quotes' => [
+            'yaml' => "a: 1\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $mapping */
+                $mapping = $documents[0]->data;
+
+                /** @var list<YamlMappingKeyValuePair> $pairs */
+                $pairs = $mapping->data;
+                $pairs[0]->key = '12';
+            },
+            'expectedYaml' => "'12': 1\n",
         ];
 
         yield 'last item removed in front of a trailing comma' => [

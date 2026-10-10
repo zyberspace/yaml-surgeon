@@ -49,6 +49,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         }
 
         $value = $node->value;
+        $format = $node->format;
         $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
         $isValueCopied = !$forceRecreate && !$value->wasChanged && $value->yaml !== null;
 
@@ -58,41 +59,55 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             $valueLineComment = null;
         }
 
+        // Behind another "-", the blank lines and the comment lines would have to stand in front of that indicator
+        if (
+            $column !== 0
+            && ($format->blankLinesBefore !== '' || $node->lineComment !== null || $valueLineComment !== null)
+        ) {
+            throw new DumperException('Not implemented.');
+        }
+
+        if ($format->blankLinesBefore !== '') {
+            yield $format->blankLinesBefore;
+        }
+
         foreach ([$node->lineComment, $valueLineComment] as $lineComment) {
-            if ($lineComment === null) {
-                continue;
+            if ($lineComment !== null) {
+                yield $this->writeLineComment($lineComment, $shift, $lineBreak);
             }
-
-            // Behind another "-", the comment lines would have to stand in front of that indicator
-            if ($column !== 0) {
-                throw new DumperException('Not implemented.');
-            }
-
-            yield $this->writeLineComment($lineComment, $shift, $lineBreak);
         }
 
         $line = str_repeat(' ', $indent).'-';
 
         yield $column !== 0 ? '-' : $line;
 
-        // A collection from the line below stays there, and so does a copied value from the line below a key or a
-        // "-", at the distance it had to them. A document's root node has no such distance. A regenerated scalar
-        // moves behind the indicator.
+        // A collection or any other value from a line below the indicator stays there. A copy writes its own
+        // indentation, at the distance it had to its key or "-". A document's root node has no such distance, so a
+        // copy of it moves behind the indicator.
         $isBlockCollection = ($value instanceof YamlMapping || $value instanceof YamlSequence) && $value->data !== [];
-        $startsLine = $value->yaml !== null
-            && $this->isAtLineStart($value->yaml)
-            && ($isBlockCollection || (
-                !$forceRecreate
-                && !$value->wasChanged
-                && (
-                    $value->originalParent instanceof YamlMappingKeyValuePair
-                    || $value->originalParent instanceof YamlSequenceItem
-                )
-            ));
-
         [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
+        $isLineBelowIndicator = !$isBlockCollection && str_contains($format->whitespaceAfterIndicator, "\n");
+        $isCopiedFromBelow = !$forceRecreate
+            && !$value->wasChanged
+            && $value->yaml !== null
+            && (
+                $value->originalParent instanceof YamlMappingKeyValuePair
+                || $value->originalParent instanceof YamlSequenceItem
+            )
+            && $this->isAtLineStart($value->yaml);
+        $startsLine = ($isBlockCollection && $value->yaml !== null && $this->isAtLineStart($value->yaml))
+            || ($isCopiedFromBelow && ($properties !== '' || $isLineBelowIndicator));
+        $whitespaceAfterIndicator = match (true) {
+            $isLineBelowIndicator && ($properties !== '' || !$isValueCopied) => $this->moveIndentation(
+                $format->whitespaceAfterIndicator,
+                $shift,
+            ),
+            $format->whitespaceAfterIndicator === '', str_contains($format->whitespaceAfterIndicator, "\n") => ' ',
+            default => $format->whitespaceAfterIndicator,
+        };
+
         if ($properties !== '') {
-            $properties = ' '.$properties;
+            $properties = $whitespaceAfterIndicator.$properties;
 
             yield $properties;
 
@@ -116,7 +131,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         $separator = match (true) {
             $isLineEnded && !$startsLine => $lineBreak->value.str_repeat(' ', $indent + 2),
             $isLineEnded => $lineBreak->value,
-            $properties === '' => $startsLine ? $lineBreak->value : ' ',
+            $properties === '' => $startsLine ? $lineBreak->value : $whitespaceAfterIndicator,
             $startsLine => str_contains($whitespace, "\n") ? $whitespace : $lineBreak->value,
             default => str_contains($whitespace, "\n") ? ' ' : $whitespace,
         };

@@ -61,14 +61,7 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         // The cut comment lines ended with their line break, so the rest starts a line of its own
         $firstLineColumn = $entryYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
-        $whitespaceBeforeLineComment = '';
-        $blankLinesBehindLineComment = '';
-        if ($lineComment !== null) {
-            [$whitespaceBeforeLineComment, $blankLinesBehindLineComment] = $this->readBlankLinesAroundLineComments(
-                $yaml,
-                $contentYaml,
-            );
-        }
+        $whitespaceBeforeLineComment = $lineComment === null ? '' : $this->readBlankLinesInFront($yaml);
 
         $text = (string) $entryYaml;
         $entryText = trim($text);
@@ -148,7 +141,7 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
             new FlowMappingKeyValuePairFormat(
                 $this->readKeyType($key),
                 $whitespaceBeforeLineComment,
-                $blankLinesBehindLineComment.$whitespaceBefore,
+                $whitespaceBefore,
                 $whitespaceBeforeColon,
                 $whitespaceAfterColon,
                 $whitespaceAfter,
