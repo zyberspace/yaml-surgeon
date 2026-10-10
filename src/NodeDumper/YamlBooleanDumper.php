@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeDumper;
 
 use YamlSurgeon\Enum\LetterCase;
+use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlNode;
@@ -14,6 +15,8 @@ use YamlSurgeon\Node\YamlNode;
  */
 class YamlBooleanDumper implements NodeDumperInterface
 {
+    use CopyFromSourceTrait;
+
     public function willDump(): string
     {
         return YamlBoolean::class;
@@ -22,10 +25,15 @@ class YamlBooleanDumper implements NodeDumperInterface
     /**
      * @param YamlBoolean $node
      */
-    public function dump(YamlNode $node, bool $forceRecreate): iterable
-    {
+    public function dump(
+        YamlNode $node,
+        bool $forceRecreate,
+        LineBreak $lineBreak = LineBreak::LF,
+        int $indent = 0,
+        bool $isMidLine = false,
+    ): iterable {
         if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
-            yield from $node->yaml->lines();
+            yield from $this->copyFromSource($node, $indent, $isMidLine);
 
             return;
         }

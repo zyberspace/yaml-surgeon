@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
+use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlDocument;
-use YamlSurgeon\Node\YamlDocumentCollection;
+use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
 
 /**
  * @template-implements NodeDumperInterface<YamlDocument>
@@ -22,8 +24,13 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
     /**
      * @param YamlDocument $node
      */
-    public function dump(YamlNode $node, bool $forceRecreate): iterable
-    {
+    public function dump(
+        YamlNode $node,
+        bool $forceRecreate,
+        LineBreak $lineBreak = LineBreak::LF,
+        int $indent = 0,
+        bool $isMidLine = false,
+    ): iterable {
         if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
             yield from $node->yaml->lines();
 
@@ -39,11 +46,22 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             throw new DumperException('Not implemented.');
         }
 
-        yield $node->documentHeader;
+        $header = $node->documentHeader;
+        $isRootMidLine = $header !== '' && !str_ends_with($header, "\n");
 
-        $lastChunk = $node->documentHeader;
+        // A block collection can not start behind "--- ", so it moves to the next line
+        $isBlockCollection = ($child instanceof YamlMapping || $child instanceof YamlSequence) && $child->data !== [];
+        if ($isRootMidLine && $isBlockCollection) {
+            $header = rtrim($header, ' ').$lineBreak->value;
+            $isRootMidLine = false;
+        }
 
-        foreach ($this->nodeDumpers->getDumper($child::class)->dump($child, $forceRecreate) as $chunk) {
+        yield $header;
+
+        $lastChunk = $header;
+
+        $childDumper = $this->nodeDumpers->getDumper($child::class);
+        foreach ($childDumper->dump($child, $forceRecreate, $lineBreak, 0, $isRootMidLine) as $chunk) {
             yield $chunk;
 
             if ($chunk !== '') {
@@ -53,10 +71,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
 
         // A regenerated scalar ends without a line break, and so does a header with content behind "--- "
         if ($lastChunk !== '' && !str_ends_with($lastChunk, "\n")) {
-            /** @var YamlDocumentCollection $collection The constructor of a document requires one */
-            $collection = $node->parent;
-
-            yield $collection->format->lineBreak->value;
+            yield $lineBreak->value;
         }
 
         yield $node->documentFooter;

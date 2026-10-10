@@ -96,7 +96,10 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
 
         $entries = [];
         $setParentCallbacks = [];
+        $blocksEnd = $yaml->start;
         foreach ($this->blockParser->parseBlocks($yaml, $firstLineIndentOption) as $block) {
+            $blocksEnd = $block->start + $block->length;
+
             $blockYaml = $yaml->newFromSelf(start: $block->start, length: $block->length);
 
             // Explicit keys (`? ...`) are not supported, as in Symfony
@@ -126,7 +129,13 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
             $setParentCallbacks[] = $setParent;
         }
 
-        $mapping = new YamlMapping($entries, $parent, $yaml);
+        // The blank and comment lines behind the last entry are in no block, because no entry follows them
+        [, $closingComment] = $this->stripLineComments($yaml->newFromSelf(
+            $blocksEnd,
+            $yaml->length === null ? null : $yaml->start + $yaml->length - $blocksEnd,
+        ));
+
+        $mapping = new YamlMapping($entries, $parent, $yaml, closingComment: $closingComment);
         foreach ($setParentCallbacks as $setParent) {
             $setParent($mapping);
         }

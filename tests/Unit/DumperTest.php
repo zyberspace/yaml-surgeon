@@ -6,10 +6,17 @@ namespace YamlSurgeon\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Dumper;
+use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\DocumentCollectionFormat;
+use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
+use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\NodeDumper\NodeDumperCollection;
 use YamlSurgeon\NodeDumper\NodeDumperInterface;
 use YamlSurgeon\Tests\Support\InMemoryFileWrapper;
@@ -19,17 +26,21 @@ use YamlSurgeon\Tests\Support\InMemoryFileWrapper;
  */
 #[CoversClass(Dumper::class)]
 #[CoversClass(DumperException::class)]
+#[UsesClass(DocumentCollectionFormat::class)]
 final class DumperTest extends TestCase
 {
     #[DataProvider('provideForceRecreateCases')]
     public function testAsStringJoinsTheChunksOfTheNodeDumper(bool $forceRecreate): void
     {
         $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($documents, $forceRecreate)
+            ->with($documents, $forceRecreate, LineBreak::CRLF)
             ->willReturn(["foo: bar\n", "---\n", "baz: qux\n"])
         ;
 
@@ -52,11 +63,14 @@ final class DumperTest extends TestCase
     {
         $filename = tempnam(sys_get_temp_dir(), 'DumperTest');
         $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($documents, $forceRecreate)
+            ->with($documents, $forceRecreate, LineBreak::CRLF)
             ->willReturn(["foo: bar\n", "---\n", "baz: qux\n"])
         ;
 
@@ -95,9 +109,12 @@ final class DumperTest extends TestCase
     public function testAsStringDoesNotRegenerateByDefault(): void
     {
         $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
-        $nodeDumper->expects($this->once())->method('dump')->with($documents, false)->willReturn([]);
+        $nodeDumper->expects($this->once())->method('dump')->with($documents, false, LineBreak::CRLF)->willReturn([]);
 
         $nodeDumpers = $this->createStub(NodeDumperCollection::class);
         $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
@@ -105,13 +122,55 @@ final class DumperTest extends TestCase
         new Dumper($nodeDumpers)->asString($documents);
     }
 
+    public function testANodeBelowADocumentCollectionIsDumpedWithItsLineBreak(): void
+    {
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
+
+        $document = $this->createStub(YamlDocument::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($document, $documents);
+
+        $node = $this->createStub(YamlNull::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, $document);
+
+        $nodeDumper = $this->createMock(NodeDumperInterface::class);
+        $nodeDumper->expects($this->once())->method('dump')->with($node, false, LineBreak::CRLF)->willReturn([]);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
+
+        new Dumper($nodeDumpers)->asString($node);
+    }
+
+    public function testANodeOutsideADocumentCollectionIsDumpedWithALineFeed(): void
+    {
+        $parent = $this->createStub(YamlMapping::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+
+        $node = $this->createStub(YamlNull::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, $parent);
+
+        $nodeDumper = $this->createMock(NodeDumperInterface::class);
+        $nodeDumper->expects($this->once())->method('dump')->with($node, false, LineBreak::LF)->willReturn([]);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
+
+        new Dumper($nodeDumpers)->asString($node);
+    }
+
     public function testWriteFileDoesNotRegenerateByDefault(): void
     {
         $filename = tempnam(sys_get_temp_dir(), 'DumperTest');
         $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
-        $nodeDumper->expects($this->once())->method('dump')->with($documents, false)->willReturn([]);
+        $nodeDumper->expects($this->once())->method('dump')->with($documents, false, LineBreak::CRLF)->willReturn([]);
 
         $nodeDumpers = $this->createStub(NodeDumperCollection::class);
         $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
@@ -128,6 +187,11 @@ final class DumperTest extends TestCase
         mkdir($directory);
         file_put_contents($directory.'/config.yaml', "old: value\n");
 
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturnCallback(static function (): \Generator {
             yield "new: value\n";
@@ -140,7 +204,7 @@ final class DumperTest extends TestCase
 
         try {
             new Dumper($nodeDumpers)->writeFile(
-                $this->createStub(YamlDocumentCollection::class),
+                $documents,
                 $directory.'/config.yaml',
             );
             $this->fail('A failing node dumper should throw.');
@@ -169,6 +233,11 @@ final class DumperTest extends TestCase
         mkdir($directory);
         file_put_contents($directory.'/config.yaml', "old: value\n");
 
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
 
@@ -176,7 +245,7 @@ final class DumperTest extends TestCase
         $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
 
         new Dumper($nodeDumpers)->writeFile(
-            $this->createStub(YamlDocumentCollection::class),
+            $documents,
             $directory.'/config.yaml',
         );
 
@@ -200,13 +269,18 @@ final class DumperTest extends TestCase
         $filename = tempnam(sys_get_temp_dir(), 'DumperTest');
         unlink($filename);
 
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);
 
         $nodeDumpers = $this->createStub(NodeDumperCollection::class);
         $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
 
-        new Dumper($nodeDumpers)->writeFile($this->createStub(YamlDocumentCollection::class), $filename);
+        new Dumper($nodeDumpers)->writeFile($documents, $filename);
 
         $this->assertSame("foo: bar\n", file_get_contents($filename), 'A missing file should be created.');
         $this->assertSame(
@@ -224,13 +298,18 @@ final class DumperTest extends TestCase
         $filename = tempnam(sys_get_temp_dir(), 'DumperTest');
         chmod($filename, $permissions);
 
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);
 
         $nodeDumpers = $this->createStub(NodeDumperCollection::class);
         $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
 
-        new Dumper($nodeDumpers)->writeFile($this->createStub(YamlDocumentCollection::class), $filename);
+        new Dumper($nodeDumpers)->writeFile($documents, $filename);
 
         clearstatcache();
         $this->assertSame(
@@ -264,6 +343,11 @@ final class DumperTest extends TestCase
         file_put_contents($directory.'/config.yaml', "old: value\n");
         symlink($directory.'/config.yaml', $directory.'/link.yaml');
 
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
 
@@ -271,7 +355,7 @@ final class DumperTest extends TestCase
         $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
 
         new Dumper($nodeDumpers)->writeFile(
-            $this->createStub(YamlDocumentCollection::class),
+            $documents,
             $directory.'/link.yaml',
         );
 
@@ -289,6 +373,11 @@ final class DumperTest extends TestCase
 
     public function testWriteFileThrowsWhenTheTemporaryFileCanNotBeCreated(): void
     {
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);
 
@@ -301,7 +390,7 @@ final class DumperTest extends TestCase
         );
 
         new Dumper($nodeDumpers)->writeFile(
-            $this->createStub(YamlDocumentCollection::class),
+            $documents,
             '/missing/directory/config.yaml',
         );
     }
@@ -312,6 +401,11 @@ final class DumperTest extends TestCase
         InMemoryFileWrapper::$failToChmod = true;
         stream_wrapper_register('memory', InMemoryFileWrapper::class);
 
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
 
@@ -320,7 +414,7 @@ final class DumperTest extends TestCase
 
         try {
             new Dumper($nodeDumpers)->writeFile(
-                $this->createStub(YamlDocumentCollection::class),
+                $documents,
                 'memory://config.yaml',
             );
             $this->fail('A failed chmod() should throw.');
@@ -348,6 +442,11 @@ final class DumperTest extends TestCase
         InMemoryFileWrapper::$failToWrite = true;
         stream_wrapper_register('memory', InMemoryFileWrapper::class);
 
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
 
@@ -356,7 +455,7 @@ final class DumperTest extends TestCase
 
         try {
             new Dumper($nodeDumpers)->writeFile(
-                $this->createStub(YamlDocumentCollection::class),
+                $documents,
                 'memory://config.yaml',
             );
             $this->fail('A failed fwrite() should throw.');
@@ -384,6 +483,11 @@ final class DumperTest extends TestCase
         mkdir($directory);
         mkdir($directory.'/config.yaml');
 
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);
 
@@ -392,7 +496,7 @@ final class DumperTest extends TestCase
 
         try {
             new Dumper($nodeDumpers)->writeFile(
-                $this->createStub(YamlDocumentCollection::class),
+                $documents,
                 $directory.'/config.yaml',
             );
             $this->fail('A failed rename() should throw.');

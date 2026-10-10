@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LetterCase;
+use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\NullFormat;
@@ -33,15 +34,34 @@ final class YamlNullDumperTest extends TestCase
     public function testDumpCopiesAnUnchangedNullFromItsSource(): void
     {
         $yaml = $this->createMock(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'start')->setValue($yaml, 0);
         $yaml->expects($this->once())->method('lines')->willReturn(["~ # c\n"]);
 
         $node = $this->createStub(YamlNull::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
 
         $this->assertSame(
-            ["~ # c\n"],
+            ["  ~ # c\n"],
+            iterator_to_array(new YamlNullDumper()->dump($node, false, LineBreak::LF, 2), false),
+            'An unchanged null should be copied from its source, moved to its indentation.',
+        );
+    }
+
+    public function testDumpCopiesFromTheStartOfALineByDefault(): void
+    {
+        $yaml = $this->createMock(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'start')->setValue($yaml, 0);
+        $yaml->expects($this->once())->method('lines')->willReturn(["  ~ # c\n"]);
+
+        $node = $this->createStub(YamlNull::class);
+        new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
+
+        $this->assertSame(
+            ["  ~ # c\n"],
             iterator_to_array(new YamlNullDumper()->dump($node, false), false),
-            'An unchanged null should be copied from its source.',
+            'Without a position, an unchanged null should be copied as it sits at the start of a line.',
         );
     }
 

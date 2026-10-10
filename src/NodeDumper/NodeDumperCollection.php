@@ -18,6 +18,10 @@ class NodeDumperCollection
     {
         $this->addDumper(new YamlDocumentCollectionDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlDocumentDumper()->setNodeDumpers($this));
+        $this->addDumper(new YamlMappingDumper()->setNodeDumpers($this));
+        $this->addDumper(new YamlMappingKeyValuePairDumper()->setNodeDumpers($this));
+        $this->addDumper(new YamlSequenceDumper()->setNodeDumpers($this));
+        $this->addDumper(new YamlSequenceItemDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlNullDumper());
         $this->addDumper(new YamlBooleanDumper());
         $this->addDumper(new YamlNumberDumper());

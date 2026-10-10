@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\ChompingIndicator;
+use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\StringFormat;
@@ -33,15 +34,34 @@ final class YamlStringDumperTest extends TestCase
     public function testDumpCopiesAnUnchangedStringFromItsSource(): void
     {
         $yaml = $this->createMock(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'start')->setValue($yaml, 0);
         $yaml->expects($this->once())->method('lines')->willReturn(["'foo' # c\n"]);
 
         $node = $this->createStub(YamlString::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
 
         $this->assertSame(
-            ["'foo' # c\n"],
+            ["  'foo' # c\n"],
+            iterator_to_array(new YamlStringDumper()->dump($node, false, LineBreak::LF, 2), false),
+            'An unchanged string should be copied from its source, moved to its indentation.',
+        );
+    }
+
+    public function testDumpCopiesFromTheStartOfALineByDefault(): void
+    {
+        $yaml = $this->createMock(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'start')->setValue($yaml, 0);
+        $yaml->expects($this->once())->method('lines')->willReturn(["  'foo' # c\n"]);
+
+        $node = $this->createStub(YamlString::class);
+        new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
+
+        $this->assertSame(
+            ["  'foo' # c\n"],
             iterator_to_array(new YamlStringDumper()->dump($node, false), false),
-            'An unchanged string should be copied from its source.',
+            'Without a position, an unchanged string should be copied as it sits at the start of a line.',
         );
     }
 

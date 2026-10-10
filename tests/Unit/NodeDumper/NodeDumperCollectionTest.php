@@ -11,16 +11,25 @@ use YamlSurgeon\Exception\NodeDumperCollectionException;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
+use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlNumber;
+use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeDumper\NodeDumperCollection;
 use YamlSurgeon\NodeDumper\NodeDumperInterface;
 use YamlSurgeon\NodeDumper\YamlBooleanDumper;
 use YamlSurgeon\NodeDumper\YamlDocumentCollectionDumper;
 use YamlSurgeon\NodeDumper\YamlDocumentDumper;
+use YamlSurgeon\NodeDumper\YamlMappingDumper;
+use YamlSurgeon\NodeDumper\YamlMappingKeyValuePairDumper;
 use YamlSurgeon\NodeDumper\YamlNullDumper;
 use YamlSurgeon\NodeDumper\YamlNumberDumper;
+use YamlSurgeon\NodeDumper\YamlSequenceDumper;
+use YamlSurgeon\NodeDumper\YamlSequenceItemDumper;
 use YamlSurgeon\NodeDumper\YamlStringDumper;
 
 /**
@@ -31,8 +40,12 @@ use YamlSurgeon\NodeDumper\YamlStringDumper;
 #[UsesClass(YamlBooleanDumper::class)]
 #[UsesClass(YamlDocumentCollectionDumper::class)]
 #[UsesClass(YamlDocumentDumper::class)]
+#[UsesClass(YamlMappingDumper::class)]
+#[UsesClass(YamlMappingKeyValuePairDumper::class)]
 #[UsesClass(YamlNullDumper::class)]
 #[UsesClass(YamlNumberDumper::class)]
+#[UsesClass(YamlSequenceDumper::class)]
+#[UsesClass(YamlSequenceItemDumper::class)]
 #[UsesClass(YamlStringDumper::class)]
 final class NodeDumperCollectionTest extends TestCase
 {
@@ -45,6 +58,11 @@ final class NodeDumperCollectionTest extends TestCase
             $collection->addDefaultDumpers(),
             'addDefaultDumpers() should return the same instance.',
         );
+
+        /** @var array<string, NodeDumperInterface<YamlNode<mixed>>> $dumpers */
+        $dumpers = new \ReflectionProperty(NodeDumperCollection::class, 'dumpers')->getValue($collection);
+        $this->assertCount(10, $dumpers, 'The dumper list should contain 10 dumpers after adding the default dumpers.');
+
         $this->assertInstanceOf(
             YamlDocumentCollectionDumper::class,
             $collection->getDumper(YamlDocumentCollection::class),
@@ -54,6 +72,26 @@ final class NodeDumperCollectionTest extends TestCase
             YamlDocumentDumper::class,
             $collection->getDumper(YamlDocument::class),
             'The default dumpers should include the document dumper.',
+        );
+        $this->assertInstanceOf(
+            YamlMappingDumper::class,
+            $collection->getDumper(YamlMapping::class),
+            'The default dumpers should include the mapping dumper.',
+        );
+        $this->assertInstanceOf(
+            YamlMappingKeyValuePairDumper::class,
+            $collection->getDumper(YamlMappingKeyValuePair::class),
+            'The default dumpers should include the mapping key/value pair dumper.',
+        );
+        $this->assertInstanceOf(
+            YamlSequenceDumper::class,
+            $collection->getDumper(YamlSequence::class),
+            'The default dumpers should include the sequence dumper.',
+        );
+        $this->assertInstanceOf(
+            YamlSequenceItemDumper::class,
+            $collection->getDumper(YamlSequenceItem::class),
+            'The default dumpers should include the sequence item dumper.',
         );
         $this->assertInstanceOf(
             YamlNullDumper::class,

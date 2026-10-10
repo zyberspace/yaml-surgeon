@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LetterCase;
+use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Exception\DumperException;
@@ -34,15 +35,34 @@ final class YamlNumberDumperTest extends TestCase
     public function testDumpCopiesAnUnchangedNumberFromItsSource(): void
     {
         $yaml = $this->createMock(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'start')->setValue($yaml, 0);
         $yaml->expects($this->once())->method('lines')->willReturn(["0x1A # c\n"]);
 
         $node = $this->createStub(YamlNumber::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
 
         $this->assertSame(
-            ["0x1A # c\n"],
+            ["  0x1A # c\n"],
+            iterator_to_array(new YamlNumberDumper()->dump($node, false, LineBreak::LF, 2), false),
+            'An unchanged number should be copied from its source, moved to its indentation.',
+        );
+    }
+
+    public function testDumpCopiesFromTheStartOfALineByDefault(): void
+    {
+        $yaml = $this->createMock(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'start')->setValue($yaml, 0);
+        $yaml->expects($this->once())->method('lines')->willReturn(["  0x1A # c\n"]);
+
+        $node = $this->createStub(YamlNumber::class);
+        new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
+
+        $this->assertSame(
+            ["  0x1A # c\n"],
             iterator_to_array(new YamlNumberDumper()->dump($node, false), false),
-            'An unchanged number should be copied from its source.',
+            'Without a position, an unchanged number should be copied as it sits at the start of a line.',
         );
     }
 

@@ -82,7 +82,10 @@ class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterfa
 
         $items = [];
         $setParentCallbacks = [];
+        $blocksEnd = $yaml->start;
         foreach ($this->blockParser->parseBlocks($yaml, $firstLineIndentOption) as $block) {
+            $blocksEnd = $block->start + $block->length;
+
             /** @var YamlSequenceItem $item */
             [$item, $setParent] = $this->createLazyYamlNode(
                 $yaml->newFromSelf(start: $block->start, length: $block->length),
@@ -99,7 +102,13 @@ class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterfa
             $setParentCallbacks[] = $setParent;
         }
 
-        $sequence = new YamlSequence($items, $parent, $yaml);
+        // The blank and comment lines behind the last entry are in no block, because no entry follows them
+        [, $closingComment] = $this->stripLineComments($yaml->newFromSelf(
+            $blocksEnd,
+            $yaml->length === null ? null : $yaml->start + $yaml->length - $blocksEnd,
+        ));
+
+        $sequence = new YamlSequence($items, $parent, $yaml, closingComment: $closingComment);
         foreach ($setParentCallbacks as $setParent) {
             $setParent($sequence);
         }

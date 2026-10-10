@@ -25,7 +25,21 @@
                 // The indentation of the enclosing block scalar header is only ever read behind a
                 // `$blockScalarBlock !== null` check. The same line that assigns this indentation also assigns that
                 // block, so nothing can observe the initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::113"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::113",
+                // A document and a document collection always start a line at column zero, so their dumpers never
+                // read the indentation or the mid-line flag. Their defaults make no difference, and no test can kill
+                // these mutants.
+                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::31"
+            ],
+        },
+        "IncrementInteger": {
+            ignore: [
+                // A document and a document collection always start a line at column zero, so their dumpers never
+                // read the indentation or the mid-line flag. Their defaults make no difference, and no test can kill
+                // these mutants.
+                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::31"
             ],
         },
         "Break_": {
@@ -50,7 +64,7 @@
             ignore: [
                 // The set of seen keys is only read with isset(), which is true for false as well. So the value
                 // stored for a key makes no difference and no test can kill this mutant.
-                "YamlSurgeon\\Node\\YamlMapping::guardUniqueKeys::301",
+                "YamlSurgeon\\Node\\YamlMapping::guardUniqueKeys::340",
                 "YamlSurgeon\\Node\\YamlFlowMapping::guardUniqueKeys::371"
             ],
         },
@@ -59,7 +73,12 @@
                 // The flag remembers whether a block sequence entry started the current block. It is only ever read
                 // behind a `$currentBlock !== null` check, and creating a block always assigns it first. So nothing
                 // can observe the initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::111"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::111",
+                // A document and a document collection always start a line at column zero, so their dumpers never
+                // read the indentation or the mid-line flag. Their defaults make no difference, and no test can kill
+                // these mutants.
+                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::30",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::32"
             ],
         },
         "LessThan": {

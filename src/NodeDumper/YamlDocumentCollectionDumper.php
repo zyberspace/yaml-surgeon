@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
+use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlNode;
@@ -21,8 +22,13 @@ class YamlDocumentCollectionDumper extends AbstractNodeDumper implements NodeDum
     /**
      * @param YamlDocumentCollection $node
      */
-    public function dump(YamlNode $node, bool $forceRecreate): iterable
-    {
+    public function dump(
+        YamlNode $node,
+        bool $forceRecreate,
+        LineBreak $lineBreak = LineBreak::LF,
+        int $indent = 0,
+        bool $isMidLine = false,
+    ): iterable {
         if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
             yield from $node->yaml->lines();
 
@@ -33,7 +39,7 @@ class YamlDocumentCollectionDumper extends AbstractNodeDumper implements NodeDum
             throw new DumperException('YamlDocumentCollectionDumper requires the node dumper collection to be set.');
         }
 
-        $documentMarker = '---'.$node->format->lineBreak->value;
+        $documentMarker = '---'.$lineBreak->value;
 
         $previousDocument = null;
         foreach ($node as $document) {
@@ -43,7 +49,8 @@ class YamlDocumentCollectionDumper extends AbstractNodeDumper implements NodeDum
             }
 
             $isEmpty = true;
-            foreach ($this->nodeDumpers->getDumper($document::class)->dump($document, $forceRecreate) as $chunk) {
+            $documentDumper = $this->nodeDumpers->getDumper($document::class);
+            foreach ($documentDumper->dump($document, $forceRecreate, $lineBreak) as $chunk) {
                 yield $chunk;
 
                 if ($chunk !== '') {

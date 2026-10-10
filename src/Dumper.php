@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon;
 
+use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
@@ -28,8 +29,10 @@ readonly class Dumper
      */
     public function asString(YamlNode $node, bool $forceRecreate = false): string
     {
+        $dumper = $this->nodeDumpers->getDumper($node::class);
+
         $yaml = '';
-        foreach ($this->nodeDumpers->getDumper($node::class)->dump($node, $forceRecreate) as $chunk) {
+        foreach ($dumper->dump($node, $forceRecreate, $this->getLineBreak($node)) as $chunk) {
             $yaml .= $chunk;
         }
 
@@ -71,7 +74,8 @@ readonly class Dumper
                 ));
             }
 
-            foreach ($this->nodeDumpers->getDumper($node::class)->dump($node, $forceRecreate) as $chunk) {
+            $dumper = $this->nodeDumpers->getDumper($node::class);
+            foreach ($dumper->dump($node, $forceRecreate, $this->getLineBreak($node)) as $chunk) {
                 if (@fwrite($stream, $chunk) !== \strlen($chunk)) {
                     throw new DumperException(\sprintf('Can not write to temporary file "%s".', $temporaryFilename));
                 }
@@ -90,5 +94,20 @@ readonly class Dumper
 
             throw $exception;
         }
+    }
+
+    /**
+     * Returns the line break of the document collection at the top of the tree, or a line feed without one.
+     *
+     * @param YamlNode<mixed> $node
+     */
+    private function getLineBreak(YamlNode $node): LineBreak
+    {
+        $root = $node;
+        while ($root->parent !== null) {
+            $root = $root->parent;
+        }
+
+        return $root instanceof YamlDocumentCollection ? $root->format->lineBreak : LineBreak::LF;
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\Node;
 
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\YamlReference;
 
 /**
  * @template-extends YamlNode<list<YamlMappingKeyValuePair|YamlMappingMergeKey>>
@@ -18,6 +19,22 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
      * @var string[]
      */
     public array $possibleAnchors = [];
+
+    /**
+     * Holds the comment lines behind the last entry, which no entry reads. They only occur at the end of a document,
+     * because anywhere else they belong to the entry that follows them.
+     */
+    public ?Comment $closingComment {
+        set {
+            if ($value !== null) {
+                $value->parent = $this;
+            }
+
+            $this->closingComment = $value;
+
+            $this->markAsChanged();
+        }
+    }
 
     /**
      * @var iterable<int|string>
@@ -55,6 +72,28 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
     private ?bool $hasMergeKey = null;
 
     private bool $isReadingEntries = false;
+
+    /**
+     * @param list<YamlMappingKeyValuePair|YamlMappingMergeKey> $data
+     * @param null|YamlNode<mixed>                              $parent
+     */
+    public function __construct(
+        mixed $data,
+        ?YamlNode $parent,
+        ?YamlReference $yaml = null,
+        ?Comment $lineComment = null,
+        ?Comment $trailingComment = null,
+        ?Comment $closingComment = null,
+    ) {
+        parent::__construct($data, $parent, $yaml, $lineComment, $trailingComment);
+
+        // Set the initial closing comment without marking the node as changed
+        new \ReflectionClass($this)->getProperty('closingComment')->setRawValue($this, $closingComment);
+
+        if ($closingComment !== null) {
+            $closingComment->parent = $this;
+        }
+    }
 
     /**
      * @internal

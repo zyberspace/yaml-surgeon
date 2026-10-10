@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LetterCase;
+use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\BooleanFormat;
 use YamlSurgeon\Node\Comment;
@@ -32,15 +33,34 @@ final class YamlBooleanDumperTest extends TestCase
     public function testDumpCopiesAnUnchangedBooleanFromItsSource(): void
     {
         $yaml = $this->createMock(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'start')->setValue($yaml, 0);
         $yaml->expects($this->once())->method('lines')->willReturn(["True # c\n"]);
 
         $node = $this->createStub(YamlBoolean::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
 
         $this->assertSame(
-            ["True # c\n"],
+            ["  True # c\n"],
+            iterator_to_array(new YamlBooleanDumper()->dump($node, false, LineBreak::LF, 2), false),
+            'An unchanged boolean should be copied from its source, moved to its indentation.',
+        );
+    }
+
+    public function testDumpCopiesFromTheStartOfALineByDefault(): void
+    {
+        $yaml = $this->createMock(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'start')->setValue($yaml, 0);
+        $yaml->expects($this->once())->method('lines')->willReturn(["  True # c\n"]);
+
+        $node = $this->createStub(YamlBoolean::class);
+        new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
+
+        $this->assertSame(
+            ["  True # c\n"],
             iterator_to_array(new YamlBooleanDumper()->dump($node, false), false),
-            'An unchanged boolean should be copied from its source.',
+            'Without a position, an unchanged boolean should be copied as it sits at the start of a line.',
         );
     }
 

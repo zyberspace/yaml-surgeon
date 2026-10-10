@@ -6,11 +6,9 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
-use YamlSurgeon\Format\DocumentCollectionFormat;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlNode;
@@ -23,7 +21,6 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlDocumentCollectionDumper::class)]
-#[UsesClass(DocumentCollectionFormat::class)]
 final class YamlDocumentCollectionDumperTest extends TestCase
 {
     public function testWillDump(): void
@@ -82,7 +79,6 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('yaml')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$first, $second]));
         $documents->method('count')->willReturn(2);
 
@@ -90,8 +86,8 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         $documentDumper->expects($this->exactly(2))
             ->method('dump')
             ->willReturnMap([
-                [$first, false, $firstChunks],
-                [$second, false, $secondChunks],
+                [$first, false, LineBreak::CRLF, 0, false, $firstChunks],
+                [$second, false, LineBreak::CRLF, 0, false, $secondChunks],
             ])
         ;
 
@@ -105,7 +101,9 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlDocumentCollectionDumper()->setNodeDumpers($nodeDumpers)->dump($documents, false),
+                new YamlDocumentCollectionDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($documents, false, LineBreak::CRLF),
                 false,
             ),
             'A collection without a source should write its documents one after the other.',
@@ -188,12 +186,15 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('yaml')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$document]));
         $documents->method('count')->willReturn(1);
 
         $documentDumper = $this->createMock(NodeDumperInterface::class);
-        $documentDumper->expects($this->once())->method('dump')->with($document, false)->willReturn(['', '', '']);
+        $documentDumper->expects($this->once())
+            ->method('dump')
+            ->with($document, false, LineBreak::LF)
+            ->willReturn(['', '', ''])
+        ;
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->once())->method('getDumper')->with($document::class)->willReturn($documentDumper);
@@ -219,14 +220,14 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($documents, $yaml);
         new \ReflectionProperty(YamlNode::class, 'wasChanged')->setValue($documents, true);
-        new \ReflectionObject($documents)->getProperty('format')->setRawValue(
-            $documents,
-            new DocumentCollectionFormat(LineBreak::LF),
-        );
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$document]));
 
         $documentDumper = $this->createMock(NodeDumperInterface::class);
-        $documentDumper->expects($this->once())->method('dump')->with($document, false)->willReturn(["a: 1\n"]);
+        $documentDumper->expects($this->once())
+            ->method('dump')
+            ->with($document, false, LineBreak::LF)
+            ->willReturn(["a: 1\n"])
+        ;
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->once())->method('getDumper')->with($document::class)->willReturn($documentDumper);
@@ -251,14 +252,14 @@ final class YamlDocumentCollectionDumperTest extends TestCase
 
         $documents = $this->createStub(YamlDocumentCollection::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($documents, $yaml);
-        new \ReflectionObject($documents)->getProperty('format')->setRawValue(
-            $documents,
-            new DocumentCollectionFormat(LineBreak::LF),
-        );
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$document]));
 
         $documentDumper = $this->createMock(NodeDumperInterface::class);
-        $documentDumper->expects($this->once())->method('dump')->with($document, true)->willReturn(["a: 1\n"]);
+        $documentDumper->expects($this->once())
+            ->method('dump')
+            ->with($document, true, LineBreak::LF)
+            ->willReturn(["a: 1\n"])
+        ;
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->once())->method('getDumper')->with($document::class)->willReturn($documentDumper);
