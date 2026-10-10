@@ -83,7 +83,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($sequence, null);
         $reflection->getProperty('trailingComment')->setRawValue($sequence, null);
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat(true, false, '', ''));
+        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat());
         $reflection->getProperty('data')->setRawValue($sequence, [$item]);
 
         $itemDumper = $this->createMock(NodeDumperInterface::class);
@@ -169,17 +169,17 @@ final class YamlFlowSequenceDumperTest extends TestCase
     public static function provideDumpWritesTheItemsBetweenTheBracketsCases(): iterable
     {
         yield 'no comma behind the last item' => [
-            'format' => new FlowCollectionFormat(true, false, '', ''),
+            'format' => new FlowCollectionFormat(),
             'expectedChunks' => ['[', '1', ',', ' 2', ']'],
         ];
 
         yield 'comma behind the last item and padding in front of the closer' => [
-            'format' => new FlowCollectionFormat(true, true, '', ' '),
+            'format' => new FlowCollectionFormat(hasTrailingComma: true, paddingBeforeCloser: ' '),
             'expectedChunks' => ['[', '1', ',', ' 2', ',', ' ]'],
         ];
 
         yield 'closer on a line of its own' => [
-            'format' => new FlowCollectionFormat(true, false, '', "\n  "),
+            'format' => new FlowCollectionFormat(paddingBeforeCloser: "\n  "),
             'expectedChunks' => ['[', '1', ',', ' 2', "\n  ]"],
         ];
     }
@@ -192,7 +192,10 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($sequence, null);
         $reflection->getProperty('trailingComment')->setRawValue($sequence, null);
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat(true, false, '', '   '));
+        $reflection->getProperty('format')->setRawValue(
+            $sequence,
+            new FlowCollectionFormat(paddingBeforeCloser: '   '),
+        );
         $reflection->getProperty('data')->setRawValue($sequence, []);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
@@ -230,7 +233,10 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($sequence, null);
         $reflection->getProperty('trailingComment')->setRawValue($sequence, null);
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat(true, false, '', "\n    "));
+        $reflection->getProperty('format')->setRawValue(
+            $sequence,
+            new FlowCollectionFormat(paddingBeforeCloser: "\n    "),
+        );
         $reflection->getProperty('data')->setRawValue($sequence, []);
 
         $this->assertSame(
@@ -272,7 +278,10 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('originalParent')->setValue($sequence, $mapping);
         $reflection->getProperty('wasChanged')->setValue($sequence, true);
         $reflection->getProperty('closingComment')->setRawValue($sequence, $closingComment);
-        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat(true, false, "\n", '    '));
+        $reflection->getProperty('format')->setRawValue(
+            $sequence,
+            new FlowCollectionFormat(paddingBeforeClosingComment: "\n", paddingBeforeCloser: '    '),
+        );
         $reflection->getProperty('data')->setRawValue($sequence, []);
 
         $this->assertSame(
@@ -307,7 +316,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($sequence, $this->createStub(Comment::class));
         $reflection->getProperty('trailingComment')->setRawValue($sequence, $this->createStub(Comment::class));
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat(true, false, '', ''));
+        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat());
         $reflection->getProperty('data')->setRawValue($sequence, []);
 
         $this->assertSame(
@@ -361,7 +370,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
         $reflection->getProperty('format')->setRawValue(
             $sequence,
-            new FlowCollectionFormat(true, $hasTrailingComma, '', ''),
+            new FlowCollectionFormat(indentation: 4, hasTrailingComma: $hasTrailingComma),
         );
         $reflection->getProperty('data')->setRawValue($sequence, [$first, $second]);
 
@@ -370,7 +379,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
             ->method('dump')
             ->willReturnMap([
                 [$first, false, LineBreak::LF, 2, 4, ['1']],
-                [$second, false, LineBreak::LF, 2, 4, $secondChunks],
+                [$second, false, LineBreak::LF, 2, 6, $secondChunks],
             ])
         ;
 
@@ -403,13 +412,13 @@ final class YamlFlowSequenceDumperTest extends TestCase
         yield 'next item on the line of the comma' => [
             'hasTrailingComma' => false,
             'secondChunks' => ['', ' 2'],
-            'expectedChunks' => ['[', '1', ',', " # c\n       # d", '', "\n     2", ']'],
+            'expectedChunks' => ['[', '1', ',', " # c\n       # d", '', "\n      2", ']'],
         ];
 
         yield 'next item without any chunk' => [
             'hasTrailingComma' => true,
             'secondChunks' => [''],
-            'expectedChunks' => ['[', '1', ',', " # c\n       # d", '', "\n    ", ',', ']'],
+            'expectedChunks' => ['[', '1', ',', " # c\n       # d", '', "\n      ", ',', ']'],
         ];
     }
 
@@ -443,7 +452,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
         $reflection->getProperty('format')->setRawValue(
             $sequence,
-            new FlowCollectionFormat(true, $hasTrailingComma, '', ''),
+            new FlowCollectionFormat(hasTrailingComma: $hasTrailingComma),
         );
         $reflection->getProperty('data')->setRawValue($sequence, [$item]);
 
@@ -522,7 +531,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection = new \ReflectionObject($sequence);
         $reflection->getProperty('yaml')->setValue($sequence, null);
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat(true, false, '', ''));
+        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat());
         $reflection->getProperty('data')->setRawValue($sequence, [$first, $second]);
 
         $itemDumper = $this->createStub(NodeDumperInterface::class);
@@ -601,7 +610,11 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($sequence, $closingComment);
         $reflection->getProperty('format')->setRawValue(
             $sequence,
-            new FlowCollectionFormat(true, $hasTrailingComma, $paddingBeforeClosingComment, '  '),
+            new FlowCollectionFormat(
+                hasTrailingComma: $hasTrailingComma,
+                paddingBeforeClosingComment: $paddingBeforeClosingComment,
+                paddingBeforeCloser: '  ',
+            ),
         );
         $reflection->getProperty('data')->setRawValue($sequence, $hasItem ? [$item] : []);
 

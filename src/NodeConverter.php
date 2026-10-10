@@ -36,12 +36,7 @@ class NodeConverter
     public function blockMappingToFlowMapping(YamlMapping $mapping): YamlFlowMapping
     {
         $flowMapping = new YamlFlowMapping(
-            format: new FlowCollectionFormat(
-                hasBraces: true,
-                hasTrailingComma: false,
-                paddingBeforeClosingComment: '',
-                paddingBeforeCloser: '',
-            ),
+            format: new FlowCollectionFormat(),
             entries: [],
             parent: null,
             lineComment: $mapping->lineComment,
@@ -118,12 +113,7 @@ class NodeConverter
     public function blockSequenceToFlowSequence(YamlSequence $sequence): YamlFlowSequence
     {
         $flowSequence = new YamlFlowSequence(
-            format: new FlowCollectionFormat(
-                hasBraces: true,
-                hasTrailingComma: false,
-                paddingBeforeClosingComment: '',
-                paddingBeforeCloser: '',
-            ),
+            format: new FlowCollectionFormat(),
             items: [],
             parent: null,
             lineComment: $sequence->lineComment,

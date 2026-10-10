@@ -609,7 +609,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
         $reflection->getProperty('anchor')->setRawValue($value, null);
         $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('format')->setRawValue($value, new FlowCollectionFormat($hasBraces, false, '', ''));
+        $reflection->getProperty('format')->setRawValue($value, new FlowCollectionFormat(hasBraces: $hasBraces));
         $reflection->getProperty('data')->setRawValue($value, [$pair]);
 
         $item = $this->createStub(YamlFlowSequenceItem::class);

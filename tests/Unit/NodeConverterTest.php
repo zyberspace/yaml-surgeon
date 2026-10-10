@@ -109,7 +109,7 @@ final class NodeConverterTest extends TestCase
         $yamlFlowMapping = new NodeConverter()->blockMappingToFlowMapping($mapping);
 
         $this->assertEquals(
-            new FlowCollectionFormat(true, false, '', ''),
+            new FlowCollectionFormat(),
             $yamlFlowMapping->format,
             'The mapping should get braces and nothing else.',
         );
@@ -335,7 +335,7 @@ final class NodeConverterTest extends TestCase
         $yamlFlowSequence = new NodeConverter()->blockSequenceToFlowSequence($sequence);
 
         $this->assertEquals(
-            new FlowCollectionFormat(true, false, '', ''),
+            new FlowCollectionFormat(),
             $yamlFlowSequence->format,
             'The sequence should get brackets and nothing else.',
         );

@@ -94,7 +94,9 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
             );
 
             if (!str_contains($whitespaceAfterColon, "\n")) {
-                $whitespaceAfterColon = $lineBreak->value.str_repeat(' ', $indent + 2);
+                // A pair outside a mapping has no step to keep, so it gets the default
+                $step = $node->parent->format->indentation ?? 2;
+                $whitespaceAfterColon = $lineBreak->value.str_repeat(' ', $indent + $step);
             }
         }
 

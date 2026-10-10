@@ -1716,9 +1716,22 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
     #[DataProvider('provideDumpStartsTheValueBelowTheTrailingCommentOfThePairCases')]
     public function testDumpStartsTheValueBelowTheTrailingCommentOfThePair(
         bool $wasChanged,
+        ?int $mappingIndentation,
         int $expectedColumn,
         string $expectedSeparator,
     ): void {
+        $mapping = null;
+        if ($mappingIndentation !== null) {
+            $format = $this->createStub(BlockCollectionFormat::class);
+            new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue(
+                $format,
+                $mappingIndentation,
+            );
+
+            $mapping = $this->createStub(YamlMapping::class);
+            new \ReflectionProperty(YamlMapping::class, 'format')->setRawValue($mapping, $format);
+        }
+
         $pairComment = $this->createStub(Comment::class);
         $reflection = new \ReflectionObject($pairComment);
         $reflection->getProperty('comment')->setRawValue($pairComment, "c\nd");
@@ -1745,6 +1758,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
             new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
+        $reflection->getProperty('parent')->setValue($pair, $mapping);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, $pairComment);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
@@ -1772,16 +1786,34 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{wasChanged: bool, expectedColumn: int, expectedSeparator: string}>
+     * @return iterable<string, array{
+     *     wasChanged: bool,
+     *     mappingIndentation: null|int,
+     *     expectedColumn: int,
+     *     expectedSeparator: string,
+     * }>
      */
     public static function provideDumpStartsTheValueBelowTheTrailingCommentOfThePairCases(): iterable
     {
-        yield 'copied value' => ['wasChanged' => false, 'expectedColumn' => 0, 'expectedSeparator' => "\n"];
+        yield 'copied value' => [
+            'wasChanged' => false,
+            'mappingIndentation' => null,
+            'expectedColumn' => 0,
+            'expectedSeparator' => "\n",
+        ];
 
-        yield 'regenerated value' => [
+        yield 'regenerated value of a pair outside a mapping' => [
             'wasChanged' => true,
+            'mappingIndentation' => null,
             'expectedColumn' => 4,
             'expectedSeparator' => "\n    ",
+        ];
+
+        yield 'regenerated value in a mapping with a step of four' => [
+            'wasChanged' => true,
+            'mappingIndentation' => 4,
+            'expectedColumn' => 6,
+            'expectedSeparator' => "\n      ",
         ];
     }
 

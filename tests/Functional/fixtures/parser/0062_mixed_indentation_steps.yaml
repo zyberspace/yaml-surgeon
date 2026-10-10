@@ -26,3 +26,13 @@ items:
       name:
         first: 1
       other: 2
+flow: [
+    1,
+    2,
+]
+flow_map: {
+      a: 1,
+      b: [
+          x,
+        ],
+}

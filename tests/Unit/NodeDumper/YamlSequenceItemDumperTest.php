@@ -1398,8 +1398,24 @@ final class YamlSequenceItemDumperTest extends TestCase
         );
     }
 
-    public function testDumpStartsARegeneratedScalarBelowTheTrailingCommentOfTheItem(): void
-    {
+    #[DataProvider('provideDumpStartsARegeneratedScalarBelowTheTrailingCommentOfTheItemCases')]
+    public function testDumpStartsARegeneratedScalarBelowTheTrailingCommentOfTheItem(
+        ?int $sequenceIndentation,
+        int $expectedColumn,
+        string $expectedSeparator,
+    ): void {
+        $sequence = null;
+        if ($sequenceIndentation !== null) {
+            $format = $this->createStub(BlockCollectionFormat::class);
+            new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue(
+                $format,
+                $sequenceIndentation,
+            );
+
+            $sequence = $this->createStub(YamlSequence::class);
+            new \ReflectionProperty(YamlSequence::class, 'format')->setRawValue($sequence, $format);
+        }
+
         $itemComment = $this->createStub(Comment::class);
         $reflection = new \ReflectionObject($itemComment);
         $reflection->getProperty('comment')->setRawValue($itemComment, 'c');
@@ -1418,6 +1434,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection = new \ReflectionObject($item);
         $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat('', ' '));
         $reflection->getProperty('yaml')->setValue($item, null);
+        $reflection->getProperty('parent')->setValue($item, $sequence);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, $itemComment);
         $item->method(PropertyHook::get('value'))->willReturn($value);
@@ -1425,7 +1442,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 2, 4)
+            ->with($value, false, LineBreak::LF, 2, $expectedColumn)
             ->willReturn(['x'])
         ;
 
@@ -1433,13 +1450,37 @@ final class YamlSequenceItemDumperTest extends TestCase
         $nodeDumpers->method('getDumper')->willReturn($valueDumper);
 
         $this->assertSame(
-            ['  -', '   # c', "\n    x"],
+            ['  -', '   # c', $expectedSeparator.'x'],
             iterator_to_array(
                 new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
                 false,
             ),
             'A comment behind the indicator ends the line, so the scalar should start on the next one.',
         );
+    }
+
+    /**
+     * @return iterable<string, array{sequenceIndentation: null|int, expectedColumn: int, expectedSeparator: string}>
+     */
+    public static function provideDumpStartsARegeneratedScalarBelowTheTrailingCommentOfTheItemCases(): iterable
+    {
+        yield 'item outside a sequence' => [
+            'sequenceIndentation' => null,
+            'expectedColumn' => 4,
+            'expectedSeparator' => "\n    ",
+        ];
+
+        yield 'sequence with a step of four' => [
+            'sequenceIndentation' => 4,
+            'expectedColumn' => 6,
+            'expectedSeparator' => "\n      ",
+        ];
+
+        yield 'sequence in the column of its key' => [
+            'sequenceIndentation' => 0,
+            'expectedColumn' => 3,
+            'expectedSeparator' => "\n   ",
+        ];
     }
 
     public function testDumpThrowsWithoutNodeDumpers(): void

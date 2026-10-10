@@ -592,7 +592,7 @@ final class DumperTest extends TestCase
             },
             'expectedYaml' => <<<'YAML'
                 s: [1, # one
-                   2]
+                  2]
                 t: [x,
                   # in front
                  y # two
@@ -972,6 +972,80 @@ final class DumperTest extends TestCase
                     b: 1
                     c:
                       k: v
+
+                YAML,
+        ];
+
+        yield 'entries behind new comments in flow collections' => [
+            'yaml' => <<<'YAML'
+                a:
+                  ports: [
+                        80, 443,
+                      ]
+                  map: {
+                      x: 1, y: 2,
+                  }
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+
+                /** @var YamlFlowSequence $ports */
+                $ports = $a['ports'];
+                $ports[0]->trailingComment = new Comment(
+                    comment: 'HTTP',
+                    spacesBefore: 1,
+                    leadingSpaces: 1,
+                    blankLines: [],
+                );
+
+                /** @var YamlFlowMapping $map */
+                $map = $a['map'];
+                $map['x']->trailingComment = new Comment(
+                    comment: 'first',
+                    spacesBefore: 1,
+                    leadingSpaces: 1,
+                    blankLines: [],
+                );
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                  ports: [
+                        80, # HTTP
+                        443,
+                      ]
+                  map: {
+                      x: 1, # first
+                      y: 2,
+                  }
+
+                YAML,
+        ];
+
+        yield 'value behind a new comment behind the colon of a flow pair' => [
+            'yaml' => <<<'YAML'
+                map: {
+                    a: 1,
+                }
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowMapping $map */
+                $map = $documents[0]['map'];
+                $pairs = $map->data;
+                $pairs[0]->trailingComment = new Comment(
+                    comment: 'key',
+                    spacesBefore: 1,
+                    leadingSpaces: 1,
+                    blankLines: [],
+                );
+            },
+            'expectedYaml' => <<<'YAML'
+                map: {
+                    a: # key
+                    1,
+                }
 
                 YAML,
         ];

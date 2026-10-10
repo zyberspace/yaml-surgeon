@@ -130,10 +130,14 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
             }
         }
 
+        // A scalar below a comment takes the step of the mapping around the pair. A pair outside a mapping gets the
+        // default.
+        $parentStep = $node->parent->format->indentation ?? 2;
+
         // A line break behind the properties stays only where the value starts on the next line. An empty value
         // writes nothing, so it gets no separator.
         $separator = match (true) {
-            $isLineEnded && !$startsLine => $lineBreak->value.str_repeat(' ', $indent + 2),
+            $isLineEnded && !$startsLine => $lineBreak->value.str_repeat(' ', $indent + $parentStep),
             $isLineEnded => $lineBreak->value,
             $properties === '' => $startsLine ? $lineBreak->value : $whitespaceAfterColon,
             $startsLine => str_contains($whitespace, "\n") ? $whitespace : $lineBreak->value,

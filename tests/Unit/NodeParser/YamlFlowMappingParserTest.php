@@ -391,7 +391,7 @@ final class YamlFlowMappingParserTest extends TestCase
             ->willReturn(new YamlFlowMappingKeyValuePair(
                 new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
                 'a',
-                new YamlFlowMapping(new FlowCollectionFormat(true, false, '', ''), [], null),
+                new YamlFlowMapping(new FlowCollectionFormat(), [], null),
                 null,
                 $this->createStub(YamlReference::class),
             ))
@@ -426,7 +426,7 @@ final class YamlFlowMappingParserTest extends TestCase
             ->willReturn(new YamlFlowMappingKeyValuePair(
                 new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
                 'a',
-                new YamlFlowMapping(new FlowCollectionFormat(true, false, '', ''), [], null),
+                new YamlFlowMapping(new FlowCollectionFormat(), [], null),
                 null,
                 $this->createStub(YamlReference::class),
             ))
@@ -460,7 +460,7 @@ final class YamlFlowMappingParserTest extends TestCase
             ->willReturn(new YamlFlowMappingKeyValuePair(
                 new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
                 'a',
-                new YamlFlowMapping(new FlowCollectionFormat(true, false, '', ''), [], null),
+                new YamlFlowMapping(new FlowCollectionFormat(), [], null),
                 null,
                 $this->createStub(YamlReference::class),
             ))
@@ -474,6 +474,134 @@ final class YamlFlowMappingParserTest extends TestCase
 
         $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
         new \ReflectionClass($mapping->data[0])->initializeLazyObject($mapping->data[0]);
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('provideParseRecordsTheIndentationOfTheFirstPairOnALineOfItsOwnCases')]
+    public function testParseRecordsTheIndentationOfTheFirstPairOnALineOfItsOwn(
+        string $yaml,
+        array $options,
+        int $expectedIndentation,
+    ): void {
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $mapping = $parser->parse($this->createYaml($yaml, setLength: true), options: $options);
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        $this->assertSame(
+            $expectedIndentation,
+            $mapping->format->indentation,
+            'The format should record how far the first entry on a line of its own sits to the right of the key.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, options: array<string, mixed>, expectedIndentation: int}>
+     */
+    public static function provideParseRecordsTheIndentationOfTheFirstPairOnALineOfItsOwnCases(): iterable
+    {
+        yield 'a collection on one line' => [
+            'yaml' => '{a: 1, b: 2}',
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 2,
+        ];
+
+        yield 'entries on lines of their own' => [
+            'yaml' => <<<'YAML'
+                {
+                    a: 1,
+                    b: 2,
+                }
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 4,
+        ];
+
+        yield 'entries below an indented key' => [
+            'yaml' => <<<'YAML'
+                {
+                      a: 1,
+                }
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 2],
+            'expectedIndentation' => 4,
+        ];
+
+        yield 'a root collection' => [
+            'yaml' => <<<'YAML'
+                {
+                   a: 1,
+                }
+                YAML,
+            'options' => [],
+            'expectedIndentation' => 3,
+        ];
+
+        yield 'the first entry on the line of the bracket' => [
+            'yaml' => <<<'YAML'
+                {a: 1,
+                   b: 2}
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 3,
+        ];
+
+        yield 'a first entry on the line of the bracket that spans lines' => [
+            'yaml' => <<<'YAML'
+                {a: x
+                    y}
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 2,
+        ];
+
+        yield 'entries in different columns' => [
+            'yaml' => <<<'YAML'
+                {
+                    a: 1,
+                  b: 2,
+                }
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 4,
+        ];
+
+        yield 'an entry behind a comment line' => [
+            'yaml' => <<<'YAML'
+                {
+                   # c
+                   a: 1,
+                }
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 3,
+        ];
+
+        yield 'entries left of the key' => [
+            'yaml' => <<<'YAML'
+                {
+                  a: 1,
+                }
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 4],
+            'expectedIndentation' => 0,
+        ];
+    }
+
+    public function testParseThrowsOnAParentIndentOptionOfTheWrongType(): void
+    {
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Option "parentIndent" of the YamlFlowMappingParser has to be an integer, string given.',
+        );
+
+        $parser->parse($this->createYaml('{a: 1}', setLength: true), options: [
+            YamlStringParser::OPTION_PARENT_INDENT => '2',
+        ]);
     }
 
     public function testParseTellsEveryPairWhereItsLineBegins(): void

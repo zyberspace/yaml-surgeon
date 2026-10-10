@@ -128,10 +128,14 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             }
         }
 
+        // A scalar below a comment takes the step of the sequence around the item. A sequence in the column of its
+        // key has no step, but the scalar has to stand right of the "-". An item outside a sequence gets the default.
+        $parentStep = max(1, $node->parent->format->indentation ?? 2);
+
         // A line break behind the properties stays only where the value starts on the next line
         $valueIndent = $indent;
         $separator = match (true) {
-            $isLineEnded && !$startsLine => $lineBreak->value.str_repeat(' ', $indent + 2),
+            $isLineEnded && !$startsLine => $lineBreak->value.str_repeat(' ', $indent + $parentStep),
             $isLineEnded => $lineBreak->value,
             $properties === '' => $startsLine ? $lineBreak->value : $whitespaceAfterIndicator,
             $startsLine => str_contains($whitespace, "\n") ? $whitespace : $lineBreak->value,

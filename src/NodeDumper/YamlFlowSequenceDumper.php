@@ -45,6 +45,7 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
 
         $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
         $format = $node->format;
+        $lineIndent = $indent + $format->indentation;
         $line = str_repeat(' ', $column);
 
         yield '[';
@@ -59,11 +60,11 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
         foreach ($node->data as $index => $item) {
             // Behind a comment, the item starts the next line at the indentation, unless it starts with a line break
             $isFirstChunk = true;
-            $itemColumn = $isLineEnded ? $indent + 2 : \strlen($line);
+            $itemColumn = $isLineEnded ? $lineIndent : \strlen($line);
             $itemDumper = $this->nodeDumpers->getDumper($item::class);
             foreach ($itemDumper->dump($item, $forceRecreate, $lineBreak, $indent, $itemColumn) as $chunk) {
                 if ($isFirstChunk && $chunk !== '') {
-                    $chunk = $this->breakLineInFront($chunk, $isLineEnded, $canTakeComment, $lineBreak, $indent + 2);
+                    $chunk = $this->breakLineInFront($chunk, $isLineEnded, $canTakeComment, $lineBreak, $lineIndent);
                     $isFirstChunk = false;
                 }
 
@@ -74,7 +75,7 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
 
             // An empty item writes nothing, so the comma behind it starts the next line
             if ($isFirstChunk && $isLineEnded) {
-                $line = str_repeat(' ', $indent + 2);
+                $line = str_repeat(' ', $lineIndent);
 
                 yield $lineBreak->value.$line;
             }
@@ -102,7 +103,7 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
             $comment = $format->paddingBeforeClosingComment
                 .$this->writeLineComment($node->closingComment, $shift, $lineBreak);
 
-            yield $this->breakLineInFront($comment, $isLineEnded, $canTakeComment, $lineBreak, $indent + 2);
+            yield $this->breakLineInFront($comment, $isLineEnded, $canTakeComment, $lineBreak, $lineIndent);
 
             $isLineEnded = false;
         }

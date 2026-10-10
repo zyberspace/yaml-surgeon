@@ -101,7 +101,7 @@ trait WriteCommentsTrait
 
         return match (true) {
             str_starts_with($content, "\n"), str_starts_with($content, "\r") => $yaml,
-            $isLineEnded => $lineBreak->value.str_repeat(' ', $indentation).$yaml,
+            $isLineEnded => $lineBreak->value.str_repeat(' ', $indentation).$content,
             !$canTakeComment && str_starts_with($content, '#') => $lineBreak->value.str_repeat(' ', $indentation)
                 .$content,
             default => $yaml,

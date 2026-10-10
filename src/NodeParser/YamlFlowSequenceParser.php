@@ -103,6 +103,21 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
 
         [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
 
+        // The first item on a line of its own shows how far the items sit to the right of the key or "-"
+        $format = new FlowCollectionFormat(
+            hasTrailingComma: $hasTrailingComma,
+            paddingBeforeClosingComment: $paddingBeforeClosingComment,
+            paddingBeforeCloser: $paddingBeforeCloser,
+        );
+        $parentIndent = $this->readParentIndentOption($options);
+        foreach ($entryYamls as $entryYaml) {
+            if (preg_match('/^\s*\n( *)\S/', (string) $entryYaml, $matches) === 1) {
+                $format = $format->withIndentation(max(0, \strlen($matches[1]) - $parentIndent));
+
+                break;
+            }
+        }
+
         $items = [];
         $setParentCallbacks = [];
         foreach ($entryYamls as $index => $entryYaml) {
@@ -118,7 +133,7 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
                     ),
                     self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
                     self::OPTION_COMMENT_BEHIND_COMMA => $commentsBehindCommas[$index] ?? null,
-                    YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
+                    YamlStringParser::OPTION_PARENT_INDENT => $parentIndent,
                 ],
             );
 
@@ -127,7 +142,7 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
         }
 
         $sequence = new YamlFlowSequence(
-            new FlowCollectionFormat(true, $hasTrailingComma, $paddingBeforeClosingComment, $paddingBeforeCloser),
+            $format,
             $items,
             $parent,
             $yaml,
@@ -140,5 +155,26 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
         }
 
         return $sequence;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @throws ParserException If the option is set but not an integer.
+     */
+    private function readParentIndentOption(array $options): int
+    {
+        // A root collection counts from the start of the line
+        $parentIndent = $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0;
+
+        if (!\is_int($parentIndent)) {
+            throw new ParserException(\sprintf(
+                'Option "%s" of the YamlFlowSequenceParser has to be an integer, %s given.',
+                YamlStringParser::OPTION_PARENT_INDENT,
+                get_debug_type($parentIndent),
+            ));
+        }
+
+        return $parentIndent;
     }
 }

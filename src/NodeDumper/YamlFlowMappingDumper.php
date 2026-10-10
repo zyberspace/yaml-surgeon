@@ -48,6 +48,7 @@ class YamlFlowMappingDumper extends AbstractNodeDumper implements NodeDumperInte
 
         // The single pair of `[a: b]` has no braces of its own, and so no comma or padding either
         $format = $node->format;
+        $lineIndent = $indent + $format->indentation;
         if ($format->hasBraces) {
             yield '{';
 
@@ -62,11 +63,11 @@ class YamlFlowMappingDumper extends AbstractNodeDumper implements NodeDumperInte
         foreach ($node->data as $index => $entry) {
             // Behind a comment, the pair starts the next line at the indentation, unless it starts with a line break
             $isFirstChunk = true;
-            $entryColumn = $isLineEnded ? $indent + 2 : \strlen($line);
+            $entryColumn = $isLineEnded ? $lineIndent : \strlen($line);
             $entryDumper = $this->nodeDumpers->getDumper($entry::class);
             foreach ($entryDumper->dump($entry, $forceRecreate, $lineBreak, $indent, $entryColumn) as $chunk) {
                 if ($isFirstChunk && $chunk !== '') {
-                    $chunk = $this->breakLineInFront($chunk, $isLineEnded, $canTakeComment, $lineBreak, $indent + 2);
+                    $chunk = $this->breakLineInFront($chunk, $isLineEnded, $canTakeComment, $lineBreak, $lineIndent);
                     $isFirstChunk = false;
                 }
 
@@ -98,7 +99,7 @@ class YamlFlowMappingDumper extends AbstractNodeDumper implements NodeDumperInte
             $comment = $format->paddingBeforeClosingComment
                 .$this->writeLineComment($node->closingComment, $shift, $lineBreak);
 
-            yield $this->breakLineInFront($comment, $isLineEnded, $canTakeComment, $lineBreak, $indent + 2);
+            yield $this->breakLineInFront($comment, $isLineEnded, $canTakeComment, $lineBreak, $lineIndent);
 
             $isLineEnded = false;
         }

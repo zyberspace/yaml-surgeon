@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
@@ -829,8 +830,18 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
     public function testDumpWritesTheCommentBehindTheColon(
         string $whitespaceBefore,
         string $whitespaceAfterColon,
+        ?int $mappingIndentation,
         array $expectedChunks,
     ): void {
+        $mapping = null;
+        if ($mappingIndentation !== null) {
+            $format = $this->createStub(FlowCollectionFormat::class);
+            new \ReflectionProperty(FlowCollectionFormat::class, 'indentation')->setValue($format, $mappingIndentation);
+
+            $mapping = $this->createStub(YamlFlowMapping::class);
+            new \ReflectionProperty(YamlFlowMapping::class, 'format')->setRawValue($mapping, $format);
+        }
+
         $comment = $this->createStub(Comment::class);
         $reflection = new \ReflectionObject($comment);
         $reflection->getProperty('comment')->setRawValue($comment, "c\nd");
@@ -851,6 +862,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, $comment);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $reflection->getProperty('parent')->setValue($pair, $mapping);
         $reflection->getProperty('format')->setRawValue(
             $pair,
             new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', $whitespaceBefore, '', $whitespaceAfterColon, ''),
@@ -880,6 +892,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
      * @return iterable<string, array{
      *     whitespaceBefore: string,
      *     whitespaceAfterColon: string,
+     *     mappingIndentation: null|int,
      *     expectedChunks: list<string>,
      * }>
      */
@@ -888,18 +901,21 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         yield 'value on the line below' => [
             'whitespaceBefore' => ' ',
             'whitespaceAfterColon' => "\n      ",
+            'mappingIndentation' => 4,
             'expectedChunks' => [" 5: # c\n       # d\n      ", '1', ''],
         ];
 
         yield 'value on the line of the colon' => [
             'whitespaceBefore' => ' ',
             'whitespaceAfterColon' => '',
-            'expectedChunks' => [" 5: # c\n       # d\n    ", '1', ''],
+            'mappingIndentation' => 4,
+            'expectedChunks' => [" 5: # c\n       # d\n      ", '1', ''],
         ];
 
-        yield 'key on a line of its own' => [
+        yield 'key on a line of its own, in a pair outside a mapping' => [
             'whitespaceBefore' => "\n  ",
             'whitespaceAfterColon' => '',
+            'mappingIndentation' => null,
             'expectedChunks' => ["\n  5: # c\n     # d\n    ", '1', ''],
         ];
     }

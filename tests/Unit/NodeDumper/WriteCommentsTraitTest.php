@@ -365,7 +365,7 @@ final class WriteCommentsTraitTest extends TestCase
             'yaml' => ' 1',
             'isLineEnded' => true,
             'canTakeComment' => true,
-            'expectedYaml' => "\r\n   1",
+            'expectedYaml' => "\r\n  1",
         ];
 
         yield 'line feed behind a comment' => [

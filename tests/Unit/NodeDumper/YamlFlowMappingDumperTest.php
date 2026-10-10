@@ -84,7 +84,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($mapping, null);
         $reflection->getProperty('trailingComment')->setRawValue($mapping, null);
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat(true, false, '', ''));
+        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat());
         $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);
@@ -170,17 +170,17 @@ final class YamlFlowMappingDumperTest extends TestCase
     public static function provideDumpWritesThePairsBetweenTheBracesCases(): iterable
     {
         yield 'no comma behind the last pair' => [
-            'format' => new FlowCollectionFormat(true, false, '', ''),
+            'format' => new FlowCollectionFormat(),
             'expectedChunks' => ['{', 'a: 1', ',', ' b: 2', '}'],
         ];
 
         yield 'comma behind the last pair and padding in front of the closer' => [
-            'format' => new FlowCollectionFormat(true, true, '', ' '),
+            'format' => new FlowCollectionFormat(hasTrailingComma: true, paddingBeforeCloser: ' '),
             'expectedChunks' => ['{', 'a: 1', ',', ' b: 2', ',', ' }'],
         ];
 
         yield 'closer on a line of its own' => [
-            'format' => new FlowCollectionFormat(true, false, '', "\n  "),
+            'format' => new FlowCollectionFormat(paddingBeforeCloser: "\n  "),
             'expectedChunks' => ['{', 'a: 1', ',', ' b: 2', "\n  }"],
         ];
     }
@@ -199,7 +199,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($mapping, null);
         $reflection->getProperty('trailingComment')->setRawValue($mapping, null);
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat(false, false, '', ''));
+        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat(hasBraces: false));
         $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);
@@ -223,7 +223,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($mapping, null);
         $reflection->getProperty('trailingComment')->setRawValue($mapping, null);
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat(true, false, '', '   '));
+        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat(paddingBeforeCloser: '   '));
         $reflection->getProperty('data')->setRawValue($mapping, []);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
@@ -258,7 +258,10 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($mapping, null);
         $reflection->getProperty('trailingComment')->setRawValue($mapping, null);
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat(true, false, '', "\n    "));
+        $reflection->getProperty('format')->setRawValue(
+            $mapping,
+            new FlowCollectionFormat(paddingBeforeCloser: "\n    "),
+        );
         $reflection->getProperty('data')->setRawValue($mapping, []);
 
         $this->assertSame(
@@ -300,7 +303,10 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('originalParent')->setValue($mapping, $parent);
         $reflection->getProperty('wasChanged')->setValue($mapping, true);
         $reflection->getProperty('closingComment')->setRawValue($mapping, $closingComment);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat(true, false, "\n", '    '));
+        $reflection->getProperty('format')->setRawValue(
+            $mapping,
+            new FlowCollectionFormat(paddingBeforeClosingComment: "\n", paddingBeforeCloser: '    '),
+        );
         $reflection->getProperty('data')->setRawValue($mapping, []);
 
         $this->assertSame(
@@ -335,7 +341,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($mapping, $this->createStub(Comment::class));
         $reflection->getProperty('trailingComment')->setRawValue($mapping, $this->createStub(Comment::class));
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat(true, false, '', ''));
+        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat());
         $reflection->getProperty('data')->setRawValue($mapping, []);
 
         $this->assertSame(
@@ -389,7 +395,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
         $reflection->getProperty('format')->setRawValue(
             $mapping,
-            new FlowCollectionFormat(true, $hasTrailingComma, '', ''),
+            new FlowCollectionFormat(indentation: 4, hasTrailingComma: $hasTrailingComma),
         );
         $reflection->getProperty('data')->setRawValue($mapping, [$first, $second]);
 
@@ -398,7 +404,7 @@ final class YamlFlowMappingDumperTest extends TestCase
             ->method('dump')
             ->willReturnMap([
                 [$first, false, LineBreak::LF, 2, 4, ['a: 1']],
-                [$second, false, LineBreak::LF, 2, 4, $secondChunks],
+                [$second, false, LineBreak::LF, 2, 6, $secondChunks],
             ])
         ;
 
@@ -431,7 +437,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         yield 'next pair on the line of the comma' => [
             'hasTrailingComma' => false,
             'secondChunks' => ['', ' b:', ' 2'],
-            'expectedChunks' => ['{', 'a: 1', ',', " # c\n          # d", '', "\n     b:", ' 2', '}'],
+            'expectedChunks' => ['{', 'a: 1', ',', " # c\n          # d", '', "\n      b:", ' 2', '}'],
         ];
 
         yield 'comma behind the last pair' => [
@@ -471,7 +477,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
         $reflection->getProperty('format')->setRawValue(
             $mapping,
-            new FlowCollectionFormat(true, $hasTrailingComma, '', ''),
+            new FlowCollectionFormat(hasTrailingComma: $hasTrailingComma),
         );
         $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
 
@@ -553,7 +559,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, null);
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat(true, false, '', ''));
+        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat());
         $reflection->getProperty('data')->setRawValue($mapping, [$first, $second]);
 
         $pairDumper = $this->createStub(NodeDumperInterface::class);
@@ -629,7 +635,11 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($mapping, $closingComment);
         $reflection->getProperty('format')->setRawValue(
             $mapping,
-            new FlowCollectionFormat(true, $hasTrailingComma, $paddingBeforeClosingComment, '  '),
+            new FlowCollectionFormat(
+                hasTrailingComma: $hasTrailingComma,
+                paddingBeforeClosingComment: $paddingBeforeClosingComment,
+                paddingBeforeCloser: '  ',
+            ),
         );
         $reflection->getProperty('data')->setRawValue($mapping, $hasItem ? [$pair] : []);
 

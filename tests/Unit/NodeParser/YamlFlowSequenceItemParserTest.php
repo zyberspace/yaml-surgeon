@@ -429,7 +429,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                 $this->callback(static fn (array $options): bool => ($options[YamlFlowMappingParser::OPTION_BRACELESS]
                     ?? false) === true),
             )
-            ->willReturn(new YamlFlowMapping(new FlowCollectionFormat(true, false, '', ''), [], null))
+            ->willReturn(new YamlFlowMapping(new FlowCollectionFormat(), [], null))
         ;
 
         $picked = null;

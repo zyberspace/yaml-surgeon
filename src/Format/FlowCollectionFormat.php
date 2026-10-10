@@ -13,11 +13,16 @@ use YamlSurgeon\Node\YamlFlowSequence;
  * `[1, 2]`, and `[   ]` does not become `[]`.
  *
  * The whitespace around the entries belongs to the entries. This DTO records the rest, which is the brackets, the
- * comma behind the last entry and the padding in front of the closer.
+ * comma behind the last entry, the padding in front of the closer and the indentation of a line the dumper adds.
  */
 readonly class FlowCollectionFormat
 {
     /**
+     * @param int    $indentation                 The number of columns the first entry on a line of its own sits to
+     *                                            the right of the key or "-" that holds the collection, such as the 4
+     *                                            of `a: [` over `    1,` over `]`. A collection without such an entry
+     *                                            keeps the default. The dumper indents a line by it when it has to
+     *                                            start one, such as the line behind a new comment.
      * @param bool   $hasBraces                   Whether the collection has brackets of its own. It is false only for
      *                                            a mapping written right inside a flow sequence, such as `[a: b]`.
      * @param bool   $hasTrailingComma            Whether a comma follows the last entry, as in `[1, 2, ]`.
@@ -32,12 +37,24 @@ readonly class FlowCollectionFormat
      *                                            which is how `[]` and `[   ]` differ.
      */
     public function __construct(
-        public bool $hasBraces,
-        public bool $hasTrailingComma,
-        public string $paddingBeforeClosingComment,
-        public string $paddingBeforeCloser,
+        public int $indentation = 2,
+        public bool $hasBraces = true,
+        public bool $hasTrailingComma = false,
+        public string $paddingBeforeClosingComment = '',
+        public string $paddingBeforeCloser = '',
     ) {
         $this->guard();
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value is negative.
+     */
+    public function withIndentation(int $indentation): self
+    {
+        $format = clone ($this, ['indentation' => $indentation]);
+        $format->guard();
+
+        return $format;
     }
 
     /**
@@ -114,6 +131,7 @@ readonly class FlowCollectionFormat
     {
         $this->guardPaddingIsWhitespace();
         $this->guardPaddingBeforeClosingCommentEndsALine();
+        $this->guardIndentationIsNotNegative();
     }
 
     /**
@@ -122,6 +140,8 @@ readonly class FlowCollectionFormat
      */
     private function guardBraceless(): void
     {
+        $this->guardIndentationIsNotNegative();
+
         if ($this->hasTrailingComma) {
             throw new \InvalidArgumentException(
                 'FlowCollectionFormat $hasTrailingComma must be false when the collection has no braces.',
@@ -138,6 +158,13 @@ readonly class FlowCollectionFormat
             throw new \InvalidArgumentException(
                 'FlowCollectionFormat $paddingBeforeCloser must be empty when the collection has no braces.',
             );
+        }
+    }
+
+    private function guardIndentationIsNotNegative(): void
+    {
+        if ($this->indentation < 0) {
+            throw new \InvalidArgumentException('FlowCollectionFormat $indentation must not be negative.');
         }
     }
 
