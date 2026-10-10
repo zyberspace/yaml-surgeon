@@ -572,12 +572,22 @@ final class DumperTest extends TestCase
             'edit' => static function (YamlDocumentCollection $documents): void {
                 /** @var YamlFlowSequence $s */
                 $s = $documents[0]['s'];
-                $s[0]->trailingComment = new Comment('one', 1, 1, []);
+                $s[0]->trailingComment = new Comment(comment: 'one', spacesBefore: 1, leadingSpaces: 1, blankLines: []);
 
                 /** @var YamlFlowSequence $t */
                 $t = $documents[0]['t'];
-                $t[1]->lineComment = new Comment('in front', 0, 1, []);
-                $t[1]->trailingComment = new Comment("two\nlines", 1, 1, []);
+                $t[1]->lineComment = new Comment(
+                    comment: 'in front',
+                    spacesBefore: 0,
+                    leadingSpaces: 1,
+                    blankLines: [],
+                );
+                $t[1]->trailingComment = new Comment(
+                    comment: "two\nlines",
+                    spacesBefore: 1,
+                    leadingSpaces: 1,
+                    blankLines: [],
+                );
             },
             'expectedYaml' => <<<'YAML'
                 s: [1, # one
@@ -662,6 +672,51 @@ final class DumperTest extends TestCase
 
                   -
                     w
+
+                YAML,
+        ];
+
+        yield 'comment lines and blank lines added to entries behind another indicator' => [
+            'yaml' => <<<'YAML'
+                list:
+                  - - a
+                    - b
+                  - k: 1
+                    l: 2
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+
+                /** @var YamlSequence $inner */
+                $inner = $list[0];
+                $inner[0]->lineComment = new Comment(
+                    comment: 'Inner',
+                    spacesBefore: 4,
+                    leadingSpaces: 1,
+                    blankLines: [],
+                );
+
+                /** @var YamlMapping $mapping */
+                $mapping = $list[1];
+
+                /** @var list<YamlMappingKeyValuePair> $pairs */
+                $pairs = $mapping->data;
+                $pairs[0]->format = $pairs[0]->format->withBlankLinesBefore("\n");
+                $pairs[0]->lineComment = new Comment(comment: 'Key', spacesBefore: 4, leadingSpaces: 1, blankLines: []);
+            },
+            'expectedYaml' => <<<'YAML'
+                list:
+                  -
+                    # Inner
+                    - a
+                    - b
+                  -
+
+                    # Key
+                    k: 1
+                    l: 2
 
                 YAML,
         ];

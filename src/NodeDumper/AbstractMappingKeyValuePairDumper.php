@@ -61,12 +61,14 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
             $valueLineComment = null;
         }
 
-        // Behind a "-", the blank lines and the comment lines would have to stand in front of the indicator
+        // Behind a "-", the blank lines and the comment lines move the pair to the line below the indicator
         if (
             $column !== 0
             && ($format->blankLinesBefore !== '' || $node->lineComment !== null || $valueLineComment !== null)
         ) {
-            throw new DumperException('Not implemented.');
+            yield $lineBreak->value;
+
+            $column = 0;
         }
 
         if ($format->blankLinesBefore !== '') {

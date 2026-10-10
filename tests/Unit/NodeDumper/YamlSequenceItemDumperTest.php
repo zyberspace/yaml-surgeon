@@ -477,6 +477,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         string $yaml,
         int $sequenceStart,
         int $valueStart,
+        string $valueChunk,
         int $expectedIndent,
         int $expectedColumn,
         array $expectedChunks,
@@ -526,7 +527,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper->expects($this->once())
             ->method('dump')
             ->with($value, false, LineBreak::LF, $expectedIndent, $expectedColumn)
-            ->willReturn(["a: 1\n"])
+            ->willReturn([$valueChunk])
         ;
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
@@ -547,6 +548,7 @@ final class YamlSequenceItemDumperTest extends TestCase
      *     yaml: string,
      *     sequenceStart: int,
      *     valueStart: int,
+     *     valueChunk: string,
      *     expectedIndent: int,
      *     expectedColumn: int,
      *     expectedChunks: list<string>,
@@ -558,18 +560,40 @@ final class YamlSequenceItemDumperTest extends TestCase
             'yaml' => "x:\n  -   a: 1\n",
             'sequenceStart' => 3,
             'valueStart' => 9,
+            'valueChunk' => "a: 1\n",
             'expectedIndent' => 6,
             'expectedColumn' => 6,
             'expectedChunks' => ['  -', "   a: 1\n"],
+        ];
+
+        yield 'moved from behind the indicator to the line below' => [
+            'yaml' => "x:\n  -   a: 1\n",
+            'sequenceStart' => 3,
+            'valueStart' => 9,
+            'valueChunk' => "\n      # c\n      a: 1\n",
+            'expectedIndent' => 6,
+            'expectedColumn' => 6,
+            'expectedChunks' => ['  -', "\n      # c\n      a: 1\n"],
         ];
 
         yield 'on the line below the indicator' => [
             'yaml' => "x:\n  -\n      a: 1\n",
             'sequenceStart' => 3,
             'valueStart' => 7,
+            'valueChunk' => "a: 1\n",
             'expectedIndent' => 6,
             'expectedColumn' => 0,
             'expectedChunks' => ['  -', "\na: 1\n"],
+        ];
+
+        yield 'blank line on the line below the indicator' => [
+            'yaml' => "x:\n  -\n      a: 1\n",
+            'sequenceStart' => 3,
+            'valueStart' => 7,
+            'valueChunk' => "\na: 1\n",
+            'expectedIndent' => 6,
+            'expectedColumn' => 0,
+            'expectedChunks' => ['  -', "\n\na: 1\n"],
         ];
     }
 
@@ -1180,62 +1204,90 @@ final class YamlSequenceItemDumperTest extends TestCase
         ];
     }
 
-    public function testDumpThrowsForBlankLinesBehindAnotherIndicator(): void
-    {
+    /**
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpMovesTheItemBelowAnotherIndicatorForItsBlankLinesAndCommentLinesCases')]
+    public function testDumpMovesTheItemBelowAnotherIndicatorForItsBlankLinesAndCommentLines(
+        string $blankLinesBefore,
+        bool $hasItemComment,
+        bool $hasValueComment,
+        array $expectedChunks,
+    ): void {
+        $itemComment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($itemComment);
+        $reflection->getProperty('comment')->setRawValue($itemComment, 'item');
+        $reflection->getProperty('spacesBefore')->setRawValue($itemComment, 2);
+        $reflection->getProperty('leadingSpaces')->setRawValue($itemComment, 1);
+
+        $valueComment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($valueComment);
+        $reflection->getProperty('comment')->setRawValue($valueComment, 'value');
+        $reflection->getProperty('spacesBefore')->setRawValue($valueComment, 2);
+        $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
+
         $value = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
+        $reflection->getProperty('lineComment')->setRawValue($value, $hasValueComment ? $valueComment : null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
         $reflection->getProperty('anchor')->setRawValue($value, null);
         $reflection->getProperty('tag')->setRawValue($value, null);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat("\n", ' '));
+        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat($blankLinesBefore, ' '));
         $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
+        $reflection->getProperty('lineComment')->setRawValue($item, $hasItemComment ? $itemComment : null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
+        $valueDumper = $this->createStub(NodeDumperInterface::class);
+        $valueDumper->method('dump')->willReturn(['']);
 
-        iterator_to_array(
-            new YamlSequenceItemDumper()
-                ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                ->dump($item, false, LineBreak::LF, 2, 2),
-            false,
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::CRLF, 2, 2),
+                false,
+            ),
+            'Behind another indicator, the blank lines and the comment lines should start the item on the next line.',
         );
     }
 
-    public function testDumpThrowsForCommentLinesBehindAnotherIndicator(): void
+    /**
+     * @return iterable<string, array{
+     *     blankLinesBefore: string,
+     *     hasItemComment: bool,
+     *     hasValueComment: bool,
+     *     expectedChunks: list<string>,
+     * }>
+     */
+    public static function provideDumpMovesTheItemBelowAnotherIndicatorForItsBlankLinesAndCommentLinesCases(): iterable
     {
-        $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        yield 'blank lines' => [
+            'blankLinesBefore' => "\r\n",
+            'hasItemComment' => false,
+            'hasValueComment' => false,
+            'expectedChunks' => ["\r\n", "\r\n", '  -'],
+        ];
 
-        $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat('', ' '));
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, $this->createStub(Comment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $item->method(PropertyHook::get('value'))->willReturn($value);
+        yield 'comment lines of the item' => [
+            'blankLinesBefore' => '',
+            'hasItemComment' => true,
+            'hasValueComment' => false,
+            'expectedChunks' => ["\r\n", "  # item\r\n", '  -'],
+        ];
 
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
-
-        iterator_to_array(
-            new YamlSequenceItemDumper()
-                ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                ->dump($item, false, LineBreak::LF, 2, 2),
-            false,
-        );
+        yield 'comment lines of the value' => [
+            'blankLinesBefore' => '',
+            'hasItemComment' => false,
+            'hasValueComment' => true,
+            'expectedChunks' => ["\r\n", "  # value\r\n", '  -'],
+        ];
     }
 
     /**

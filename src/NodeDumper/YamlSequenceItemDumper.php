@@ -59,12 +59,14 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             $valueLineComment = null;
         }
 
-        // Behind another "-", the blank lines and the comment lines would have to stand in front of that indicator
+        // Behind another "-", the blank lines and the comment lines move the item to the line below that indicator
         if (
             $column !== 0
             && ($format->blankLinesBefore !== '' || $node->lineComment !== null || $valueLineComment !== null)
         ) {
-            throw new DumperException('Not implemented.');
+            yield $lineBreak->value;
+
+            $column = 0;
         }
 
         if ($format->blankLinesBefore !== '') {
@@ -163,7 +165,8 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         $valueDumper = $this->nodeDumpers->getDumper($value::class);
         foreach ($valueDumper->dump($value, $forceRecreate, $lineBreak, $valueIndent, $valueColumn) as $chunk) {
             if ($chunk !== '') {
-                $written = $separator.$chunk;
+                // A value that moves to the line below leaves no space behind the indicator
+                $written = (str_starts_with($chunk, $lineBreak->value) ? rtrim($separator, ' ') : $separator).$chunk;
 
                 yield $written;
 
