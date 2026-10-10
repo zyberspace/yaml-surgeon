@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\DocumentCollectionFormat;
+use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlNode;
@@ -106,7 +107,7 @@ final class YamlDocumentCollectionParserTest extends TestCase
                 $parsedHeaders[] = $options[YamlDocumentParser::OPTION_DOCUMENT_HEADER];
                 $parsedFooters[] = $options[YamlDocumentParser::OPTION_DOCUMENT_FOOTER];
 
-                return new YamlDocument('', '', $documentData, $parent);
+                return new YamlDocument($this->createStub(DocumentFormat::class), '', '', $documentData, $parent);
             },
         );
         $nodeParsers = $this->createStub(NodeParserCollection::class);

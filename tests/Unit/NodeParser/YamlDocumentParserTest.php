@@ -7,8 +7,13 @@ namespace YamlSurgeon\Tests\Unit\NodeParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\BlockParser\BlockCollectionInterface;
+use YamlSurgeon\BlockParser\BlockInterface;
+use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
@@ -31,6 +36,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(Anchor::class)]
 #[UsesClass(Comment::class)]
 #[UsesClass(Tag::class)]
+#[UsesClass(DocumentFormat::class)]
 #[UsesClass(YamlDocument::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -41,23 +47,34 @@ final class YamlDocumentParserTest extends TestCase
 
     public function testImplementsNodeParserInterface(): void
     {
-        $this->assertInstanceOf(NodeParserInterface::class, new YamlDocumentParser());
+        $this->assertInstanceOf(
+            NodeParserInterface::class,
+            new YamlDocumentParser($this->createStub(BlockParserInterface::class)),
+        );
     }
 
     public function testGetPriority(): void
     {
-        $this->assertSame(DefaultPriority::DOCUMENT_PARSER, new YamlDocumentParser()->getPriority());
+        $this->assertSame(
+            DefaultPriority::DOCUMENT_PARSER,
+            new YamlDocumentParser($this->createStub(BlockParserInterface::class))->getPriority(),
+        );
     }
 
     public function testSupportsShouldAlwaysReturnFalse(): void
     {
+        $parser = new YamlDocumentParser($this->createStub(BlockParserInterface::class));
+
         // @phpstan-ignore method.impossibleType
-        $this->assertFalse(new YamlDocumentParser()->supports($this->createStub(YamlReference::class)));
+        $this->assertFalse($parser->supports($this->createStub(YamlReference::class)));
     }
 
     public function testWillReturn(): void
     {
-        $this->assertSame(YamlDocument::class, new YamlDocumentParser()->willReturn());
+        $this->assertSame(
+            YamlDocument::class,
+            new YamlDocumentParser($this->createStub(BlockParserInterface::class))->willReturn(),
+        );
     }
 
     public function testParseThrowsErrorIfProvidedYamlReferenceHasNoLength(): void
@@ -67,7 +84,7 @@ final class YamlDocumentParserTest extends TestCase
             'YamlDocumentParser requires the length of yaml reference to be set.',
         );
 
-        new YamlDocumentParser()->parse(
+        new YamlDocumentParser($this->createStub(BlockParserInterface::class))->parse(
             $this->createYaml('Not relevant', setLength: false),
             $this->createStub(YamlDocumentCollection::class),
         );
@@ -82,7 +99,10 @@ final class YamlDocumentParserTest extends TestCase
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('YamlDocument can only be parsed with a parent of type YamlDocumentCollection.');
 
-        new YamlDocumentParser()->parse($this->createYaml('Not relevant', setLength: true), $parent);
+        new YamlDocumentParser($this->createStub(BlockParserInterface::class))->parse(
+            $this->createYaml('Not relevant', setLength: true),
+            $parent,
+        );
     }
 
     /**
@@ -116,7 +136,7 @@ final class YamlDocumentParserTest extends TestCase
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
 
-        $parser = new YamlDocumentParser()->setNodeParsers($nodeParsers);
+        $parser = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers);
 
         $yamlReference = $this->createYaml($yaml, setLength: true);
         $document = $parser->parse($yamlReference, $this->createStub(YamlDocumentCollection::class), $options);
@@ -203,7 +223,8 @@ final class YamlDocumentParserTest extends TestCase
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
 
-        $document = new YamlDocumentParser()->setNodeParsers($nodeParsers)->parse(
+        $parser = new YamlDocumentParser($this->createStub(BlockParserInterface::class));
+        $document = $parser->setNodeParsers($nodeParsers)->parse(
             $this->createYaml("---\nfoo: bar\n", setLength: true),
             $this->createStub(YamlDocumentCollection::class),
             [YamlDocumentParser::OPTION_DOCUMENT_HEADER => "---\n"],
@@ -225,7 +246,8 @@ final class YamlDocumentParserTest extends TestCase
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
 
-        $document = new YamlDocumentParser()->setNodeParsers($nodeParsers)->parse(
+        $parser = new YamlDocumentParser($this->createStub(BlockParserInterface::class));
+        $document = $parser->setNodeParsers($nodeParsers)->parse(
             $this->createYaml("foo: bar\n", setLength: true),
             $this->createStub(YamlDocumentCollection::class),
             ['somethingElse' => 'ignored'],
@@ -245,7 +267,7 @@ final class YamlDocumentParserTest extends TestCase
             $expectedErrorType,
         ));
 
-        new YamlDocumentParser()->parse(
+        new YamlDocumentParser($this->createStub(BlockParserInterface::class))->parse(
             $this->createYaml("foo: bar\n", setLength: true),
             $this->createStub(YamlDocumentCollection::class),
             [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $value],
@@ -292,7 +314,7 @@ final class YamlDocumentParserTest extends TestCase
             $expectedErrorType,
         ));
 
-        new YamlDocumentParser()->parse(
+        new YamlDocumentParser($this->createStub(BlockParserInterface::class))->parse(
             $this->createYaml("foo: bar\n", setLength: true),
             $this->createStub(YamlDocumentCollection::class),
             [YamlDocumentParser::OPTION_DOCUMENT_FOOTER => $value],
@@ -338,7 +360,8 @@ final class YamlDocumentParserTest extends TestCase
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
 
-        $document = new YamlDocumentParser()->setNodeParsers($nodeParsers)->parse(
+        $parser = new YamlDocumentParser($this->createStub(BlockParserInterface::class));
+        $document = $parser->setNodeParsers($nodeParsers)->parse(
             $this->createYaml("foo: bar\n", setLength: true),
             $this->createStub(YamlDocumentCollection::class),
             [
@@ -362,7 +385,7 @@ final class YamlDocumentParserTest extends TestCase
             static fn (): \ArrayIterator => new \ArrayIterator([$bodyParser]),
         );
 
-        $parser = new YamlDocumentParser()->setNodeParsers($nodeParsers);
+        $parser = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers);
 
         $document = $parser->parse(
             $this->createYaml("!Foo bar\n", setLength: true),
@@ -400,7 +423,8 @@ final class YamlDocumentParserTest extends TestCase
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
 
-        $document = new YamlDocumentParser()->setNodeParsers($nodeParsers)->parse(
+        $parser = new YamlDocumentParser($this->createStub(BlockParserInterface::class));
+        $document = $parser->setNodeParsers($nodeParsers)->parse(
             $this->createYaml($yaml, setLength: true),
             $this->createStub(YamlDocumentCollection::class),
             [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
@@ -459,7 +483,7 @@ final class YamlDocumentParserTest extends TestCase
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
 
-        $document = new YamlDocumentParser()->setNodeParsers($nodeParsers)->parse(
+        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
             $this->createYaml($yaml, setLength: true),
             $this->createStub(YamlDocumentCollection::class),
             [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
@@ -512,7 +536,7 @@ final class YamlDocumentParserTest extends TestCase
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('A block collection can not start on the line of a document marker.');
 
-        new YamlDocumentParser()->setNodeParsers($nodeParsers)->parse(
+        new YamlDocumentParser($this->createStub(BlockParserInterface::class))->setNodeParsers($nodeParsers)->parse(
             $this->createYaml($yaml, setLength: true),
             $this->createStub(YamlDocumentCollection::class),
             [YamlDocumentParser::OPTION_DOCUMENT_HEADER => '--- '],
@@ -555,7 +579,8 @@ final class YamlDocumentParserTest extends TestCase
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
 
-        $document = new YamlDocumentParser()->setNodeParsers($nodeParsers)->parse(
+        $parser = new YamlDocumentParser($this->createStub(BlockParserInterface::class));
+        $document = $parser->setNodeParsers($nodeParsers)->parse(
             $this->createYaml($yaml, setLength: true),
             $this->createStub(YamlDocumentCollection::class),
             [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
@@ -593,5 +618,339 @@ final class YamlDocumentParserTest extends TestCase
             'header' => '--- ',
             'nodeClass' => YamlNode::class,
         ];
+    }
+
+    #[DataProvider('provideTheLinesBehindARootNodeBelongToTheDocumentCases')]
+    public function testTheLinesBehindARootNodeBelongToTheDocument(
+        string $yaml,
+        string $header,
+        string $footer,
+        string $expectedRootNode,
+        string $expectedBlankLines,
+        ?string $expectedComment,
+    ): void {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($this->createStub(YamlNode::class)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $block = $this->createStub(BlockInterface::class);
+        $block->method(PropertyHook::get('start'))->willReturn(\strlen($header));
+        $block->method(PropertyHook::get('length'))->willReturn(\strlen($expectedRootNode));
+        $blocks = $this->createStub(BlockCollectionInterface::class);
+        $blocks->method('count')->willReturn(1);
+        $blocks->method(PropertyHook::get('last'))->willReturn($block);
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blocks);
+
+        $document = new YamlDocumentParser($blockParser)->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [
+                YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header,
+                YamlDocumentParser::OPTION_DOCUMENT_FOOTER => $footer,
+            ],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame(
+            $expectedRootNode,
+            (string) $document->data->yaml,
+            'The root node should end where its last block ends.',
+        );
+        $this->assertSame(
+            $expectedBlankLines,
+            $document->format->blankLinesBehindRootNode,
+            'The document should hold the blank lines behind the root node.',
+        );
+        $this->assertSame(
+            $expectedComment,
+            $document->closingComment?->comment,
+            'The document should hold the comment lines behind the root node.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     header: string,
+     *     footer: string,
+     *     expectedRootNode: string,
+     *     expectedBlankLines: string,
+     *     expectedComment: null|string,
+     * }>
+     */
+    public static function provideTheLinesBehindARootNodeBelongToTheDocumentCases(): iterable
+    {
+        yield 'nothing behind the root node' => [
+            'yaml' => "foo\n",
+            'header' => '',
+            'footer' => '',
+            'expectedRootNode' => "foo\n",
+            'expectedBlankLines' => '',
+            'expectedComment' => null,
+        ];
+
+        yield 'blank lines' => [
+            'yaml' => "[1, 2]\n\n\n",
+            'header' => '',
+            'footer' => '',
+            'expectedRootNode' => "[1, 2]\n",
+            'expectedBlankLines' => "\n\n",
+            'expectedComment' => null,
+        ];
+
+        yield 'a comment line' => [
+            'yaml' => <<<'YAML'
+                foo
+                # c
+
+                YAML,
+            'header' => '',
+            'footer' => '',
+            'expectedRootNode' => "foo\n",
+            'expectedBlankLines' => '',
+            'expectedComment' => 'c',
+        ];
+
+        yield 'blank lines around a comment line in front of the footer' => [
+            'yaml' => <<<'YAML'
+                --- foo
+
+                # c
+
+                ...
+
+                YAML,
+            'header' => '--- ',
+            'footer' => "...\n",
+            'expectedRootNode' => "foo\n",
+            'expectedBlankLines' => "\n",
+            'expectedComment' => 'c',
+        ];
+    }
+
+    public function testTheLinesBehindTheRootNodeEndWithTheDocument(): void
+    {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($this->createStub(YamlNode::class)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $block = $this->createStub(BlockInterface::class);
+        $block->method(PropertyHook::get('start'))->willReturn(0);
+        $block->method(PropertyHook::get('length'))->willReturn(4);
+        $blocks = $this->createStub(BlockCollectionInterface::class);
+        $blocks->method('count')->willReturn(1);
+        $blocks->method(PropertyHook::get('last'))->willReturn($block);
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blocks);
+
+        $document = new YamlDocumentParser($blockParser)->setNodeParsers($nodeParsers)->parse(
+            new YamlReference(new YamlDataHolder("foo\n# c\n\n# next document\n"), length: 8),
+            $this->createStub(YamlDocumentCollection::class),
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame(
+            'c',
+            $document->closingComment?->comment,
+            'The comment lines behind the root node should end where the document ends.',
+        );
+    }
+
+    public function testABodyWithoutContentBelongsToTheDocument(): void
+    {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($this->createStub(YamlNode::class)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $blocks = $this->createStub(BlockCollectionInterface::class);
+        $blocks->method('count')->willReturn(0);
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blocks);
+
+        $document = new YamlDocumentParser($blockParser)->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml("---\n\n# c\n", setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => "---\n"],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame('', (string) $document->data->yaml, 'A body without content leaves the root node empty.');
+        $this->assertSame(
+            "\n",
+            $document->format->blankLinesBehindRootNode,
+            'The document should hold the blank lines of a body without content.',
+        );
+        $this->assertSame(
+            'c',
+            $document->closingComment?->comment,
+            'The document should hold the comment lines of a body without content.',
+        );
+    }
+
+    #[DataProvider('provideTheBlockParserReadsTheRootNodeFromItsColumnCases')]
+    public function testTheBlockParserReadsTheRootNodeFromItsColumn(
+        string $yaml,
+        string $header,
+        string $expectedYaml,
+        int $expectedFirstLineIndent,
+    ): void {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($this->createStub(YamlNode::class)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())
+            ->method('parseBlocks')
+            ->with(
+                $this->callback(static fn (YamlReference $yaml): bool => (string) $yaml === $expectedYaml),
+                $expectedFirstLineIndent,
+            )
+            ->willReturn($this->createStub(BlockCollectionInterface::class))
+        ;
+
+        new YamlDocumentParser($blockParser)->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     header: string,
+     *     expectedYaml: string,
+     *     expectedFirstLineIndent: int,
+     * }>
+     */
+    public static function provideTheBlockParserReadsTheRootNodeFromItsColumnCases(): iterable
+    {
+        yield 'scalar' => [
+            'yaml' => <<<'YAML'
+                foo
+                # c
+
+                YAML,
+            'header' => '',
+            'expectedYaml' => "foo\n# c\n",
+            'expectedFirstLineIndent' => 0,
+        ];
+
+        yield 'scalar behind the marker and an anchor' => [
+            'yaml' => "--- &a foo\n",
+            'header' => '--- ',
+            'expectedYaml' => "&a foo\n",
+            'expectedFirstLineIndent' => 4,
+        ];
+
+        yield 'literal block scalar behind the marker' => [
+            'yaml' => <<<'YAML'
+                --- |-
+                  a
+                # c
+
+                YAML,
+            'header' => '--- ',
+            'expectedYaml' => "|-\n  a\n# c\n",
+            'expectedFirstLineIndent' => -1,
+        ];
+
+        yield 'folded block scalar behind an anchor' => [
+            'yaml' => <<<'YAML'
+                --- &a >
+                  a
+
+                YAML,
+            'header' => '--- ',
+            'expectedYaml' => ">\n  a\n",
+            'expectedFirstLineIndent' => -1,
+        ];
+
+        yield 'indented block scalar below a comment line' => [
+            'yaml' => <<<'YAML'
+                # c
+                  |
+                   a
+
+                YAML,
+            'header' => '',
+            'expectedYaml' => "  |\n   a\n",
+            'expectedFirstLineIndent' => -1,
+        ];
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $nodeClass
+     */
+    #[DataProvider('provideARootBlockCollectionKeepsTheLinesBehindItCases')]
+    public function testARootBlockCollectionKeepsTheLinesBehindIt(string $nodeClass): void
+    {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($this->createStub($nodeClass)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->never())->method('parseBlocks');
+
+        $document = new YamlDocumentParser($blockParser)->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml("a: 1\n\n# c\n", setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame(
+            "a: 1\n\n# c\n",
+            (string) $document->data->yaml,
+            'A root block collection should read the lines behind its last entry itself.',
+        );
+        $this->assertSame('', $document->format->blankLinesBehindRootNode, 'The document should hold no blank lines.');
+        $this->assertNull($document->closingComment, 'The document should hold no comment lines.');
+    }
+
+    /**
+     * @return iterable<string, array{nodeClass: class-string<YamlNode<mixed>>}>
+     */
+    public static function provideARootBlockCollectionKeepsTheLinesBehindItCases(): iterable
+    {
+        yield 'a mapping' => [
+            'nodeClass' => YamlMapping::class,
+        ];
+
+        yield 'a sequence' => [
+            'nodeClass' => YamlSequence::class,
+        ];
+    }
+
+    /**
+     * Returns a block parser that reads the whole YAML string it gets as one block, so no lines follow the root node.
+     */
+    private function createBlockParser(): BlockParserInterface
+    {
+        $blockParser = $this->createStub(BlockParserInterface::class);
+        $blockParser->method('parseBlocks')->willReturnCallback(
+            function (YamlReference $yaml): BlockCollectionInterface {
+                $block = $this->createStub(BlockInterface::class);
+                $block->method(PropertyHook::get('start'))->willReturn($yaml->start);
+                $block->method(PropertyHook::get('length'))->willReturn($yaml->length);
+                $blocks = $this->createStub(BlockCollectionInterface::class);
+                $blocks->method('count')->willReturn(1);
+                $blocks->method(PropertyHook::get('last'))->willReturn($block);
+
+                return $blocks;
+            },
+        );
+
+        return $blockParser;
     }
 }

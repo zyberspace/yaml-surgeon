@@ -12,6 +12,7 @@ use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
@@ -33,6 +34,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlDocumentDumper::class)]
 #[UsesClass(Anchor::class)]
+#[UsesClass(DocumentFormat::class)]
 #[UsesClass(StringFormat::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -91,6 +93,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, $header);
         $reflection->getProperty('documentFooter')->setRawValue($document, $footer);
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -173,6 +177,104 @@ final class YamlDocumentDumperTest extends TestCase
     }
 
     /**
+     * @param list<string> $childChunks
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpWritesTheLinesBehindTheRootNodeCases')]
+    public function testDumpWritesTheLinesBehindTheRootNode(
+        array $childChunks,
+        string $blankLines,
+        ?string $comment,
+        int $spacesBefore,
+        array $expectedChunks,
+    ): void {
+        $closingComment = null;
+        if ($comment !== null) {
+            $closingComment = $this->createStub(Comment::class);
+            $reflection = new \ReflectionObject($closingComment);
+            $reflection->getProperty('comment')->setRawValue($closingComment, $comment);
+            $reflection->getProperty('spacesBefore')->setRawValue($closingComment, $spacesBefore);
+            $reflection->getProperty('leadingSpaces')->setRawValue($closingComment, 1);
+        }
+
+        $child = $this->createStub(YamlNull::class);
+        $reflection = new \ReflectionObject($child);
+        $reflection->getProperty('yaml')->setValue($child, null);
+        $reflection->getProperty('lineComment')->setRawValue($child, null);
+        $reflection->getProperty('trailingComment')->setRawValue($child, null);
+        $reflection->getProperty('anchor')->setRawValue($child, null);
+        $reflection->getProperty('tag')->setRawValue($child, null);
+
+        $document = $this->createStub(YamlDocument::class);
+        $reflection = new \ReflectionObject($document);
+        $reflection->getProperty('yaml')->setValue($document, null);
+        $reflection->getProperty('data')->setRawValue($document, $child);
+        $reflection->getProperty('documentHeader')->setRawValue($document, "---\r\n");
+        $reflection->getProperty('documentFooter')->setRawValue($document, "...\r\n");
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat($blankLines));
+        $reflection->getProperty('closingComment')->setRawValue($document, $closingComment);
+
+        $childDumper = $this->createStub(NodeDumperInterface::class);
+        $childDumper->method('dump')->willReturn($childChunks);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($childDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlDocumentDumper()->setNodeDumpers($nodeDumpers)->dump($document, false, LineBreak::CRLF),
+                false,
+            ),
+            'The document should write the blank lines and the comment lines behind its root node.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     childChunks: list<string>,
+     *     blankLines: string,
+     *     comment: null|string,
+     *     spacesBefore: int,
+     *     expectedChunks: list<string>,
+     * }>
+     */
+    public static function provideDumpWritesTheLinesBehindTheRootNodeCases(): iterable
+    {
+        yield 'blank lines behind a regenerated scalar' => [
+            'childChunks' => ['a'],
+            'blankLines' => "\r\n\r\n",
+            'comment' => null,
+            'spacesBefore' => 0,
+            'expectedChunks' => ["---\r\n", 'a', "\r\n", "\r\n\r\n", "...\r\n"],
+        ];
+
+        yield 'comment lines behind a regenerated scalar' => [
+            'childChunks' => ['a'],
+            'blankLines' => '',
+            'comment' => "c\nd",
+            'spacesBefore' => 2,
+            'expectedChunks' => ["---\r\n", 'a', "\r\n", "  # c\r\n  # d\r\n", "...\r\n"],
+        ];
+
+        yield 'blank lines and comment lines behind a root node ending in a line break' => [
+            'childChunks' => ["[1, 2]\r\n"],
+            'blankLines' => "\r\n",
+            'comment' => 'c',
+            'spacesBefore' => 0,
+            'expectedChunks' => ["---\r\n", "[1, 2]\r\n", "\r\n", "# c\r\n", "...\r\n"],
+        ];
+
+        yield 'comment lines behind an empty root node' => [
+            'childChunks' => [''],
+            'blankLines' => '',
+            'comment' => 'c',
+            'spacesBefore' => 0,
+            'expectedChunks' => ["---\r\n", '', "# c\r\n", "...\r\n"],
+        ];
+    }
+
+    /**
      * @param class-string<YamlMapping|YamlSequence> $childClass
      */
     #[DataProvider('provideDumpMovesABlockCollectionOffTheMarkerLineCases')]
@@ -193,6 +295,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, "# c\n---  ");
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -237,6 +341,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, '--- ');
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -279,6 +385,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, '--- ');
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -327,6 +435,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, "---\n");
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -367,6 +477,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, "---\n");
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -432,6 +544,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, $header);
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -546,6 +660,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, $header);
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -637,6 +753,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, '--- ');
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(['x']);
@@ -679,6 +797,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, "---\n");
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(['xy']);
@@ -722,6 +842,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, '--- ');
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn([$childChunk]);
@@ -804,6 +926,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, '');
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn([$wasChanged ? 'x' : "# c\nx # d\n"]);
@@ -857,6 +981,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, '');
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(['>', "\n  x"]);
@@ -897,6 +1023,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, '--- ');
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(["a: 1\n"]);
@@ -1000,6 +1128,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, '');
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(['x']);
@@ -1062,6 +1192,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($document, $child);
         $reflection->getProperty('documentHeader')->setRawValue($document, '--- ');
         $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(['x']);

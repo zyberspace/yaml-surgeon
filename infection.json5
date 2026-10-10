@@ -25,7 +25,7 @@
                 // The indentation of the enclosing block scalar header is only ever read behind a
                 // `$blockScalarBlock !== null` check. The same line that assigns this indentation also assigns that
                 // block, so nothing can observe the initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::123",
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::124",
                 // A document and a document collection always start a line at column zero, so their dumpers never
                 // read the indentation or the column. Their defaults make no difference, and no test can kill these
                 // mutants.
@@ -59,7 +59,7 @@
                 "YamlSurgeon\\NodeParser\\FlowCollectionParserTrait::splitEntries::143",
                 // The loop only ever sets $isCommentOnlyLine to false and never back to true. A continue merely walks
                 // the rest of the line and ends with the same result.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::185"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::186"
             ],
         },
         "GreaterThan": {
@@ -90,11 +90,11 @@
                 // The flag remembers whether a block sequence entry started the current block. It is only ever read
                 // behind a `$currentBlock !== null` check, and creating a block always assigns it first. So nothing
                 // can observe the initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::121",
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::122",
                 // Whether a block scalar keeps its blank lines is only read behind a `$blockScalarBlock !== null`
                 // check. The same line that assigns that block also assigns this flag, so nothing can observe the
                 // initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::124"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::125"
             ],
         },
         "LessThan": {
@@ -103,14 +103,15 @@
                 // past the last character of a line that holds nothing but spaces behind its indentation. Such a line
                 // is empty, and empty lines never reach this loop. Reading one character too far is unreachable, and
                 // no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::181"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::182"
             ],
         },
         "CastInt": {
             ignore: [
-                // The body indentation is only compared with ">" against an int. PHP compares a numeric string with
-                // an int as a number, so the string of digits works the same way, and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::272"
+                // The body indentation is only compared with ">" and ">=" against an int. PHP compares a numeric
+                // string with an int as a number, so the string of digits works the same way, and no test can kill
+                // this mutant.
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::275"
             ],
         },
         "ReturnRemoval": {

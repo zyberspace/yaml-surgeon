@@ -75,8 +75,9 @@ class BlockParser implements BlockParserInterface
      * The body of a block scalar changes the blank and comment-only rule above. A line whose last content is a
      * header ("foo: |", "- >-", "|2", with its trailing comment cut off first) opens a body. The body runs until the
      * first line that is no longer more indented than the header. Inside it, a comment-only line joins the block,
-     * because a '#' sign in a body is ordinary text. A blank line joins the block once another body line follows it.
-     * The blank lines behind the last body line join the next block, as they do behind any other value.
+     * because a '#' sign in a body is ordinary text. A comment-only line indented less than the body's first line ends
+     * the body instead. A blank line joins the block once another body line follows it. The blank lines behind the
+     * last body line join the next block, as they do behind any other value.
      *
      *     a: |
      *       x
@@ -201,14 +202,16 @@ class BlockParser implements BlockParserInterface
                     continue;
                 }
 
-                // A comment line indented deeper than the header is body text. A blank line is held back until the
-                // next body line takes it in, unless it is part of the value already. Any other comment line ends
-                // the body, so the blank lines held back in front of it join the next block.
+                // A comment line indented deeper than the header and at least as deep as the body is body text. A
+                // blank line is held back until the next body line takes it in, unless it is part of the value
+                // already. Any other comment line ends the body, so the blank lines held back in front of it join the
+                // next block.
                 if ($blockScalarBlock !== null) {
                     $isBodyLine = $isEmptyLine
                         ? $blockScalarKeepsBlankLines
                             || ($blockScalarBodyIndent !== null && $lineIndent > $blockScalarBodyIndent)
-                        : $blockDetectionLineIndent > $blockScalarIndent;
+                        : $blockDetectionLineIndent > $blockScalarIndent
+                            && ($blockScalarBodyIndent === null || $lineIndent >= $blockScalarBodyIndent);
                     if ($isBodyLine) {
                         $blockScalarBlock->length += $emptyLinesForNextBlockLength + $lineLength;
                         $emptyLinesForNextBlockStart = null;

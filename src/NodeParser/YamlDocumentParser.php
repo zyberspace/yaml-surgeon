@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlMapping;
@@ -20,6 +22,11 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
     public const string OPTION_DOCUMENT_HEADER = 'documentHeader';
 
     public const string OPTION_DOCUMENT_FOOTER = 'documentFooter';
+
+    public function __construct(
+        private readonly BlockParserInterface $blockParser,
+    ) {
+    }
 
     public function getPriority(): int
     {
@@ -64,29 +71,59 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         $lastLineBreak = strrpos($documentHeader, "\n");
         $firstLineColumn = \strlen($documentHeader) - ($lastLineBreak === false ? 0 : $lastLineBreak + 1);
 
-        // Everything between the header and the footer is the document data and becomes its own node
+        // Everything between the header and the footer is the body of the document
         $body = $yaml->newFromSelf(
             start: $yaml->start + \strlen($documentHeader),
             length: $yaml->length - \strlen($documentHeader) - \strlen($documentFooter),
         );
-        [$childNode, $setChildNodeParent] = $this->createLazyYamlNode(
-            $body,
-            parserOptions: [
-                self::OPTION_CAN_CONTAIN_TAG => true,
-                // Like a key or a sequence indicator, the marker takes an anchor behind it on its own line
-                self::OPTION_CAN_CONTAIN_ANCHOR => $firstLineColumn > 0,
-                self::OPTION_FIRST_LINE_COLUMN => $firstLineColumn,
-            ],
-        );
+        $childOptions = [
+            self::OPTION_CAN_CONTAIN_TAG => true,
+            // Like a key or a sequence indicator, the marker takes an anchor behind it on its own line
+            self::OPTION_CAN_CONTAIN_ANCHOR => $firstLineColumn > 0,
+            self::OPTION_FIRST_LINE_COLUMN => $firstLineColumn,
+        ];
+        [$childNode, $setChildNodeParent] = $this->createLazyYamlNode($body, parserOptions: $childOptions);
 
-        if ($firstLineColumn > 0 && ($childNode instanceof YamlMapping || $childNode instanceof YamlSequence)) {
+        $isBlockCollection = $childNode instanceof YamlMapping || $childNode instanceof YamlSequence;
+        if ($firstLineColumn > 0 && $isBlockCollection) {
             [$collection] = $this->stripLineComments($childNode->yaml ?? $body);
             if ($collection->start < $body->start + \strlen($body->firstLine ?? '')) {
                 throw new ParserException('A block collection can not start on the line of a document marker.');
             }
         }
 
-        $document = new YamlDocument($documentHeader, $documentFooter, $childNode, $parent, $yaml);
+        // A block collection reads the blank and comment lines behind its last entry itself. Behind any other root
+        // node they belong to the document. They join no block, because no block follows them.
+        $format = new DocumentFormat();
+        $closingComment = null;
+        if (!$isBlockCollection) {
+            // The root node sits in column -1 (YAML 1.2.2 section 9.1.3), so the body of a block scalar may start in
+            // column 0, as in example 9.5. A comment line in that column is then body text.
+            [$content] = $this->stripLineComments($childNode->yaml ?? $body);
+            $blocks = \in_array(substr(trim($content->firstLine ?? ''), 0, 1), ['|', '>'], true)
+                ? $this->blockParser->parseBlocks($content, -1)
+                : $this->blockParser->parseBlocks($body, $firstLineColumn);
+            $contentEnd = \count($blocks) === 0 ? $body->start : $blocks->last->start + $blocks->last->length;
+
+            $closingYaml = $body->newFromSelf($contentEnd, $body->start + $body->length - $contentEnd);
+            [, $closingComment] = $this->stripLineComments($closingYaml);
+            $format = new DocumentFormat($this->readBlankLinesInFront($closingYaml));
+
+            [$childNode, $setChildNodeParent] = $this->createLazyYamlNode(
+                $body->newFromSelf($body->start, $contentEnd - $body->start),
+                parserOptions: $childOptions,
+            );
+        }
+
+        $document = new YamlDocument(
+            $format,
+            $documentHeader,
+            $documentFooter,
+            $childNode,
+            $parent,
+            $yaml,
+            $closingComment,
+        );
         $setChildNodeParent($document);
 
         return $document;

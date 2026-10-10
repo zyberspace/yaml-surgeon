@@ -779,6 +779,113 @@ final class DumperTest extends TestCase
                 YAML,
         ];
 
+        yield 'root scalar regenerated in front of a comment line' => [
+            'yaml' => <<<'YAML'
+                foo
+                # c
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->data->data = 'bar';
+            },
+            'expectedYaml' => <<<'YAML'
+                bar
+                # c
+
+                YAML,
+        ];
+
+        yield 'root nodes that are no block collection regenerated in front of blank lines and comment lines' => [
+            'yaml' => <<<'YAML'
+                plain
+
+                # after plain
+                ---
+                'quoted'
+                # after quoted
+                --- |
+                  literal
+
+                # after literal
+                ---
+                ~
+
+                ---
+                1
+                # one
+                # two
+
+                ...
+                --- true # own
+                  # not its own
+                ---
+                [1, 2]
+
+
+                --- {a: 1}
+
+                # after map
+                ...
+                # behind the footer
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->data->data = 'edited';
+                $documents[1]->data->data = 'edited';
+                $documents[2]->data->data = "edited\n";
+                $documents[3]->data = new YamlString(
+                    new StringFormat(StringType::PLAIN, null, null, null, null, null),
+                    'replaced',
+                    null,
+                );
+                $documents[4]->data->data = 2;
+                $documents[5]->data->data = false;
+                $documents[7]['a']->data = 2;
+
+                /** @var YamlFlowSequence $sequence */
+                $sequence = $documents[6]->data;
+                $format = new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null);
+                $sequence[] = new YamlNumber($format, 3, null);
+                $documents[6]->format = $documents[6]->format->withBlankLinesBehindRootNode("\n");
+
+                /** @var Comment $comment */
+                $comment = $documents[0]->closingComment;
+                $comment->comment = 'edited comment';
+            },
+            'expectedYaml' => <<<'YAML'
+                edited
+
+                # edited comment
+                ---
+                'edited'
+                # after quoted
+                --- |
+                  edited
+
+                # after literal
+                ---
+                replaced
+
+                ---
+                2
+                # one
+                # two
+
+                ...
+                --- false # own
+                  # not its own
+                ---
+                [1, 2, 3]
+
+                --- {a: 2}
+
+                # after map
+                ...
+                # behind the footer
+
+                YAML,
+        ];
+
         yield 'block scalars regenerated in front of blank lines' => [
             'yaml' => <<<'YAML'
                 a:

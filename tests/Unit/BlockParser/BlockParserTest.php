@@ -850,6 +850,44 @@ final class BlockParserTest extends TestCase
             ],
         ];
 
+        yield 'A comment line at the block scalar header indent ends a body without content' => [
+            'blocksContent' => [
+                "a: |\n",
+                "# c\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n' => ['start' => 0, 'length' => 5, 'indent' => 0]],
+                ['# c\nb: 2\n' => ['start' => 5, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A comment line indented less than the block scalar body ends it' => [
+            'blocksContent' => [
+                "a: |\n",
+                "    x\n",
+                "  # c\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n    x\n' => ['start' => 0, 'length' => 11, 'indent' => 0]],
+                ['  # c\nb: 2\n' => ['start' => 11, 'length' => 11, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A comment line at the indentation of the block scalar body stays in it' => [
+            'blocksContent' => [
+                "a: |\n",
+                "    x\n",
+                "    # c\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n    x\n    # c\n' => ['start' => 0, 'length' => 19, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 19, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
         yield 'A blank line below the comment line that ends a block scalar body joins the next block' => [
             'blocksContent' => [
                 "a: |\n",
@@ -1621,6 +1659,31 @@ final class BlockParserTest extends TestCase
             'expectedBlocks' => [
                 ['start' => 0, 'length' => 20, 'indent' => 2],
                 ['start' => 20, 'length' => 7, 'indent' => 2],
+            ],
+        ];
+
+        yield 'A block scalar header in column -1 keeps a comment line in column 0 in its body' => [
+            'blocksContent' => [
+                "|\n",
+                "# c\n",
+                "x\n",
+            ],
+            'firstLineIndent' => -1,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 8, 'indent' => -1],
+            ],
+        ];
+
+        yield 'A block scalar header in column -1 ends its body at a comment line indented less than the body' => [
+            'blocksContent' => [
+                "|\n",
+                "  x\n",
+                "\n",
+                "# c\n",
+            ],
+            'firstLineIndent' => -1,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 6, 'indent' => -1],
             ],
         ];
 

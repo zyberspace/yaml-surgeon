@@ -164,6 +164,14 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             yield $lineBreak->value;
         }
 
+        if ($node->format->blankLinesBehindRootNode !== '') {
+            yield $node->format->blankLinesBehindRootNode;
+        }
+
+        if ($node->closingComment !== null) {
+            yield $this->writeLineComment($node->closingComment, 0, $lineBreak);
+        }
+
         yield $node->documentFooter;
     }
 }

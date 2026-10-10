@@ -28,7 +28,7 @@ class NodeParserCollection implements \IteratorAggregate
     public function addDefaultParsers(BlockParserInterface $blockParser): static
     {
         $this->addParser(new YamlDocumentCollectionParser()->setNodeParsers($this));
-        $this->addParser(new YamlDocumentParser()->setNodeParsers($this));
+        $this->addParser(new YamlDocumentParser($blockParser)->setNodeParsers($this));
         $this->addParser(new YamlNullParser());
         $this->addParser(new YamlBooleanParser());
         $this->addParser(new YamlNumberParser());

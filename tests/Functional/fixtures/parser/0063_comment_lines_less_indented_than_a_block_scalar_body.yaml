@@ -1,0 +1,16 @@
+literal: |
+    x
+  # c
+folded: >
+    y
+
+  # c
+kept: |+
+    z
+
+  # c
+list:
+- |
+    w
+  # c
+- 1

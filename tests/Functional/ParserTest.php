@@ -62,6 +62,8 @@ final class ParserTest extends TestCase
         // behind a line indented deeper when a blank line follows it. The PHP YAML extension and the spec keep all
         // three, as we do.
         '0060_block_scalar_lines_indented_deeper.yaml',
+        // Symfony throws `ParseException: Unable to parse … near "plain"`, because the file holds several documents
+        '0064_lines_behind_a_root_node.yaml',
     ];
 
     /**

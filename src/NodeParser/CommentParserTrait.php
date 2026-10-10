@@ -277,8 +277,9 @@ trait CommentParserTrait
      * Tells whether anything besides blank and comment-only lines follows the first line of the selected YAML.
      *
      * A scalar written as a single token, such as a number, a boolean or `null`, can never span lines. The parsers
-     * that read one therefore decline a YAML string with content below its first line. The comment run that trails
-     * the last value of a file stays inside that value's YAML string, so comment-only lines do not count as content.
+     * that read one therefore decline a YAML string with content below its first line. The further lines of a trailing
+     * comment and a comment line below the value of a flow entry stay inside the value's YAML string, so comment-only
+     * lines do not count as content.
      */
     protected function holdsContentBelowFirstLine(YamlReference $yaml): bool
     {
