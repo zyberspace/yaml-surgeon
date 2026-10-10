@@ -69,7 +69,8 @@ class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterfa
     }
 
     /**
-     * @param array<string, mixed> $options {@see self::OPTION_FIRST_LINE_INDENT}
+     * @param array<string, mixed> $options {@see self::OPTION_FIRST_LINE_INDENT},
+     *                                      {@see YamlStringParser::OPTION_PARENT_INDENT}
      *
      * @throws ParserException If the node parsers are not set, or an option has the wrong type.
      */
@@ -80,12 +81,15 @@ class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterfa
         }
 
         $firstLineIndentOption = $this->readFirstLineIndentOption($options);
+        $parentIndent = $this->readParentIndentOption($options);
 
         $items = [];
         $setParentCallbacks = [];
         $blocksEnd = $yaml->start;
+        $firstBlockIndent = null;
         foreach ($this->blockParser->parseBlocks($yaml, $firstLineIndentOption) as $block) {
             $blocksEnd = $block->start + $block->length;
+            $firstBlockIndent ??= $block->indent;
 
             /** @var YamlSequenceItem $item */
             [$item, $setParent] = $this->createLazyYamlNode(
@@ -110,8 +114,14 @@ class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterfa
         );
         [, $closingComment] = $this->stripLineComments($closingYaml);
 
+        // A root collection and a collection without entries have no key or "-" to count from
+        $format = new BlockCollectionFormat(blankLinesBehindLastEntry: $this->readBlankLinesInFront($closingYaml));
+        if ($parentIndent !== null && $firstBlockIndent !== null) {
+            $format = $format->withIndentation($firstBlockIndent - $parentIndent);
+        }
+
         $sequence = new YamlSequence(
-            new BlockCollectionFormat($this->readBlankLinesInFront($closingYaml)),
+            $format,
             $items,
             $parent,
             $yaml,
@@ -143,5 +153,25 @@ class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterfa
         }
 
         return $firstLineIndent;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @throws ParserException If the option is set but not an integer.
+     */
+    private function readParentIndentOption(array $options): ?int
+    {
+        $parentIndent = $options[YamlStringParser::OPTION_PARENT_INDENT] ?? null;
+
+        if ($parentIndent !== null && !\is_int($parentIndent)) {
+            throw new ParserException(\sprintf(
+                'Option "%s" of the YamlSequenceParser has to be an integer, %s given.',
+                YamlStringParser::OPTION_PARENT_INDENT,
+                get_debug_type($parentIndent),
+            ));
+        }
+
+        return $parentIndent;
     }
 }

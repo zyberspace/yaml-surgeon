@@ -16,10 +16,14 @@ use YamlSurgeon\Format\BlockCollectionFormat;
 final class BlockCollectionFormatTest extends TestCase
 {
     #[DataProvider('provideValidValueCases')]
-    public function testValidValue(string $blankLinesBehindLastEntry): void
+    public function testValidValue(int $indentation, string $blankLinesBehindLastEntry): void
     {
-        $format = new BlockCollectionFormat(blankLinesBehindLastEntry: $blankLinesBehindLastEntry);
+        $format = new BlockCollectionFormat(
+            indentation: $indentation,
+            blankLinesBehindLastEntry: $blankLinesBehindLastEntry,
+        );
 
+        $this->assertSame($indentation, $format->indentation, 'The format should keep the indentation it was given.');
         $this->assertSame(
             $blankLinesBehindLastEntry,
             $format->blankLinesBehindLastEntry,
@@ -28,46 +32,88 @@ final class BlockCollectionFormatTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{blankLinesBehindLastEntry: string}>
+     * @return iterable<string, array{indentation: int, blankLinesBehindLastEntry: string}>
      */
     public static function provideValidValueCases(): iterable
     {
-        yield 'nothing behind the last entry' => ['blankLinesBehindLastEntry' => ''];
+        yield 'a sequence in the column of its key' => ['indentation' => 0, 'blankLinesBehindLastEntry' => ''];
 
-        yield 'one blank line' => ['blankLinesBehindLastEntry' => "\n"];
+        yield 'nothing behind the last entry' => ['indentation' => 2, 'blankLinesBehindLastEntry' => ''];
 
-        yield 'blank lines with spaces and carriage returns' => ['blankLinesBehindLastEntry' => "\r\n  \r\n"];
+        yield 'one blank line' => ['indentation' => 2, 'blankLinesBehindLastEntry' => "\n"];
+
+        yield 'blank lines with spaces and carriage returns' => [
+            'indentation' => 4,
+            'blankLinesBehindLastEntry' => "\r\n  \r\n",
+        ];
+    }
+
+    public function testDefaultValues(): void
+    {
+        $format = new BlockCollectionFormat();
+
+        $this->assertSame(2, $format->indentation, 'A new collection should be indented by two columns.');
+        $this->assertSame('', $format->blankLinesBehindLastEntry, 'A new collection should have no blank lines.');
     }
 
     #[DataProvider('provideInvalidValueCases')]
-    public function testInvalidValue(string $blankLinesBehindLastEntry, string $expectedMessage): void
+    public function testInvalidValue(int $indentation, string $blankLinesBehindLastEntry, string $expectedMessage): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        new BlockCollectionFormat(blankLinesBehindLastEntry: $blankLinesBehindLastEntry);
+        new BlockCollectionFormat(indentation: $indentation, blankLinesBehindLastEntry: $blankLinesBehindLastEntry);
     }
 
     /**
-     * @return iterable<string, array{blankLinesBehindLastEntry: string, expectedMessage: string}>
+     * @return iterable<string, array{indentation: int, blankLinesBehindLastEntry: string, expectedMessage: string}>
      */
     public static function provideInvalidValueCases(): iterable
     {
+        yield 'a negative indentation' => [
+            'indentation' => -1,
+            'blankLinesBehindLastEntry' => '',
+            'expectedMessage' => 'BlockCollectionFormat $indentation must not be negative.',
+        ];
+
         yield 'a comment in the blank lines' => [
+            'indentation' => 2,
             'blankLinesBehindLastEntry' => "# c\n",
             'expectedMessage' => 'BlockCollectionFormat $blankLinesBehindLastEntry must be whitespace only.',
         ];
 
         yield 'spaces behind the last blank line' => [
+            'indentation' => 2,
             'blankLinesBehindLastEntry' => "\n  ",
             'expectedMessage' => 'BlockCollectionFormat $blankLinesBehindLastEntry must end in a line break when it is '
                 .'not empty.',
         ];
     }
 
+    public function testWithIndentation(): void
+    {
+        $format = new BlockCollectionFormat();
+
+        $newFormat = $format->withIndentation(4);
+
+        $this->assertNotSame($format, $newFormat, 'withIndentation() should return a new format.');
+        $this->assertSame(4, $newFormat->indentation, 'The new format should carry the indentation it was given.');
+        $this->assertSame(2, $format->indentation, 'The original format should not change.');
+    }
+
+    public function testWithIndentationGuardsAgainstANegativeValue(): void
+    {
+        $format = new BlockCollectionFormat();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('BlockCollectionFormat $indentation must not be negative.');
+
+        $format->withIndentation(-1);
+    }
+
     public function testWithBlankLinesBehindLastEntry(): void
     {
-        $format = new BlockCollectionFormat('');
+        $format = new BlockCollectionFormat();
 
         $newFormat = $format->withBlankLinesBehindLastEntry("\n\n");
 
@@ -82,7 +128,7 @@ final class BlockCollectionFormatTest extends TestCase
 
     public function testWithBlankLinesBehindLastEntryGuardsAgainstSpacesAtTheEnd(): void
     {
-        $format = new BlockCollectionFormat("\n");
+        $format = new BlockCollectionFormat(blankLinesBehindLastEntry: "\n");
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(

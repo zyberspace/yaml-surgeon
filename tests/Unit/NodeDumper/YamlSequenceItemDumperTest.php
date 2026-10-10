@@ -13,6 +13,7 @@ use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
@@ -385,6 +386,9 @@ final class YamlSequenceItemDumperTest extends TestCase
     #[DataProvider('provideDumpWritesANewBlockCollectionBehindTheIndicatorCases')]
     public function testDumpWritesANewBlockCollectionBehindTheIndicator(string $valueClass): void
     {
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
+
         $value = $this->createStub($valueClass);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, null);
@@ -393,6 +397,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('anchor')->setRawValue($value, null);
         $reflection->getProperty('tag')->setRawValue($value, null);
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
@@ -475,45 +480,28 @@ final class YamlSequenceItemDumperTest extends TestCase
     #[DataProvider('provideDumpKeepsTheStepOfACollectionFromAnotherItemCases')]
     public function testDumpKeepsTheStepOfACollectionFromAnotherItem(
         string $yaml,
-        int $sequenceStart,
         int $valueStart,
         string $valueChunk,
         int $expectedIndent,
         int $expectedColumn,
         array $expectedChunks,
     ): void {
-        $dataHolder = new YamlDataHolder($yaml);
-
-        $sequence = $this->createStub(YamlSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue(
-            $sequence,
-            new YamlReference($dataHolder, $sequenceStart, \strlen($yaml) - $sequenceStart),
-        );
-        $reflection->getProperty('originalParent')->setValue($sequence, null);
-
-        $otherItem = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($otherItem);
-        $reflection->getProperty('format')->setRawValue($otherItem, new SequenceItemFormat('', ' '));
-        $reflection->getProperty('yaml')->setValue(
-            $otherItem,
-            new YamlReference($dataHolder, $sequenceStart, \strlen($yaml) - $sequenceStart),
-        );
-        $reflection->getProperty('originalParent')->setValue($otherItem, $sequence);
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 4);
 
         $value = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue(
             $value,
-            new YamlReference($dataHolder, $valueStart, \strlen($yaml) - $valueStart),
+            new YamlReference(new YamlDataHolder($yaml), $valueStart, \strlen($yaml) - $valueStart),
         );
-        $reflection->getProperty('originalParent')->setValue($value, $otherItem);
         $reflection->getProperty('wasChanged')->setValue($value, true);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
         $reflection->getProperty('anchor')->setRawValue($value, null);
         $reflection->getProperty('tag')->setRawValue($value, null);
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
@@ -546,7 +534,6 @@ final class YamlSequenceItemDumperTest extends TestCase
     /**
      * @return iterable<string, array{
      *     yaml: string,
-     *     sequenceStart: int,
      *     valueStart: int,
      *     valueChunk: string,
      *     expectedIndent: int,
@@ -558,7 +545,6 @@ final class YamlSequenceItemDumperTest extends TestCase
     {
         yield 'behind the indicator' => [
             'yaml' => "x:\n  -   a: 1\n",
-            'sequenceStart' => 3,
             'valueStart' => 9,
             'valueChunk' => "a: 1\n",
             'expectedIndent' => 6,
@@ -568,7 +554,6 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         yield 'moved from behind the indicator to the line below' => [
             'yaml' => "x:\n  -   a: 1\n",
-            'sequenceStart' => 3,
             'valueStart' => 9,
             'valueChunk' => "\n      # c\n      a: 1\n",
             'expectedIndent' => 6,
@@ -578,7 +563,6 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         yield 'on the line below the indicator' => [
             'yaml' => "x:\n  -\n      a: 1\n",
-            'sequenceStart' => 3,
             'valueStart' => 7,
             'valueChunk' => "a: 1\n",
             'expectedIndent' => 6,
@@ -588,7 +572,6 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         yield 'blank line on the line below the indicator' => [
             'yaml' => "x:\n  -\n      a: 1\n",
-            'sequenceStart' => 3,
             'valueStart' => 7,
             'valueChunk' => "\na: 1\n",
             'expectedIndent' => 6,
@@ -597,72 +580,29 @@ final class YamlSequenceItemDumperTest extends TestCase
         ];
     }
 
-    public function testDumpGivesACollectionMovedFromADocumentTheDefaultStep(): void
-    {
-        $value = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, new YamlReference(new YamlDataHolder("a: 1\n"), 0, 5));
-        $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlDocument::class));
-        $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-
-        $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat('', ' '));
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $item->method(PropertyHook::get('value'))->willReturn($value);
-
-        $valueDumper = $this->createMock(NodeDumperInterface::class);
-        $valueDumper->expects($this->once())
-            ->method('dump')
-            ->with($value, false, LineBreak::LF, 2, 0)
-            ->willReturn(["  a: 1\n"])
-        ;
-
-        $nodeDumpers = $this->createMock(NodeDumperCollection::class);
-        $nodeDumpers->expects($this->once())->method('getDumper')->with($value::class)->willReturn($valueDumper);
-
-        $this->assertSame(
-            ['-', "\n  a: 1\n"],
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
-            'A root collection has no step of its own, so it should get the default of two columns.',
-        );
-    }
-
     public function testDumpMovesASequenceFromTheColumnOfItsKeyOneColumnBelowTheIndicator(): void
     {
-        $dataHolder = new YamlDataHolder(<<<'YAML'
-            k:
-            - a
-
-            YAML);
-
-        $mapping = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 0, 7));
-        $reflection->getProperty('originalParent')->setValue($mapping, null);
-
-        $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('yaml')->setValue($pair, new YamlReference($dataHolder, 0, 7));
-        $reflection->getProperty('originalParent')->setValue($pair, $mapping);
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 0);
 
         $value = $this->createStub(YamlSequence::class);
         $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, new YamlReference($dataHolder, 3, 4));
-        $reflection->getProperty('originalParent')->setValue($value, $pair);
+        $reflection->getProperty('yaml')->setValue(
+            $value,
+            new YamlReference(new YamlDataHolder(<<<'YAML'
+                k:
+                - a
+
+                YAML), 3, 4),
+        );
+        $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, false);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
         $reflection->getProperty('anchor')->setRawValue($value, null);
         $reflection->getProperty('tag')->setRawValue($value, null);
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
@@ -781,6 +721,9 @@ final class YamlSequenceItemDumperTest extends TestCase
         int $expectedIndent,
         array $expectedChunks,
     ): void {
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
+
         $value = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, null);
@@ -789,6 +732,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('anchor')->setRawValue($value, null);
         $reflection->getProperty('tag')->setRawValue($value, new Tag($tagName, "\n"));
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
@@ -899,6 +843,9 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
 
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 8);
+
         $value = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, new YamlReference($dataHolder, 8, 5));
@@ -909,6 +856,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a', '  '));
         $reflection->getProperty('tag')->setRawValue($value, null);
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -934,6 +882,9 @@ final class YamlSequenceItemDumperTest extends TestCase
 
     public function testDumpWritesABlockCollectionOnTheLineBelowItsProperties(): void
     {
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
+
         $value = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue(
@@ -947,6 +898,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a', "  \n"));
         $reflection->getProperty('tag')->setRawValue($value, null);
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
@@ -1405,6 +1357,9 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('spacesBefore')->setRawValue($valueComment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
 
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
+
         $value = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, null);
@@ -1413,6 +1368,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('anchor')->setRawValue($value, null);
         $reflection->getProperty('tag')->setRawValue($value, new Tag('!t', "  \n"));
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);

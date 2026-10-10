@@ -87,22 +87,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
 
         $isBlockCollection = ($value instanceof YamlMapping || $value instanceof YamlSequence) && $value->data !== [];
 
-        $valueIndent = $indent;
-        if ($isBlockCollection) {
-            // A collection keeps the step it had under its parent, so a file indented by four spaces stays that way
-            $step = 2;
-            if (
-                $value->yaml !== null
-                && (
-                    $value->originalParent instanceof YamlMappingKeyValuePair
-                    || $value->originalParent instanceof YamlSequenceItem
-                )
-            ) {
-                $step = $this->readSourceIndent($value) - $this->readSourceIndent($value->originalParent);
-            }
-
-            $valueIndent = $indent + $step;
-        }
+        $valueIndent = $isBlockCollection ? $indent + $value->format->indentation : $indent;
 
         // A value from a line below the key stays there. A copy writes its own indentation, at the distance it had to
         // its key or "-". A document's root node has no such distance, so a copy of it moves behind the key.

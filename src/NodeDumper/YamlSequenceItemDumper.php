@@ -138,17 +138,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             default => str_contains($whitespace, "\n") ? ' ' : $whitespace,
         };
         if ($isBlockCollection) {
-            // A collection keeps the step it had under its parent, so a file indented by four spaces stays that way
-            $step = 2;
-            if (
-                $value->yaml !== null
-                && (
-                    $value->originalParent instanceof YamlMappingKeyValuePair
-                    || $value->originalParent instanceof YamlSequenceItem
-                )
-            ) {
-                $step = $this->readSourceIndent($value) - $this->readSourceIndent($value->originalParent);
-            }
+            $step = $value->format->indentation;
 
             // A sequence below a key may sit at the key's own column, which is no step below a "-". On the
             // indicator's line, a collection starts at its step or one space behind its properties, whichever is

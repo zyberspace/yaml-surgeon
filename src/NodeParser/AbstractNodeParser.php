@@ -160,6 +160,10 @@ abstract class AbstractNodeParser
                 $yaml = $nodeYaml;
                 $trailingComment = $comment;
                 $parserOptions[self::OPTION_FIRST_LINE_COLUMN] = 0;
+                unset(
+                    $parserOptions[YamlMappingParser::OPTION_FIRST_LINE_INDENT],
+                    $parserOptions[YamlSequenceParser::OPTION_FIRST_LINE_INDENT],
+                );
                 if ($lastProperty instanceof Tag) {
                     $tag = $lastProperty->withWhitespaceAfter($lineBreak);
                     $parserOptions[self::OPTION_TAG] = $tag;

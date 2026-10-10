@@ -255,7 +255,7 @@ final class DumperTest extends TestCase
             'yaml' => "--- 1\n",
             'edit' => static function (YamlDocumentCollection $documents): void {
                 $format = new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null);
-                $mapping = new YamlMapping(new BlockCollectionFormat(''), [], null);
+                $mapping = new YamlMapping(new BlockCollectionFormat(), [], null);
                 $mapping['a'] = new YamlNumber($format, 1, null);
                 $documents[0]->data = $mapping;
             },
@@ -775,6 +775,203 @@ final class DumperTest extends TestCase
                 - y
 
                 ...
+
+                YAML,
+        ];
+    }
+
+    /**
+     * @param \Closure(YamlDocumentCollection): void $edit
+     */
+    #[DataProvider('provideAnEditKeepsTheStepOfEachCollectionCases')]
+    public function testAnEditKeepsTheStepOfEachCollection(string $yaml, \Closure $edit, string $expectedYaml): void
+    {
+        $documents = new Parser()->parseString($yaml);
+        $edit($documents);
+
+        $this->assertSame(
+            $expectedYaml,
+            new Dumper()->asString($documents),
+            'Each collection should keep the distance between its entries and the key or "-" above it.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     edit: \Closure(YamlDocumentCollection): void,
+     *     expectedYaml: string,
+     * }>
+     */
+    public static function provideAnEditKeepsTheStepOfEachCollectionCases(): iterable
+    {
+        yield 'value below collections with mixed steps' => [
+            'yaml' => <<<'YAML'
+                four:
+                    three:
+                       zero:
+                       - a
+                       one:
+                        -   b: 1
+                            c: 2
+                items:
+                  - &anchored # A comment behind the anchor
+                      name:
+                        first: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $four */
+                $four = $documents[0]['four'];
+
+                /** @var YamlMapping $three */
+                $three = $four['three'];
+
+                /** @var YamlSequence $one */
+                $one = $three['one'];
+
+                /** @var YamlMapping $entry */
+                $entry = $one[0];
+                $entry['c']->data = 3;
+
+                /** @var YamlSequence $items */
+                $items = $documents[0]['items'];
+
+                /** @var YamlMapping $item */
+                $item = $items[0];
+
+                /** @var YamlMapping $name */
+                $name = $item['name'];
+                $name['first']->data = 9;
+            },
+            'expectedYaml' => <<<'YAML'
+                four:
+                    three:
+                       zero:
+                       - a
+                       one:
+                        -   b: 1
+                            c: 3
+                items:
+                  - &anchored # A comment behind the anchor
+                      name:
+                        first: 9
+
+                YAML,
+        ];
+
+        foreach (['copied' => false, 'regenerated' => true] as $mode => $isEdited) {
+            yield $mode.' collection moved below a key with another step' => [
+                'yaml' => <<<'YAML'
+                    two:
+                      a: 1
+                    four:
+                        b: 2
+
+                    YAML,
+                'edit' => static function (YamlDocumentCollection $documents) use ($isEdited): void {
+                    /** @var YamlMapping $four */
+                    $four = $documents[0]['four'];
+                    if ($isEdited) {
+                        $four['b']->data = 3;
+                    }
+
+                    /** @var YamlMapping $two */
+                    $two = $documents[0]['two'];
+                    $two['c'] = $four;
+                },
+                'expectedYaml' => $isEdited
+                    ? <<<'YAML'
+                        two:
+                          a: 1
+                          c:
+                              b: 3
+                        four:
+                            b: 3
+
+                        YAML
+                    : <<<'YAML'
+                        two:
+                          a: 1
+                          c:
+                              b: 2
+                        four:
+                            b: 2
+
+                        YAML,
+            ];
+        }
+
+        yield 'mapping from behind an indicator moved below a key' => [
+            'yaml' => <<<'YAML'
+                list:
+                -   k: v
+                    l: w
+                map:
+                  a: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+
+                /** @var YamlMapping $map */
+                $map = $documents[0]['map'];
+                $map['b'] = $list[0];
+            },
+            'expectedYaml' => <<<'YAML'
+                list:
+                -   k: v
+                    l: w
+                map:
+                  a: 1
+                  b:
+                      k: v
+                      l: w
+
+                YAML,
+        ];
+
+        yield 'sequence in the column of its key moved below an indicator' => [
+            'yaml' => <<<'YAML'
+                zero:
+                - a
+                list:
+                  - b
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+                $list[] = $documents[0]['zero'];
+            },
+            'expectedYaml' => <<<'YAML'
+                zero:
+                - a
+                list:
+                  - b
+                  -
+                   - a
+
+                YAML,
+        ];
+
+        yield 'root collection of another file below a key' => [
+            'yaml' => <<<'YAML'
+                a:
+                    b: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+                $a['c'] = new Parser()->parseString("k: v\n")[0]->data;
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                    b: 1
+                    c:
+                      k: v
 
                 YAML,
         ];

@@ -7,6 +7,7 @@ namespace YamlSurgeon\NodeParser;
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
@@ -41,7 +42,8 @@ class YamlStringParser implements NodeParserInterface
      * indicator of a block scalar counts from it, so `b: |2` at column two starts its body at column four.
      *
      * {@see YamlMappingParser} and {@see YamlSequenceParser} set it from that block. The key/value pair parser and
-     * the sequence item parser give it to the value without a change.
+     * the sequence item parser give it to the value without a change. A block collection as the value counts its
+     * {@see BlockCollectionFormat::$indentation} from it.
      */
     public const string OPTION_PARENT_INDENT = 'parentIndent';
 

@@ -21,6 +21,7 @@ use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\AbstractNodeParser;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
+use YamlSurgeon\NodeParser\YamlMappingParser;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -638,7 +639,8 @@ final class AbstractNodeParserTest extends TestCase
                 $this->callback(static fn (YamlReference $parsed): bool => (string) $parsed === ''),
                 $this->anything(),
                 $this->callback(
-                    static fn (array $options): bool => $options[AbstractNodeParser::OPTION_FIRST_LINE_COLUMN] === 0,
+                    static fn (array $options): bool => $options[AbstractNodeParser::OPTION_FIRST_LINE_COLUMN] === 0
+                        && !isset($options[YamlMappingParser::OPTION_FIRST_LINE_INDENT]),
                 ),
             )
             ->willReturn($node)
@@ -652,7 +654,11 @@ final class AbstractNodeParserTest extends TestCase
             $this->createYaml("&x # c\n", setLength: true),
             $nodeParser,
             $this->createStub(YamlNode::class),
-            [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true, AbstractNodeParser::OPTION_FIRST_LINE_COLUMN => 5],
+            [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_FIRST_LINE_COLUMN => 5,
+                YamlMappingParser::OPTION_FIRST_LINE_INDENT => 5,
+            ],
         );
 
         new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);

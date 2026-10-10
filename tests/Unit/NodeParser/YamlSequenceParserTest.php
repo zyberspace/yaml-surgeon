@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\BlockCollectionInterface;
 use YamlSurgeon\BlockParser\BlockInterface;
@@ -454,6 +455,114 @@ final class YamlSequenceParserTest extends TestCase
             'A "!!seq" routes an empty YAML string here, and a collection tag over no content is the empty '
                 .'collection.',
         );
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('provideParseRecordsTheIndentationOfTheFirstEntryCases')]
+    public function testParseRecordsTheIndentationOfTheFirstEntry(
+        int $firstIndent,
+        array $options,
+        int $expectedIndentation,
+    ): void {
+        $firstBlock = $this->createStub(BlockInterface::class);
+        $firstBlock->method(PropertyHook::get('indent'))->willReturn($firstIndent);
+        $firstBlock->method(PropertyHook::get('start'))->willReturn(0);
+        $firstBlock->method(PropertyHook::get('length'))->willReturn(4);
+        $firstBlock->method(PropertyHook::get('possibleAnchors'))->willReturn([]);
+        $secondBlock = $this->createStub(BlockInterface::class);
+        $secondBlock->method(PropertyHook::get('indent'))->willReturn(9);
+        $secondBlock->method(PropertyHook::get('start'))->willReturn(4);
+        $secondBlock->method(PropertyHook::get('length'))->willReturn(4);
+        $secondBlock->method(PropertyHook::get('possibleAnchors'))->willReturn([]);
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->exactly(3))->method('valid')->willReturnOnConsecutiveCalls(true, true, false);
+        $blockCollection->expects($this->exactly(2))
+            ->method('current')
+            ->willReturnOnConsecutiveCalls($firstBlock, $secondBlock)
+        ;
+        $blockParser = $this->createStub(BlockParserInterface::class);
+        $blockParser->method('parseBlocks')->willReturn($blockCollection);
+
+        $entryParser = $this->createStub(YamlSequenceItemParser::class);
+        $entryParser->method('willReturn')->willReturn(YamlSequenceItem::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($entryParser);
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers($nodeParsers);
+        $sequence = $parser->parse($this->createYaml("- 1\n- 2\n", setLength: true), null, $options);
+
+        $this->assertInstanceOf(YamlSequence::class, $sequence);
+        $this->assertSame(
+            $expectedIndentation,
+            $sequence->format->indentation,
+            'The format should record how far the first entry sits to the right of the key or the "-".',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{firstIndent: int, options: array<string, mixed>, expectedIndentation: int}>
+     */
+    public static function provideParseRecordsTheIndentationOfTheFirstEntryCases(): iterable
+    {
+        yield 'below a key' => [
+            'firstIndent' => 4,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 4,
+        ];
+
+        yield 'below a key that is indented itself' => [
+            'firstIndent' => 6,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 2],
+            'expectedIndentation' => 4,
+        ];
+
+        yield 'a sequence in the column of its key' => [
+            'firstIndent' => 2,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 2],
+            'expectedIndentation' => 0,
+        ];
+
+        yield 'a root collection' => ['firstIndent' => 0, 'options' => [], 'expectedIndentation' => 2];
+    }
+
+    public function testParseGivesACollectionWithoutEntriesTheDefaultIndentation(): void
+    {
+        $blockParser = $this->createStub(BlockParserInterface::class);
+        $blockParser->method('parseBlocks')->willReturn($this->createStub(BlockCollectionInterface::class));
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers($this->createStub(NodeParserCollection::class));
+
+        $sequence = $parser->parse(
+            $this->createYaml('', setLength: true),
+            null,
+            [YamlStringParser::OPTION_PARENT_INDENT => 4],
+        );
+
+        $this->assertInstanceOf(YamlSequence::class, $sequence);
+        $this->assertSame(
+            2,
+            $sequence->format->indentation,
+            'A collection without entries has nothing to count from, so it should keep the default.',
+        );
+    }
+
+    public function testParseThrowsErrorOnAParentIndentOptionOfTheWrongType(): void
+    {
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->never())->method('parseBlocks');
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers(
+            $this->createStub(NodeParserCollection::class),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Option "parentIndent" of the YamlSequenceParser has to be an integer, string given.',
+        );
+
+        $parser->parse($this->createYaml("- foo\n"), null, [YamlStringParser::OPTION_PARENT_INDENT => '2']);
     }
 
     #[DataProvider('provideParseReadsTheBlankAndCommentLinesBehindTheLastEntryCases')]

@@ -179,7 +179,7 @@ class NodeConverter
     public function flowMappingToBlockMapping(YamlFlowMapping $mapping, bool $deepConvert = true): YamlMapping
     {
         $blockMapping = new YamlMapping(
-            format: new BlockCollectionFormat(blankLinesBehindLastEntry: ''),
+            format: new BlockCollectionFormat(),
             data: [],
             parent: null,
             lineComment: $mapping->lineComment,
@@ -256,7 +256,7 @@ class NodeConverter
     public function flowSequenceToBlockSequence(YamlFlowSequence $sequence, bool $deepConvert = true): YamlSequence
     {
         $blockSequence = new YamlSequence(
-            format: new BlockCollectionFormat(blankLinesBehindLastEntry: ''),
+            format: new BlockCollectionFormat(),
             data: [],
             parent: null,
             lineComment: $sequence->lineComment,

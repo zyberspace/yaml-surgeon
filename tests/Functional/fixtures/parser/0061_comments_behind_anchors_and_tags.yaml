@@ -13,3 +13,7 @@ development:
 nested:
   - &item # One entry
     name: first
+  - &deep # A nested mapping
+    name:
+      first: 1
+    other: 2

@@ -1,0 +1,28 @@
+two:
+  a: 1
+four:
+    a: 1
+    three:
+       b: 2
+       zero:
+       - first
+       - second
+       four:
+           - x
+           -   z: 1
+               w: 2
+           -   - deep
+               - deeper
+one:
+ a: 1
+items:
+  - name: first
+    tags:
+          - six
+  -   name: second
+  -
+      name: third
+  - &anchored # A comment behind the anchor
+      name:
+        first: 1
+      other: 2

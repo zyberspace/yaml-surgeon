@@ -13,6 +13,7 @@ use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
@@ -414,6 +415,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
     #[DataProvider('provideDumpWritesANewBlockCollectionOnTheLineBelowCases')]
     public function testDumpWritesANewBlockCollectionOnTheLineBelow(string $valueClass): void
     {
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
+
         $value = $this->createStub($valueClass);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, null);
@@ -422,6 +426,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('anchor')->setRawValue($value, null);
         $reflection->getProperty('tag')->setRawValue($value, null);
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
@@ -514,17 +519,18 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
 
     public function testDumpKeepsTheStepOfACollectionBelowAKey(): void
     {
-        $dataHolder = new YamlDataHolder(<<<'YAML'
-            x:
-              k:
-                  a: 1
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 4);
 
-            YAML);
-
-        $mapping = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 3, 16));
-        $reflection->getProperty('originalParent')->setValue($mapping, null);
+        $value = $this->createStub(YamlMapping::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('yaml')->setValue($value, null);
+        $reflection->getProperty('lineComment')->setRawValue($value, null);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, null);
+        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
@@ -533,22 +539,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
             new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('originalParent')->setValue($pair, $mapping);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
-
-        $value = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, new YamlReference($dataHolder, 8, 11));
-        $reflection->getProperty('originalParent')->setValue($value, $pair);
-        $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -569,112 +562,6 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
                 false,
             ),
             'A collection four columns below its key should stay four columns below it.',
-        );
-    }
-
-    public function testDumpKeepsTheStepACollectionHadBehindAnIndicator(): void
-    {
-        $dataHolder = new YamlDataHolder("-   a: 1\n");
-
-        $sequence = $this->createStub(YamlSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, new YamlReference($dataHolder, 0, 9));
-        $reflection->getProperty('originalParent')->setValue($sequence, null);
-
-        $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('yaml')->setValue($item, new YamlReference($dataHolder, 0, 9));
-        $reflection->getProperty('originalParent')->setValue($item, $sequence);
-
-        $value = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, new YamlReference($dataHolder, 4, 5));
-        $reflection->getProperty('originalParent')->setValue($value, $item);
-        $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-
-        $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
-        $pair->method(PropertyHook::get('key'))->willReturn(5);
-        $pair->method(PropertyHook::get('value'))->willReturn($value);
-
-        $valueDumper = $this->createMock(NodeDumperInterface::class);
-        $valueDumper->expects($this->once())
-            ->method('dump')
-            ->with($value, false, LineBreak::LF, 4, 0)
-            ->willReturn(["    a: 1\n"])
-        ;
-
-        $nodeDumpers = $this->createMock(NodeDumperCollection::class);
-        $nodeDumpers->expects($this->once())->method('getDumper')->with($value::class)->willReturn($valueDumper);
-
-        $this->assertSame(
-            ['5:', "\n    a: 1\n"],
-            iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
-                false,
-            ),
-            'A collection moved from behind an indicator should keep the step it had there.',
-        );
-    }
-
-    public function testDumpGivesACollectionMovedFromADocumentTheDefaultStep(): void
-    {
-        $document = $this->createStub(YamlDocument::class);
-
-        $value = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, $this->createStub(YamlReference::class));
-        $reflection->getProperty('originalParent')->setValue($value, $document);
-        $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-
-        $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
-        $pair->method(PropertyHook::get('key'))->willReturn(5);
-        $pair->method(PropertyHook::get('value'))->willReturn($value);
-
-        $valueDumper = $this->createMock(NodeDumperInterface::class);
-        $valueDumper->expects($this->once())
-            ->method('dump')
-            ->with($value, false, LineBreak::LF, 2, 0)
-            ->willReturn(["  a: 1\n"])
-        ;
-
-        $nodeDumpers = $this->createMock(NodeDumperCollection::class);
-        $nodeDumpers->expects($this->once())->method('getDumper')->with($value::class)->willReturn($valueDumper);
-
-        $this->assertSame(
-            ['5:', "\n  a: 1\n"],
-            iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
-                false,
-            ),
-            'A root collection has no step of its own, so it should get the default of two columns.',
         );
     }
 
@@ -1016,6 +903,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         string $whitespace,
         string $expectedSeparator,
     ): void {
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
+
         $value = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, null);
@@ -1024,6 +914,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('anchor')->setRawValue($value, null);
         $reflection->getProperty('tag')->setRawValue($value, new Tag('!!map', $whitespace));
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
@@ -1780,6 +1671,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('spacesBefore')->setRawValue($valueComment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
 
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
+
         $value = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, null);
@@ -1788,6 +1682,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a', "\n  ", 3));
         $reflection->getProperty('tag')->setRawValue($value, new Tag('!t', "  \n", 8));
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
