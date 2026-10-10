@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
@@ -71,6 +72,9 @@ final class YamlMappingDumperTest extends TestCase
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, null);
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
+        $reflection->getProperty('format')->setRawValue($mapping, $format);
         $reflection->getProperty('data')->setRawValue($mapping, [$first, $second]);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);
@@ -141,6 +145,9 @@ final class YamlMappingDumperTest extends TestCase
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, null);
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
+        $reflection->getProperty('format')->setRawValue($mapping, $format);
         $reflection->getProperty('data')->setRawValue($mapping, []);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
@@ -180,6 +187,9 @@ final class YamlMappingDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($mapping, $yaml);
         $reflection->getProperty('wasChanged')->setValue($mapping, true);
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
+        $reflection->getProperty('format')->setRawValue($mapping, $format);
         $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);
@@ -210,6 +220,9 @@ final class YamlMappingDumperTest extends TestCase
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, $yaml);
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
+        $reflection->getProperty('format')->setRawValue($mapping, $format);
         $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);
@@ -259,6 +272,9 @@ final class YamlMappingDumperTest extends TestCase
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, null);
         $reflection->getProperty('closingComment')->setRawValue($mapping, $comment);
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
+        $reflection->getProperty('format')->setRawValue($mapping, $format);
         $reflection->getProperty('data')->setRawValue($mapping, [$entry]);
 
         $entryDumper = $this->createStub(NodeDumperInterface::class);
@@ -293,6 +309,91 @@ final class YamlMappingDumperTest extends TestCase
         ];
     }
 
+    /**
+     * @param list<string> $entryChunks
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpWritesTheBlankLinesBehindTheLastEntryCases')]
+    public function testDumpWritesTheBlankLinesBehindTheLastEntry(array $entryChunks, array $expectedChunks): void
+    {
+        $entry = $this->createStub(YamlMappingKeyValuePair::class);
+
+        $mapping = $this->createStub(YamlMapping::class);
+        $reflection = new \ReflectionObject($mapping);
+        $reflection->getProperty('yaml')->setValue($mapping, null);
+        $reflection->getProperty('closingComment')->setRawValue($mapping, null);
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue(
+            $format,
+            "\r\n\r\n",
+        );
+        $reflection->getProperty('format')->setRawValue($mapping, $format);
+        $reflection->getProperty('data')->setRawValue($mapping, [$entry]);
+
+        $entryDumper = $this->createStub(NodeDumperInterface::class);
+        $entryDumper->method('dump')->willReturn($entryChunks);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($entryDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, false, LineBreak::CRLF),
+                false,
+            ),
+            'The blank lines should start on the line below the last entry.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{entryChunks: list<string>, expectedChunks: list<string>}>
+     */
+    public static function provideDumpWritesTheBlankLinesBehindTheLastEntryCases(): iterable
+    {
+        yield 'entry without a line break' => [
+            'entryChunks' => ['a: 1', ''],
+            'expectedChunks' => ['a: 1', '', "\r\n", "\r\n\r\n"],
+        ];
+
+        yield 'entry ending in a line break' => [
+            'entryChunks' => ["a: 1\r\n"],
+            'expectedChunks' => ["a: 1\r\n", "\r\n\r\n"],
+        ];
+    }
+
+    public function testDumpWritesTheBlankLinesInFrontOfTheClosingComment(): void
+    {
+        $comment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($comment);
+        $reflection->getProperty('comment')->setRawValue($comment, 'end');
+        $reflection->getProperty('spacesBefore')->setRawValue($comment, 0);
+        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+
+        $entry = $this->createStub(YamlMappingKeyValuePair::class);
+
+        $mapping = $this->createStub(YamlMapping::class);
+        $reflection = new \ReflectionObject($mapping);
+        $reflection->getProperty('yaml')->setValue($mapping, null);
+        $reflection->getProperty('closingComment')->setRawValue($mapping, $comment);
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, "\n");
+        $reflection->getProperty('format')->setRawValue($mapping, $format);
+        $reflection->getProperty('data')->setRawValue($mapping, [$entry]);
+
+        $entryDumper = $this->createStub(NodeDumperInterface::class);
+        $entryDumper->method('dump')->willReturn(['a: 1']);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($entryDumper);
+
+        $this->assertSame(
+            ['a: 1', "\n", "\n", "# end\n"],
+            iterator_to_array(new YamlMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, false), false),
+            'The closing comment should follow the blank lines without a line break of its own.',
+        );
+    }
+
     public function testDumpWritesTheClosingCommentBelowAnEmptyMapping(): void
     {
         $comment = $this->createStub(Comment::class);
@@ -305,6 +406,9 @@ final class YamlMappingDumperTest extends TestCase
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, null);
         $reflection->getProperty('closingComment')->setRawValue($mapping, $comment);
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
+        $reflection->getProperty('format')->setRawValue($mapping, $format);
         $reflection->getProperty('data')->setRawValue($mapping, []);
 
         $this->assertSame(
@@ -336,6 +440,9 @@ final class YamlMappingDumperTest extends TestCase
         $reflection->getProperty('originalParent')->setValue($mapping, null);
         $reflection->getProperty('wasChanged')->setValue($mapping, true);
         $reflection->getProperty('closingComment')->setRawValue($mapping, $comment);
+        $format = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
+        $reflection->getProperty('format')->setRawValue($mapping, $format);
         $reflection->getProperty('data')->setRawValue($mapping, []);
 
         $this->assertSame(

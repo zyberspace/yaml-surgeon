@@ -7,6 +7,7 @@ namespace YamlSurgeon\NodeParser;
 use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlMappingMergeKey;
@@ -130,12 +131,19 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
         }
 
         // The blank and comment lines behind the last entry are in no block, because no entry follows them
-        [, $closingComment] = $this->stripLineComments($yaml->newFromSelf(
+        $closingYaml = $yaml->newFromSelf(
             $blocksEnd,
             $yaml->length === null ? null : $yaml->start + $yaml->length - $blocksEnd,
-        ));
+        );
+        [, $closingComment] = $this->stripLineComments($closingYaml);
 
-        $mapping = new YamlMapping($entries, $parent, $yaml, closingComment: $closingComment);
+        $mapping = new YamlMapping(
+            new BlockCollectionFormat($this->readBlankLinesInFront($closingYaml)),
+            $entries,
+            $parent,
+            $yaml,
+            closingComment: $closingComment,
+        );
         foreach ($setParentCallbacks as $setParent) {
             $setParent($mapping);
         }

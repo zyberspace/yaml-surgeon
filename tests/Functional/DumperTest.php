@@ -11,6 +11,7 @@ use YamlSurgeon\Dumper;
 use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
@@ -254,7 +255,7 @@ final class DumperTest extends TestCase
             'yaml' => "--- 1\n",
             'edit' => static function (YamlDocumentCollection $documents): void {
                 $format = new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null);
-                $mapping = new YamlMapping([], null);
+                $mapping = new YamlMapping(new BlockCollectionFormat(''), [], null);
                 $mapping['a'] = new YamlNumber($format, 1, null);
                 $documents[0]->data = $mapping;
             },
@@ -742,6 +743,40 @@ final class DumperTest extends TestCase
                 unset($s[0]);
             },
             'expectedYaml' => "s: [ ]\n",
+        ];
+
+        yield 'root collections regenerated in front of their blank lines' => [
+            'yaml' => <<<'YAML'
+                a: 1
+
+                # End
+
+                ---
+                - x
+
+
+                ...
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]['a']->data = 2;
+                $documents[1][0]->data = 'y';
+
+                /** @var YamlSequence $sequence */
+                $sequence = $documents[1]->data;
+                $sequence->format = $sequence->format->withBlankLinesBehindLastEntry("\n");
+            },
+            'expectedYaml' => <<<'YAML'
+                a: 2
+
+                # End
+
+                ---
+                - y
+
+                ...
+
+                YAML,
         ];
     }
 

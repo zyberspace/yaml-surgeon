@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon;
 
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
@@ -178,6 +179,7 @@ class NodeConverter
     public function flowMappingToBlockMapping(YamlFlowMapping $mapping, bool $deepConvert = true): YamlMapping
     {
         $blockMapping = new YamlMapping(
+            format: new BlockCollectionFormat(blankLinesBehindLastEntry: ''),
             data: [],
             parent: null,
             lineComment: $mapping->lineComment,
@@ -254,6 +256,7 @@ class NodeConverter
     public function flowSequenceToBlockSequence(YamlFlowSequence $sequence, bool $deepConvert = true): YamlSequence
     {
         $blockSequence = new YamlSequence(
+            format: new BlockCollectionFormat(blankLinesBehindLastEntry: ''),
             data: [],
             parent: null,
             lineComment: $sequence->lineComment,

@@ -12,6 +12,7 @@ use YamlSurgeon\BlockParser\BlockCollectionInterface;
 use YamlSurgeon\BlockParser\BlockInterface;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlMapping;
@@ -33,6 +34,7 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(YamlMappingParser::class)]
 #[UsesClass(YamlMapping::class)]
 #[UsesClass(YamlMappingKeyValuePair::class)]
+#[UsesClass(BlockCollectionFormat::class)]
 #[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -889,10 +891,11 @@ final class YamlMappingParserTest extends TestCase
         yield 'a tagged key' => ['yaml' => "!!str <<: *a\n", 'expectedClass' => YamlMappingKeyValuePair::class];
     }
 
-    #[DataProvider('provideParseReadsTheCommentLinesBehindTheLastEntryCases')]
-    public function testParseReadsTheCommentLinesBehindTheLastEntry(
+    #[DataProvider('provideParseReadsTheBlankAndCommentLinesBehindTheLastEntryCases')]
+    public function testParseReadsTheBlankAndCommentLinesBehindTheLastEntry(
         string $yaml,
         ?int $length,
+        string $expectedBlankLines,
         ?string $expectedComment,
     ): void {
         $block = new class implements BlockInterface {
@@ -934,6 +937,11 @@ final class YamlMappingParserTest extends TestCase
         $mapping = $parser->parse(new YamlReference(new YamlDataHolder($yaml), length: $length));
 
         $this->assertInstanceOf(YamlMapping::class, $mapping);
+        $this->assertSame(
+            $expectedBlankLines,
+            $mapping->format->blankLinesBehindLastEntry,
+            'The blank lines in front of the closing comment should be read into the format.',
+        );
         if ($expectedComment === null) {
             $this->assertNull($mapping->closingComment, 'Without comment lines behind the last entry there is none.');
 
@@ -949,19 +957,26 @@ final class YamlMappingParserTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{yaml: string, length: null|int, expectedComment: null|string}>
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     length: null|int,
+     *     expectedBlankLines: string,
+     *     expectedComment: null|string,
+     * }>
      */
-    public static function provideParseReadsTheCommentLinesBehindTheLastEntryCases(): iterable
+    public static function provideParseReadsTheBlankAndCommentLinesBehindTheLastEntryCases(): iterable
     {
         yield 'nothing behind the last entry' => [
             'yaml' => "a: 1\n",
             'length' => 5,
+            'expectedBlankLines' => '',
             'expectedComment' => null,
         ];
 
         yield 'blank line behind the last entry' => [
             'yaml' => "a: 1\n\n",
             'length' => 6,
+            'expectedBlankLines' => "\n",
             'expectedComment' => null,
         ];
 
@@ -974,19 +989,36 @@ final class YamlMappingParserTest extends TestCase
 
                 YAML,
             'length' => 20,
+            'expectedBlankLines' => '',
             'expectedComment' => "last\nmore",
         ];
 
         yield 'comment line in front of the end of the YAML string' => [
             'yaml' => "a: 1\n# last\n# outside\n",
             'length' => 12,
+            'expectedBlankLines' => '',
             'expectedComment' => 'last',
         ];
 
         yield 'comment line running to the end of the stream' => [
             'yaml' => "a: 1\n# last\n",
             'length' => null,
+            'expectedBlankLines' => '',
             'expectedComment' => 'last',
+        ];
+
+        yield 'blank lines in front of the comment lines' => [
+            'yaml' => "a: 1\n\n  \n# last\n",
+            'length' => null,
+            'expectedBlankLines' => "\n  \n",
+            'expectedComment' => 'last',
+        ];
+
+        yield 'blank line beyond the end of the YAML string' => [
+            'yaml' => "a: 1\n\n\n",
+            'length' => 6,
+            'expectedBlankLines' => "\n",
+            'expectedComment' => null,
         ];
     }
 }

@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
@@ -128,8 +129,8 @@ final class YamlSequenceItemParserTest extends TestCase
         // picks an option for can not be doubled here. Every other value type takes the stub, whose own class name
         // is what the parser then sees.
         $value = match ($valueNodeClass) {
-            YamlMapping::class => new YamlMapping([], null),
-            YamlSequence::class => new YamlSequence([], null),
+            YamlMapping::class => new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null),
+            YamlSequence::class => new YamlSequence($this->createStub(BlockCollectionFormat::class), [], null),
             default => $this->createStub(YamlNode::class),
         };
         $sequence = $this->createStub(YamlSequence::class);

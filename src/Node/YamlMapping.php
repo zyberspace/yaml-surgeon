@@ -6,6 +6,7 @@ namespace YamlSurgeon\Node;
 
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\YamlReference;
 
@@ -21,6 +22,14 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
      * @var string[]
      */
     public array $possibleAnchors = [];
+
+    public BlockCollectionFormat $format {
+        set {
+            $this->format = $value;
+
+            $this->markAsChanged();
+        }
+    }
 
     /**
      * Holds the comment lines behind the last entry, which no entry reads. They only occur at the end of a document,
@@ -80,6 +89,7 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
      * @param null|YamlNode<mixed>                              $parent
      */
     public function __construct(
+        BlockCollectionFormat $format,
         mixed $data,
         ?YamlNode $parent,
         ?YamlReference $yaml = null,
@@ -89,8 +99,10 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
     ) {
         parent::__construct($data, $parent, $yaml, $lineComment, $trailingComment);
 
-        // Set the initial closing comment without marking the node as changed
-        new \ReflectionClass($this)->getProperty('closingComment')->setRawValue($this, $closingComment);
+        // Set the initial format and closing comment without marking the node as changed
+        $reflection = new \ReflectionClass($this);
+        $reflection->getProperty('format')->setRawValue($this, $format);
+        $reflection->getProperty('closingComment')->setRawValue($this, $closingComment);
 
         if ($closingComment !== null) {
             $closingComment->parent = $this;
