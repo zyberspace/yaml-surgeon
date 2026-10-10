@@ -46,6 +46,7 @@ final class DumperTest extends TestCase
         '33-37',
         '40-52',
         '54-57',
+        '60',
     ];
 
     #[DataProvider('provideAnUnchangedFileIsDumpedByteForByteCases')]

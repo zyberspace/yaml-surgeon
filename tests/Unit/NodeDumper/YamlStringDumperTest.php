@@ -587,7 +587,23 @@ final class YamlStringDumperTest extends TestCase
             'data' => "\n  foo\n\nbar",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
-            'expectedChunks' => ['>2-', "\n    foo", "\n", "\n", "\n  bar"],
+            'expectedChunks' => ['>2-', "\n", "\n    foo", "\n", "\n  bar"],
+        ];
+
+        yield 'folded starting with a line indented deeper on its first line' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, 2, false, 2, null),
+            'data' => " foo\nbar",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>2-', "\n   foo", "\n  bar"],
+        ];
+
+        yield 'folded with a line indented deeper in front of a blank line' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'data' => "foo\n bar\n\nbaz",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>-', "\n  foo", "\n   bar", "\n", "\n  baz"],
         ];
 
         yield 'folded that keeps' => [

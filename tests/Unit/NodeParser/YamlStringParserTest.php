@@ -832,6 +832,31 @@ final class YamlStringParserTest extends TestCase
             'expectedData' => "x\n y\nz\n",
         ];
 
+        yield 'folded keeps the line break of a deeper indented line in front of a blank line' => [
+            'yaml' => ">\n  x\n   y\n\n  z\n",
+            'expectedData' => "x\n y\n\nz\n",
+        ];
+
+        yield 'folded starts with a deeper indented first line' => [
+            'yaml' => ">2\n   x\n  y\n",
+            'expectedData' => " x\ny\n",
+        ];
+
+        yield 'folded starts with a blank line in front of a deeper indented first line' => [
+            'yaml' => ">2\n\n   x\n",
+            'expectedData' => "\n x\n",
+        ];
+
+        yield 'a line of spaces longer than the indentation indicator is body text' => [
+            'yaml' => "|2\n   \n  x\n",
+            'expectedData' => " \nx\n",
+        ];
+
+        yield 'a folded line of spaces longer than the indentation indicator is body text' => [
+            'yaml' => ">2\n   \n  x\n",
+            'expectedData' => " \nx\n",
+        ];
+
         yield 'folded turns a blank line into a line break' => [
             'yaml' => ">\n  x\n\n  y\n",
             'expectedData' => "x\ny\n",

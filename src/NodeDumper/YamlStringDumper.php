@@ -107,17 +107,16 @@ class YamlStringDumper implements NodeDumperInterface
     {
         $unfolded = '';
         $previousIndex = null;
-        $previousLineIsIndented = false;
-        foreach (explode("\n", $text) as $index => $line) {
+        $lines = explode("\n", $text);
+        foreach ($lines as $index => $line) {
             if ($line === '') {
                 continue;
             }
 
-            $isIndented = $line[0] === ' ';
             $lineBreaks = $index - ($previousIndex ?? 0);
             $blankLines = match (true) {
-                $isIndented => $lineBreaks - 1,
-                $previousLineIsIndented && $lineBreaks === 1 => 0,
+                $previousIndex === null => $lineBreaks,
+                $line[0] === ' ', $lines[$previousIndex][0] === ' ' => $lineBreaks - 1,
                 default => $lineBreaks,
             };
 
@@ -125,7 +124,6 @@ class YamlStringDumper implements NodeDumperInterface
             $unfolded .= str_repeat("\n", $blankLines + ($previousIndex === null ? 0 : 1)).$line;
 
             $previousIndex = $index;
-            $previousLineIsIndented = $isIndented;
         }
 
         // The line breaks at the end follow the chomping, not the folding

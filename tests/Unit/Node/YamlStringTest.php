@@ -181,12 +181,6 @@ final class YamlStringTest extends TestCase
         yield 'a folded block scalar starting with a space' => [
             'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
             'data' => " a\n",
-            'expectedType' => StringType::LITERAL,
-        ];
-
-        yield 'a folded block scalar with a line starting with a space' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
-            'data' => "\n a\n",
             'expectedType' => StringType::FOLDED,
         ];
     }
@@ -308,7 +302,7 @@ final class YamlStringTest extends TestCase
         yield 'folded block scalar starting with a space' => [
             'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
             'data' => " a\n",
-            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 2, null, 2, null),
+            'expectedFormat' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, 2, null, 2, null),
         ];
     }
 

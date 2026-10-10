@@ -469,24 +469,23 @@ class YamlStringParser implements NodeParserInterface
         }
 
         $text = '';
-        $previousLineIsIndented = false;
 
-        // The first line is treated as if a blank one preceded it, so that it opens the text without a fold
-        $previousLineIsBlank = true;
+        // Null until the first line that is not blank. Blank lines in between do not change it.
+        $previousContentLineIsIndented = null;
 
-        foreach ($bodyLines as $bodyLine) {
+        foreach ($bodyLines as $index => $bodyLine) {
             $isBlank = $bodyLine === '';
             $isIndented = !$isBlank && $bodyLine[0] === ' ';
 
             $text .= match (true) {
                 $isBlank => "\n",
-                $isIndented, $previousLineIsIndented => "\n".$bodyLine,
-                $previousLineIsBlank => $bodyLine,
+                $previousContentLineIsIndented === null => $bodyLine,
+                $isIndented, $previousContentLineIsIndented => "\n".$bodyLine,
+                $bodyLines[$index - 1] === '' => $bodyLine,
                 default => ' '.$bodyLine,
             };
 
-            $previousLineIsIndented = $isIndented;
-            $previousLineIsBlank = $isBlank;
+            $previousContentLineIsIndented = $isBlank ? $previousContentLineIsIndented : $isIndented;
         }
 
         return $text;

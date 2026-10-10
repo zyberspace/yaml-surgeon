@@ -121,11 +121,9 @@ class YamlString extends YamlNode
             StringType::SINGLE_QUOTED => $needsEscaping ? StringType::DOUBLE_QUOTED : StringType::SINGLE_QUOTED,
             StringType::DOUBLE_QUOTED => StringType::DOUBLE_QUOTED,
 
-            // A block scalar has no spelling in a flow collection and can not escape a control character. A folded
-            // one reads a space at its start as indentation.
+            // A block scalar has no spelling in a flow collection and can not escape a control character
             StringType::LITERAL, StringType::FOLDED => match (true) {
                 $isInFlowCollection, preg_match('/[\x00-\x08\x0B-\x1F\x7F]/', $data) === 1 => StringType::DOUBLE_QUOTED,
-                str_starts_with($data, ' ') => StringType::LITERAL,
                 default => $this->format->type,
             },
         };

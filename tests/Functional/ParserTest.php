@@ -57,6 +57,11 @@ final class ParserTest extends TestCase
         '0058_documents_with_scalar_roots.yaml',
         // Symfony throws `ParseException: Multiple documents are not supported`
         '0059_documents_with_crlf_line_breaks.yaml',
+        // Symfony drops the spaces of a line of spaces in front of the first content line of a block scalar, puts a
+        // line break in front of a folded body that starts with a line indented deeper, and drops the line break
+        // behind a line indented deeper when a blank line follows it. The PHP YAML extension and the spec keep all
+        // three, as we do.
+        '0060_block_scalar_lines_indented_deeper.yaml',
     ];
 
     /**
