@@ -41,9 +41,9 @@ final class DumperTest extends TestCase
         '14',
         '17-18',
         '20-21',
-        '24-26',
+        '24-25',
         '28-29',
-        '33-38',
+        '33-37',
         '40-52',
         '54-57',
     ];
@@ -413,6 +413,30 @@ final class DumperTest extends TestCase
             'expectedYaml' => <<<'YAML'
                 s: [x, null]
                 n:
+
+                YAML,
+        ];
+
+        yield 'folded block scalar edited to two lines' => [
+            'yaml' => <<<'YAML'
+                a:
+                    script: >
+                        composer install
+                    after: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+                $a['script']->data = "composer update\ncomposer test";
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                    script: >-
+                        composer update
+
+                        composer test
+                    after: 1
 
                 YAML,
         ];

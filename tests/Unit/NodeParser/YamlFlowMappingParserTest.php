@@ -22,6 +22,7 @@ use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlFlowMappingParser;
+use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -384,6 +385,7 @@ final class YamlFlowMappingParserTest extends TestCase
                     YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
@@ -417,6 +419,7 @@ final class YamlFlowMappingParserTest extends TestCase
                     YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
@@ -437,6 +440,39 @@ final class YamlFlowMappingParserTest extends TestCase
         new \ReflectionClass($mapping->data[0])->initializeLazyObject($mapping->data[0]);
     }
 
+    public function testParseRelaysTheParentIndentToEveryPair(): void
+    {
+        $pairParser = $this->createMock(NodeParserInterface::class);
+        $pairParser->method('willReturn')->willReturn(YamlFlowMappingKeyValuePair::class);
+        $pairParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 1,
+                    YamlFlowMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 4,
+                ],
+            )
+            ->willReturn(new YamlFlowMappingKeyValuePair(
+                new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+                'a',
+                new YamlFlowMapping(new FlowCollectionFormat(true, false, '', ''), [], null),
+                null,
+            ))
+        ;
+
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection($pairParser));
+
+        $mapping = $parser->parse($this->createYaml('{a: 1}', setLength: true), options: [
+            YamlStringParser::OPTION_PARENT_INDENT => 4,
+        ]);
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        new \ReflectionClass($mapping->data[0])->initializeLazyObject($mapping->data[0]);
+    }
+
     public function testParseTellsEveryPairWhereItsLineBegins(): void
     {
         $pairParser = $this->createMock(NodeParserInterface::class);
@@ -449,6 +485,7 @@ final class YamlFlowMappingParserTest extends TestCase
                     YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 5,
                     YamlFlowMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(

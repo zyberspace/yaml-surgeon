@@ -25,6 +25,7 @@ use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlFlowMappingParser;
 use YamlSurgeon\NodeParser\YamlFlowSequenceItemParser;
+use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -396,6 +397,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                     YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                     YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
@@ -411,6 +413,42 @@ final class YamlFlowSequenceItemParserTest extends TestCase
             $this->createYaml('1', setLength: true),
             $this->createStub(YamlFlowSequence::class),
             [YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base']],
+        );
+
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
+        new \ReflectionClass($item->data)->initializeLazyObject($item->data);
+    }
+
+    public function testParseRelaysTheParentIndentToTheValue(): void
+    {
+        $valueParser = $this->createMock(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlFlowSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
+                    YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 4,
+                ],
+            )
+            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+        ;
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$valueParser]),
+        );
+
+        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml('1', setLength: true),
+            $this->createStub(YamlFlowSequence::class),
+            [YamlStringParser::OPTION_PARENT_INDENT => 4],
         );
 
         $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
@@ -435,6 +473,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                     YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                     YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))

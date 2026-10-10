@@ -147,6 +147,169 @@ final class YamlStringTest extends TestCase
             'data' => "a\nb\n",
             'expectedType' => StringType::LITERAL,
         ];
+
+        yield 'a literal block scalar with a backspace' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "a\x08b\n",
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
+
+        yield 'a literal block scalar with a tab' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "a\tb\n",
+            'expectedType' => StringType::LITERAL,
+        ];
+
+        yield 'a literal block scalar with a vertical tab' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "a\vb\n",
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
+
+        yield 'a folded block scalar with a carriage return' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "a\r\n",
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
+
+        yield 'a folded block scalar with a delete character' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "a\x7Fb\n",
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
+
+        yield 'a folded block scalar starting with a space' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => " a\n",
+            'expectedType' => StringType::LITERAL,
+        ];
+
+        yield 'a folded block scalar with a line starting with a space' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "\n a\n",
+            'expectedType' => StringType::FOLDED,
+        ];
+    }
+
+    #[DataProvider('provideChangingTheDataBringsTheBlockScalarHeaderInLineCases')]
+    public function testChangingTheDataBringsTheBlockScalarHeaderInLine(
+        StringFormat $format,
+        string $data,
+        StringFormat $expectedFormat,
+    ): void {
+        $yamlString = new YamlString($format, "foo\n", null);
+
+        $yamlString->data = $data;
+
+        $this->assertEquals($expectedFormat, $yamlString->format, 'The header should be able to write the data.');
+    }
+
+    /**
+     * @return iterable<string, array{format: StringFormat, data: string, expectedFormat: StringFormat}>
+     */
+    public static function provideChangingTheDataBringsTheBlockScalarHeaderInLineCases(): iterable
+    {
+        yield 'clipping without a line break at the end' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => 'a',
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::STRIP, null, null, 2, null),
+        ];
+
+        yield 'clipping with one line break at the end' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "a\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+        ];
+
+        yield 'clipping with two line breaks at the end' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "a\n\n",
+            'expectedFormat' => new StringFormat(StringType::FOLDED, ChompingIndicator::KEEP, null, null, 2, null),
+        ];
+
+        yield 'stripping with one line break at the end' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::STRIP, null, null, 2, null),
+            'data' => "a\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+        ];
+
+        yield 'keeping with one line break at the end' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::KEEP, null, null, 2, null),
+            'data' => "a\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::KEEP, null, null, 2, null),
+        ];
+
+        yield 'clipping the empty string' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => '',
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+        ];
+
+        yield 'first line starting with a space' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 4, null),
+            'data' => " a\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 4, null, 4, null),
+        ];
+
+        yield 'first line starting with a space behind blank lines' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 4, null),
+            'data' => "\n\n a\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 4, null, 4, null),
+        ];
+
+        yield 'later line starting with a space' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 4, null),
+            'data' => "a\n b\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 4, null),
+        ];
+
+        yield 'first line starting with a space without a recorded body indentation' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, null, null),
+            'data' => " a\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 2, null, null, null),
+        ];
+
+        yield 'first line starting with a space below a body at the indentation of its parent' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 0, null),
+            'data' => " a\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 1, null, 0, null),
+        ];
+
+        yield 'first line starting with a space behind an indentation indicator of zero' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 0, null, 3, null),
+            'data' => " a\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 3, null, 3, null),
+        ];
+
+        yield 'first line starting with a space behind an indentation indicator' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 3, null, 2, null),
+            'data' => " a\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 3, null, 2, null),
+        ];
+
+        yield 'chomping indicator added next to an indentation indicator' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 2, null, 2, null),
+            'data' => ' a',
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::STRIP, 2, false, 2, null),
+        ];
+
+        yield 'chomping indicator kept in front of an indentation indicator' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::STRIP, 2, true, 2, null),
+            'data' => ' b',
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::STRIP, 2, true, 2, null),
+        ];
+
+        yield 'chomping indicator dropped next to an indentation indicator' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::STRIP, 2, true, 2, null),
+            'data' => " a\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 2, null, 2, null),
+        ];
+
+        yield 'folded block scalar starting with a space' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => " a\n",
+            'expectedFormat' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 2, null, 2, null),
+        ];
     }
 
     /**

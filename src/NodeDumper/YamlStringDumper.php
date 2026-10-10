@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
+use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlString;
 
@@ -38,20 +40,96 @@ class YamlStringDumper implements NodeDumperInterface
             return;
         }
 
-        if (
-            $node->lineComment !== null
-            || $node->trailingComment !== null
-            || $node->format->continuationIndent !== null
-        ) {
+        if ($node->lineComment !== null || $node->trailingComment !== null) {
             throw new DumperException('Not implemented.');
         }
 
-        yield match ($node->format->type) {
+        $format = $node->format;
+        if ($format->type === StringType::LITERAL || $format->type === StringType::FOLDED) {
+            yield from $this->dumpBlockScalar($format, $node->data, $lineBreak, $indent);
+
+            return;
+        }
+
+        $scalar = match ($format->type) {
             StringType::PLAIN => $node->data,
             StringType::SINGLE_QUOTED => '\''.str_replace('\'', '\'\'', $node->data).'\'',
             StringType::DOUBLE_QUOTED => '"'.$this->escapeDoubleQuoted($node->data).'"',
-            StringType::LITERAL, StringType::FOLDED => throw new DumperException('Not implemented.'),
         };
+
+        // A plain or single-quoted scalar writes a line break as a blank line, because a single line break folds to a
+        // space
+        $continuationIndentation = str_repeat(' ', $indent + ($format->continuationIndent ?? 2));
+        $lines = explode("\n", $scalar);
+        $scalar = array_shift($lines);
+        foreach ($lines as $line) {
+            $scalar .= $line === ''
+                ? $lineBreak->value
+                : $lineBreak->value.$lineBreak->value.$continuationIndentation.$line;
+        }
+
+        yield $scalar;
+    }
+
+    /**
+     * @return iterable<string>
+     */
+    private function dumpBlockScalar(StringFormat $format, string $data, LineBreak $lineBreak, int $indent): iterable
+    {
+        $chomping = match ($format->chomping) {
+            ChompingIndicator::STRIP => '-',
+            ChompingIndicator::KEEP => '+',
+            default => '',
+        };
+        $indentationIndicator = $format->indentationIndicator;
+
+        yield ($format->type === StringType::LITERAL ? '|' : '>')
+            .($format->chompingBeforeIndentation ? $chomping.$indentationIndicator : $indentationIndicator.$chomping);
+
+        // The reader takes the indentation from the indicator when there is one, and `|0` means none
+        $bodyIndentation = $format->indentationIndicator > 0
+            ? $format->indentationIndicator
+            : $format->bodyIndentation ?? 2;
+        $indentation = str_repeat(' ', $indent + $bodyIndentation);
+
+        $body = $format->type === StringType::LITERAL ? $data : $this->unfold($data);
+        foreach (explode("\n", $body) as $line) {
+            yield $lineBreak->value.($line === '' ? '' : $indentation.$line);
+        }
+    }
+
+    /**
+     * Returns the body that a folded block scalar folds back into the text. A single line break between two lines
+     * folds to a space, so a line break of the text becomes a blank line, except next to a line indented deeper, whose
+     * line breaks are kept.
+     */
+    private function unfold(string $text): string
+    {
+        $unfolded = '';
+        $previousIndex = null;
+        $previousLineIsIndented = false;
+        foreach (explode("\n", $text) as $index => $line) {
+            if ($line === '') {
+                continue;
+            }
+
+            $isIndented = $line[0] === ' ';
+            $lineBreaks = $index - ($previousIndex ?? 0);
+            $blankLines = match (true) {
+                $isIndented => $lineBreaks - 1,
+                $previousLineIsIndented && $lineBreaks === 1 => 0,
+                default => $lineBreaks,
+            };
+
+            // The first line has no line in front of it to end
+            $unfolded .= str_repeat("\n", $blankLines + ($previousIndex === null ? 0 : 1)).$line;
+
+            $previousIndex = $index;
+            $previousLineIsIndented = $isIndented;
+        }
+
+        // The line breaks at the end follow the chomping, not the folding
+        return $unfolded.str_repeat("\n", \strlen($text) - \strlen(rtrim($text, "\n")));
     }
 
     /**

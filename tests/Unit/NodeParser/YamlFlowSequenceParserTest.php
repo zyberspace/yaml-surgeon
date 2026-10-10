@@ -19,6 +19,7 @@ use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlFlowSequenceParser;
+use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -349,6 +350,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
@@ -381,6 +383,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
@@ -400,6 +403,38 @@ final class YamlFlowSequenceParserTest extends TestCase
         new \ReflectionClass($sequence->data[0])->initializeLazyObject($sequence->data[0]);
     }
 
+    public function testParseRelaysTheParentIndentToEveryItem(): void
+    {
+        $itemParser = $this->createMock(NodeParserInterface::class);
+        $itemParser->method('willReturn')->willReturn(YamlFlowSequenceItem::class);
+        $itemParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
+                    YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 4,
+                ],
+            )
+            ->willReturn(new YamlFlowSequenceItem(
+                new FlowSequenceItemFormat('', ''),
+                new YamlFlowSequence(new FlowCollectionFormat(true, false, '', ''), [], null),
+                null,
+            ))
+        ;
+
+        $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection($itemParser));
+
+        $sequence = $parser->parse($this->createYaml('[1]', setLength: true), options: [
+            YamlStringParser::OPTION_PARENT_INDENT => 4,
+        ]);
+
+        $this->assertInstanceOf(YamlFlowSequence::class, $sequence);
+        new \ReflectionClass($sequence->data[0])->initializeLazyObject($sequence->data[0]);
+    }
+
     public function testParseTellsEveryItemWhereItsLineBegins(): void
     {
         $itemParser = $this->createMock(NodeParserInterface::class);
@@ -412,6 +447,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 5,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(

@@ -118,6 +118,7 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
                     ),
                     self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
                     self::OPTION_COMMENT_BEHIND_COMMA => $commentsBehindCommas[$index] ?? null,
+                    YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
                 ],
             );
 

@@ -316,38 +316,294 @@ final class YamlStringDumperTest extends TestCase
         yield 'trailing comment' => ['hasLineComment' => false, 'hasTrailingComment' => true];
     }
 
-    #[DataProvider('provideDumpThrowsForAStringSpanningLinesCases')]
-    public function testDumpThrowsForAStringSpanningLines(StringFormat $format): void
-    {
+    #[DataProvider('provideDumpWritesALineBreakAsABlankLineCases')]
+    public function testDumpWritesALineBreakAsABlankLine(
+        StringFormat $format,
+        string $data,
+        LineBreak $lineBreak,
+        string $expectedYaml,
+    ): void {
         $node = $this->createStub(YamlString::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, null);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, "foo\n");
+        $reflection->getProperty('data')->setRawValue($node, $data);
         $reflection->getProperty('format')->setRawValue($node, $format);
 
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
-
-        iterator_to_array(new YamlStringDumper()->dump($node, false), false);
+        $this->assertSame(
+            [$expectedYaml],
+            iterator_to_array(new YamlStringDumper()->dump($node, false, $lineBreak, 2, true), false),
+            'A line break should be written as a blank line, with the continuation line at its indentation.',
+        );
     }
 
     /**
-     * @return iterable<string, array{format: StringFormat}>
+     * @return iterable<string, array{format: StringFormat, data: string, lineBreak: LineBreak, expectedYaml: string}>
      */
-    public static function provideDumpThrowsForAStringSpanningLinesCases(): iterable
+    public static function provideDumpWritesALineBreakAsABlankLineCases(): iterable
     {
-        yield 'plain scalar spanning lines' => [
+        yield 'plain scalar with one line break' => [
+            'format' => new StringFormat(StringType::PLAIN, null, null, null, null, 4),
+            'data' => "foo\nbar",
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "foo\n\n      bar",
+        ];
+
+        yield 'plain scalar with two line breaks in a row' => [
+            'format' => new StringFormat(StringType::PLAIN, null, null, null, null, 4),
+            'data' => "foo\n\nbar",
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "foo\n\n\n      bar",
+        ];
+
+        yield 'plain scalar without a recorded indentation' => [
+            'format' => new StringFormat(StringType::PLAIN, null, null, null, null, null),
+            'data' => "foo\nbar",
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "foo\n\n    bar",
+        ];
+
+        yield 'plain scalar spanning lines without a line break' => [
+            'format' => new StringFormat(StringType::PLAIN, null, null, null, null, 4),
+            'data' => 'foo bar',
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => 'foo bar',
+        ];
+
+        yield 'single-quoted scalar starting and ending with a line break' => [
+            'format' => new StringFormat(StringType::SINGLE_QUOTED, null, null, null, null, 2),
+            'data' => "\nfoo\n",
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "'\n\n    foo\n\n    '",
+        ];
+
+        yield 'plain scalar in a CRLF file' => [
             'format' => new StringFormat(StringType::PLAIN, null, null, null, null, 2),
+            'data' => "foo\nbar",
+            'lineBreak' => LineBreak::CRLF,
+            'expectedYaml' => "foo\r\n\r\n    bar",
         ];
 
-        yield 'literal block scalar' => [
+        yield 'double-quoted scalar' => [
+            'format' => new StringFormat(StringType::DOUBLE_QUOTED, null, null, null, null, 2),
+            'data' => "foo\nbar",
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => '"foo\nbar"',
+        ];
+    }
+
+    /**
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpRegeneratesABlockScalarCases')]
+    public function testDumpRegeneratesABlockScalar(
+        StringFormat $format,
+        string $data,
+        int $indent,
+        LineBreak $lineBreak,
+        array $expectedChunks,
+    ): void {
+        $node = $this->createStub(YamlString::class);
+        $reflection = new \ReflectionObject($node);
+        $reflection->getProperty('yaml')->setValue($node, null);
+        $reflection->getProperty('lineComment')->setRawValue($node, null);
+        $reflection->getProperty('trailingComment')->setRawValue($node, null);
+        $reflection->getProperty('data')->setRawValue($node, $data);
+        $reflection->getProperty('format')->setRawValue($node, $format);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(new YamlStringDumper()->dump($node, false, $lineBreak, $indent, true), false),
+            'A block scalar should be written as its header and then its body, line by line.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     format: StringFormat,
+     *     data: string,
+     *     indent: int,
+     *     lineBreak: LineBreak,
+     *     expectedChunks: list<string>,
+     * }>
+     */
+    public static function provideDumpRegeneratesABlockScalarCases(): iterable
+    {
+        yield 'literal' => [
             'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "foo\nbar\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|', "\n  foo", "\n  bar", "\n"],
         ];
 
-        yield 'folded block scalar' => [
+        yield 'literal below an indented key' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "foo\n",
+            'indent' => 4,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|', "\n      foo", "\n"],
+        ];
+
+        yield 'literal in a CRLF file' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "foo\nbar\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::CRLF,
+            'expectedChunks' => ['|', "\r\n  foo", "\r\n  bar", "\r\n"],
+        ];
+
+        yield 'literal without a recorded body indentation' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, null, null),
+            'data' => "foo\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|', "\n  foo", "\n"],
+        ];
+
+        yield 'literal with a blank line and a line of spaces' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "foo\n\n  \nbar\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|', "\n  foo", "\n", "\n    ", "\n  bar", "\n"],
+        ];
+
+        yield 'literal without a body' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, null, null),
+            'data' => '',
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|', "\n"],
+        ];
+
+        yield 'literal that strips' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::STRIP, null, null, 2, null),
+            'data' => 'foo',
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|-', "\n  foo"],
+        ];
+
+        yield 'literal that keeps' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::KEEP, null, null, 2, null),
+            'data' => "foo\n\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|+', "\n  foo", "\n", "\n"],
+        ];
+
+        yield 'indentation indicator' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 2, null, 2, null),
+            'data' => " foo\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|2', "\n   foo", "\n"],
+        ];
+
+        yield 'indentation indicator in front of the chomping indicator' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::STRIP, 2, false, 2, null),
+            'data' => ' foo',
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|2-', "\n   foo"],
+        ];
+
+        yield 'chomping indicator in front of the indentation indicator' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::KEEP, 2, true, 2, null),
+            'data' => " foo\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|+2', "\n   foo", "\n"],
+        ];
+
+        yield 'indentation indicator that differs from the body indentation' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 4, null, 2, null),
+            'data' => "foo\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|4', "\n    foo", "\n"],
+        ];
+
+        yield 'indentation indicator of zero' => [
+            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 0, null, 3, null),
+            'data' => "foo\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['|0', "\n   foo", "\n"],
+        ];
+
+        yield 'folded' => [
             'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
+            'data' => "foo bar\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>', "\n  foo bar", "\n"],
+        ];
+
+        yield 'folded with a line break' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'data' => "foo\nbar",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>-', "\n  foo", "\n", "\n  bar"],
+        ];
+
+        yield 'folded with two line breaks in a row' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'data' => "foo\n\nbar",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>-', "\n  foo", "\n", "\n", "\n  bar"],
+        ];
+
+        yield 'folded starting with a line break' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'data' => "\nfoo",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>-', "\n", "\n  foo"],
+        ];
+
+        yield 'folded with a line indented deeper' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'data' => "foo\n bar\nbaz",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>-', "\n  foo", "\n   bar", "\n  baz"],
+        ];
+
+        yield 'folded with a line indented deeper behind a blank line' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'data' => "foo\n\n  bar",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>-', "\n  foo", "\n", "\n    bar"],
+        ];
+
+        yield 'folded starting with a line indented deeper' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, 2, false, 2, null),
+            'data' => "\n  foo\n\nbar",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>2-', "\n    foo", "\n", "\n", "\n  bar"],
+        ];
+
+        yield 'folded that keeps' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::KEEP, null, null, 2, null),
+            'data' => "foo\nbar\n\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>+', "\n  foo", "\n", "\n  bar", "\n", "\n"],
+        ];
+
+        yield 'folded without a body' => [
+            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::KEEP, null, null, null, null),
+            'data' => "\n",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>+', "\n", "\n"],
         ];
     }
 }

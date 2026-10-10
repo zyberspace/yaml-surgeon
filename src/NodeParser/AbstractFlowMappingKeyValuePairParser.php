@@ -131,6 +131,7 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
                 self::OPTION_CAN_CONTAIN_TAG => true,
                 self::OPTION_LINE_COMMENT => $valueLineComment,
                 self::OPTION_TRAILING_COMMENT => $valueTrailingComment,
+                YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
             ],
         );
 

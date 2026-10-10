@@ -69,7 +69,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
                 new FlowCollectionFormat(false, false, '', ''),
                 $contentYaml,
                 $firstLineColumn,
-                $this->readResolvedPossibleAnchorsOption($options),
+                $options,
                 $parent,
                 $yaml,
                 $lineComment,
@@ -141,7 +141,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             new FlowCollectionFormat(true, $hasTrailingComma, $paddingBeforeClosingComment, $paddingBeforeCloser),
             $contentYaml,
             $firstLineColumn,
-            $this->readResolvedPossibleAnchorsOption($options),
+            $options,
             $parent,
             $yaml,
             $lineComment,
@@ -153,7 +153,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
 
     /**
      * @param array<int, YamlReference> $entryYamls
-     * @param string[]                  $possibleAnchors
+     * @param array<string, mixed>      $options
      * @param null|YamlNode<mixed>      $parent
      * @param array<int, null|Comment>  $commentsBehindCommas
      */
@@ -162,7 +162,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         FlowCollectionFormat $format,
         YamlReference $contentYaml,
         int $firstLineColumn,
-        array $possibleAnchors,
+        array $options,
         ?YamlNode $parent,
         YamlReference $yaml,
         ?Comment $lineComment,
@@ -174,6 +174,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             throw new ParserException('YamlFlowMappingParser requires the node parser collection to be set.');
         }
 
+        $possibleAnchors = $this->readResolvedPossibleAnchorsOption($options);
         $entries = [];
         $setParentCallbacks = [];
         foreach ($entryYamls as $index => $entryYaml) {
@@ -196,6 +197,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
                     ),
                     self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $possibleAnchors,
                     self::OPTION_COMMENT_BEHIND_COMMA => $commentsBehindCommas[$index] ?? null,
+                    YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
                 ],
             );
 

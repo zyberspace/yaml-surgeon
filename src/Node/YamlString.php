@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
+use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\NodeParser\YamlNumberParser;
@@ -50,13 +51,46 @@ class YamlString extends YamlNode
 
     /**
      * Switches the quoting to one that can write the new string. A plain `true` reads as a boolean, and single quotes
-     * can not escape a line break.
+     * can not escape a line break. A block scalar gets the header the new string needs.
      *
      * @param string $newData
      */
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
-        $this->format = $this->format->withType($this->findFittingType($newData));
+        $format = $this->format->withType($this->findFittingType($newData));
+        if ($format->type !== StringType::LITERAL && $format->type !== StringType::FOLDED) {
+            $this->format = $format;
+
+            return;
+        }
+
+        // Mid-file, only `-` drops the last line break and only `+` keeps more than one. The empty string reads back
+        // the same under every chomping.
+        $trailingLineBreaks = \strlen($newData) - \strlen(rtrim($newData, "\n"));
+        $chomping = match (true) {
+            $newData === '' => $format->chomping,
+            $trailingLineBreaks === 0 => ChompingIndicator::STRIP,
+            $trailingLineBreaks > 1 => ChompingIndicator::KEEP,
+            $format->chomping === ChompingIndicator::STRIP => ChompingIndicator::CLIP,
+            default => $format->chomping,
+        };
+
+        // A first line that starts with a space would count its space as indentation. The indicator is at least 1,
+        // because `|0` means no indicator.
+        $indentationIndicator = $format->indentationIndicator;
+        if (preg_match('/^\n* /', $newData) === 1 && ($indentationIndicator ?? 0) === 0) {
+            $indentationIndicator = max(1, $format->bodyIndentation ?? 2);
+        }
+
+        $writesBothIndicators = $chomping !== ChompingIndicator::CLIP && $indentationIndicator !== null;
+        $this->format = new StringFormat(
+            type: $format->type,
+            chomping: $chomping,
+            indentationIndicator: $indentationIndicator,
+            chompingBeforeIndentation: $writesBothIndicators ? $format->chompingBeforeIndentation ?? false : null,
+            bodyIndentation: $format->bodyIndentation,
+            continuationIndent: null,
+        );
     }
 
     /**
@@ -87,10 +121,13 @@ class YamlString extends YamlNode
             StringType::SINGLE_QUOTED => $needsEscaping ? StringType::DOUBLE_QUOTED : StringType::SINGLE_QUOTED,
             StringType::DOUBLE_QUOTED => StringType::DOUBLE_QUOTED,
 
-            // A block scalar has no spelling in a flow collection
-            StringType::LITERAL, StringType::FOLDED => $isInFlowCollection
-                ? StringType::DOUBLE_QUOTED
-                : $this->format->type,
+            // A block scalar has no spelling in a flow collection and can not escape a control character. A folded
+            // one reads a space at its start as indentation.
+            StringType::LITERAL, StringType::FOLDED => match (true) {
+                $isInFlowCollection, preg_match('/[\x00-\x08\x0B-\x1F\x7F]/', $data) === 1 => StringType::DOUBLE_QUOTED,
+                str_starts_with($data, ' ') => StringType::LITERAL,
+                default => $this->format->type,
+            },
         };
     }
 

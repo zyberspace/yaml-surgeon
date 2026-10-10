@@ -658,6 +658,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                     YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
@@ -670,6 +671,39 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             $this->createYaml('a: 1', setLength: true),
             $this->createStub(YamlFlowMapping::class),
             [YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base']],
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        new \ReflectionClass($pair->value)->initializeLazyObject($pair->value);
+    }
+
+    public function testParseRelaysTheParentIndentToTheValue(): void
+    {
+        $valueParser = $this->createMock(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlFlowMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => 3,
+                    YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 4,
+                ],
+            )
+            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+        ;
+
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection(detectedParser: $valueParser),
+        );
+        $pair = $parser->parse(
+            $this->createYaml('a: 1', setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+            [YamlStringParser::OPTION_PARENT_INDENT => 4],
         );
 
         $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
@@ -694,6 +728,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                     YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
