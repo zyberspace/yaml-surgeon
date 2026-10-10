@@ -37,7 +37,7 @@ final class CopyFromSourceTraitTest extends TestCase
         array $mappingRegion,
         ?array $nodeRegion,
         int $indent,
-        bool $isMidLine,
+        int $column,
         array $expectedLines,
     ): void {
         $dataHolder = new YamlDataHolder($yaml);
@@ -63,15 +63,15 @@ final class CopyFromSourceTraitTest extends TestCase
              *
              * @return list<string>
              */
-            public function copy(YamlNode $node, int $indent, bool $isMidLine): array
+            public function copy(YamlNode $node, int $indent, int $column): array
             {
-                return iterator_to_array($this->copyFromSource($node, $indent, $isMidLine), false);
+                return iterator_to_array($this->copyFromSource($node, $indent, $column), false);
             }
         };
 
         $this->assertSame(
             $expectedLines,
-            $copier->copy($node, $indent, $isMidLine),
+            $copier->copy($node, $indent, $column),
             'The node should be copied line by line, moved to its indentation and placement.',
         );
     }
@@ -82,7 +82,7 @@ final class CopyFromSourceTraitTest extends TestCase
      *     mappingRegion: array{0: int, 1: int},
      *     nodeRegion: null|array{0: int, 1: int},
      *     indent: int,
-     *     isMidLine: bool,
+     *     column: int,
      *     expectedLines: list<string>,
      * }>
      */
@@ -93,7 +93,7 @@ final class CopyFromSourceTraitTest extends TestCase
             'mappingRegion' => [3, 7],
             'nodeRegion' => [8, 2],
             'indent' => 2,
-            'isMidLine' => true,
+            'column' => 5,
             'expectedLines' => ["x\n"],
         ];
 
@@ -109,7 +109,7 @@ final class CopyFromSourceTraitTest extends TestCase
             'mappingRegion' => [3, 23],
             'nodeRegion' => [8, 18],
             'indent' => 4,
-            'isMidLine' => true,
+            'column' => 7,
             'expectedLines' => ["|\n", "      x\n", "\n", "      y\n"],
         ];
 
@@ -118,7 +118,7 @@ final class CopyFromSourceTraitTest extends TestCase
             'mappingRegion' => [3, 13],
             'nodeRegion' => [8, 8],
             'indent' => 1,
-            'isMidLine' => true,
+            'column' => 4,
             'expectedLines' => ["|\n", "   x\n"],
         ];
 
@@ -127,7 +127,7 @@ final class CopyFromSourceTraitTest extends TestCase
             'mappingRegion' => [3, 24],
             'nodeRegion' => [8, 19],
             'indent' => 0,
-            'isMidLine' => true,
+            'column' => 3,
             'expectedLines' => ["|\n", "  x\n", "\n", "  y\n"],
         ];
 
@@ -136,7 +136,7 @@ final class CopyFromSourceTraitTest extends TestCase
             'mappingRegion' => [3, 15],
             'nodeRegion' => [8, 10],
             'indent' => 3,
-            'isMidLine' => true,
+            'column' => 6,
             'expectedLines' => ["|\n", "     x\n", "  \n"],
         ];
 
@@ -145,7 +145,7 @@ final class CopyFromSourceTraitTest extends TestCase
             'mappingRegion' => [4, 26],
             'nodeRegion' => [9, 21],
             'indent' => 3,
-            'isMidLine' => true,
+            'column' => 6,
             'expectedLines' => ["|\r\n", "     x\r\n", "\r\n", "     y\r\n"],
         ];
 
@@ -154,8 +154,138 @@ final class CopyFromSourceTraitTest extends TestCase
             'mappingRegion' => [3, 7],
             'nodeRegion' => [8, 2],
             'indent' => 2,
-            'isMidLine' => false,
+            'column' => 0,
             'expectedLines' => ["  x\n"],
+        ];
+
+        yield 'trailing comment of a value behind a longer key' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b: x # c
+                       # d
+
+                YAML,
+            'mappingRegion' => [3, 22],
+            'nodeRegion' => [8, 17],
+            'indent' => 2,
+            'column' => 7,
+            'expectedLines' => ["x # c\n", "         # d\n"],
+        ];
+
+        yield 'trailing comment of a value from the middle of a line starting a line' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b: x # c
+                       # d
+
+                YAML,
+            'mappingRegion' => [3, 22],
+            'nodeRegion' => [8, 17],
+            'indent' => 2,
+            'column' => 0,
+            'expectedLines' => ["  x # c\n", "    # d\n"],
+        ];
+
+        yield 'trailing comment of a value from the start of a line written behind a key' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b:
+                    x # c
+                      # d
+
+                YAML,
+            'mappingRegion' => [3, 27],
+            'nodeRegion' => [8, 22],
+            'indent' => 2,
+            'column' => 5,
+            'expectedLines' => ["x # c\n", "       # d\n"],
+        ];
+
+        yield 'trailing comment of a value from the start of a line moved right' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b:
+                    x # c
+                      # d
+
+                YAML,
+            'mappingRegion' => [3, 27],
+            'nodeRegion' => [8, 22],
+            'indent' => 4,
+            'column' => 0,
+            'expectedLines' => ["      x # c\n", "        # d\n"],
+        ];
+
+        yield "comment line below a continued comment in the column of another '#' sign" => [
+            'yaml' => <<<'YAML'
+                a:
+                  b: x # c # e
+                       # d
+                           # f
+
+                YAML,
+            'mappingRegion' => [3, 41],
+            'nodeRegion' => [8, 36],
+            'indent' => 2,
+            'column' => 7,
+            'expectedLines' => ["x # c # e\n", "         # d\n", "           # f\n"],
+        ];
+
+        yield 'comment line in another column than the trailing comment' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b: x # c
+                      # d
+
+                YAML,
+            'mappingRegion' => [3, 21],
+            'nodeRegion' => [8, 16],
+            'indent' => 2,
+            'column' => 7,
+            'expectedLines' => ["x # c\n", "      # d\n"],
+        ];
+
+        yield 'comment line below a line that ends the trailing comment' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b: x # c
+                       z
+                       # d
+
+                YAML,
+            'mappingRegion' => [3, 31],
+            'nodeRegion' => [8, 26],
+            'indent' => 2,
+            'column' => 7,
+            'expectedLines' => ["x # c\n", "       z\n", "       # d\n"],
+        ];
+
+        yield 'comment line below a first line without a trailing comment' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b: x
+                    # d
+
+                YAML,
+            'mappingRegion' => [3, 15],
+            'nodeRegion' => [8, 10],
+            'indent' => 2,
+            'column' => 7,
+            'expectedLines' => ["x\n", "    # d\n"],
+        ];
+
+        yield 'comment line in the column the value starts at' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b: x #
+                     # d
+
+                YAML,
+            'mappingRegion' => [3, 18],
+            'nodeRegion' => [8, 13],
+            'indent' => 2,
+            'column' => 7,
+            'expectedLines' => ["x #\n", "     # d\n"],
         ];
 
         yield 'collection from the start of a line written behind an indicator' => [
@@ -168,7 +298,7 @@ final class CopyFromSourceTraitTest extends TestCase
             'mappingRegion' => [3, 14],
             'nodeRegion' => null,
             'indent' => 2,
-            'isMidLine' => true,
+            'column' => 2,
             'expectedLines' => ["b: x\n", "  c: y\n"],
         ];
 
@@ -183,7 +313,7 @@ final class CopyFromSourceTraitTest extends TestCase
             'mappingRegion' => [3, 15],
             'nodeRegion' => [10, 8],
             'indent' => 4,
-            'isMidLine' => false,
+            'column' => 0,
             'expectedLines' => ["\n", "    c: y\n"],
         ];
 
@@ -198,7 +328,7 @@ final class CopyFromSourceTraitTest extends TestCase
             'mappingRegion' => [3, 12],
             'nodeRegion' => null,
             'indent' => 4,
-            'isMidLine' => false,
+            'column' => 0,
             'expectedLines' => ["  # c\n", "\n", "    b: x\n"],
         ];
 
@@ -207,7 +337,7 @@ final class CopyFromSourceTraitTest extends TestCase
             'mappingRegion' => [3, 4],
             'nodeRegion' => null,
             'indent' => 2,
-            'isMidLine' => false,
+            'column' => 0,
             'expectedLines' => ["  # c\n"],
         ];
     }
@@ -248,15 +378,15 @@ final class CopyFromSourceTraitTest extends TestCase
              *
              * @return list<string>
              */
-            public function copy(YamlNode $node, int $indent, bool $isMidLine): array
+            public function copy(YamlNode $node, int $indent, int $column): array
             {
-                return iterator_to_array($this->copyFromSource($node, $indent, $isMidLine), false);
+                return iterator_to_array($this->copyFromSource($node, $indent, $column), false);
             }
         };
 
         $this->assertSame(
             ["  a: 1\n", "  b: 2\n"],
-            $copier->copy($mapping, 2, false),
+            $copier->copy($mapping, 2, 0),
             'A collection behind two indicators sat at column four, so its lines should move two columns left.',
         );
     }
@@ -288,15 +418,15 @@ final class CopyFromSourceTraitTest extends TestCase
              *
              * @return list<string>
              */
-            public function copy(YamlNode $node, int $indent, bool $isMidLine): array
+            public function copy(YamlNode $node, int $indent, int $column): array
             {
-                return iterator_to_array($this->copyFromSource($node, $indent, $isMidLine), false);
+                return iterator_to_array($this->copyFromSource($node, $indent, $column), false);
             }
         };
 
         $this->assertSame(
             ["a: 1\n", "  b: 2\n"],
-            $copier->copy($mapping, 2, true),
+            $copier->copy($mapping, 2, 2),
             'The comment line in front of the indicator should not count towards the column of the collection.',
         );
     }
@@ -325,15 +455,15 @@ final class CopyFromSourceTraitTest extends TestCase
              *
              * @return list<string>
              */
-            public function copy(YamlNode $node, int $indent, bool $isMidLine): array
+            public function copy(YamlNode $node, int $indent, int $column): array
             {
-                return iterator_to_array($this->copyFromSource($node, $indent, $isMidLine), false);
+                return iterator_to_array($this->copyFromSource($node, $indent, $column), false);
             }
         };
 
         $this->assertSame(
             ["  foo\n", "    bar\n"],
-            $copier->copy($node, 2, false),
+            $copier->copy($node, 2, 0),
             'A node outside any block collection sat at column zero.',
         );
     }

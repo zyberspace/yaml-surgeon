@@ -11,7 +11,6 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\StringType;
-use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
@@ -280,40 +279,50 @@ final class YamlStringDumperTest extends TestCase
         );
     }
 
-    #[DataProvider('provideDumpThrowsForAStringWithACommentCases')]
-    public function testDumpThrowsForAStringWithAComment(bool $hasLineComment, bool $hasTrailingComment): void
+    public function testDumpLeavesTheCommentsToTheNodeAroundIt(): void
     {
         $node = $this->createStub(YamlString::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue(
-            $node,
-            $hasLineComment ? $this->createStub(Comment::class) : null,
-        );
-        $reflection->getProperty('trailingComment')->setRawValue(
-            $node,
-            $hasTrailingComment ? $this->createStub(Comment::class) : null,
-        );
+        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
+        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
         $reflection->getProperty('data')->setRawValue($node, 'foo');
         $reflection->getProperty('format')->setRawValue(
             $node,
             new StringFormat(StringType::PLAIN, null, null, null, null, null),
         );
 
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
-
-        iterator_to_array(new YamlStringDumper()->dump($node, false), false);
+        $this->assertSame(
+            ['foo'],
+            iterator_to_array(new YamlStringDumper()->dump($node, false), false),
+            'A string should be written without its comments, because the pair, the item or the document around it '
+                .'writes them.',
+        );
     }
 
-    /**
-     * @return iterable<string, array{hasLineComment: bool, hasTrailingComment: bool}>
-     */
-    public static function provideDumpThrowsForAStringWithACommentCases(): iterable
+    public function testDumpWritesTheCommentBehindTheHeaderOfABlockScalar(): void
     {
-        yield 'line comment' => ['hasLineComment' => true, 'hasTrailingComment' => false];
+        $comment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($comment);
+        $reflection->getProperty('comment')->setRawValue($comment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($comment, 2);
+        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
-        yield 'trailing comment' => ['hasLineComment' => false, 'hasTrailingComment' => true];
+        $node = $this->createStub(YamlString::class);
+        $reflection = new \ReflectionObject($node);
+        $reflection->getProperty('yaml')->setValue($node, null);
+        $reflection->getProperty('trailingComment')->setRawValue($node, $comment);
+        $reflection->getProperty('data')->setRawValue($node, "x\n");
+        $reflection->getProperty('format')->setRawValue(
+            $node,
+            new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+        );
+
+        $this->assertSame(
+            ['|  # c', "\n  x", "\n"],
+            iterator_to_array(new YamlStringDumper()->dump($node, false), false),
+            'The comment behind the header sits between the header and the body, so the block scalar should write it.',
+        );
     }
 
     #[DataProvider('provideDumpWritesALineBreakAsABlankLineCases')]
@@ -333,7 +342,7 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             [$expectedYaml],
-            iterator_to_array(new YamlStringDumper()->dump($node, false, $lineBreak, 2, true), false),
+            iterator_to_array(new YamlStringDumper()->dump($node, false, $lineBreak, 2, 5), false),
             'A line break should be written as a blank line, with the continuation line at its indentation.',
         );
     }
@@ -414,7 +423,7 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             $expectedChunks,
-            iterator_to_array(new YamlStringDumper()->dump($node, false, $lineBreak, $indent, true), false),
+            iterator_to_array(new YamlStringDumper()->dump($node, false, $lineBreak, $indent, $indent + 3), false),
             'A block scalar should be written as its header and then its body, line by line.',
         );
     }

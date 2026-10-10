@@ -27,7 +27,7 @@ class YamlDocumentCollectionDumper extends AbstractNodeDumper implements NodeDum
         bool $forceRecreate,
         LineBreak $lineBreak = LineBreak::LF,
         int $indent = 0,
-        bool $isMidLine = false,
+        int $column = 0,
     ): iterable {
         if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
             yield from $node->yaml->lines();

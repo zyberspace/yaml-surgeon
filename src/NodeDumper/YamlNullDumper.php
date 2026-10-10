@@ -7,7 +7,6 @@ namespace YamlSurgeon\NodeDumper;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\NullType;
-use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 
@@ -31,16 +30,12 @@ class YamlNullDumper implements NodeDumperInterface
         bool $forceRecreate,
         LineBreak $lineBreak = LineBreak::LF,
         int $indent = 0,
-        bool $isMidLine = false,
+        int $column = 0,
     ): iterable {
         if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
-            yield from $this->copyFromSource($node, $indent, $isMidLine);
+            yield from $this->copyFromSource($node, $indent, $column);
 
             return;
-        }
-
-        if ($node->lineComment !== null || $node->trailingComment !== null) {
-            throw new DumperException('Not implemented.');
         }
 
         yield match ($node->format->type) {

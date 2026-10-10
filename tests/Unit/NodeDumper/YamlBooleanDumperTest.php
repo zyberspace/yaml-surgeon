@@ -10,7 +10,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\LineBreak;
-use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\BooleanFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlBoolean;
@@ -145,36 +144,21 @@ final class YamlBooleanDumperTest extends TestCase
         );
     }
 
-    #[DataProvider('provideDumpThrowsForABooleanWithACommentCases')]
-    public function testDumpThrowsForABooleanWithAComment(bool $hasLineComment, bool $hasTrailingComment): void
+    public function testDumpLeavesTheCommentsToTheNodeAroundIt(): void
     {
         $node = $this->createStub(YamlBoolean::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue(
-            $node,
-            $hasLineComment ? $this->createStub(Comment::class) : null,
-        );
-        $reflection->getProperty('trailingComment')->setRawValue(
-            $node,
-            $hasTrailingComment ? $this->createStub(Comment::class) : null,
-        );
+        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
+        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
         $reflection->getProperty('data')->setRawValue($node, true);
         $reflection->getProperty('format')->setRawValue($node, new BooleanFormat(LetterCase::LOWERCASE));
 
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
-
-        iterator_to_array(new YamlBooleanDumper()->dump($node, false), false);
-    }
-
-    /**
-     * @return iterable<string, array{hasLineComment: bool, hasTrailingComment: bool}>
-     */
-    public static function provideDumpThrowsForABooleanWithACommentCases(): iterable
-    {
-        yield 'line comment' => ['hasLineComment' => true, 'hasTrailingComment' => false];
-
-        yield 'trailing comment' => ['hasLineComment' => false, 'hasTrailingComment' => true];
+        $this->assertSame(
+            ['true'],
+            iterator_to_array(new YamlBooleanDumper()->dump($node, false), false),
+            'A boolean should be written without its comments, because the pair, the item or the document around it '
+                .'writes them.',
+        );
     }
 }

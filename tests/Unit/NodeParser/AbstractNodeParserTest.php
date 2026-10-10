@@ -13,7 +13,11 @@ use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\PossibleAnchorsInterface;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
+use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\AbstractNodeParser;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -452,6 +456,235 @@ final class AbstractNodeParserTest extends TestCase
             $node->trailingComment,
             'Without a trailing comment handed to it, the node keeps the one its parser read.',
         );
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $nodeClass
+     * @param array<string, mixed>          $options
+     * @param null|array{0: string, 1: int} $expectedComment
+     */
+    #[DataProvider('provideCreateLazyYamlNodeHandsACommentBehindThePropertiesToTheNodeBelowCases')]
+    public function testCreateLazyYamlNodeHandsACommentBehindThePropertiesToTheNodeBelow(
+        string $yaml,
+        ?int $regionLength,
+        string $nodeClass,
+        array $options,
+        string $expectedYaml,
+        ?array $expectedComment,
+        string $expectedWhitespace,
+    ): void {
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($nodeClass);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            new YamlReference(new YamlDataHolder($yaml), 0, $regionLength),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            $options,
+        );
+
+        $this->assertSame($expectedYaml, (string) $lazyNode->yaml, 'The node should start behind a comment it takes.');
+        // Reading a trailing comment that was not preset would parse the node
+        $this->assertSame(
+            $expectedComment,
+            new \ReflectionProperty(YamlNode::class, 'trailingComment')->isLazy($lazyNode)
+                ? null
+                : [$lazyNode->trailingComment?->comment, $lazyNode->trailingComment?->spacesBefore],
+            'Only a block collection or an empty value should take the comment behind its properties.',
+        );
+        $this->assertSame(
+            $expectedWhitespace,
+            ($lazyNode->tag ?? $lazyNode->anchor)?->whitespaceAfter,
+            'The whitespace behind the properties should end in the line break behind the comment.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     regionLength: ?int,
+     *     nodeClass: class-string<YamlNode<mixed>>,
+     *     options: array<string, mixed>,
+     *     expectedYaml: string,
+     *     expectedComment: null|array{0: string, 1: int},
+     *     expectedWhitespace: string,
+     * }>
+     */
+    public static function provideCreateLazyYamlNodeHandsACommentBehindThePropertiesToTheNodeBelowCases(): iterable
+    {
+        yield 'anchor in front of a block mapping' => [
+            'yaml' => <<<'YAML'
+                &x # c
+                  a: 1
+                YAML,
+            'regionLength' => 13,
+            'nodeClass' => YamlMapping::class,
+            'options' => [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true],
+            'expectedYaml' => '  a: 1',
+            'expectedComment' => ['c', 1],
+            'expectedWhitespace' => "\n",
+        ];
+
+        yield 'tag in front of a block sequence, behind a key' => [
+            'yaml' => <<<'YAML'
+                !t  # c
+                       # d
+                  - a
+                YAML,
+            'regionLength' => 24,
+            'nodeClass' => YamlSequence::class,
+            'options' => [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+                AbstractNodeParser::OPTION_FIRST_LINE_COLUMN => 3,
+            ],
+            'expectedYaml' => '  - a',
+            'expectedComment' => ["c\nd", 2],
+            'expectedWhitespace' => "\n",
+        ];
+
+        yield 'anchor and tag in front of an empty value' => [
+            'yaml' => "&x !t # c\r\n",
+            'regionLength' => 11,
+            'nodeClass' => YamlNull::class,
+            'options' => [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+            ],
+            'expectedYaml' => '',
+            'expectedComment' => ['c', 1],
+            'expectedWhitespace' => "\r\n",
+        ];
+
+        yield 'anchor in front of a scalar, which reads the comment itself' => [
+            'yaml' => <<<'YAML'
+                &x # c
+                  foo
+                YAML,
+            'regionLength' => 12,
+            'nodeClass' => YamlString::class,
+            'options' => [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true],
+            'expectedYaml' => "# c\n  foo",
+            'expectedComment' => null,
+            'expectedWhitespace' => ' ',
+        ];
+
+        yield 'anchor that ends its line' => [
+            'yaml' => <<<'YAML'
+                &x
+                # c
+                  a: 1
+                YAML,
+            'regionLength' => 13,
+            'nodeClass' => YamlMapping::class,
+            'options' => [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true],
+            'expectedYaml' => "# c\n  a: 1",
+            'expectedComment' => null,
+            'expectedWhitespace' => "\n",
+        ];
+
+        yield 'anchor without a comment behind it' => [
+            'yaml' => '&x a',
+            'regionLength' => 4,
+            'nodeClass' => YamlMapping::class,
+            'options' => [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true],
+            'expectedYaml' => 'a',
+            'expectedComment' => null,
+            'expectedWhitespace' => ' ',
+        ];
+
+        yield 'block mapping in a region without a length' => [
+            'yaml' => "&x # c\n  a: 1\n",
+            'regionLength' => null,
+            'nodeClass' => YamlMapping::class,
+            'options' => [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true],
+            'expectedYaml' => "  a: 1\n",
+            'expectedComment' => ['c', 1],
+            'expectedWhitespace' => "\n",
+        ];
+
+        yield 'block mapping in a region that ends before the next key' => [
+            'yaml' => "&x # c\n  a: 1\nb: 2\n",
+            'regionLength' => 13,
+            'nodeClass' => YamlMapping::class,
+            'options' => [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true],
+            'expectedYaml' => '  a: 1',
+            'expectedComment' => ['c', 1],
+            'expectedWhitespace' => "\n",
+        ];
+
+        yield 'empty value followed by a blank line' => [
+            'yaml' => "&x # c\n\n",
+            'regionLength' => 8,
+            'nodeClass' => YamlNull::class,
+            'options' => [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true],
+            'expectedYaml' => "\n",
+            'expectedComment' => ['c', 1],
+            'expectedWhitespace' => "\n",
+        ];
+    }
+
+    public function testCreateLazyYamlNodeHandsTheNodeBelowACommentBehindThePropertiesTheColumnZero(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with(
+                $this->callback(static fn (YamlReference $parsed): bool => (string) $parsed === ''),
+                $this->anything(),
+                $this->callback(
+                    static fn (array $options): bool => $options[AbstractNodeParser::OPTION_FIRST_LINE_COLUMN] === 0,
+                ),
+            )
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml("&x # c\n", setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true, AbstractNodeParser::OPTION_FIRST_LINE_COLUMN => 5],
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    public function testCreateLazyYamlNodeKeepsAHandedTrailingCommentInFrontOfACommentBehindTheProperties(): void
+    {
+        $trailingComment = $this->createStub(Comment::class);
+
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn(YamlMapping::class);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml("!t # c\n  a: 1", setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+                AbstractNodeParser::OPTION_TRAILING_COMMENT => $trailingComment,
+            ],
+        );
+
+        $this->assertSame(
+            $trailingComment,
+            $lazyNode->trailingComment,
+            'A trailing comment passed in the options should stay on the node.',
+        );
+        $this->assertSame("# c\n  a: 1", (string) $lazyNode->yaml, 'The comment behind the tag should stay in place.');
     }
 
     public function testCreateLazyYamlNodeKeepsAnUnboundedRegionUnbounded(): void
@@ -951,6 +1184,8 @@ final class AbstractNodeParserTest extends TestCase
         string $yaml,
         int $expectedAnchorStart,
         int $expectedTagStart,
+        string $expectedAnchorWhitespace,
+        string $expectedTagWhitespace,
     ): void {
         $node = $this->createStub(YamlNode::class);
 
@@ -987,18 +1222,62 @@ final class AbstractNodeParserTest extends TestCase
             $lazyNode->tag->start,
             'The offsets are what tells a dumper which of the two was written first.',
         );
+        $this->assertSame(
+            $expectedAnchorWhitespace,
+            $lazyNode->anchor->whitespaceAfter,
+            'The anchor should keep the whitespace behind it, with the indentation of a tag on the line below.',
+        );
+        $this->assertSame(
+            $expectedTagWhitespace,
+            $lazyNode->tag->whitespaceAfter,
+            'The tag should keep the whitespace behind it, with the indentation of an anchor on the line below.',
+        );
 
         new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
     }
 
     /**
-     * @return iterable<string, array{yaml: string, expectedAnchorStart: int, expectedTagStart: int}>
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedAnchorStart: int,
+     *     expectedTagStart: int,
+     *     expectedAnchorWhitespace: string,
+     *     expectedTagWhitespace: string,
+     * }>
      */
     public static function provideCreateLazyYamlNodeCutsBothPropertiesInEitherOrderCases(): iterable
     {
-        yield 'the anchor first' => ['yaml' => '&base !Foo bar', 'expectedAnchorStart' => 0, 'expectedTagStart' => 6];
+        yield 'the anchor first' => [
+            'yaml' => '&base !Foo bar',
+            'expectedAnchorStart' => 0,
+            'expectedTagStart' => 6,
+            'expectedAnchorWhitespace' => ' ',
+            'expectedTagWhitespace' => ' ',
+        ];
 
-        yield 'the tag first' => ['yaml' => '!Foo &base bar', 'expectedAnchorStart' => 5, 'expectedTagStart' => 0];
+        yield 'the tag first' => [
+            'yaml' => '!Foo &base bar',
+            'expectedAnchorStart' => 5,
+            'expectedTagStart' => 0,
+            'expectedAnchorWhitespace' => ' ',
+            'expectedTagWhitespace' => ' ',
+        ];
+
+        yield 'the tag on the line below the anchor' => [
+            'yaml' => "&base\n  !Foo bar",
+            'expectedAnchorStart' => 0,
+            'expectedTagStart' => 8,
+            'expectedAnchorWhitespace' => "\n  ",
+            'expectedTagWhitespace' => ' ',
+        ];
+
+        yield 'the anchor on the line below the tag' => [
+            'yaml' => "!Foo\n  &base bar",
+            'expectedAnchorStart' => 7,
+            'expectedTagStart' => 0,
+            'expectedAnchorWhitespace' => ' ',
+            'expectedTagWhitespace' => "\n  ",
+        ];
     }
 
     #[DataProvider('provideCreateLazyYamlNodeReadsNoTagCases')]

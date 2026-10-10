@@ -86,7 +86,7 @@ final class YamlFlowMappingMergeKeyParserTest extends TestCase
         $this->assertInstanceOf(YamlAlias::class, $mergeKey->value);
         $this->assertSame('*base', (string) $mergeKey->value->yaml, 'The value should be cut out of its spacing.');
         $this->assertEquals(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, ' ', ' ', '  ', ' '),
+            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', ' ', ' ', '  ', ' '),
             $mergeKey->format,
             'The spacing around the key and the value should be recorded.',
         );

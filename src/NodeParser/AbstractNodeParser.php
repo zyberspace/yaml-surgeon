@@ -11,6 +11,7 @@ use YamlSurgeon\Node\PossibleAnchorsInterface;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\YamlReference;
 
 abstract class AbstractNodeParser
@@ -128,6 +129,46 @@ abstract class AbstractNodeParser
         }
 
         $parser ??= $this->findParserForYaml($yaml, $canContainAnchor, $canContainTag, $tag);
+
+        // A comment behind the properties ends their line. A block collection or an empty value reads no trailing
+        // comment of its own, so it takes this one and starts on the next line, as it does behind a key.
+        $lastProperty = $tag !== null && ($anchor === null || $tag->start > $anchor->start) ? $tag : $anchor;
+        if (
+            $lastProperty !== null
+            && $trailingComment === null
+            && !str_contains($lastProperty->whitespaceAfter, "\n")
+            && str_starts_with($yaml->firstLine ?? '', '#')
+        ) {
+            $whitespaceLength = \strlen($lastProperty->whitespaceAfter);
+            [$behindComment, $comment] = $this->stripCommentBehindSeparator(
+                $yaml->newFromSelf(
+                    $yaml->start - $whitespaceLength,
+                    $yaml->length === null ? null : $yaml->length + $whitespaceLength,
+                ),
+                $this->readFirstLineColumnOption($parserOptions) - $whitespaceLength,
+            );
+            $lineBreak = $behindComment->firstLine ?? '';
+            $nodeYaml = $behindComment->newFromSelf(
+                $behindComment->start + \strlen($lineBreak),
+                $behindComment->length === null ? null : $behindComment->length - \strlen($lineBreak),
+            );
+
+            if (
+                \in_array($parser->willReturn(), [YamlMapping::class, YamlSequence::class], true)
+                || trim((string) $nodeYaml) === ''
+            ) {
+                $yaml = $nodeYaml;
+                $trailingComment = $comment;
+                $parserOptions[self::OPTION_FIRST_LINE_COLUMN] = 0;
+                if ($lastProperty instanceof Tag) {
+                    $tag = $lastProperty->withWhitespaceAfter($lineBreak);
+                    $parserOptions[self::OPTION_TAG] = $tag;
+                } else {
+                    $anchor = $lastProperty->withWhitespaceAfter($lineBreak);
+                }
+            }
+        }
+
         $reflection = new \ReflectionClass($parser->willReturn());
         $possibleAnchors = $this->readResolvedPossibleAnchorsOption($parserOptions);
 
@@ -247,15 +288,23 @@ abstract class AbstractNodeParser
         $anchor = null;
         $tag = null;
 
+        // When the second property is on the line below the first, the whitespace behind the first ends in the
+        // indentation of that line
         do {
             $cut = false;
 
             if ($canContainAnchor && $anchor === null) {
+                $indentation = substr($yaml->firstLine ?? '', 0, strspn($yaml->firstLine ?? '', ' '));
                 [$yaml, $anchor] = $this->stripAnchor($yaml);
                 $cut = $anchor !== null;
+
+                if ($cut && $tag !== null) {
+                    $tag = $tag->withWhitespaceAfter($tag->whitespaceAfter.$indentation);
+                }
             }
 
             if ($canContainTag && $tag === null) {
+                $indentation = substr($yaml->firstLine ?? '', 0, strspn($yaml->firstLine ?? '', ' '));
                 [$shortenedYaml, $tag] = $this->stripTag($yaml);
 
                 if ($tag !== null && $this->belongsToMappingKey($tag, $shortenedYaml)) {
@@ -263,6 +312,10 @@ abstract class AbstractNodeParser
                 } elseif ($tag !== null) {
                     $yaml = $shortenedYaml;
                     $cut = true;
+
+                    if ($anchor !== null) {
+                        $anchor = $anchor->withWhitespaceAfter($anchor->whitespaceAfter.$indentation);
+                    }
                 }
             }
         } while ($cut);

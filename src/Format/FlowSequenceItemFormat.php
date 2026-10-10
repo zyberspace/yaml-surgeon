@@ -16,15 +16,32 @@ use YamlSurgeon\Node\YamlFlowSequenceItem;
 readonly class FlowSequenceItemFormat
 {
     /**
-     * @param string $whitespaceBefore The whitespace between the opener or the comma in front of the entry and the
-     *                                 entry itself.
-     * @param string $whitespaceAfter  The whitespace between the entry and the comma or closer behind it.
+     * @param string $whitespaceBeforeLineComment The whitespace between the opener or the comma in front of the entry
+     *                                            and the comment lines in front of the entry, such as the "\n" of
+     *                                            `[` over `  # c` over `  1]`. It is empty without comment lines, and
+     *                                            when they start on the line of the opener or the comma.
+     * @param string $whitespaceBefore            The whitespace between the opener, the comma or the comment lines in
+     *                                            front of the entry and the entry itself.
+     * @param string $whitespaceAfter             The whitespace between the entry and the comma or closer behind it.
      */
     public function __construct(
+        public string $whitespaceBeforeLineComment,
         public string $whitespaceBefore,
         public string $whitespaceAfter,
     ) {
         $this->guard();
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does
+     *                                   not end in a line break.
+     */
+    public function withWhitespaceBeforeLineComment(string $whitespaceBeforeLineComment): self
+    {
+        $format = clone ($this, ['whitespaceBeforeLineComment' => $whitespaceBeforeLineComment]);
+        $format->guard();
+
+        return $format;
     }
 
     /**
@@ -54,6 +71,19 @@ readonly class FlowSequenceItemFormat
      */
     private function guard(): void
     {
+        if (trim($this->whitespaceBeforeLineComment) !== '') {
+            throw new \InvalidArgumentException(
+                'FlowSequenceItemFormat $whitespaceBeforeLineComment must be whitespace only.',
+            );
+        }
+
+        // The spaces in front of the '#' sign belong to the comment, so this whitespace ends in a line break
+        if ($this->whitespaceBeforeLineComment !== '' && !str_ends_with($this->whitespaceBeforeLineComment, "\n")) {
+            throw new \InvalidArgumentException(
+                'FlowSequenceItemFormat $whitespaceBeforeLineComment must end in a line break when it is not empty.',
+            );
+        }
+
         if (trim($this->whitespaceBefore) !== '') {
             throw new \InvalidArgumentException('FlowSequenceItemFormat $whitespaceBefore must be whitespace only.');
         }

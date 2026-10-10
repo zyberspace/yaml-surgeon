@@ -17,17 +17,23 @@ use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 readonly class FlowMappingKeyValuePairFormat
 {
     /**
-     * @param StringType $keyType               Plain, or one of the two quoting styles. A key is never a block
-     *                                          scalar.
-     * @param string     $whitespaceBefore      The whitespace between the opener or the comma in front of the pair
-     *                                          and the key.
-     * @param string     $whitespaceBeforeColon The whitespace between the key and the colon, as in `{b : c}`.
-     * @param string     $whitespaceAfterColon  The whitespace between the colon and the value. It is empty for the
-     *                                          glued colon of `{"a":1}` and for a pair without a value.
-     * @param string     $whitespaceAfter       The whitespace between the value and the comma or closer behind it.
+     * @param StringType $keyType                     Plain, or one of the two quoting styles. A key is never a block
+     *                                                scalar.
+     * @param string     $whitespaceBeforeLineComment The whitespace between the opener or the comma in front of the
+     *                                                pair and the comment lines in front of the pair, such as the "\n"
+     *                                                of `{` over `  # c` over `  a: 1}`. It is empty without comment
+     *                                                lines, and when they start on the line of the opener or the comma.
+     * @param string     $whitespaceBefore            The whitespace between the opener, the comma or the comment lines
+     *                                                in front of the pair and the key.
+     * @param string     $whitespaceBeforeColon       The whitespace between the key and the colon, as in `{b : c}`.
+     * @param string     $whitespaceAfterColon        The whitespace between the colon and the value. It is empty for
+     *                                                the glued colon of `{"a":1}` and for a pair without a value.
+     * @param string     $whitespaceAfter             The whitespace between the value and the comma or closer behind
+     *                                                it.
      */
     public function __construct(
         public StringType $keyType,
+        public string $whitespaceBeforeLineComment,
         public string $whitespaceBefore,
         public string $whitespaceBeforeColon,
         public string $whitespaceAfterColon,
@@ -42,6 +48,18 @@ readonly class FlowMappingKeyValuePairFormat
     public function withKeyType(StringType $keyType): self
     {
         $format = clone ($this, ['keyType' => $keyType]);
+        $format->guard();
+
+        return $format;
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does
+     *                                   not end in a line break.
+     */
+    public function withWhitespaceBeforeLineComment(string $whitespaceBeforeLineComment): self
+    {
+        $format = clone ($this, ['whitespaceBeforeLineComment' => $whitespaceBeforeLineComment]);
         $format->guard();
 
         return $format;
@@ -110,6 +128,7 @@ readonly class FlowMappingKeyValuePairFormat
     private function guardPlainKey(): void
     {
         $this->guardSpacingIsWhitespace();
+        $this->guardWhitespaceBeforeLineCommentEndsALine();
     }
 
     /**
@@ -118,6 +137,7 @@ readonly class FlowMappingKeyValuePairFormat
     private function guardSingleQuotedKey(): void
     {
         $this->guardSpacingIsWhitespace();
+        $this->guardWhitespaceBeforeLineCommentEndsALine();
     }
 
     /**
@@ -126,6 +146,7 @@ readonly class FlowMappingKeyValuePairFormat
     private function guardDoubleQuotedKey(): void
     {
         $this->guardSpacingIsWhitespace();
+        $this->guardWhitespaceBeforeLineCommentEndsALine();
     }
 
     private function guardBlockScalarKey(): void
@@ -139,6 +160,7 @@ readonly class FlowMappingKeyValuePairFormat
     private function guardSpacingIsWhitespace(): void
     {
         $spacing = [
+            'whitespaceBeforeLineComment' => $this->whitespaceBeforeLineComment,
             'whitespaceBefore' => $this->whitespaceBefore,
             'whitespaceBeforeColon' => $this->whitespaceBeforeColon,
             'whitespaceAfterColon' => $this->whitespaceAfterColon,
@@ -152,6 +174,20 @@ readonly class FlowMappingKeyValuePairFormat
                     $name,
                 ));
             }
+        }
+    }
+
+    /**
+     * The spaces in front of the '#' sign belong to the comment, so the whitespace in front of the comment lines ends
+     * in a line break.
+     */
+    private function guardWhitespaceBeforeLineCommentEndsALine(): void
+    {
+        if ($this->whitespaceBeforeLineComment !== '' && !str_ends_with($this->whitespaceBeforeLineComment, "\n")) {
+            throw new \InvalidArgumentException(
+                'FlowMappingKeyValuePairFormat $whitespaceBeforeLineComment must end in a line break when it is not '
+                .'empty.',
+            );
         }
     }
 }

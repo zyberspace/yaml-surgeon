@@ -19,38 +19,64 @@ trait CopyFromSourceTrait
      * moves, so a node keeps its shape when its parent moves or when it is dumped somewhere else.
      *
      * The first line also follows the caller. A node written behind `- ` or `k: ` loses the indentation in front of
-     * its first line, and a node from the middle of a line gets one when it starts a line now.
+     * its first line, and a node from the middle of a line gets one when it starts a line now. The comment lines that
+     * continue a trailing comment of the first line move with that line, so their '#' signs stay below its '#' sign.
      *
      * @param YamlNode<mixed> $node A node with a source.
      *
      * @return iterable<string>
      */
-    protected function copyFromSource(YamlNode $node, int $indent, bool $isMidLine): iterable
+    protected function copyFromSource(YamlNode $node, int $indent, int $column): iterable
     {
         /** @var YamlReference $yaml */
         $yaml = $node->yaml;
 
         $shift = $indent - $this->readSourceIndent($node);
         $isSourceMidLine = !$this->isAtLineStart($yaml);
-        if ($shift === 0 && $isSourceMidLine === $isMidLine) {
-            yield from $yaml->lines();
+        $isMidLine = $column !== 0;
 
-            return;
-        }
+        // Read the column first, because lines() reads each line from the current position in the stream
+        $sourceColumn = $isSourceMidLine ? $this->readColumn($node) : 0;
 
-        $isFirstLine = true;
+        $firstLine = null;
+        $firstLineShift = $shift;
+
+        // The comment lines right below the first line continue its trailing comment when their '#' signs stand in
+        // the column of its '#' sign
+        $isInComment = true;
+        $commentColumn = null;
         foreach ($yaml->lines() as $line) {
-            if ($isFirstLine && $isSourceMidLine) {
-                $line = str_repeat(' ', $isMidLine ? 0 : $indent).$line;
-            } elseif ($isFirstLine && $isMidLine) {
-                $line = ltrim($line, ' ');
-            } elseif (trim($line, "\r\n") !== '') {
-                $line = str_repeat(' ', max(0, $shift)).substr($line, min(max(0, -$shift), strspn($line, ' ')));
+            if ($firstLine === null) {
+                $firstLine = $line;
+                $firstLineShift = match (true) {
+                    $isSourceMidLine => ($isMidLine ? $column : $indent) - $sourceColumn,
+                    $isMidLine => $column - strspn($line, ' '),
+                    default => $shift,
+                };
+
+                yield match (true) {
+                    $isSourceMidLine => str_repeat(' ', $isMidLine ? 0 : $indent).$line,
+                    $isMidLine => ltrim($line, ' '),
+                    default => $this->moveLine($line, $shift),
+                };
+
+                continue;
             }
 
-            $isFirstLine = false;
+            $numberSign = strspn($line, ' ');
+            $isInComment = $isInComment
+                && ($line[$numberSign] ?? '') === '#'
+                && ($commentColumn ?? $numberSign) === $numberSign
+                && substr(str_repeat(' ', $sourceColumn).$firstLine, $numberSign - 1, 2) === ' #';
+            if ($isInComment) {
+                $commentColumn = $numberSign;
 
-            yield $line;
+                yield str_repeat(' ', $numberSign + $firstLineShift).substr($line, $numberSign);
+
+                continue;
+            }
+
+            yield $this->moveLine($line, $shift);
         }
     }
 
@@ -105,6 +131,15 @@ trait CopyFromSourceTrait
     protected function isAtLineStart(YamlReference $yaml): bool
     {
         return $yaml->start === 0 || $yaml->newFromSelf($yaml->start - 1, 1)->read() === "\n";
+    }
+
+    private function moveLine(string $line, int $shift): string
+    {
+        if (trim($line, "\r\n") === '') {
+            return $line;
+        }
+
+        return str_repeat(' ', max(0, $shift)).substr($line, min(max(0, -$shift), strspn($line, ' ')));
     }
 
     /**

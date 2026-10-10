@@ -86,8 +86,8 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         $documentDumper->expects($this->exactly(2))
             ->method('dump')
             ->willReturnMap([
-                [$first, false, LineBreak::CRLF, 0, false, $firstChunks],
-                [$second, false, LineBreak::CRLF, 0, false, $secondChunks],
+                [$first, false, LineBreak::CRLF, 0, 0, $firstChunks],
+                [$second, false, LineBreak::CRLF, 0, 0, $secondChunks],
             ])
         ;
 

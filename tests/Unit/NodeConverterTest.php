@@ -84,12 +84,12 @@ final class NodeConverterTest extends TestCase
             'The mapping should get braces and nothing else.',
         );
         $this->assertEquals(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
             $yamlFlowMapping->data[0]->format,
             'The first pair follows no comma, so it should need no space.',
         );
         $this->assertEquals(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, ' ', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', ' ', '', ' ', ''),
             $yamlFlowMapping->data[1]->format,
             'Every pair behind it should be separated by a single space.',
         );
@@ -260,12 +260,12 @@ final class NodeConverterTest extends TestCase
             'The sequence should get brackets and nothing else.',
         );
         $this->assertEquals(
-            new FlowSequenceItemFormat('', ''),
+            new FlowSequenceItemFormat('', '', ''),
             $yamlFlowSequence->data[0]->format,
             'The first item follows no comma, so it should need no space.',
         );
         $this->assertEquals(
-            new FlowSequenceItemFormat(' ', ''),
+            new FlowSequenceItemFormat('', ' ', ''),
             $yamlFlowSequence->data[1]->format,
             'Every item behind it should be separated by a single space.',
         );

@@ -61,6 +61,7 @@ class NodeConverter
 
             $format = new FlowMappingKeyValuePairFormat(
                 keyType: StringType::PLAIN,
+                whitespaceBeforeLineComment: '',
                 whitespaceBefore: $entries === [] ? '' : ' ',
                 whitespaceBeforeColon: '',
                 whitespaceAfterColon: ' ',
@@ -142,6 +143,7 @@ class NodeConverter
 
             $flowItem = new YamlFlowSequenceItem(
                 format: new FlowSequenceItemFormat(
+                    whitespaceBeforeLineComment: '',
                     whitespaceBefore: $items === [] ? '' : ' ',
                     whitespaceAfter: '',
                 ),

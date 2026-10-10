@@ -6,6 +6,8 @@ namespace YamlSurgeon\NodeDumper;
 
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
 
@@ -15,6 +17,8 @@ use YamlSurgeon\Node\YamlNode;
 class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInterface
 {
     use CopyFromSourceTrait;
+    use WriteCommentsTrait;
+    use WriteNodePropertiesTrait;
 
     public function willDump(): string
     {
@@ -29,10 +33,10 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
         bool $forceRecreate,
         LineBreak $lineBreak = LineBreak::LF,
         int $indent = 0,
-        bool $isMidLine = false,
+        int $column = 0,
     ): iterable {
         if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
-            yield from $this->copyFromSource($node, $indent, $isMidLine);
+            yield from $this->copyFromSource($node, $indent, $column);
 
             return;
         }
@@ -41,38 +45,97 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
             throw new DumperException('YamlFlowSequenceItemDumper requires the node dumper collection to be set.');
         }
 
-        // Comments, anchors and tags can not be written yet. This counts for the value too, because the item
-        // writes the bytes in front of its value.
         $value = $node->value;
+        $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
+        $format = $node->format;
+        $line = str_repeat(' ', $column);
+
+        // The comment lines of the value stand in front of the entry, unless the copy of the value writes them
+        $valueLineComment = $value->lineComment;
         if (
-            $node->lineComment !== null
-            || $node->trailingComment !== null
-            || $value->lineComment !== null
-            || $value->trailingComment !== null
-            || $value->anchor !== null
-            || $value->tag !== null
+            $valueLineComment !== null
+            && !$forceRecreate
+            && !$value->wasChanged
+            && $value->yaml !== null
+            && $this->isLineCommentInSource($value)
         ) {
-            throw new DumperException('Not implemented.');
+            $valueLineComment = null;
         }
 
-        $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
+        $lineComments = '';
+        foreach ([$node->lineComment, $valueLineComment] as $lineComment) {
+            if ($lineComment !== null) {
+                $lineComments .= $this->writeLineComment($lineComment, $shift, $lineBreak);
+            }
+        }
 
-        yield $this->moveIndentation($node->format->whitespaceBefore, $shift);
+        // Comment lines end in a line break, so the whitespace behind them starts a line
+        $whitespaceBefore = $this->moveIndentation($format->whitespaceBefore, $shift);
+        if ($lineComments !== '') {
+            $whitespaceBefore = $format->whitespaceBeforeLineComment.$lineComments
+                .substr($this->moveIndentation("\n".$format->whitespaceBefore, $shift), 1);
+        }
+
+        yield $whitespaceBefore;
+
+        $line = array_last(explode("\n", $line.$whitespaceBefore));
+
+        // A copied value from the line below its properties stays there, and a regenerated one moves onto their line
+        [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
+        $startsLine = str_contains($whitespace, "\n")
+            && !$forceRecreate
+            && !$value->wasChanged
+            && $value->yaml !== null;
+        if (!$startsLine && str_contains($whitespace, "\n")) {
+            $whitespace = ' ';
+        }
+        if ($properties !== '') {
+            yield $properties.$whitespace;
+
+            $line = array_last(explode("\n", $line.$properties.$whitespace));
+        }
 
         // A value copied from a block collection ends in the line break of its line, which would move the comma or the
         // closer to the next line
         $lastChunk = null;
         $valueDumper = $this->nodeDumpers->getDumper($value::class);
-        foreach ($valueDumper->dump($value, $forceRecreate, $lineBreak, $indent, true) as $chunk) {
+        $valueColumn = $startsLine ? 0 : \strlen($line);
+        foreach ($valueDumper->dump($value, $forceRecreate, $lineBreak, $indent, $valueColumn) as $chunk) {
             if ($lastChunk !== null) {
                 yield $lastChunk;
+
+                $line = array_last(explode("\n", $line.$lastChunk));
             }
 
             $lastChunk = $chunk;
         }
 
-        yield rtrim($lastChunk ?? '', "\r\n");
+        $lastChunk = rtrim($lastChunk ?? '', "\r\n");
 
-        yield $this->moveIndentation($node->format->whitespaceAfter, $shift);
+        yield $lastChunk;
+
+        $line = array_last(explode("\n", $line.$lastChunk));
+
+        $endsInComment = $this->endsInComment($node, $forceRecreate);
+        if ($endsInComment && !$this->isTrailingCommentCopied($value, $forceRecreate)) {
+            /** @var Comment $trailingComment */
+            $trailingComment = $value->trailingComment;
+
+            yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
+        }
+
+        $whitespaceAfter = $this->moveIndentation($format->whitespaceAfter, $shift);
+
+        // The single pair of `[a: b]` can end in a comment too, which its mapping writes
+        $endsInComment = $endsInComment || (
+            $value instanceof YamlFlowMapping
+            && !$value->format->hasBraces
+            && array_any($value->data, static fn ($entry): bool => $entry->value->trailingComment !== null)
+        );
+        if ($endsInComment && !str_contains($whitespaceAfter, "\n")) {
+            $whitespaceAfter = $lineBreak->value.str_repeat(' ', $indent);
+        }
+
+        yield $whitespaceAfter;
     }
 }

@@ -5,14 +5,32 @@ declare(strict_types=1);
 namespace YamlSurgeon;
 
 use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlFlowMappingMergeKey;
+use YamlSurgeon\Node\YamlFlowSequenceItem;
+use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlSequenceItem;
+use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\NodeDumper\CopyFromSourceTrait;
 use YamlSurgeon\NodeDumper\NodeDumperCollection;
+use YamlSurgeon\NodeDumper\WriteCommentsTrait;
+use YamlSurgeon\NodeDumper\WriteNodePropertiesTrait;
+use YamlSurgeon\NodeDumper\YamlDocumentDumper;
 
 readonly class Dumper
 {
+    use CopyFromSourceTrait;
+    use WriteCommentsTrait;
+    use WriteNodePropertiesTrait;
+
     private NodeDumperCollection $nodeDumpers;
 
     public function __construct(
@@ -25,14 +43,12 @@ readonly class Dumper
      * @param YamlNode<mixed> $node          Usually a {@see YamlDocumentCollection} or a {@see YamlDocument}, but any
      *                                       node can be dumped.
      * @param bool            $forceRecreate Regenerates every node from its data and formats, even the unchanged
-     *                                       ones that are otherwise copied from their source. Meant for debugging.
+     *                                       ones that are otherwise copied from their source. Mainly used for testing.
      */
     public function asString(YamlNode $node, bool $forceRecreate = false): string
     {
-        $dumper = $this->nodeDumpers->getDumper($node::class);
-
         $yaml = '';
-        foreach ($dumper->dump($node, $forceRecreate, $this->getLineBreak($node)) as $chunk) {
+        foreach ($this->dumpNode($node, $forceRecreate) as $chunk) {
             $yaml .= $chunk;
         }
 
@@ -45,7 +61,7 @@ readonly class Dumper
      * @param YamlNode<mixed> $node          Usually a {@see YamlDocumentCollection} or a {@see YamlDocument}, but any
      *                                       node can be dumped.
      * @param bool            $forceRecreate Regenerates every node from its data and formats, even the unchanged
-     *                                       ones that are otherwise copied from their source. Meant for debugging.
+     *                                       ones that are otherwise copied from their source. Mainly used for testing.
      *
      * @throws DumperException When the file can not be written.
      */
@@ -74,8 +90,7 @@ readonly class Dumper
                 ));
             }
 
-            $dumper = $this->nodeDumpers->getDumper($node::class);
-            foreach ($dumper->dump($node, $forceRecreate, $this->getLineBreak($node)) as $chunk) {
+            foreach ($this->dumpNode($node, $forceRecreate) as $chunk) {
                 if (@fwrite($stream, $chunk) !== \strlen($chunk)) {
                     throw new DumperException(\sprintf('Can not write to temporary file "%s".', $temporaryFilename));
                 }
@@ -93,6 +108,127 @@ readonly class Dumper
             @unlink($temporaryFilename);
 
             throw $exception;
+        }
+    }
+
+    /**
+     * Yields the YAML of the node. A node that is no document and no entry is dumped as the root node of a document.
+     * The dumper of its entry or its document writes its comments, its anchor and its tag otherwise, so they are
+     * written here, the way {@see YamlDocumentDumper} writes them.
+     *
+     * @param YamlNode<mixed> $node
+     *
+     * @return iterable<string>
+     */
+    private function dumpNode(YamlNode $node, bool $forceRecreate): iterable
+    {
+        $lineBreak = $this->getLineBreak($node);
+        $dumper = $this->nodeDumpers->getDumper($node::class);
+
+        if (
+            $node instanceof YamlDocumentCollection
+            || $node instanceof YamlDocument
+            || $node instanceof YamlMappingKeyValuePair
+            || $node instanceof YamlMappingMergeKey
+            || $node instanceof YamlSequenceItem
+            || $node instanceof YamlFlowMappingKeyValuePair
+            || $node instanceof YamlFlowMappingMergeKey
+            || $node instanceof YamlFlowSequenceItem
+        ) {
+            yield from $dumper->dump($node, $forceRecreate, $lineBreak);
+
+            return;
+        }
+
+        $shift = $node->yaml === null || $node->originalParent === null
+            ? 0
+            : -$this->readSourceIndent($node->originalParent);
+
+        $isCopied = !$forceRecreate && !$node->wasChanged && $node->yaml !== null;
+        $lineComment = $node->lineComment;
+        if ($lineComment !== null && $isCopied && $this->isLineCommentInSource($node)) {
+            $lineComment = null;
+        }
+
+        // A root node takes an anchor only behind "---" on the marker's line, so no comment line can stand between the
+        // two. A root block collection starts on the line below its properties, so its trailing comment can only stand
+        // behind those.
+        $isBlockCollection = ($node instanceof YamlMapping || $node instanceof YamlSequence) && $node->data !== [];
+        [$properties, $whitespace] = $this->writeNodeProperties($node, $shift);
+        if (
+            ($lineComment !== null && $node->anchor !== null)
+            || ($node->trailingComment !== null && $isBlockCollection && $properties === '')
+        ) {
+            throw new DumperException('Not implemented.');
+        }
+
+        $lastChunk = '';
+        if ($node->anchor !== null) {
+            $lastChunk = '--- ';
+
+            yield $lastChunk;
+        }
+
+        if ($lineComment !== null) {
+            $lastChunk = $this->writeLineComment($lineComment, $shift, $lineBreak);
+
+            yield $lastChunk;
+        }
+
+        $line = array_last(explode("\n", $lastChunk));
+
+        $column = \strlen($line);
+        if ($properties !== '') {
+            // A block collection and a copied node from the line below stay on the next line. Any other node moves
+            // onto the line of its properties.
+            $startsLine = $isBlockCollection || ($isCopied && str_contains($whitespace, "\n"));
+
+            $comment = $isBlockCollection && $node->trailingComment !== null
+                ? $this->writeTrailingComment(
+                    $node->trailingComment,
+                    \strlen(array_last(explode("\n", $line.$properties))),
+                    $lineBreak,
+                )
+                : '';
+
+            $lastChunk = $properties.$comment.match (true) {
+                $comment !== '' => $lineBreak->value,
+                $startsLine => str_contains($whitespace, "\n") ? $whitespace : $lineBreak->value,
+                default => str_contains($whitespace, "\n") ? ' ' : $whitespace,
+            };
+
+            yield $lastChunk;
+
+            $line = array_last(explode("\n", $line.$lastChunk));
+            $column = $startsLine ? 0 : \strlen($line);
+        }
+
+        foreach ($dumper->dump($node, $forceRecreate, $lineBreak, 0, $column) as $chunk) {
+            yield $chunk;
+
+            if ($chunk !== '') {
+                $lastChunk = $chunk;
+                $line = array_last(explode("\n", $line.$chunk));
+            }
+        }
+
+        // A block scalar writes the comment behind its header itself
+        if (
+            $node->trailingComment !== null
+            && !$isBlockCollection
+            && !(
+                $node instanceof YamlString
+                && ($node->format->type === StringType::LITERAL || $node->format->type === StringType::FOLDED)
+            )
+            && !($isCopied && $this->isTrailingCommentInSource($node))
+        ) {
+            $lastChunk = $this->writeTrailingComment($node->trailingComment, \strlen($line), $lineBreak);
+
+            yield $lastChunk;
+        }
+
+        if ($lastChunk !== '' && !str_ends_with($lastChunk, "\n")) {
+            yield $lineBreak->value;
         }
     }
 

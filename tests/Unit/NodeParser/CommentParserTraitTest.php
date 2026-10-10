@@ -107,7 +107,7 @@ final class CommentParserTraitTest extends TestCase
             'expectedComment' => ['comment' => "First\nSecond", 'spacesBefore' => 0, 'leadingSpaces' => 1],
         ];
 
-        yield 'the spacing is read from the first comment line, not from the last' => [
+        yield 'the spaces in front of the first \'#\' sign count, and each line keeps its extra leading spaces' => [
             'yaml' => <<<'YAML'
                 #First
                   #   Second
@@ -115,7 +115,24 @@ final class CommentParserTraitTest extends TestCase
 
                 YAML,
             'expectedContent' => "foo: bar\n",
-            'expectedComment' => ['comment' => "First\nSecond", 'spacesBefore' => 0, 'leadingSpaces' => 0],
+            'expectedComment' => ['comment' => "First\n   Second", 'spacesBefore' => 0, 'leadingSpaces' => 0],
+        ];
+
+        yield 'the leading spaces are counted on the line with the fewest' => [
+            'yaml' => <<<'YAML'
+                # defaults:
+                #   pool: 5
+                foo: bar
+
+                YAML,
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => ['comment' => "defaults:\n  pool: 5", 'spacesBefore' => 0, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a comment line without text does not count towards the leading spaces' => [
+            'yaml' => "#   a\n#\n#  \n#  b\nfoo: bar\n",
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => ['comment' => " a\n\n\nb", 'spacesBefore' => 0, 'leadingSpaces' => 2],
         ];
 
         yield 'the indentation of the first comment line is the spaces before' => [
@@ -512,8 +529,9 @@ final class CommentParserTraitTest extends TestCase
 
         $this->assertSame('bar', (string) $content, 'The content ends in front of the first comment line.');
         $this->assertInstanceOf(Comment::class, $comment);
-        $this->assertSame("First\nSecond\nThird", $comment->comment, 'Aligned comment lines below continue it.');
+        $this->assertSame(" First\nSecond\n   Third", $comment->comment, 'Aligned comment lines below should continue the trailing comment.');
         $this->assertSame(1, $comment->spacesBefore, 'The spacing comes from the first comment line.');
+        $this->assertSame(0, $comment->leadingSpaces, 'The leading spaces should come from the line with the fewest.');
     }
 
     public function testStripTrailingCommentMeasuresTheAlignmentFromTheFirstLineColumn(): void

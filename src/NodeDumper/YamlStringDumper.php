@@ -7,8 +7,6 @@ namespace YamlSurgeon\NodeDumper;
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\StringType;
-use YamlSurgeon\Exception\DumperException;
-use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlString;
 
@@ -18,6 +16,7 @@ use YamlSurgeon\Node\YamlString;
 class YamlStringDumper implements NodeDumperInterface
 {
     use CopyFromSourceTrait;
+    use WriteCommentsTrait;
 
     public function willDump(): string
     {
@@ -32,21 +31,17 @@ class YamlStringDumper implements NodeDumperInterface
         bool $forceRecreate,
         LineBreak $lineBreak = LineBreak::LF,
         int $indent = 0,
-        bool $isMidLine = false,
+        int $column = 0,
     ): iterable {
         if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
-            yield from $this->copyFromSource($node, $indent, $isMidLine);
+            yield from $this->copyFromSource($node, $indent, $column);
 
             return;
         }
 
-        if ($node->lineComment !== null || $node->trailingComment !== null) {
-            throw new DumperException('Not implemented.');
-        }
-
         $format = $node->format;
         if ($format->type === StringType::LITERAL || $format->type === StringType::FOLDED) {
-            yield from $this->dumpBlockScalar($format, $node->data, $lineBreak, $indent);
+            yield from $this->dumpBlockScalar($node, $lineBreak, $indent);
 
             return;
         }
@@ -72,10 +67,16 @@ class YamlStringDumper implements NodeDumperInterface
     }
 
     /**
+     * A comment behind the header sits between the header and the body, so the block scalar writes it itself. No
+     * comment line can continue it, because the next line belongs to the body.
+     *
      * @return iterable<string>
      */
-    private function dumpBlockScalar(StringFormat $format, string $data, LineBreak $lineBreak, int $indent): iterable
+    private function dumpBlockScalar(YamlString $node, LineBreak $lineBreak, int $indent): iterable
     {
+        $format = $node->format;
+        $data = $node->data;
+
         $chomping = match ($format->chomping) {
             ChompingIndicator::STRIP => '-',
             ChompingIndicator::KEEP => '+',
@@ -83,8 +84,13 @@ class YamlStringDumper implements NodeDumperInterface
         };
         $indentationIndicator = $format->indentationIndicator;
 
+        $comment = $node->trailingComment === null
+            ? ''
+            : $this->writeTrailingComment($node->trailingComment, 0, $lineBreak);
+
         yield ($format->type === StringType::LITERAL ? '|' : '>')
-            .($format->chompingBeforeIndentation ? $chomping.$indentationIndicator : $indentationIndicator.$chomping);
+            .($format->chompingBeforeIndentation ? $chomping.$indentationIndicator : $indentationIndicator.$chomping)
+            .$comment;
 
         // The reader takes the indentation from the indicator when there is one, and `|0` means none
         $bodyIndentation = $format->indentationIndicator > 0

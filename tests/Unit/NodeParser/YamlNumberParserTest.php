@@ -1163,17 +1163,17 @@ final class YamlNumberParserTest extends TestCase
      */
     public static function provideParseReadsTheFloatTagCases(): iterable
     {
-        yield 'an integer behind "!!float" is the float it asks for' => [
+        yield 'an integer behind "!!float" is the float it asks for, written without a decimal point' => [
             'yaml' => '3',
             'tagName' => '!!float',
-            'expectedType' => NumberType::FLOAT,
+            'expectedType' => NumberType::INTEGER,
             'expectedData' => 3.0,
         ];
 
         yield 'an integer behind the verbatim spelling of "!!float" is that float as well' => [
             'yaml' => '3',
             'tagName' => '!<tag:yaml.org,2002:float>',
-            'expectedType' => NumberType::FLOAT,
+            'expectedType' => NumberType::INTEGER,
             'expectedData' => 3.0,
         ];
 

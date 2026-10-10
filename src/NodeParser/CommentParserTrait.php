@@ -61,7 +61,7 @@ trait CommentParserTrait
                 }
 
                 $firstCommentLine ??= $line;
-                $comments[] = trim(substr($line, $indent + 1));
+                $comments[] = substr($line, $indent + 1);
             }
 
             $contentStart += \strlen($line);
@@ -73,12 +73,7 @@ trait CommentParserTrait
 
         $comment = null;
         if ($firstCommentLine !== null) {
-            $spacesBefore = strspn($firstCommentLine, ' ');
-            $comment = new Comment(
-                implode("\n", $comments),
-                $spacesBefore,
-                strspn($firstCommentLine, ' ', $spacesBefore + 1),
-            );
+            $comment = $this->createComment($comments, strspn($firstCommentLine, ' '));
         }
 
         return [
@@ -181,10 +176,9 @@ trait CommentParserTrait
 
         return [
             $yaml->newFromSelf(start: $yaml->start, length: $commentStart),
-            new Comment(
-                implode("\n", $this->readTrailingCommentLines($yaml, $firstLine, $numberSign, $firstLineColumn)),
+            $this->createComment(
+                $this->readTrailingCommentLines($yaml, $firstLine, $numberSign, $firstLineColumn),
                 $numberSign - $commentStart,
-                strspn($firstLine, ' ', $numberSign + 1),
             ),
         ];
     }
@@ -228,7 +222,7 @@ trait CommentParserTrait
                 start: $yaml->start + $commentLength,
                 length: $yaml->length === null ? null : $yaml->length - $commentLength,
             ),
-            new Comment(implode("\n", $comments), $numberSign, strspn($firstLine, ' ', $numberSign + 1)),
+            $this->createComment($comments, $numberSign),
         ];
     }
 
@@ -290,9 +284,9 @@ trait CommentParserTrait
      *   k: v # first
      *        # second
      *
-     * -> new Comment("first\nsecond");
+     * -> [' first', ' second']
      *
-     * @return string[]
+     * @return list<string>
      */
     private function readTrailingCommentLines(
         YamlReference $yaml,
@@ -300,7 +294,7 @@ trait CommentParserTrait
         int $numberSign,
         int $firstLineColumn,
     ): array {
-        $comments = [trim(substr($firstLine, $numberSign + 1))];
+        $comments = [substr($firstLine, $numberSign + 1)];
         $numberSignColumn = $numberSign + $firstLineColumn;
 
         $isFirstLine = true;
@@ -316,9 +310,35 @@ trait CommentParserTrait
                 break;
             }
 
-            $comments[] = trim(substr($line, $indent + 1));
+            $comments[] = substr($line, $indent + 1);
         }
 
         return $comments;
+    }
+
+    /**
+     * Builds a comment from the text behind the '#' sign of each of its lines. The spaces that every line with text
+     * has behind its '#' sign are cut off, and a line keeps the spaces it has beyond those, so a commented-out YAML
+     * string keeps its indentation.
+     *
+     * @param list<string> $lines
+     */
+    private function createComment(array $lines, int $spacesBefore): Comment
+    {
+        $leadingSpaces = null;
+        foreach ($lines as $index => $line) {
+            $lines[$index] = rtrim($line);
+            if ($lines[$index] !== '') {
+                $leadingSpaces = min($leadingSpaces ?? PHP_INT_MAX, strspn($lines[$index], ' '));
+            }
+        }
+
+        $leadingSpaces ??= 0;
+
+        return new Comment(
+            implode("\n", array_map(static fn (string $line): string => substr($line, $leadingSpaces), $lines)),
+            $spacesBefore,
+            $leadingSpaces,
+        );
     }
 }

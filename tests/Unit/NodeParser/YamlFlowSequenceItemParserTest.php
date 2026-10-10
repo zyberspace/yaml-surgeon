@@ -217,6 +217,69 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         );
     }
 
+    #[DataProvider('provideParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfTheItemCases')]
+    public function testParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfTheItem(
+        string $yaml,
+        string $expectedWhitespaceBeforeLineComment,
+        string $expectedWhitespaceBefore,
+    ): void {
+        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $item = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowSequence::class));
+
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
+        $this->assertSame(
+            $expectedWhitespaceBeforeLineComment,
+            $item->format->whitespaceBeforeLineComment,
+            'The whitespace in front of the comment lines should be recorded, so a dump writes it back.',
+        );
+        $this->assertSame(
+            $expectedWhitespaceBefore,
+            $item->format->whitespaceBefore,
+            'The blank lines behind the comment lines should be recorded in front of the item.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedWhitespaceBeforeLineComment: string,
+     *     expectedWhitespaceBefore: string,
+     * }>
+     */
+    public static function provideParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfTheItemCases(): iterable
+    {
+        yield 'comment lines on a line of their own' => [
+            'yaml' => "\n  # c\n  1",
+            'expectedWhitespaceBeforeLineComment' => "\n",
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'blank lines around the comment lines' => [
+            'yaml' => "\n \n  # c\n  # d\n\n  1",
+            'expectedWhitespaceBeforeLineComment' => "\n \n",
+            'expectedWhitespaceBefore' => "\n  ",
+        ];
+
+        yield 'comment lines behind the opener' => [
+            'yaml' => " # c\n  1",
+            'expectedWhitespaceBeforeLineComment' => '',
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'comment lines in a CRLF file' => [
+            'yaml' => "\r\n  # c\r\n\r\n  1",
+            'expectedWhitespaceBeforeLineComment' => "\r\n",
+            'expectedWhitespaceBefore' => "\r\n  ",
+        ];
+
+        yield 'blank lines without comment lines' => [
+            'yaml' => "\n\n  1",
+            'expectedWhitespaceBeforeLineComment' => '',
+            'expectedWhitespaceBefore' => "\n\n  ",
+        ];
+    }
+
     #[DataProvider('provideParseKeepsACommentInFrontOfTheEntryWhenTheValueOpensWithItsOwnCases')]
     public function testParseKeepsACommentInFrontOfTheEntryWhenTheValueOpensWithItsOwn(string $yaml): void
     {

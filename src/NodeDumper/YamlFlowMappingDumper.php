@@ -6,6 +6,7 @@ namespace YamlSurgeon\NodeDumper;
 
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlNode;
 
@@ -15,6 +16,7 @@ use YamlSurgeon\Node\YamlNode;
 class YamlFlowMappingDumper extends AbstractNodeDumper implements NodeDumperInterface
 {
     use CopyFromSourceTrait;
+    use WriteCommentsTrait;
 
     public function willDump(): string
     {
@@ -29,10 +31,10 @@ class YamlFlowMappingDumper extends AbstractNodeDumper implements NodeDumperInte
         bool $forceRecreate,
         LineBreak $lineBreak = LineBreak::LF,
         int $indent = 0,
-        bool $isMidLine = false,
+        int $column = 0,
     ): iterable {
         if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
-            yield from $this->copyFromSource($node, $indent, $isMidLine);
+            yield from $this->copyFromSource($node, $indent, $column);
 
             return;
         }
@@ -41,41 +43,76 @@ class YamlFlowMappingDumper extends AbstractNodeDumper implements NodeDumperInte
             throw new DumperException('YamlFlowMappingDumper requires the node dumper collection to be set.');
         }
 
-        // The bytes of a comment behind a comma belong to the mapping, but the value in front of the comma holds it
-        if (
-            $node->lineComment !== null
-            || $node->trailingComment !== null
-            || $node->closingComment !== null
-            || array_any($node->data, static fn ($entry): bool => $entry->value->trailingComment !== null)
-        ) {
-            throw new DumperException('Not implemented.');
-        }
-
         $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
+        $line = str_repeat(' ', $column);
 
         // The single pair of `[a: b]` has no braces of its own, and so no comma or padding either
         $format = $node->format;
         if ($format->hasBraces) {
             yield '{';
+
+            $line .= '{';
         }
 
+        // A comment ends its line. A comment line behind a comma or a value would be read as the comment of the entry
+        // in front, so it starts a line of its own unless that entry already ends in a comment.
+        $isLineEnded = false;
+        $canTakeComment = true;
+        $lastIndex = array_key_last($node->data);
         foreach ($node->data as $index => $entry) {
-            if ($index > 0) {
-                yield ',';
+            // Behind a comment, the pair starts the next line at the indentation, unless it starts with a line break
+            $isFirstChunk = true;
+            $entryColumn = $isLineEnded ? $indent + 2 : \strlen($line);
+            $entryDumper = $this->nodeDumpers->getDumper($entry::class);
+            foreach ($entryDumper->dump($entry, $forceRecreate, $lineBreak, $indent, $entryColumn) as $chunk) {
+                if ($isFirstChunk && $chunk !== '') {
+                    $chunk = $this->breakLineInFront($chunk, $isLineEnded, $canTakeComment, $lineBreak, $indent + 2);
+                    $isFirstChunk = false;
+                }
+
+                yield $chunk;
+
+                $line = array_last(explode("\n", $line.$chunk));
             }
 
-            $entryDumper = $this->nodeDumpers->getDumper($entry::class);
-            foreach ($entryDumper->dump($entry, $forceRecreate, $lineBreak, $indent, true) as $chunk) {
-                yield $chunk;
+            $endsInComment = $this->endsInComment($entry, $forceRecreate);
+            if ($index !== $lastIndex || $format->hasTrailingComma) {
+                yield ',';
+
+                $line .= ',';
             }
+
+            // The comment behind the comma describes the pair in front of it
+            $isLineEnded = $entry->value->trailingComment !== null && !$endsInComment;
+            if ($isLineEnded) {
+                /** @var Comment $trailingComment */
+                $trailingComment = $entry->value->trailingComment;
+
+                yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
+            }
+
+            $canTakeComment = $endsInComment;
         }
 
-        if ($format->hasTrailingComma) {
-            yield ',';
+        if ($node->closingComment !== null) {
+            $comment = $format->paddingBeforeClosingComment
+                .$this->writeLineComment($node->closingComment, $shift, $lineBreak);
+
+            yield $this->breakLineInFront($comment, $isLineEnded, $canTakeComment, $lineBreak, $indent + 2);
+
+            $isLineEnded = false;
         }
 
         if ($format->hasBraces) {
-            yield $this->moveIndentation($format->paddingBeforeCloser, $shift).'}';
+            // Comment lines end in a line break, so the padding behind them starts a line
+            $padding = $node->closingComment === null
+                ? $this->moveIndentation($format->paddingBeforeCloser, $shift)
+                : substr($this->moveIndentation("\n".$format->paddingBeforeCloser, $shift), 1);
+            if ($isLineEnded && !str_contains($padding, "\n")) {
+                $padding = $lineBreak->value.str_repeat(' ', $indent);
+            }
+
+            yield $padding.'}';
         }
     }
 }

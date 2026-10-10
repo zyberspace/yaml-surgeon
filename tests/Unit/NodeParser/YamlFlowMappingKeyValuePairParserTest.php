@@ -307,6 +307,69 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $this->assertNull($pair->lineComment, 'The pair should give the comment lines in front of it to its value.');
     }
 
+    #[DataProvider('provideParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfThePairCases')]
+    public function testParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfThePair(
+        string $yaml,
+        string $expectedWhitespaceBeforeLineComment,
+        string $expectedWhitespaceBefore,
+    ): void {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowMapping::class));
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            $expectedWhitespaceBeforeLineComment,
+            $pair->format->whitespaceBeforeLineComment,
+            'The whitespace in front of the comment lines should be recorded, so a dump writes it back.',
+        );
+        $this->assertSame(
+            $expectedWhitespaceBefore,
+            $pair->format->whitespaceBefore,
+            'The blank lines behind the comment lines should be recorded in front of the pair.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedWhitespaceBeforeLineComment: string,
+     *     expectedWhitespaceBefore: string,
+     * }>
+     */
+    public static function provideParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfThePairCases(): iterable
+    {
+        yield 'comment lines on a line of their own' => [
+            'yaml' => "\n  # c\n  a: 1",
+            'expectedWhitespaceBeforeLineComment' => "\n",
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'blank lines around the comment lines' => [
+            'yaml' => "\n \n  # c\n  # d\n\n  a: 1",
+            'expectedWhitespaceBeforeLineComment' => "\n \n",
+            'expectedWhitespaceBefore' => "\n  ",
+        ];
+
+        yield 'comment lines behind the opener' => [
+            'yaml' => " # c\n  a: 1",
+            'expectedWhitespaceBeforeLineComment' => '',
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'comment lines in a CRLF file' => [
+            'yaml' => "\r\n  # c\r\n\r\n  a: 1",
+            'expectedWhitespaceBeforeLineComment' => "\r\n",
+            'expectedWhitespaceBefore' => "\r\n  ",
+        ];
+
+        yield 'blank lines without comment lines' => [
+            'yaml' => "\n\n  a: 1",
+            'expectedWhitespaceBeforeLineComment' => '',
+            'expectedWhitespaceBefore' => "\n\n  ",
+        ];
+    }
+
     /**
      * A flow collection spanning lines is written like JSON, with the comment for a pair behind its comma:
      *

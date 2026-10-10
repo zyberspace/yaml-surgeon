@@ -27,8 +27,8 @@ interface NodeDumperInterface
      * @param LineBreak $lineBreak     The line break of the file, written wherever the dumper generates one.
      * @param int       $indent        The column the keys or "-" indicators of the nearest block collection sit at,
      *                                 that collection being the node itself or the one it belongs to.
-     * @param bool      $isMidLine     True when the caller already wrote something on the line, as in `- ` or `k: `.
-     *                                 A node at the start of a line writes its own indentation.
+     * @param int       $column        The column the caller left the line at, as behind `- ` or `k: `. It is 0 at the
+     *                                 start of a line, where the node writes its own indentation.
      *
      * @return iterable<string>
      */
@@ -37,6 +37,6 @@ interface NodeDumperInterface
         bool $forceRecreate,
         LineBreak $lineBreak = LineBreak::LF,
         int $indent = 0,
-        bool $isMidLine = false,
+        int $column = 0,
     ): iterable;
 }

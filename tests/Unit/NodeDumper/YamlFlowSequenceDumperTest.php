@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\FlowCollectionFormat;
+use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
@@ -28,6 +29,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlFlowSequenceDumper::class)]
 #[UsesClass(FlowCollectionFormat::class)]
+#[UsesClass(FlowSequenceItemFormat::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 final class YamlFlowSequenceDumperTest extends TestCase
@@ -87,7 +89,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $itemDumper = $this->createMock(NodeDumperInterface::class);
         $itemDumper->expects($this->once())
             ->method('dump')
-            ->with($item, $forceRecreate, LineBreak::LF, 0, true)
+            ->with($item, $forceRecreate, LineBreak::LF, 0, 1)
             ->willReturn(['1'])
         ;
 
@@ -141,8 +143,8 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $itemDumper->expects($this->exactly(2))
             ->method('dump')
             ->willReturnMap([
-                [$first, false, LineBreak::CRLF, 4, true, ['1']],
-                [$second, false, LineBreak::CRLF, 4, true, [' 2']],
+                [$first, false, LineBreak::CRLF, 4, 8, ['1']],
+                [$second, false, LineBreak::CRLF, 4, 10, [' 2']],
             ])
         ;
 
@@ -154,7 +156,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowSequenceDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($sequence, false, LineBreak::CRLF, 4, true),
+                    ->dump($sequence, false, LineBreak::CRLF, 4, 7),
                 false,
             ),
             'The items should be written between the brackets, with a comma between two of them.',
@@ -236,10 +238,53 @@ final class YamlFlowSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowSequenceDumper()
                     ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                    ->dump($sequence, false, LineBreak::LF, 4, true),
+                    ->dump($sequence, false, LineBreak::LF, 4, 7),
                 false,
             ),
             'A mapping moved from column two to column four should move the closer on its own line by two columns.',
+        );
+    }
+
+    public function testDumpMovesTheCloserBehindTheClosingCommentByAsManyColumnsAsTheNearestBlockCollection(): void
+    {
+        $dataHolder = new YamlDataHolder(<<<'YAML'
+            x:
+              k: [
+                # c
+                ]
+
+            YAML);
+
+        $mapping = $this->createStub(YamlMapping::class);
+        $reflection = new \ReflectionObject($mapping);
+        $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 3, 21));
+        $reflection->getProperty('originalParent')->setValue($mapping, null);
+
+        $closingComment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($closingComment);
+        $reflection->getProperty('comment')->setRawValue($closingComment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($closingComment, 4);
+        $reflection->getProperty('leadingSpaces')->setRawValue($closingComment, 1);
+
+        $sequence = $this->createStub(YamlFlowSequence::class);
+        $reflection = new \ReflectionObject($sequence);
+        $reflection->getProperty('yaml')->setValue($sequence, new YamlReference($dataHolder, 8, 15));
+        $reflection->getProperty('originalParent')->setValue($sequence, $mapping);
+        $reflection->getProperty('wasChanged')->setValue($sequence, true);
+        $reflection->getProperty('closingComment')->setRawValue($sequence, $closingComment);
+        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat(true, false, "\n", '    '));
+        $reflection->getProperty('data')->setRawValue($sequence, []);
+
+        $this->assertSame(
+            ['[', "\n      # c\n", '      ]'],
+            iterator_to_array(
+                new YamlFlowSequenceDumper()
+                    ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
+                    ->dump($sequence, false, LineBreak::LF, 4, 7),
+                false,
+            ),
+            'A mapping moved from column two to column four should move the closing comment and the closer by two '
+            .'columns.',
         );
     }
 
@@ -254,45 +299,298 @@ final class YamlFlowSequenceDumperTest extends TestCase
         iterator_to_array(new YamlFlowSequenceDumper()->dump($sequence, false), false);
     }
 
-    #[DataProvider('provideDumpThrowsForACommentCases')]
-    public function testDumpThrowsForAComment(string $property): void
+    public function testDumpLeavesItsOwnCommentsToItsEntry(): void
     {
         $sequence = $this->createStub(YamlFlowSequence::class);
         $reflection = new \ReflectionObject($sequence);
         $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('lineComment')->setRawValue($sequence, null);
-        $reflection->getProperty('trailingComment')->setRawValue($sequence, null);
+        $reflection->getProperty('lineComment')->setRawValue($sequence, $this->createStub(Comment::class));
+        $reflection->getProperty('trailingComment')->setRawValue($sequence, $this->createStub(Comment::class));
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty($property)->setRawValue($sequence, $this->createStub(Comment::class));
+        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat(true, false, '', ''));
+        $reflection->getProperty('data')->setRawValue($sequence, []);
 
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
-
-        iterator_to_array(
-            new YamlFlowSequenceDumper()
-                ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                ->dump($sequence, false),
-            false,
+        $this->assertSame(
+            ['[', ']'],
+            iterator_to_array(
+                new YamlFlowSequenceDumper()
+                    ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
+                    ->dump($sequence, false),
+                false,
+            ),
+            'The entry or the document that holds the sequence should write the comments around it.',
         );
     }
 
     /**
-     * @return iterable<string, array{property: string}>
+     * @param list<string> $secondChunks
+     * @param list<string> $expectedChunks
      */
-    public static function provideDumpThrowsForACommentCases(): iterable
-    {
-        yield 'line comment' => ['property' => 'lineComment'];
+    #[DataProvider('provideDumpWritesTheCommentBehindTheCommaOfAnItemCases')]
+    public function testDumpWritesTheCommentBehindTheCommaOfAnItem(
+        bool $hasTrailingComma,
+        array $secondChunks,
+        array $expectedChunks,
+    ): void {
+        $comment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($comment);
+        $reflection->getProperty('comment')->setRawValue($comment, "c\nd");
+        $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
+        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
-        yield 'trailing comment' => ['property' => 'trailingComment'];
+        $firstValue = $this->createStub(YamlNode::class);
+        $reflection = new \ReflectionObject($firstValue);
+        $reflection->getProperty('yaml')->setValue($firstValue, null);
+        $reflection->getProperty('trailingComment')->setRawValue($firstValue, $comment);
 
-        yield 'closing comment' => ['property' => 'closingComment'];
+        $secondValue = $this->createStub(YamlNode::class);
+        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($secondValue, null);
+
+        $first = $this->createStub(YamlFlowSequenceItem::class);
+        new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
+            $first,
+            new FlowSequenceItemFormat('', '', ''),
+        );
+        $first->method(PropertyHook::get('value'))->willReturn($firstValue);
+        $second = $this->createStub(YamlFlowSequenceItem::class);
+        $second->method(PropertyHook::get('value'))->willReturn($secondValue);
+
+        $sequence = $this->createStub(YamlFlowSequence::class);
+        $reflection = new \ReflectionObject($sequence);
+        $reflection->getProperty('yaml')->setValue($sequence, null);
+        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
+        $reflection->getProperty('format')->setRawValue(
+            $sequence,
+            new FlowCollectionFormat(true, $hasTrailingComma, '', ''),
+        );
+        $reflection->getProperty('data')->setRawValue($sequence, [$first, $second]);
+
+        $itemDumper = $this->createMock(NodeDumperInterface::class);
+        $itemDumper->expects($this->exactly(2))
+            ->method('dump')
+            ->willReturnMap([
+                [$first, false, LineBreak::LF, 2, 4, ['1']],
+                [$second, false, LineBreak::LF, 2, 4, $secondChunks],
+            ])
+        ;
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($itemDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlFlowSequenceDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($sequence, false, LineBreak::LF, 2, 3),
+                false,
+            ),
+            'The comment behind the comma should end the line, so the next item should start on a line of its own.',
+        );
     }
 
-    public function testDumpThrowsForACommentBehindAComma(): void
+    /**
+     * @return iterable<string, array{hasTrailingComma: bool, secondChunks: list<string>, expectedChunks: list<string>}>
+     */
+    public static function provideDumpWritesTheCommentBehindTheCommaOfAnItemCases(): iterable
+    {
+        yield 'next item on a line of its own' => [
+            'hasTrailingComma' => false,
+            'secondChunks' => ["\n    2"],
+            'expectedChunks' => ['[', '1', ',', " # c\n       # d", "\n    2", ']'],
+        ];
+
+        yield 'next item on the line of the comma' => [
+            'hasTrailingComma' => false,
+            'secondChunks' => ['', ' 2'],
+            'expectedChunks' => ['[', '1', ',', " # c\n       # d", '', "\n     2", ']'],
+        ];
+
+        yield 'next item without any chunk' => [
+            'hasTrailingComma' => true,
+            'secondChunks' => [''],
+            'expectedChunks' => ['[', '1', ',', " # c\n       # d", '', "\n    ", ',', ']'],
+        ];
+    }
+
+    /**
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpWritesTheCommentOfTheLastItemCases')]
+    public function testDumpWritesTheCommentOfTheLastItem(bool $hasTrailingComma, array $expectedChunks): void
     {
         $comment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($comment);
+        $reflection->getProperty('comment')->setRawValue($comment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
+        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+
         $value = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($value, $comment);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('yaml')->setValue($value, null);
+        $reflection->getProperty('trailingComment')->setRawValue($value, $comment);
+
+        $item = $this->createStub(YamlFlowSequenceItem::class);
+        new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
+            $item,
+            new FlowSequenceItemFormat('', '', ''),
+        );
+        $item->method(PropertyHook::get('value'))->willReturn($value);
+
+        $sequence = $this->createStub(YamlFlowSequence::class);
+        $reflection = new \ReflectionObject($sequence);
+        $reflection->getProperty('yaml')->setValue($sequence, null);
+        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
+        $reflection->getProperty('format')->setRawValue(
+            $sequence,
+            new FlowCollectionFormat(true, $hasTrailingComma, '', ''),
+        );
+        $reflection->getProperty('data')->setRawValue($sequence, [$item]);
+
+        $itemDumper = $this->createMock(NodeDumperInterface::class);
+        $itemDumper->expects($this->once())
+            ->method('dump')
+            ->with($item, false, LineBreak::LF, 2, 4)
+            ->willReturn(['1'])
+        ;
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($itemDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlFlowSequenceDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($sequence, false, LineBreak::LF, 2, 3),
+                false,
+            ),
+            'The comment of the last item should end the line, so the closer should start the next one.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{hasTrailingComma: bool, expectedChunks: list<string>}>
+     */
+    public static function provideDumpWritesTheCommentOfTheLastItemCases(): iterable
+    {
+        yield 'behind the comma' => ['hasTrailingComma' => true, 'expectedChunks' => ['[', '1', ',', ' # c', "\n  ]"]];
+
+        yield 'behind the item' => ['hasTrailingComma' => false, 'expectedChunks' => ['[', '1', ' # c', "\n  ]"]];
+    }
+
+    /**
+     * @param list<string> $firstChunks
+     * @param list<string> $secondChunks
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpKeepsTheCommentLinesOfAnItemOffTheLineOfACommaCases')]
+    public function testDumpKeepsTheCommentLinesOfAnItemOffTheLineOfAComma(
+        string $whitespaceAfter,
+        array $firstChunks,
+        int $secondColumn,
+        array $secondChunks,
+        array $expectedChunks,
+    ): void {
+        $comment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($comment);
+        $reflection->getProperty('comment')->setRawValue($comment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
+        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+
+        $firstValue = $this->createStub(YamlNode::class);
+        $reflection = new \ReflectionObject($firstValue);
+        $reflection->getProperty('yaml')->setValue($firstValue, null);
+        $reflection->getProperty('trailingComment')->setRawValue(
+            $firstValue,
+            $whitespaceAfter === '' ? null : $comment,
+        );
+
+        $secondValue = $this->createStub(YamlNode::class);
+        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($secondValue, null);
+
+        $first = $this->createStub(YamlFlowSequenceItem::class);
+        new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
+            $first,
+            new FlowSequenceItemFormat('', '', $whitespaceAfter),
+        );
+        $first->method(PropertyHook::get('value'))->willReturn($firstValue);
+        $second = $this->createStub(YamlFlowSequenceItem::class);
+        $second->method(PropertyHook::get('value'))->willReturn($secondValue);
+
+        $sequence = $this->createStub(YamlFlowSequence::class);
+        $reflection = new \ReflectionObject($sequence);
+        $reflection->getProperty('yaml')->setValue($sequence, null);
+        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
+        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat(true, false, '', ''));
+        $reflection->getProperty('data')->setRawValue($sequence, [$first, $second]);
+
+        $itemDumper = $this->createStub(NodeDumperInterface::class);
+        $itemDumper->method('dump')->willReturnMap([
+            [$first, false, LineBreak::LF, 0, 1, $firstChunks],
+            [$second, false, LineBreak::LF, 0, $secondColumn, $secondChunks],
+        ]);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($itemDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlFlowSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false),
+                false,
+            ),
+            'The comment lines of an item should start a new line behind a comma, unless the item in front ends in a '
+            .'comment.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     whitespaceAfter: string,
+     *     firstChunks: list<string>,
+     *     secondColumn: int,
+     *     secondChunks: list<string>,
+     *     expectedChunks: list<string>,
+     * }>
+     */
+    public static function provideDumpKeepsTheCommentLinesOfAnItemOffTheLineOfACommaCases(): iterable
+    {
+        yield 'comma behind a value' => [
+            'whitespaceAfter' => '',
+            'firstChunks' => ['1'],
+            'secondColumn' => 3,
+            'secondChunks' => [" # d\n 2"],
+            'expectedChunks' => ['[', '1', ',', "\n  # d\n 2", ']'],
+        ];
+
+        yield 'comma behind a comment' => [
+            'whitespaceAfter' => "\n",
+            'firstChunks' => ['1', ' # c', "\n"],
+            'secondColumn' => 1,
+            'secondChunks' => [" # d\n 2"],
+            'expectedChunks' => ['[', '1', ' # c', "\n", ',', " # d\n 2", ']'],
+        ];
+    }
+
+    /**
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpWritesTheClosingCommentCases')]
+    public function testDumpWritesTheClosingComment(
+        bool $hasItem,
+        bool $hasTrailingComma,
+        string $paddingBeforeClosingComment,
+        array $expectedChunks,
+    ): void {
+        $closingComment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($closingComment);
+        $reflection->getProperty('comment')->setRawValue($closingComment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($closingComment, 1);
+        $reflection->getProperty('leadingSpaces')->setRawValue($closingComment, 1);
+
+        $value = $this->createStub(YamlNode::class);
+        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($value, null);
 
         $item = $this->createStub(YamlFlowSequenceItem::class);
         $item->method(PropertyHook::get('value'))->willReturn($value);
@@ -300,19 +598,65 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $sequence = $this->createStub(YamlFlowSequence::class);
         $reflection = new \ReflectionObject($sequence);
         $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('lineComment')->setRawValue($sequence, null);
-        $reflection->getProperty('trailingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('data')->setRawValue($sequence, [$item]);
-
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
-
-        iterator_to_array(
-            new YamlFlowSequenceDumper()
-                ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                ->dump($sequence, false),
-            false,
+        $reflection->getProperty('closingComment')->setRawValue($sequence, $closingComment);
+        $reflection->getProperty('format')->setRawValue(
+            $sequence,
+            new FlowCollectionFormat(true, $hasTrailingComma, $paddingBeforeClosingComment, '  '),
         );
+        $reflection->getProperty('data')->setRawValue($sequence, $hasItem ? [$item] : []);
+
+        $itemDumper = $this->createStub(NodeDumperInterface::class);
+        $itemDumper->method('dump')->willReturn(['1']);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($itemDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlFlowSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false, LineBreak::LF, 2),
+                false,
+            ),
+            'The closing comment should start a line of its own, unless it can stand behind the opener.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     hasItem: bool,
+     *     hasTrailingComma: bool,
+     *     paddingBeforeClosingComment: string,
+     *     expectedChunks: list<string>,
+     * }>
+     */
+    public static function provideDumpWritesTheClosingCommentCases(): iterable
+    {
+        yield 'behind the opener' => [
+            'hasItem' => false,
+            'hasTrailingComma' => false,
+            'paddingBeforeClosingComment' => '',
+            'expectedChunks' => ['[', " # c\n", '  ]'],
+        ];
+
+        yield 'behind an item' => [
+            'hasItem' => true,
+            'hasTrailingComma' => false,
+            'paddingBeforeClosingComment' => '',
+            'expectedChunks' => ['[', '1', "\n    # c\n", '  ]'],
+        ];
+
+        yield 'behind a comma' => [
+            'hasItem' => true,
+            'hasTrailingComma' => true,
+            'paddingBeforeClosingComment' => '',
+            'expectedChunks' => ['[', '1', ',', "\n    # c\n", '  ]'],
+        ];
+
+        yield 'on a line of its own' => [
+            'hasItem' => true,
+            'hasTrailingComma' => true,
+            'paddingBeforeClosingComment' => "\n",
+            'expectedChunks' => ['[', '1', ',', "\n # c\n", '  ]'],
+        ];
     }
 }

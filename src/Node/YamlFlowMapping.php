@@ -197,7 +197,7 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
         // A new key gets a new entry in the plainest spelling, so `{a: 1, b: 2}`
         $data = $this->data;
         $pair = new YamlFlowMappingKeyValuePair(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, $data === [] ? '' : ' ', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', $data === [] ? '' : ' ', '', ' ', ''),
             $offset,
             $value,
             $this,

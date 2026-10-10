@@ -12,7 +12,6 @@ use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
-use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
@@ -515,39 +514,24 @@ final class YamlNumberDumperTest extends TestCase
         );
     }
 
-    #[DataProvider('provideDumpThrowsForANumberWithACommentCases')]
-    public function testDumpThrowsForANumberWithAComment(bool $hasLineComment, bool $hasTrailingComment): void
+    public function testDumpLeavesTheCommentsToTheNodeAroundIt(): void
     {
         $node = $this->createStub(YamlNumber::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue(
-            $node,
-            $hasLineComment ? $this->createStub(Comment::class) : null,
-        );
-        $reflection->getProperty('trailingComment')->setRawValue(
-            $node,
-            $hasTrailingComment ? $this->createStub(Comment::class) : null,
-        );
+        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
+        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
         $reflection->getProperty('data')->setRawValue($node, 1);
         $reflection->getProperty('format')->setRawValue(
             $node,
             new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null),
         );
 
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
-
-        iterator_to_array(new YamlNumberDumper()->dump($node, false), false);
-    }
-
-    /**
-     * @return iterable<string, array{hasLineComment: bool, hasTrailingComment: bool}>
-     */
-    public static function provideDumpThrowsForANumberWithACommentCases(): iterable
-    {
-        yield 'line comment' => ['hasLineComment' => true, 'hasTrailingComment' => false];
-
-        yield 'trailing comment' => ['hasLineComment' => false, 'hasTrailingComment' => true];
+        $this->assertSame(
+            ['1'],
+            iterator_to_array(new YamlNumberDumper()->dump($node, false), false),
+            'A number should be written without its comments, because the pair, the item or the document around it '
+                .'writes them.',
+        );
     }
 }

@@ -11,7 +11,6 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\NullType;
-use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
@@ -146,35 +145,20 @@ final class YamlNullDumperTest extends TestCase
         );
     }
 
-    #[DataProvider('provideDumpThrowsForANullWithACommentCases')]
-    public function testDumpThrowsForANullWithAComment(bool $hasLineComment, bool $hasTrailingComment): void
+    public function testDumpLeavesTheCommentsToTheNodeAroundIt(): void
     {
         $node = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue(
-            $node,
-            $hasLineComment ? $this->createStub(Comment::class) : null,
-        );
-        $reflection->getProperty('trailingComment')->setRawValue(
-            $node,
-            $hasTrailingComment ? $this->createStub(Comment::class) : null,
-        );
+        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
+        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
         $reflection->getProperty('format')->setRawValue($node, new NullFormat(NullType::TILDE, null));
 
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
-
-        iterator_to_array(new YamlNullDumper()->dump($node, false), false);
-    }
-
-    /**
-     * @return iterable<string, array{hasLineComment: bool, hasTrailingComment: bool}>
-     */
-    public static function provideDumpThrowsForANullWithACommentCases(): iterable
-    {
-        yield 'line comment' => ['hasLineComment' => true, 'hasTrailingComment' => false];
-
-        yield 'trailing comment' => ['hasLineComment' => false, 'hasTrailingComment' => true];
+        $this->assertSame(
+            ['~'],
+            iterator_to_array(new YamlNullDumper()->dump($node, false), false),
+            'A null should be written without its comments, because the pair, the item or the document around it '
+                .'writes them.',
+        );
     }
 }

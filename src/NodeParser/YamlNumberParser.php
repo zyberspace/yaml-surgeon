@@ -124,13 +124,6 @@ class YamlNumberParser implements NodeParserInterface
             throw new ParserException(\sprintf('Can not parse "%s" as a number.', addslashes($source)), $yaml);
         }
 
-        // `!!float 3` is the float 3.0 in both benchmarks. The tag changes only a plain integer, because every other
-        // spelling is a float already or carries a format that NumberFormat would not let a float hold.
-        $tag = $options[AbstractNodeParser::OPTION_TAG] ?? null;
-        if ($type === NumberType::INTEGER && $tag instanceof Tag && $tag->resolvedName() === '!!float') {
-            $type = NumberType::FLOAT;
-        }
-
         // The sign is "+", "-" or none
         $sign = $this->readSign(substr($source, 0, 1));
 
@@ -157,9 +150,17 @@ class YamlNumberParser implements NodeParserInterface
             exponentSign: $type === NumberType::EXPONENTIAL ? $this->readExponentSign($source) : null,
         );
 
+        // `!!float 3` is the float 3.0 in both benchmarks. The tag changes only the data of a plain integer, so the
+        // format still writes it without a decimal point.
+        $data = $this->readData($source, $type, $sign);
+        $tag = $options[AbstractNodeParser::OPTION_TAG] ?? null;
+        if ($type === NumberType::INTEGER && $tag instanceof Tag && $tag->resolvedName() === '!!float') {
+            $data = (float) $data;
+        }
+
         return new YamlNumber(
             $format,
-            $this->readData($source, $type, $sign),
+            $data,
             $parent,
             $yaml,
             $lineComment,

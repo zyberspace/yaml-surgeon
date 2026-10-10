@@ -6,6 +6,7 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
@@ -16,12 +17,15 @@ use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\NodeDumper\NodeDumperCollection;
 use YamlSurgeon\NodeDumper\NodeDumperInterface;
 use YamlSurgeon\NodeDumper\YamlSequenceDumper;
+use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
 /**
  * @internal
  */
 #[CoversClass(YamlSequenceDumper::class)]
+#[UsesClass(YamlDataHolder::class)]
+#[UsesClass(YamlReference::class)]
 final class YamlSequenceDumperTest extends TestCase
 {
     public function testWillDump(): void
@@ -58,7 +62,7 @@ final class YamlSequenceDumperTest extends TestCase
      * @param list<string> $expectedChunks
      */
     #[DataProvider('provideDumpRegeneratesTheSequenceCases')]
-    public function testDumpRegeneratesTheSequence(bool $isMidLine, array $firstChunks, array $expectedChunks): void
+    public function testDumpRegeneratesTheSequence(int $column, array $firstChunks, array $expectedChunks): void
     {
         $first = $this->createStub(YamlSequenceItem::class);
         $second = $this->createStub(YamlSequenceItem::class);
@@ -73,8 +77,8 @@ final class YamlSequenceDumperTest extends TestCase
         $itemDumper->expects($this->exactly(2))
             ->method('dump')
             ->willReturnMap([
-                [$first, false, LineBreak::CRLF, 4, $isMidLine, $firstChunks],
-                [$second, false, LineBreak::CRLF, 4, false, ["    - 2\r\n"]],
+                [$first, false, LineBreak::CRLF, 4, $column, $firstChunks],
+                [$second, false, LineBreak::CRLF, 4, 0, ["    - 2\r\n"]],
             ])
         ;
 
@@ -90,7 +94,7 @@ final class YamlSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlSequenceDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($sequence, false, LineBreak::CRLF, 4, $isMidLine),
+                    ->dump($sequence, false, LineBreak::CRLF, 4, $column),
                 false,
             ),
             'A sequence without a source should write its items one below the other.',
@@ -98,30 +102,30 @@ final class YamlSequenceDumperTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{isMidLine: bool, firstChunks: list<string>, expectedChunks: list<string>}>
+     * @return iterable<string, array{column: int, firstChunks: list<string>, expectedChunks: list<string>}>
      */
     public static function provideDumpRegeneratesTheSequenceCases(): iterable
     {
         yield 'item ending in a line break' => [
-            'isMidLine' => false,
+            'column' => 0,
             'firstChunks' => ["    - 1\r\n"],
             'expectedChunks' => ["    - 1\r\n", "    - 2\r\n"],
         ];
 
         yield 'item without a line break' => [
-            'isMidLine' => false,
+            'column' => 0,
             'firstChunks' => ['    - 1'],
             'expectedChunks' => ['    - 1', "\r\n", "    - 2\r\n"],
         ];
 
         yield 'item followed by an empty chunk' => [
-            'isMidLine' => false,
+            'column' => 0,
             'firstChunks' => ['    -', ''],
             'expectedChunks' => ['    -', '', "\r\n", "    - 2\r\n"],
         ];
 
         yield 'first item behind an indicator' => [
-            'isMidLine' => true,
+            'column' => 4,
             'firstChunks' => ["- 1\r\n"],
             'expectedChunks' => ["- 1\r\n", "    - 2\r\n"],
         ];
@@ -131,7 +135,7 @@ final class YamlSequenceDumperTest extends TestCase
      * @param list<string> $expectedChunks
      */
     #[DataProvider('provideDumpWritesAnEmptySequenceInFlowStyleCases')]
-    public function testDumpWritesAnEmptySequenceInFlowStyle(bool $isMidLine, array $expectedChunks): void
+    public function testDumpWritesAnEmptySequenceInFlowStyle(int $column, array $expectedChunks): void
     {
         $sequence = $this->createStub(YamlSequence::class);
         $reflection = new \ReflectionObject($sequence);
@@ -147,7 +151,7 @@ final class YamlSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlSequenceDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($sequence, false, LineBreak::LF, 2, $isMidLine),
+                    ->dump($sequence, false, LineBreak::LF, 2, $column),
                 false,
             ),
             'A block sequence without an item has no spelling, so it should be written as "[]".',
@@ -155,13 +159,13 @@ final class YamlSequenceDumperTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{isMidLine: bool, expectedChunks: list<string>}>
+     * @return iterable<string, array{column: int, expectedChunks: list<string>}>
      */
     public static function provideDumpWritesAnEmptySequenceInFlowStyleCases(): iterable
     {
-        yield 'at the start of a line' => ['isMidLine' => false, 'expectedChunks' => ['  []']];
+        yield 'at the start of a line' => ['column' => 0, 'expectedChunks' => ['  []']];
 
-        yield 'behind an indicator' => ['isMidLine' => true, 'expectedChunks' => ['[]']];
+        yield 'behind an indicator' => ['column' => 2, 'expectedChunks' => ['[]']];
     }
 
     public function testDumpRegeneratesAChangedSequence(): void
@@ -181,7 +185,7 @@ final class YamlSequenceDumperTest extends TestCase
         $itemDumper = $this->createMock(NodeDumperInterface::class);
         $itemDumper->expects($this->once())
             ->method('dump')
-            ->with($item, false, LineBreak::LF, 0, false)
+            ->with($item, false, LineBreak::LF, 0, 0)
             ->willReturn(["- 1\n"])
         ;
 
@@ -211,7 +215,7 @@ final class YamlSequenceDumperTest extends TestCase
         $itemDumper = $this->createMock(NodeDumperInterface::class);
         $itemDumper->expects($this->once())
             ->method('dump')
-            ->with($item, true, LineBreak::LF, 0, false)
+            ->with($item, true, LineBreak::LF, 0, 0)
             ->willReturn(["- 1\n"])
         ;
 
@@ -236,21 +240,113 @@ final class YamlSequenceDumperTest extends TestCase
         iterator_to_array(new YamlSequenceDumper()->dump($sequence, false), false);
     }
 
-    public function testDumpThrowsForAClosingComment(): void
+    /**
+     * @param list<string> $entryChunks
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpWritesTheClosingCommentBehindTheLastEntryCases')]
+    public function testDumpWritesTheClosingCommentBehindTheLastEntry(array $entryChunks, array $expectedChunks): void
     {
+        $comment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($comment);
+        $reflection->getProperty('comment')->setRawValue($comment, "end\n");
+        $reflection->getProperty('spacesBefore')->setRawValue($comment, 2);
+        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+
+        $entry = $this->createStub(YamlSequenceItem::class);
+
         $sequence = $this->createStub(YamlSequence::class);
         $reflection = new \ReflectionObject($sequence);
         $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, $this->createStub(Comment::class));
+        $reflection->getProperty('closingComment')->setRawValue($sequence, $comment);
+        $reflection->getProperty('data')->setRawValue($sequence, [$entry]);
 
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
+        $entryDumper = $this->createStub(NodeDumperInterface::class);
+        $entryDumper->method('dump')->willReturn($entryChunks);
 
-        iterator_to_array(
-            new YamlSequenceDumper()
-                ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                ->dump($sequence, false),
-            false,
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($entryDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false, LineBreak::CRLF),
+                false,
+            ),
+            'The closing comment should start on the line below the last entry.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{entryChunks: list<string>, expectedChunks: list<string>}>
+     */
+    public static function provideDumpWritesTheClosingCommentBehindTheLastEntryCases(): iterable
+    {
+        yield 'entry without a line break' => [
+            'entryChunks' => ['- a', ''],
+            'expectedChunks' => ['- a', '', "\r\n", "  # end\r\n  #\r\n"],
+        ];
+
+        yield 'entry ending in a line break' => [
+            'entryChunks' => ["- a\r\n"],
+            'expectedChunks' => ["- a\r\n", "  # end\r\n  #\r\n"],
+        ];
+    }
+
+    public function testDumpWritesTheClosingCommentBelowAnEmptySequence(): void
+    {
+        $comment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($comment);
+        $reflection->getProperty('comment')->setRawValue($comment, 'end');
+        $reflection->getProperty('spacesBefore')->setRawValue($comment, 0);
+        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+
+        $sequence = $this->createStub(YamlSequence::class);
+        $reflection = new \ReflectionObject($sequence);
+        $reflection->getProperty('yaml')->setValue($sequence, null);
+        $reflection->getProperty('closingComment')->setRawValue($sequence, $comment);
+        $reflection->getProperty('data')->setRawValue($sequence, []);
+
+        $this->assertSame(
+            ['[]', "\n", "# end\n"],
+            iterator_to_array(
+                new YamlSequenceDumper()
+                    ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
+                    ->dump($sequence, false),
+                false,
+            ),
+            'The closing comment of an empty sequence should start on the line below its brackets.',
+        );
+    }
+
+    public function testDumpMovesTheClosingCommentWithTheSequence(): void
+    {
+        $comment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($comment);
+        $reflection->getProperty('comment')->setRawValue($comment, 'end');
+        $reflection->getProperty('spacesBefore')->setRawValue($comment, 2);
+        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+
+        $sequence = $this->createStub(YamlSequence::class);
+        $reflection = new \ReflectionObject($sequence);
+        $reflection->getProperty('yaml')->setValue(
+            $sequence,
+            new YamlReference(new YamlDataHolder("x:\n  - a\n"), 3, 6),
+        );
+        $reflection->getProperty('originalParent')->setValue($sequence, null);
+        $reflection->getProperty('wasChanged')->setValue($sequence, true);
+        $reflection->getProperty('closingComment')->setRawValue($sequence, $comment);
+        $reflection->getProperty('data')->setRawValue($sequence, []);
+
+        $this->assertSame(
+            ['    []', "\n", "    # end\n"],
+            iterator_to_array(
+                new YamlSequenceDumper()
+                    ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
+                    ->dump($sequence, false, LineBreak::LF, 4),
+                false,
+            ),
+            'A sequence moved from column two to column four should move its closing comment by two columns.',
         );
     }
 }

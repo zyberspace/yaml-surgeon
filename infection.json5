@@ -27,19 +27,29 @@
                 // block, so nothing can observe the initial value and no test can kill this mutant.
                 "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::113",
                 // A document and a document collection always start a line at column zero, so their dumpers never
-                // read the indentation or the mid-line flag. Their defaults make no difference, and no test can kill
-                // these mutants.
+                // read the indentation or the column. Their defaults make no difference, and no test can kill these
+                // mutants.
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::31"
+                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::30",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::37",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::38",
+                // A comment behind the header of a block scalar can not continue on the next line, because that line
+                // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
+                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::89"
             ],
         },
         "IncrementInteger": {
             ignore: [
                 // A document and a document collection always start a line at column zero, so their dumpers never
-                // read the indentation or the mid-line flag. Their defaults make no difference, and no test can kill
-                // these mutants.
+                // read the indentation or the column. Their defaults make no difference, and no test can kill these
+                // mutants.
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::31"
+                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::30",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::37",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::38",
+                // A comment behind the header of a block scalar can not continue on the next line, because that line
+                // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
+                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::89"
             ],
         },
         "Break_": {
@@ -52,12 +62,19 @@
                 "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::173"
             ],
         },
+        "GreaterThan": {
+            ignore: [
+                // The anchor and the tag of a node never start at the same offset, so ">" and ">=" choose the same
+                // last property, and no test can kill this mutant.
+                "YamlSurgeon\\NodeParser\\AbstractNodeParser::createLazyYamlNode::135"
+            ],
+        },
         "GreaterThanOrEqualTo": {
             ignore: [
                 // This check skips the lines in front of the closing quote of a scalar spanning lines. The two sides
                 // are only equal when the quote ends exactly at a line end. That leaves nothing on the line to search
                 // for a comment either way, so no test can tell the two comparisons apart.
-                "YamlSurgeon\\NodeParser\\CommentParserTrait::stripScalarComment::121"
+                "YamlSurgeon\\NodeParser\\CommentParserTrait::stripScalarComment::116"
             ],
         },
         "TrueValue": {
@@ -73,12 +90,7 @@
                 // The flag remembers whether a block sequence entry started the current block. It is only ever read
                 // behind a `$currentBlock !== null` check, and creating a block always assigns it first. So nothing
                 // can observe the initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::111",
-                // A document and a document collection always start a line at column zero, so their dumpers never
-                // read the indentation or the mid-line flag. Their defaults make no difference, and no test can kill
-                // these mutants.
-                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::30",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::32"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::111"
             ],
         },
         "LessThan": {
@@ -103,8 +115,8 @@
                 // substr() strips the "0o" or "0x" prefix before the conversion. Without it, hexdec() and octdec()
                 // return the same value, because they skip the "x" or "o" and read the zero as a leading zero. The
                 // only difference is a deprecation notice, and testing for that notice would be overkill.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::257",
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::258"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::258",
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::259"
             ],
         },
     },
