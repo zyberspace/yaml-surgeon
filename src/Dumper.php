@@ -58,6 +58,10 @@ readonly class Dumper
     /**
      * Writes the YAML to the file. A failed write leaves the file as it was.
      *
+     * The file is replaced with an atomic write. The YAML goes into a temporary file next to it, and {@see rename()}
+     * then moves that file over the target in one step. So no reader ever sees a half-written file, and nodes that
+     * read the old file past the memory threshold keep reading its bytes. Neither needs a lock.
+     *
      * @param YamlNode<mixed> $node          Usually a {@see YamlDocumentCollection} or a {@see YamlDocument}, but any
      *                                       node can be dumped.
      * @param bool            $forceRecreate Regenerates every node from its data and formats, even the unchanged
