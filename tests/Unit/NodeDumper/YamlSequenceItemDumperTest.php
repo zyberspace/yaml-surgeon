@@ -50,7 +50,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
         $reflection->getProperty('yaml')->setValue($item, $yaml);
-        $reflection->getProperty('parent')->setValue($item, null);
+        $reflection->getProperty('originalParent')->setValue($item, null);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->never())->method('getDumper');
@@ -209,7 +209,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $value = $this->createStub(YamlString::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, new YamlReference(new YamlDataHolder("-\n  v\n"), 2, 4));
-        $reflection->getProperty('parent')->setValue($value, $this->createStub($valueParentClass));
+        $reflection->getProperty('originalParent')->setValue($value, $this->createStub($valueParentClass));
         $reflection->getProperty('wasChanged')->setValue($value, $wasChanged);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
@@ -300,7 +300,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $value = $this->createStub(YamlString::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, new YamlReference(new YamlDataHolder("- v\n"), 2, 2));
-        $reflection->getProperty('parent')->setValue($value, $this->createStub(YamlSequenceItem::class));
+        $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlSequenceItem::class));
         $reflection->getProperty('wasChanged')->setValue($value, false);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
@@ -439,7 +439,7 @@ final class YamlSequenceItemDumperTest extends TestCase
             $sequence,
             new YamlReference($dataHolder, $sequenceStart, \strlen($yaml) - $sequenceStart),
         );
-        $reflection->getProperty('parent')->setValue($sequence, null);
+        $reflection->getProperty('originalParent')->setValue($sequence, null);
 
         $otherItem = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($otherItem);
@@ -447,7 +447,7 @@ final class YamlSequenceItemDumperTest extends TestCase
             $otherItem,
             new YamlReference($dataHolder, $sequenceStart, \strlen($yaml) - $sequenceStart),
         );
-        $reflection->getProperty('parent')->setValue($otherItem, $sequence);
+        $reflection->getProperty('originalParent')->setValue($otherItem, $sequence);
 
         $value = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($value);
@@ -455,7 +455,7 @@ final class YamlSequenceItemDumperTest extends TestCase
             $value,
             new YamlReference($dataHolder, $valueStart, \strlen($yaml) - $valueStart),
         );
-        $reflection->getProperty('parent')->setValue($value, $otherItem);
+        $reflection->getProperty('originalParent')->setValue($value, $otherItem);
         $reflection->getProperty('wasChanged')->setValue($value, true);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
@@ -526,7 +526,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $value = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, new YamlReference(new YamlDataHolder("a: 1\n"), 0, 5));
-        $reflection->getProperty('parent')->setValue($value, $this->createStub(YamlDocument::class));
+        $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlDocument::class));
         $reflection->getProperty('wasChanged')->setValue($value, true);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
@@ -569,17 +569,17 @@ final class YamlSequenceItemDumperTest extends TestCase
         $mapping = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 0, 7));
-        $reflection->getProperty('parent')->setValue($mapping, null);
+        $reflection->getProperty('originalParent')->setValue($mapping, null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('yaml')->setValue($pair, new YamlReference($dataHolder, 0, 7));
-        $reflection->getProperty('parent')->setValue($pair, $mapping);
+        $reflection->getProperty('originalParent')->setValue($pair, $mapping);
 
         $value = $this->createStub(YamlSequence::class);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, new YamlReference($dataHolder, 3, 4));
-        $reflection->getProperty('parent')->setValue($value, $pair);
+        $reflection->getProperty('originalParent')->setValue($value, $pair);
         $reflection->getProperty('wasChanged')->setValue($value, false);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);

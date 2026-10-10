@@ -452,4 +452,25 @@ final class YamlFlowSequenceTest extends TestCase
 
         yield 'empty sequence without a comma' => ['hasTrailingComma' => false, 'itemCount' => 0];
     }
+
+    public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void
+    {
+        $node = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $entry = $this->createStub(YamlFlowSequenceItem::class);
+
+        $node->data = [$entry];
+
+        $this->assertSame($node, $entry->parent, 'The node should become the parent of every new entry.');
+    }
+
+    public function testAnAppendedValueGetsItsNewEntryAsParent(): void
+    {
+        $node = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $value = $this->createStub(YamlNode::class);
+
+        $node[] = $value; // @phpstan-ignore offsetAssign.valueType
+
+        $this->assertSame($node->data[0], $value->parent, 'The value should get the new entry as its parent.');
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $value->parent);
+    }
 }

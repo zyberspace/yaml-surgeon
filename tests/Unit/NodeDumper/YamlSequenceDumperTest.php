@@ -38,7 +38,7 @@ final class YamlSequenceDumperTest extends TestCase
         $sequence = $this->createStub(YamlSequence::class);
         $reflection = new \ReflectionObject($sequence);
         $reflection->getProperty('yaml')->setValue($sequence, $yaml);
-        $reflection->getProperty('parent')->setValue($sequence, null);
+        $reflection->getProperty('originalParent')->setValue($sequence, null);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->never())->method('getDumper');

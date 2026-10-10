@@ -570,4 +570,16 @@ final class YamlDocumentTest extends TestCase
 
         unset($document['title']);
     }
+
+    public function testSettingTheValueMakesTheNodeItsParent(): void
+    {
+        $collection = $this->createStub(YamlDocumentCollection::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($collection, null);
+        $node = new YamlDocument('', '', $this->createStub(YamlNode::class), $collection);
+        $value = $this->createStub(YamlNode::class);
+
+        $node->data = $value;
+
+        $this->assertSame($node, $value->parent, 'The node should become the parent of its new value.');
+    }
 }

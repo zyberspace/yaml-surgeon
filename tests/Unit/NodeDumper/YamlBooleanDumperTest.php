@@ -38,7 +38,7 @@ final class YamlBooleanDumperTest extends TestCase
 
         $node = $this->createStub(YamlBoolean::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
-        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
+        new \ReflectionProperty(YamlNode::class, 'originalParent')->setValue($node, null);
 
         $this->assertSame(
             ["  True # c\n"],
@@ -55,7 +55,7 @@ final class YamlBooleanDumperTest extends TestCase
 
         $node = $this->createStub(YamlBoolean::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
-        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
+        new \ReflectionProperty(YamlNode::class, 'originalParent')->setValue($node, null);
 
         $this->assertSame(
             ["  True # c\n"],

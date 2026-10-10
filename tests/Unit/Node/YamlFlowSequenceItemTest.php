@@ -128,4 +128,15 @@ final class YamlFlowSequenceItemTest extends TestCase
 
         $this->assertSame('foo', $yamlFlowSequenceItem->dataOnly, 'An item hands out the plain data of its value.');
     }
+
+    public function testSettingTheValueMakesTheNodeItsParent(): void
+    {
+        $format = $this->createStub(FlowSequenceItemFormat::class);
+        $node = new YamlFlowSequenceItem($format, $this->createStub(YamlNode::class), null);
+        $value = $this->createStub(YamlNode::class);
+
+        $node->data = $value;
+
+        $this->assertSame($node, $value->parent, 'The node should become the parent of its new value.');
+    }
 }

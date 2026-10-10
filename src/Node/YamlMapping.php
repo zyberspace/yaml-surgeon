@@ -175,7 +175,9 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
 
         // Else add a new entry
         $data = $this->data;
-        $data[] = new YamlMappingKeyValuePair($offset, $value, $this);
+        $pair = new YamlMappingKeyValuePair($offset, $value, $this);
+        $pair->adoptChild($value);
+        $data[] = $pair;
         $this->data = $data;
     }
 
@@ -265,6 +267,10 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
         $this->markKeyToIndexMapAsOutdated();
+
+        foreach ($newData as $entry) {
+            $this->adoptChild($entry);
+        }
     }
 
     /**

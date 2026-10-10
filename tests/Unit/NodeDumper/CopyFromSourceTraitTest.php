@@ -45,14 +45,14 @@ final class CopyFromSourceTraitTest extends TestCase
         $mapping = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, ...$mappingRegion));
-        $reflection->getProperty('parent')->setValue($mapping, null);
+        $reflection->getProperty('originalParent')->setValue($mapping, null);
 
         $node = $mapping;
         if ($nodeRegion !== null) {
             $node = $this->createStub(YamlString::class);
             $reflection = new \ReflectionObject($node);
             $reflection->getProperty('yaml')->setValue($node, new YamlReference($dataHolder, ...$nodeRegion));
-            $reflection->getProperty('parent')->setValue($node, $mapping);
+            $reflection->getProperty('originalParent')->setValue($node, $mapping);
         }
 
         $copier = new class {
@@ -223,22 +223,22 @@ final class CopyFromSourceTraitTest extends TestCase
         $outerItem = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($outerItem);
         $reflection->getProperty('yaml')->setValue($outerItem, new YamlReference($dataHolder, 0, 18));
-        $reflection->getProperty('parent')->setValue($outerItem, null);
+        $reflection->getProperty('originalParent')->setValue($outerItem, null);
 
         $innerSequence = $this->createStub(YamlSequence::class);
         $reflection = new \ReflectionObject($innerSequence);
         $reflection->getProperty('yaml')->setValue($innerSequence, new YamlReference($dataHolder, 2, 16));
-        $reflection->getProperty('parent')->setValue($innerSequence, $outerItem);
+        $reflection->getProperty('originalParent')->setValue($innerSequence, $outerItem);
 
         $innerItem = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($innerItem);
         $reflection->getProperty('yaml')->setValue($innerItem, new YamlReference($dataHolder, 2, 16));
-        $reflection->getProperty('parent')->setValue($innerItem, $innerSequence);
+        $reflection->getProperty('originalParent')->setValue($innerItem, $innerSequence);
 
         $mapping = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 4, 14));
-        $reflection->getProperty('parent')->setValue($mapping, $innerItem);
+        $reflection->getProperty('originalParent')->setValue($mapping, $innerItem);
 
         $copier = new class {
             use CopyFromSourceTrait;
@@ -273,12 +273,12 @@ final class CopyFromSourceTraitTest extends TestCase
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
         $reflection->getProperty('yaml')->setValue($item, new YamlReference($dataHolder, 0, 26));
-        $reflection->getProperty('parent')->setValue($item, null);
+        $reflection->getProperty('originalParent')->setValue($item, null);
 
         $mapping = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 8, 18));
-        $reflection->getProperty('parent')->setValue($mapping, $item);
+        $reflection->getProperty('originalParent')->setValue($mapping, $item);
 
         $copier = new class {
             use CopyFromSourceTrait;
@@ -310,12 +310,12 @@ final class CopyFromSourceTraitTest extends TestCase
             YAML);
 
         $document = $this->createStub(YamlDocument::class);
-        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($document, null);
+        new \ReflectionProperty(YamlNode::class, 'originalParent')->setValue($document, null);
 
         $node = $this->createStub(YamlString::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, new YamlReference($dataHolder, 0, 10));
-        $reflection->getProperty('parent')->setValue($node, $document);
+        $reflection->getProperty('originalParent')->setValue($node, $document);
 
         $copier = new class {
             use CopyFromSourceTrait;

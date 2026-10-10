@@ -94,6 +94,11 @@ final class AbstractNodeParserTest extends TestCase
         $this->assertIsCallable($setParent, 'createLazyYamlNode should return a callable to set the parent');
         $setParent($parentNode);
         $this->assertSame($parentNode, $lazyNode->parent, 'setParent should set the parent of the lazy node');
+        $this->assertSame(
+            $parentNode,
+            $lazyNode->originalParent,
+            'setParent should set the original parent of the lazy node as well',
+        );
         $this->assertTrue(
             $lazyNodeReflection->isUninitializedLazyObject($lazyNode),
             'Lazy node should still be uninitialized after setting the parent',
@@ -121,6 +126,31 @@ final class AbstractNodeParserTest extends TestCase
 
         // Initializing the node is when the options reach the parser
         new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    public function testCreateLazyYamlNodeParsesANodeMovedBeforeItWasReadBelowItsOriginalParent(): void
+    {
+        $testYaml = $this->createStub(YamlReference::class);
+        $node = $this->createStub(YamlNode::class);
+        $originalParent = $this->createStub(YamlNode::class);
+        $newParent = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->expects($this->once())->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($testYaml, $originalParent, [])
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode($incompleteParser, $testYaml, $nodeParser, $originalParent);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($lazyNode, $newParent);
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+
+        $this->assertSame($newParent, $lazyNode->parent, 'The node should keep the parent it was moved below.');
     }
 
     public function testCreateLazyYamlNodeDefaultsToNoParserOptions(): void

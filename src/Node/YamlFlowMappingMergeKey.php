@@ -69,6 +69,15 @@ class YamlFlowMappingMergeKey extends YamlNode
     }
 
     /**
+     * @param YamlNode<mixed> $oldData
+     * @param YamlNode<mixed> $newData
+     */
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        $this->adoptChild($newData);
+    }
+
+    /**
      * @throws \InvalidArgumentException If the key type is not plain. A quoted `"<<"` is an ordinary key.
      */
     private function guardFormat(FlowMappingKeyValuePairFormat $format): void

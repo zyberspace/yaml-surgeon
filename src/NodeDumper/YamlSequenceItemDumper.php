@@ -69,7 +69,10 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             && ($isBlockCollection || (
                 !$forceRecreate
                 && !$value->wasChanged
-                && ($value->parent instanceof YamlMappingKeyValuePair || $value->parent instanceof YamlSequenceItem)
+                && (
+                    $value->originalParent instanceof YamlMappingKeyValuePair
+                    || $value->originalParent instanceof YamlSequenceItem
+                )
             ));
 
         $valueIndent = $indent;
@@ -79,9 +82,12 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             $step = 2;
             if (
                 $value->yaml !== null
-                && ($value->parent instanceof YamlMappingKeyValuePair || $value->parent instanceof YamlSequenceItem)
+                && (
+                    $value->originalParent instanceof YamlMappingKeyValuePair
+                    || $value->originalParent instanceof YamlSequenceItem
+                )
             ) {
-                $step = $this->readSourceIndent($value) - $this->readSourceIndent($value->parent);
+                $step = $this->readSourceIndent($value) - $this->readSourceIndent($value->originalParent);
             }
 
             // A sequence below a key may sit at the key's own column, which is no step below a "-"

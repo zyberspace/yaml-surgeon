@@ -46,7 +46,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $mapping = $this->createStub(YamlFlowMapping::class);
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, $yaml);
-        $reflection->getProperty('parent')->setValue($mapping, null);
+        $reflection->getProperty('originalParent')->setValue($mapping, null);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->never())->method('getDumper');
@@ -76,7 +76,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $mapping = $this->createStub(YamlFlowMapping::class);
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, $yaml);
-        $reflection->getProperty('parent')->setValue($mapping, null);
+        $reflection->getProperty('originalParent')->setValue($mapping, null);
         $reflection->getProperty('wasChanged')->setValue($mapping, $wasChanged);
         $reflection->getProperty('lineComment')->setRawValue($mapping, null);
         $reflection->getProperty('trailingComment')->setRawValue($mapping, null);
@@ -245,12 +245,12 @@ final class YamlFlowMappingDumperTest extends TestCase
         $blockMapping = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($blockMapping);
         $reflection->getProperty('yaml')->setValue($blockMapping, new YamlReference($dataHolder, 3, 13));
-        $reflection->getProperty('parent')->setValue($blockMapping, null);
+        $reflection->getProperty('originalParent')->setValue($blockMapping, null);
 
         $mapping = $this->createStub(YamlFlowMapping::class);
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 8, 7));
-        $reflection->getProperty('parent')->setValue($mapping, $blockMapping);
+        $reflection->getProperty('originalParent')->setValue($mapping, $blockMapping);
         $reflection->getProperty('wasChanged')->setValue($mapping, true);
         $reflection->getProperty('lineComment')->setRawValue($mapping, null);
         $reflection->getProperty('trailingComment')->setRawValue($mapping, null);

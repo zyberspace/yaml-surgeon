@@ -282,4 +282,14 @@ final class YamlMappingMergeKeyTest extends TestCase
             'The plain data should hold every merged key once, with the value of the first collection holding it.',
         );
     }
+
+    public function testSettingTheValueMakesTheNodeItsParent(): void
+    {
+        $node = new YamlMappingMergeKey($this->createStub(YamlNode::class), null);
+        $value = $this->createStub(YamlNode::class);
+
+        $node->data = $value;
+
+        $this->assertSame($node, $value->parent, 'The node should become the parent of its new value.');
+    }
 }

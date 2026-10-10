@@ -516,4 +516,73 @@ final class YamlNodeTest extends TestCase
         $this->assertNull($node->tag, 'The node should hold no tag.');
         $this->assertTrue($node->wasChanged, 'Dropping a tag marks the node as changed.');
     }
+
+    public function testTheOriginalParentIsTheParentTheNodeWasCreatedBelow(): void
+    {
+        $parent = $this->createStub(YamlNode::class);
+
+        $node = new class('data', $parent) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+
+        $this->assertSame($parent, $node->originalParent, 'The original parent should be the constructor parent.');
+    }
+
+    public function testAdoptingAChildMakesTheNodeItsParentAndKeepsItsOriginalParent(): void
+    {
+        $originalParent = $this->createStub(YamlNode::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($originalParent, null);
+
+        $child = new class('data', $originalParent) extends YamlNode {
+            public int $parentChanges = 0;
+
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+
+            protected function onParentChanged(): void
+            {
+                $this->parentChanges++;
+            }
+        };
+
+        $adopter = new class('data', null) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            /**
+             * @param YamlNode<mixed> $child
+             */
+            public function adopt(YamlNode $child): void
+            {
+                $this->adoptChild($child);
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+        };
+
+        $adopter->adopt($child);
+
+        $this->assertSame($adopter, $child->parent, 'The adopting node should be the new parent of the child.');
+        $this->assertSame($originalParent, $child->originalParent, 'The child should keep its original parent.');
+        $this->assertSame(1, $child->parentChanges, 'The child should be told once that its parent changed.');
+
+        $child->data = 'changed';
+
+        $this->assertTrue($adopter->wasChanged, 'An edit of the child should mark its new parent as changed.');
+        $this->assertFalse($originalParent->wasChanged, 'An edit of the child should leave its old parent alone.');
+    }
 }

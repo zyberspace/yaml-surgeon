@@ -196,12 +196,14 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
 
         // A new key gets a new entry in the plainest spelling, so `{a: 1, b: 2}`
         $data = $this->data;
-        $data[] = new YamlFlowMappingKeyValuePair(
+        $pair = new YamlFlowMappingKeyValuePair(
             new FlowMappingKeyValuePairFormat(StringType::PLAIN, $data === [] ? '' : ' ', '', ' ', ''),
             $offset,
             $value,
             $this,
         );
+        $pair->adoptChild($value);
+        $data[] = $pair;
         $this->data = $data;
     }
 
@@ -287,6 +289,10 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
         $this->markKeyToIndexMapAsOutdated();
+
+        foreach ($newData as $entry) {
+            $this->adoptChild($entry);
+        }
 
         // Without braces, `[a: b, c: d]` would read back as two mappings and `[]` as no mapping at all
         if (!$this->format->hasBraces && \count($newData) !== 1) {

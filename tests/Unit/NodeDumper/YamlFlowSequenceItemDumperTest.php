@@ -48,7 +48,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $item = $this->createStub(YamlFlowSequenceItem::class);
         $reflection = new \ReflectionObject($item);
         $reflection->getProperty('yaml')->setValue($item, $yaml);
-        $reflection->getProperty('parent')->setValue($item, null);
+        $reflection->getProperty('originalParent')->setValue($item, null);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->never())->method('getDumper');
@@ -79,7 +79,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $item = $this->createStub(YamlFlowSequenceItem::class);
         $reflection = new \ReflectionObject($item);
         $reflection->getProperty('yaml')->setValue($item, $yaml);
-        $reflection->getProperty('parent')->setValue($item, null);
+        $reflection->getProperty('originalParent')->setValue($item, null);
         $reflection->getProperty('wasChanged')->setValue($item, $wasChanged);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
@@ -129,7 +129,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $mapping = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 3, 17));
-        $reflection->getProperty('parent')->setValue($mapping, null);
+        $reflection->getProperty('originalParent')->setValue($mapping, null);
 
         $value = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($value);
@@ -141,7 +141,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $item = $this->createStub(YamlFlowSequenceItem::class);
         $reflection = new \ReflectionObject($item);
         $reflection->getProperty('yaml')->setValue($item, new YamlReference($dataHolder, 9, 7));
-        $reflection->getProperty('parent')->setValue($item, $mapping);
+        $reflection->getProperty('originalParent')->setValue($item, $mapping);
         $reflection->getProperty('wasChanged')->setValue($item, true);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);

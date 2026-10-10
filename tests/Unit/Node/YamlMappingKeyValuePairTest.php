@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlString;
 
 /**
@@ -34,14 +35,14 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
     public function testSettingDataWithValidData(): void
     {
-        $yamlString1 = $this->createStub(YamlString::class);
-        $yamlString2 = $this->createStub(YamlString::class);
+        $yamlNode1 = $this->createStub(YamlNode::class);
+        $yamlNode2 = $this->createStub(YamlNode::class);
 
-        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString1, null);
-        $this->assertSame(['foo', $yamlString1], $yamlMappingKeyValuePair->data);
+        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlNode1, null);
+        $this->assertSame(['foo', $yamlNode1], $yamlMappingKeyValuePair->data);
 
-        $yamlMappingKeyValuePair->data = ['bar', $yamlString2];
-        $this->assertSame(['bar', $yamlString2], $yamlMappingKeyValuePair->data);
+        $yamlMappingKeyValuePair->data = ['bar', $yamlNode2];
+        $this->assertSame(['bar', $yamlNode2], $yamlMappingKeyValuePair->data);
     }
 
     #[DataProvider('provideSettingDataWithInvalidDataThrowsErrorCases')]
@@ -117,16 +118,16 @@ final class YamlMappingKeyValuePairTest extends TestCase
      */
     public function testChangingDataMarksNodeAsChanged(): void
     {
-        $yamlString1 = $this->createStub(YamlString::class);
-        $yamlString2 = $this->createStub(YamlString::class);
+        $yamlNode1 = $this->createStub(YamlNode::class);
+        $yamlNode2 = $this->createStub(YamlNode::class);
 
-        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString1, null);
+        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlNode1, null);
 
-        $this->assertSame(['foo', $yamlString1], $yamlMappingKeyValuePair->data);
+        $this->assertSame(['foo', $yamlNode1], $yamlMappingKeyValuePair->data);
         $this->assertFalse($yamlMappingKeyValuePair->wasChanged);
 
-        $yamlMappingKeyValuePair->data = ['bar', $yamlString2];
-        $this->assertSame(['bar', $yamlString2], $yamlMappingKeyValuePair->data);
+        $yamlMappingKeyValuePair->data = ['bar', $yamlNode2];
+        $this->assertSame(['bar', $yamlNode2], $yamlMappingKeyValuePair->data);
         $this->assertTrue($yamlMappingKeyValuePair->wasChanged);
     }
 
@@ -156,17 +157,17 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
     public function testChangingDataButKeepingTheSameKeysDoesNotMarkParentKeyToIndexMapAsOutdated(): void
     {
-        $yamlString1 = $this->createStub(YamlString::class);
-        $yamlString2 = $this->createStub(YamlString::class);
+        $yamlNode1 = $this->createStub(YamlNode::class);
+        $yamlNode2 = $this->createStub(YamlNode::class);
         $yamlMappingReflection = new \ReflectionClass(YamlMapping::class);
         $yamlMapping = $this->createMock(YamlMapping::class);
         $yamlMapping->expects($this->never())->method('markKeyToIndexMapAsOutdated');
         $yamlMappingReflection->getProperty('parent')->setValue($yamlMapping, null);
 
-        $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair('foo', $yamlString1, $yamlMapping);
-        $this->assertSame(['foo', $yamlString1], $yamlMappingKeyValuePair1->data);
-        $yamlMappingKeyValuePair1->data = ['foo', $yamlString2];
-        $this->assertSame(['foo', $yamlString2], $yamlMappingKeyValuePair1->data);
+        $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair('foo', $yamlNode1, $yamlMapping);
+        $this->assertSame(['foo', $yamlNode1], $yamlMappingKeyValuePair1->data);
+        $yamlMappingKeyValuePair1->data = ['foo', $yamlNode2];
+        $this->assertSame(['foo', $yamlNode2], $yamlMappingKeyValuePair1->data);
     }
 
     public function testKeyVariableReturnsKey(): void
@@ -211,18 +212,18 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
     public function testValueVariableUpdatesValue(): void
     {
-        $yamlString1 = $this->createStub(YamlString::class);
-        $yamlString2 = $this->createStub(YamlString::class);
+        $yamlNode1 = $this->createStub(YamlNode::class);
+        $yamlNode2 = $this->createStub(YamlNode::class);
 
-        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlString1, null);
+        $yamlMappingKeyValuePair = new YamlMappingKeyValuePair('foo', $yamlNode1, null);
 
-        $this->assertSame(['foo', $yamlString1], $yamlMappingKeyValuePair->data);
-        $this->assertSame($yamlString1, $yamlMappingKeyValuePair->value);
+        $this->assertSame(['foo', $yamlNode1], $yamlMappingKeyValuePair->data);
+        $this->assertSame($yamlNode1, $yamlMappingKeyValuePair->value);
 
-        $yamlMappingKeyValuePair->value = $yamlString2;
+        $yamlMappingKeyValuePair->value = $yamlNode2;
 
-        $this->assertSame(['foo', $yamlString2], $yamlMappingKeyValuePair->data);
-        $this->assertSame($yamlString2, $yamlMappingKeyValuePair->value);
+        $this->assertSame(['foo', $yamlNode2], $yamlMappingKeyValuePair->data);
+        $this->assertSame($yamlNode2, $yamlMappingKeyValuePair->value);
     }
 
     public function testDataOnlyIsTheKeyWithThePlainDataOfItsValue(): void
@@ -283,5 +284,27 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
         $this->assertNull($pair->keyTag, 'The pair should hold no key tag.');
         $this->assertTrue($pair->wasChanged, 'Dropping a key tag marks the pair as changed.');
+    }
+
+    public function testSettingTheValueMakesTheNodeItsParent(): void
+    {
+        $node = new YamlMappingKeyValuePair('a', $this->createStub(YamlNode::class), null);
+        $value = $this->createStub(YamlNode::class);
+
+        $node->value = $value;
+
+        $this->assertSame($node, $value->parent, 'The node should become the parent of its new value.');
+    }
+
+    public function testANewKeyLeavesTheParentOfTheValueAlone(): void
+    {
+        $value = $this->createStub(YamlNode::class);
+        $otherParent = $this->createStub(YamlNode::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($value, $otherParent);
+        $node = new YamlMappingKeyValuePair('a', $value, null);
+
+        $node->key = 'b';
+
+        $this->assertSame($otherParent, $value->parent, 'Only a new value should get the node as its parent.');
     }
 }

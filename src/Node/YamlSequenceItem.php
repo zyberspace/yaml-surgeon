@@ -48,4 +48,13 @@ class YamlSequenceItem extends YamlNode
             throw new \InvalidArgumentException('YamlSequenceItem data must be a YamlNode.');
         }
     }
+
+    /**
+     * @param YamlNode<mixed> $oldData
+     * @param YamlNode<mixed> $newData
+     */
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        $this->adoptChild($newData);
+    }
 }

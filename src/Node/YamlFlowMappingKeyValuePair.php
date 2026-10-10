@@ -114,5 +114,10 @@ class YamlFlowMappingKeyValuePair extends YamlNode
         if ($oldData[0] !== $newData[0]) {
             $this->parent?->markKeyToIndexMapAsOutdated();
         }
+
+        // A new key alone leaves the value where it is, and reading a value that was not read yet would parse it
+        if ($oldData[1] !== $newData[1]) {
+            $this->adoptChild($newData[1]);
+        }
     }
 }

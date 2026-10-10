@@ -56,18 +56,35 @@ class YamlString extends YamlNode
      */
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
-        // Only double quotes can escape a control character or a line break
-        $needsEscaping = preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $newData) === 1;
+        $this->format = $this->format->withType($this->findFittingType($newData));
+    }
 
-        $this->format = $this->format->withType(match ($this->format->type) {
+    /**
+     * Switches the quoting when the string can not be written below its new parent the way it is. A plain `a, b` is
+     * two entries in a flow collection, and a block scalar can not be written there at all.
+     */
+    protected function onParentChanged(): void
+    {
+        $type = $this->findFittingType($this->data);
+        if ($type !== $this->format->type) {
+            $this->format = $this->format->withType($type);
+        }
+    }
+
+    private function findFittingType(string $data): StringType
+    {
+        // Only double quotes can escape a control character or a line break
+        $needsEscaping = preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $data) === 1;
+
+        return match ($this->format->type) {
             StringType::PLAIN => match (true) {
                 $needsEscaping => StringType::DOUBLE_QUOTED,
-                $this->canBePlain($newData) => StringType::PLAIN,
+                $this->canBePlain($data) => StringType::PLAIN,
                 default => StringType::SINGLE_QUOTED,
             },
             StringType::SINGLE_QUOTED => $needsEscaping ? StringType::DOUBLE_QUOTED : StringType::SINGLE_QUOTED,
             default => $this->format->type,
-        });
+        };
     }
 
     /**

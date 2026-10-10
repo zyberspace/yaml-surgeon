@@ -281,4 +281,14 @@ final class YamlDocumentCollectionTest extends TestCase
             'The documents should come out as a list, in the order they hold in the file.',
         );
     }
+
+    public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void
+    {
+        $node = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $entry = $this->createStub(YamlDocument::class);
+
+        $node->data = [$entry];
+
+        $this->assertSame($node, $entry->parent, 'The node should become the parent of every new entry.');
+    }
 }

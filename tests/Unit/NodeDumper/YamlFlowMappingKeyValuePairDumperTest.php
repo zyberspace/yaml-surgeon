@@ -54,7 +54,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('yaml')->setValue($pair, $yaml);
-        $reflection->getProperty('parent')->setValue($pair, null);
+        $reflection->getProperty('originalParent')->setValue($pair, null);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->never())->method('getDumper');
@@ -87,7 +87,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('yaml')->setValue($pair, $yaml);
-        $reflection->getProperty('parent')->setValue($pair, null);
+        $reflection->getProperty('originalParent')->setValue($pair, null);
         $reflection->getProperty('wasChanged')->setValue($pair, $wasChanged);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
@@ -386,7 +386,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $mapping = $this->createStub(YamlMapping::class);
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 3, 29));
-        $reflection->getProperty('parent')->setValue($mapping, null);
+        $reflection->getProperty('originalParent')->setValue($mapping, null);
 
         $value = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($value);
@@ -398,7 +398,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('yaml')->setValue($pair, new YamlReference($dataHolder, 9, 21));
-        $reflection->getProperty('parent')->setValue($pair, $mapping);
+        $reflection->getProperty('originalParent')->setValue($pair, $mapping);
         $reflection->getProperty('wasChanged')->setValue($pair, true);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);

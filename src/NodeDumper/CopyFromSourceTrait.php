@@ -80,7 +80,7 @@ trait CopyFromSourceTrait
     {
         $collection = $node;
         while (!$collection instanceof YamlMapping && !$collection instanceof YamlSequence) {
-            $collection = $collection->parent;
+            $collection = $collection->originalParent;
             if ($collection === null) {
                 return 0;
             }
@@ -123,7 +123,7 @@ trait CopyFromSourceTrait
         }
 
         /** @var YamlNode<mixed> $parent A node in the middle of a line was parsed inside its parent */
-        $parent = $node->parent;
+        $parent = $node->originalParent;
 
         /** @var YamlReference $parentYaml */
         $parentYaml = $parent->yaml;

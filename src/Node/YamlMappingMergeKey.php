@@ -49,4 +49,13 @@ class YamlMappingMergeKey extends YamlNode
             throw new \InvalidArgumentException('YamlMappingMergeKey data must be a YamlNode.');
         }
     }
+
+    /**
+     * @param YamlNode<mixed> $oldData
+     * @param YamlNode<mixed> $newData
+     */
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        $this->adoptChild($newData);
+    }
 }

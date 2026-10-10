@@ -1132,4 +1132,29 @@ final class YamlFlowMappingTest extends TestCase
 
         yield 'two pairs with braces' => ['hasBraces' => true, 'pairCount' => 2];
     }
+
+    public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void
+    {
+        $format = $this->createStub(FlowCollectionFormat::class);
+        new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
+        $node = new YamlFlowMapping($format, [], null);
+        $entry = $this->createStub(YamlFlowMappingKeyValuePair::class);
+
+        $node->data = [$entry];
+
+        $this->assertSame($node, $entry->parent, 'The node should become the parent of every new entry.');
+    }
+
+    public function testAnAppendedValueGetsItsNewEntryAsParent(): void
+    {
+        $format = $this->createStub(FlowCollectionFormat::class);
+        new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
+        $node = new YamlFlowMapping($format, [], null);
+        $value = $this->createStub(YamlNode::class);
+
+        $node['a'] = $value; // @phpstan-ignore offsetAssign.valueType
+
+        $this->assertSame($node->data[0], $value->parent, 'The value should get the new entry as its parent.');
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $value->parent);
+    }
 }

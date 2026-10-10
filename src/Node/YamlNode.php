@@ -40,6 +40,14 @@ abstract class YamlNode
     public protected(set) bool $wasChanged = false;
 
     /**
+     * Holds the parent the node was created with. Unlike {@see $parent}, it stays when the node moves, so a dumper
+     * can still find where the node sat in the source.
+     *
+     * @var null|YamlNode<mixed>
+     */
+    public readonly ?self $originalParent;
+
+    /**
      * Holds the anchor (`&example`) written in front of this node, if any.
      */
     public ?Anchor $anchor {
@@ -108,12 +116,14 @@ abstract class YamlNode
      */
     public function __construct(
         mixed $data,
-        public readonly ?self $parent,
+        public protected(set) ?self $parent,
         public readonly ?YamlReference $yaml = null,
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
     ) {
         $this->guardData($data);
+
+        $this->originalParent = $parent;
 
         // Set initial data and comments without marking the node as changed
         $reflection = new \ReflectionClass($this);
@@ -137,6 +147,25 @@ abstract class YamlNode
 
         // If the current element has a parent, also mark the parent as changed
         $this->parent?->markAsChanged();
+    }
+
+    /**
+     * Makes this node the parent of a child that was created or parsed somewhere else, so an edit of the child marks
+     * this node as changed.
+     *
+     * @param YamlNode<mixed> $child
+     */
+    protected function adoptChild(self $child): void
+    {
+        $child->parent = $this;
+        $child->onParentChanged();
+    }
+
+    /**
+     * Gets called when the node gets a new parent. Use it if the node is written differently below some parents.
+     */
+    protected function onParentChanged(): void
+    {
     }
 
     /**

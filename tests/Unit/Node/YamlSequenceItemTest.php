@@ -105,4 +105,14 @@ final class YamlSequenceItemTest extends TestCase
 
         $this->assertSame('foo', $yamlSequenceItem->dataOnly, 'An item hands out the plain data of its value.');
     }
+
+    public function testSettingTheValueMakesTheNodeItsParent(): void
+    {
+        $node = new YamlSequenceItem($this->createStub(YamlNode::class), null);
+        $value = $this->createStub(YamlNode::class);
+
+        $node->data = $value;
+
+        $this->assertSame($node, $value->parent, 'The node should become the parent of its new value.');
+    }
 }

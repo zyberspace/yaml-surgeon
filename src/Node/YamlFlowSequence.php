@@ -121,11 +121,9 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
             $data = $this->data;
 
             // An appended entry has no spelling of its own yet, so it gets the plainest one, as in `[1, 2]`
-            $data[] = new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat($data === [] ? '' : ' ', ''),
-                $value,
-                $this,
-            );
+            $item = new YamlFlowSequenceItem(new FlowSequenceItemFormat($data === [] ? '' : ' ', ''), $value, $this);
+            $item->adoptChild($value);
+            $data[] = $item;
             $this->data = $data;
 
             return;
@@ -181,6 +179,10 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
      */
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
+        foreach ($newData as $item) {
+            $this->adoptChild($item);
+        }
+
         // A comma without an item in front of it is an item of its own, so `[,]` reads back as `[null]`
         if ($newData === [] && $this->format->hasTrailingComma) {
             $this->format = $this->format->withHasTrailingComma(false);

@@ -329,4 +329,25 @@ final class YamlSequenceTest extends TestCase
 
         $this->assertTrue($node->wasChanged, 'Editing the closing comment bubbles up into the node holding it.');
     }
+
+    public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void
+    {
+        $node = new YamlSequence([], null);
+        $entry = $this->createStub(YamlSequenceItem::class);
+
+        $node->data = [$entry];
+
+        $this->assertSame($node, $entry->parent, 'The node should become the parent of every new entry.');
+    }
+
+    public function testAnAppendedValueGetsItsNewEntryAsParent(): void
+    {
+        $node = new YamlSequence([], null);
+        $value = $this->createStub(YamlNode::class);
+
+        $node[] = $value; // @phpstan-ignore offsetAssign.valueType
+
+        $this->assertSame($node->data[0], $value->parent, 'The value should get the new entry as its parent.');
+        $this->assertInstanceOf(YamlSequenceItem::class, $value->parent);
+    }
 }

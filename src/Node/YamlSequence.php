@@ -101,7 +101,9 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
 
         if ($offset === null) {
             $data = $this->data;
-            $data[] = new YamlSequenceItem($value, $this);
+            $item = new YamlSequenceItem($value, $this);
+            $item->adoptChild($value);
+            $data[] = $item;
             $this->data = $data;
 
             return;
@@ -148,6 +150,17 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
             throw new \InvalidArgumentException(
                 'YamlSequence data must be a non-associative array of YamlSequenceItem elements.',
             );
+        }
+    }
+
+    /**
+     * @param list<YamlSequenceItem> $oldData
+     * @param list<YamlSequenceItem> $newData
+     */
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        foreach ($newData as $item) {
+            $this->adoptChild($item);
         }
     }
 

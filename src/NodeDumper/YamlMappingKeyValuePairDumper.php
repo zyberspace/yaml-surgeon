@@ -85,7 +85,10 @@ class YamlMappingKeyValuePairDumper extends AbstractNodeDumper implements NodeDu
             !$forceRecreate
             && !$value->wasChanged
             && $value->yaml !== null
-            && ($value->parent instanceof YamlMappingKeyValuePair || $value->parent instanceof YamlSequenceItem)
+            && (
+                $value->originalParent instanceof YamlMappingKeyValuePair
+                || $value->originalParent instanceof YamlSequenceItem
+            )
             && $this->isAtLineStart($value->yaml)
         );
 
@@ -95,9 +98,12 @@ class YamlMappingKeyValuePairDumper extends AbstractNodeDumper implements NodeDu
             $step = 2;
             if (
                 $value->yaml !== null
-                && ($value->parent instanceof YamlMappingKeyValuePair || $value->parent instanceof YamlSequenceItem)
+                && (
+                    $value->originalParent instanceof YamlMappingKeyValuePair
+                    || $value->originalParent instanceof YamlSequenceItem
+                )
             ) {
-                $step = $this->readSourceIndent($value) - $this->readSourceIndent($value->parent);
+                $step = $this->readSourceIndent($value) - $this->readSourceIndent($value->originalParent);
             }
 
             $valueIndent = $indent + $step;

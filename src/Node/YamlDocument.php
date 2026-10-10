@@ -106,6 +106,15 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     }
 
     /**
+     * @param YamlNode<mixed> $oldData
+     * @param YamlNode<mixed> $newData
+     */
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        $this->adoptChild($newData);
+    }
+
+    /**
      * Walks the whole document in search of the anchors with the wanted name, of which there may be several. It uses
      * {@see PossibleAnchorsInterface::$possibleAnchors} to skip parsing the branches that can not define the anchor.
      */

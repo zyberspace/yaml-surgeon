@@ -36,14 +36,14 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
 
     public function testSettingDataWithValidData(): void
     {
-        $yamlString1 = $this->createStub(YamlString::class);
-        $yamlString2 = $this->createStub(YamlString::class);
+        $yamlNode1 = $this->createStub(YamlNode::class);
+        $yamlNode2 = $this->createStub(YamlNode::class);
 
-        $yamlFlowMappingKeyValuePair = new YamlFlowMappingKeyValuePair($this->createStub(FlowMappingKeyValuePairFormat::class), 'foo', $yamlString1, null);
-        $this->assertSame(['foo', $yamlString1], $yamlFlowMappingKeyValuePair->data);
+        $yamlFlowMappingKeyValuePair = new YamlFlowMappingKeyValuePair($this->createStub(FlowMappingKeyValuePairFormat::class), 'foo', $yamlNode1, null);
+        $this->assertSame(['foo', $yamlNode1], $yamlFlowMappingKeyValuePair->data);
 
-        $yamlFlowMappingKeyValuePair->data = ['bar', $yamlString2];
-        $this->assertSame(['bar', $yamlString2], $yamlFlowMappingKeyValuePair->data);
+        $yamlFlowMappingKeyValuePair->data = ['bar', $yamlNode2];
+        $this->assertSame(['bar', $yamlNode2], $yamlFlowMappingKeyValuePair->data);
     }
 
     #[DataProvider('provideSettingDataWithInvalidDataThrowsErrorCases')]
@@ -95,16 +95,16 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
      */
     public function testChangingDataMarksNodeAsChanged(): void
     {
-        $yamlString1 = $this->createStub(YamlString::class);
-        $yamlString2 = $this->createStub(YamlString::class);
+        $yamlNode1 = $this->createStub(YamlNode::class);
+        $yamlNode2 = $this->createStub(YamlNode::class);
 
-        $yamlFlowMappingKeyValuePair = new YamlFlowMappingKeyValuePair($this->createStub(FlowMappingKeyValuePairFormat::class), 'foo', $yamlString1, null);
+        $yamlFlowMappingKeyValuePair = new YamlFlowMappingKeyValuePair($this->createStub(FlowMappingKeyValuePairFormat::class), 'foo', $yamlNode1, null);
 
-        $this->assertSame(['foo', $yamlString1], $yamlFlowMappingKeyValuePair->data);
+        $this->assertSame(['foo', $yamlNode1], $yamlFlowMappingKeyValuePair->data);
         $this->assertFalse($yamlFlowMappingKeyValuePair->wasChanged);
 
-        $yamlFlowMappingKeyValuePair->data = ['bar', $yamlString2];
-        $this->assertSame(['bar', $yamlString2], $yamlFlowMappingKeyValuePair->data);
+        $yamlFlowMappingKeyValuePair->data = ['bar', $yamlNode2];
+        $this->assertSame(['bar', $yamlNode2], $yamlFlowMappingKeyValuePair->data);
         $this->assertTrue($yamlFlowMappingKeyValuePair->wasChanged);
     }
 
@@ -134,17 +134,17 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
 
     public function testChangingDataButKeepingTheSameKeysDoesNotMarkParentKeyToIndexMapAsOutdated(): void
     {
-        $yamlString1 = $this->createStub(YamlString::class);
-        $yamlString2 = $this->createStub(YamlString::class);
+        $yamlNode1 = $this->createStub(YamlNode::class);
+        $yamlNode2 = $this->createStub(YamlNode::class);
         $yamlFlowMappingReflection = new \ReflectionClass(YamlFlowMapping::class);
         $yamlFlowMapping = $this->createMock(YamlFlowMapping::class);
         $yamlFlowMapping->expects($this->never())->method('markKeyToIndexMapAsOutdated');
         $yamlFlowMappingReflection->getProperty('parent')->setValue($yamlFlowMapping, null);
 
-        $yamlFlowMappingKeyValuePair1 = new YamlFlowMappingKeyValuePair($this->createStub(FlowMappingKeyValuePairFormat::class), 'foo', $yamlString1, $yamlFlowMapping);
-        $this->assertSame(['foo', $yamlString1], $yamlFlowMappingKeyValuePair1->data);
-        $yamlFlowMappingKeyValuePair1->data = ['foo', $yamlString2];
-        $this->assertSame(['foo', $yamlString2], $yamlFlowMappingKeyValuePair1->data);
+        $yamlFlowMappingKeyValuePair1 = new YamlFlowMappingKeyValuePair($this->createStub(FlowMappingKeyValuePairFormat::class), 'foo', $yamlNode1, $yamlFlowMapping);
+        $this->assertSame(['foo', $yamlNode1], $yamlFlowMappingKeyValuePair1->data);
+        $yamlFlowMappingKeyValuePair1->data = ['foo', $yamlNode2];
+        $this->assertSame(['foo', $yamlNode2], $yamlFlowMappingKeyValuePair1->data);
     }
 
     public function testKeyVariableReturnsKey(): void
@@ -189,18 +189,18 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
 
     public function testValueVariableUpdatesValue(): void
     {
-        $yamlString1 = $this->createStub(YamlString::class);
-        $yamlString2 = $this->createStub(YamlString::class);
+        $yamlNode1 = $this->createStub(YamlNode::class);
+        $yamlNode2 = $this->createStub(YamlNode::class);
 
-        $yamlFlowMappingKeyValuePair = new YamlFlowMappingKeyValuePair($this->createStub(FlowMappingKeyValuePairFormat::class), 'foo', $yamlString1, null);
+        $yamlFlowMappingKeyValuePair = new YamlFlowMappingKeyValuePair($this->createStub(FlowMappingKeyValuePairFormat::class), 'foo', $yamlNode1, null);
 
-        $this->assertSame(['foo', $yamlString1], $yamlFlowMappingKeyValuePair->data);
-        $this->assertSame($yamlString1, $yamlFlowMappingKeyValuePair->value);
+        $this->assertSame(['foo', $yamlNode1], $yamlFlowMappingKeyValuePair->data);
+        $this->assertSame($yamlNode1, $yamlFlowMappingKeyValuePair->value);
 
-        $yamlFlowMappingKeyValuePair->value = $yamlString2;
+        $yamlFlowMappingKeyValuePair->value = $yamlNode2;
 
-        $this->assertSame(['foo', $yamlString2], $yamlFlowMappingKeyValuePair->data);
-        $this->assertSame($yamlString2, $yamlFlowMappingKeyValuePair->value);
+        $this->assertSame(['foo', $yamlNode2], $yamlFlowMappingKeyValuePair->data);
+        $this->assertSame($yamlNode2, $yamlFlowMappingKeyValuePair->value);
     }
 
     public function testChangingTheFormatMarksTheNodeAsChanged(): void
@@ -284,5 +284,29 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
 
         $this->assertNull($pair->keyTag, 'The pair should hold no key tag.');
         $this->assertTrue($pair->wasChanged, 'Dropping a key tag marks the pair as changed.');
+    }
+
+    public function testSettingTheValueMakesTheNodeItsParent(): void
+    {
+        $format = $this->createStub(FlowMappingKeyValuePairFormat::class);
+        $node = new YamlFlowMappingKeyValuePair($format, 'a', $this->createStub(YamlNode::class), null);
+        $value = $this->createStub(YamlNode::class);
+
+        $node->value = $value;
+
+        $this->assertSame($node, $value->parent, 'The node should become the parent of its new value.');
+    }
+
+    public function testANewKeyLeavesTheParentOfTheValueAlone(): void
+    {
+        $value = $this->createStub(YamlNode::class);
+        $otherParent = $this->createStub(YamlNode::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($value, $otherParent);
+        $format = $this->createStub(FlowMappingKeyValuePairFormat::class);
+        $node = new YamlFlowMappingKeyValuePair($format, 'a', $value, null);
+
+        $node->key = 'b';
+
+        $this->assertSame($otherParent, $value->parent, 'Only a new value should get the node as its parent.');
     }
 }

@@ -144,6 +144,17 @@ class YamlDocumentCollection extends YamlNode implements \ArrayAccess, \Countabl
     }
 
     /**
+     * @param list<YamlDocument> $oldData
+     * @param list<YamlDocument> $newData
+     */
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        foreach ($newData as $document) {
+            $this->adoptChild($document);
+        }
+    }
+
+    /**
      * @phpstan-assert int $offset
      *
      * @throws \InvalidArgumentException If the passed offset is not an integer.

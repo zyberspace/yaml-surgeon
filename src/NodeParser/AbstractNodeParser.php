@@ -143,7 +143,10 @@ abstract class AbstractNodeParser
             $lineComment,
             $trailingComment,
         ): YamlNode {
-            $node = $parser->parse($yaml, $lazy->parent, $parserOptions);
+            $node = $parser->parse($yaml, $lazy->originalParent, $parserOptions);
+
+            // The node may have been moved below another parent before it was read
+            $reflection->getProperty('parent')->setRawValue($node, $lazy->parent);
 
             $reflection->getProperty('anchor')->setRawValue($node, $anchor);
             $reflection->getProperty('tag')->setRawValue($node, $tag);
@@ -177,6 +180,7 @@ abstract class AbstractNodeParser
 
         $setParent = static function (YamlNode $parent) use ($reflection, $lazy): void {
             $reflection->getProperty('parent')->setRawValueWithoutLazyInitialization($lazy, $parent);
+            $reflection->getProperty('originalParent')->setRawValueWithoutLazyInitialization($lazy, $parent);
         };
 
         return [$lazy, $setParent];

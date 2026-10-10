@@ -40,7 +40,7 @@ final class YamlNumberDumperTest extends TestCase
 
         $node = $this->createStub(YamlNumber::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
-        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
+        new \ReflectionProperty(YamlNode::class, 'originalParent')->setValue($node, null);
 
         $this->assertSame(
             ["  0x1A # c\n"],
@@ -57,7 +57,7 @@ final class YamlNumberDumperTest extends TestCase
 
         $node = $this->createStub(YamlNumber::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($node, $yaml);
-        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($node, null);
+        new \ReflectionProperty(YamlNode::class, 'originalParent')->setValue($node, null);
 
         $this->assertSame(
             ["  0x1A # c\n"],
