@@ -561,20 +561,12 @@ final class YamlNodeTest extends TestCase
                 get => $this->data;
             }
 
-            /**
-             * @param YamlNode<mixed> $child
-             */
-            public function adopt(YamlNode $child): void
-            {
-                $this->adoptChild($child);
-            }
-
             protected function guardData(mixed $data): void
             {
             }
         };
 
-        $adopter->adopt($child);
+        $adopter->adoptChild($child);
 
         $this->assertSame($adopter, $child->parent, 'The adopting node should be the new parent of the child.');
         $this->assertSame($originalParent, $child->originalParent, 'The child should keep its original parent.');

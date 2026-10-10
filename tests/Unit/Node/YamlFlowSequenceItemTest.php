@@ -177,15 +177,15 @@ final class YamlFlowSequenceItemTest extends TestCase
         yield 'block mapping' => [
             'class' => YamlMapping::class,
             'length' => 1,
-            'expectedMessage' => 'YamlFlowSequenceItem can not hold a YamlMapping. Build a YamlFlowMapping '
-                .'from its data instead.',
+            'expectedMessage' => 'YamlFlowSequenceItem can not hold a YamlMapping. '
+                .'Convert it with NodeConverter::blockMappingToFlowMapping() first.',
         ];
 
         yield 'block sequence reaching the end of the file' => [
             'class' => YamlSequence::class,
             'length' => null,
-            'expectedMessage' => 'YamlFlowSequenceItem can not hold a YamlSequence. Build a YamlFlowSequence '
-                .'from its data instead.',
+            'expectedMessage' => 'YamlFlowSequenceItem can not hold a YamlSequence. '
+                .'Convert it with NodeConverter::blockSequenceToFlowSequence() first.',
         ];
     }
 
@@ -213,14 +213,14 @@ final class YamlFlowSequenceItemTest extends TestCase
     {
         yield 'block mapping' => [
             'class' => YamlMapping::class,
-            'expectedMessage' => 'YamlFlowSequenceItem can not hold a YamlMapping. Build a YamlFlowMapping '
-                .'from its data instead.',
+            'expectedMessage' => 'YamlFlowSequenceItem can not hold a YamlMapping. '
+                .'Convert it with NodeConverter::blockMappingToFlowMapping() first.',
         ];
 
         yield 'block sequence' => [
             'class' => YamlSequence::class,
-            'expectedMessage' => 'YamlFlowSequenceItem can not hold a YamlSequence. Build a YamlFlowSequence '
-                .'from its data instead.',
+            'expectedMessage' => 'YamlFlowSequenceItem can not hold a YamlSequence. '
+                .'Convert it with NodeConverter::blockSequenceToFlowSequence() first.',
         ];
     }
 

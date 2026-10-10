@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
+use YamlSurgeon\NodeConverter;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -153,9 +154,11 @@ abstract class YamlNode
      * Makes this node the parent of a child that was created or parsed somewhere else, so an edit of the child marks
      * this node as changed.
      *
+     * @internal Public for {@see NodeConverter}.
+     *
      * @param YamlNode<mixed> $child
      */
-    protected function adoptChild(self $child): void
+    public function adoptChild(self $child): void
     {
         $child->parent = $this;
         $child->onParentChanged();
