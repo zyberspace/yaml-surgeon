@@ -75,6 +75,8 @@ class YamlString extends YamlNode
     {
         // Only double quotes can escape a control character or a line break
         $needsEscaping = preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $data) === 1;
+        $isInFlowCollection = $this->parent instanceof YamlFlowSequenceItem
+            || $this->parent instanceof YamlFlowMappingKeyValuePair;
 
         return match ($this->format->type) {
             StringType::PLAIN => match (true) {
@@ -83,7 +85,12 @@ class YamlString extends YamlNode
                 default => StringType::SINGLE_QUOTED,
             },
             StringType::SINGLE_QUOTED => $needsEscaping ? StringType::DOUBLE_QUOTED : StringType::SINGLE_QUOTED,
-            default => $this->format->type,
+            StringType::DOUBLE_QUOTED => StringType::DOUBLE_QUOTED,
+
+            // A block scalar has no spelling in a flow collection
+            StringType::LITERAL, StringType::FOLDED => $isInFlowCollection
+                ? StringType::DOUBLE_QUOTED
+                : $this->format->type,
         };
     }
 

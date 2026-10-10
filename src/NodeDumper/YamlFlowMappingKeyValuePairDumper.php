@@ -94,6 +94,10 @@ class YamlFlowMappingKeyValuePairDumper extends AbstractNodeDumper implements No
         // Behind a plain key, a colon only ends the key when whitespace or a bracket follows it, so `{"a":1}` keeps
         // its glued colon and `{a: 1}` needs the space
         $needsSpace = $isKeyPlain && $format->whitespaceAfterColon === '';
+
+        // A value copied from a block collection ends in the line break of its line, which would move the comma or the
+        // closer to the next line
+        $lastChunk = null;
         $valueDumper = $this->nodeDumpers->getDumper($value::class);
         foreach ($valueDumper->dump($value, $forceRecreate, $lineBreak, $indent, true) as $chunk) {
             if ($needsSpace && $chunk !== '') {
@@ -104,8 +108,14 @@ class YamlFlowMappingKeyValuePairDumper extends AbstractNodeDumper implements No
                 $needsSpace = false;
             }
 
-            yield $chunk;
+            if ($lastChunk !== null) {
+                yield $lastChunk;
+            }
+
+            $lastChunk = $chunk;
         }
+
+        yield rtrim($lastChunk ?? '', "\r\n");
 
         yield $this->moveIndentation($format->whitespaceAfter, $shift);
     }

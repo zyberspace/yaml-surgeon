@@ -254,6 +254,64 @@ final class DumperTest extends TestCase
             'expectedYaml' => "---\na: 1\n",
         ];
 
+        yield 'strings from block style moved into flow collections' => [
+            'yaml' => <<<'YAML'
+                a: x, y
+                b: |
+                  line
+                c: plain
+                d: other
+                s: [1]
+                m: {k: v}
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $s */
+                $s = $documents[0]['s'];
+                $s[] = $documents[0]['a'];
+                $s[] = $documents[0]['b'];
+                $s[] = $documents[0]['c'];
+
+                /** @var YamlFlowMapping $m */
+                $m = $documents[0]['m'];
+                $m['l'] = $documents[0]['d'];
+            },
+            'expectedYaml' => <<<'YAML'
+                a: x, y
+                b: |
+                  line
+                c: plain
+                d: other
+                s: [1, 'x, y', "line\n", plain]
+                m: {k: v, l: other}
+
+                YAML,
+        ];
+
+        yield 'mapping without braces moved out of its flow sequence' => [
+            'yaml' => <<<'YAML'
+                s: [a: b, c: d]
+                f: [1]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $s */
+                $s = $documents[0]['s'];
+
+                /** @var YamlFlowSequence $f */
+                $f = $documents[0]['f'];
+                $f[] = $s[1];
+
+                $documents[0]['x'] = $s[0];
+            },
+            'expectedYaml' => <<<'YAML'
+                s: [a: b, c: d]
+                f: [1, c: d]
+                x: {a: b}
+
+                YAML,
+        ];
+
         yield 'item of a flow sequence spanning lines' => [
             'yaml' => <<<'YAML'
                 ports: [
@@ -339,6 +397,24 @@ final class DumperTest extends TestCase
                 $mapping['d'] = new YamlString($format, 'e', null);
             },
             'expectedYaml' => "s: [{a: b, d: e}, c]\n",
+        ];
+
+        yield 'empty null moved into a flow sequence' => [
+            'yaml' => <<<'YAML'
+                s: [x]
+                n:
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $s */
+                $s = $documents[0]['s'];
+                $s[] = $documents[0]['n'];
+            },
+            'expectedYaml' => <<<'YAML'
+                s: [x, null]
+                n:
+
+                YAML,
         ];
 
         yield 'last item removed in front of a trailing comma' => [

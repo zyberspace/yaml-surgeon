@@ -14,13 +14,17 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
 use YamlSurgeon\Node\YamlFlowSequence;
+use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlSequenceItem;
 
 /**
  * @internal
@@ -1156,5 +1160,76 @@ final class YamlFlowMappingTest extends TestCase
 
         $this->assertSame($node->data[0], $value->parent, 'The value should get the new entry as its parent.');
         $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $value->parent);
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $parentClass
+     */
+    #[DataProvider('provideABracelessMappingMovedOutOfAFlowSequenceGetsBracesCases')]
+    public function testABracelessMappingMovedOutOfAFlowSequenceGetsBraces(string $parentClass): void
+    {
+        $parent = $this->createStub($parentClass);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+        $bracedFormat = $this->createStub(FlowCollectionFormat::class);
+        $format = $this->createMock(FlowCollectionFormat::class);
+        new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, false);
+        $format->expects($this->once())->method('withHasBraces')->with(true)->willReturn($bracedFormat);
+
+        $yamlFlowMapping = new YamlFlowMapping($format, [$this->createStub(YamlFlowMappingKeyValuePair::class)], null);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlFlowMapping, $parent);
+        new \ReflectionMethod($yamlFlowMapping, 'onParentChanged')->invoke($yamlFlowMapping);
+
+        $this->assertSame(
+            $bracedFormat,
+            $yamlFlowMapping->format,
+            'Only an entry of a flow sequence can hold a mapping without braces.',
+        );
+        $this->assertTrue($yamlFlowMapping->wasChanged, 'A mapping that gets braces is changed.');
+    }
+
+    /**
+     * @return iterable<string, array{parentClass: class-string<YamlNode<mixed>>}>
+     */
+    public static function provideABracelessMappingMovedOutOfAFlowSequenceGetsBracesCases(): iterable
+    {
+        yield 'block mapping' => ['parentClass' => YamlMappingKeyValuePair::class];
+
+        yield 'block sequence' => ['parentClass' => YamlSequenceItem::class];
+
+        yield 'flow mapping' => ['parentClass' => YamlFlowMappingKeyValuePair::class];
+
+        yield 'document' => ['parentClass' => YamlDocument::class];
+    }
+
+    public function testABracelessMappingMovedIntoAnotherFlowSequenceKeepsItsFormat(): void
+    {
+        $item = $this->createStub(YamlFlowSequenceItem::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($item, null);
+        $format = $this->createMock(FlowCollectionFormat::class);
+        new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, false);
+        $format->expects($this->never())->method('withHasBraces');
+
+        $yamlFlowMapping = new YamlFlowMapping($format, [$this->createStub(YamlFlowMappingKeyValuePair::class)], null);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlFlowMapping, $item);
+        new \ReflectionMethod($yamlFlowMapping, 'onParentChanged')->invoke($yamlFlowMapping);
+
+        $this->assertSame($format, $yamlFlowMapping->format, 'An entry of a flow sequence reads `[a: b]` back.');
+        $this->assertFalse($yamlFlowMapping->wasChanged, 'A mapping that keeps its format is not changed.');
+    }
+
+    public function testABracedMappingKeepsItsFormatWhenItMoves(): void
+    {
+        $pair = $this->createStub(YamlMappingKeyValuePair::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($pair, null);
+        $format = $this->createMock(FlowCollectionFormat::class);
+        new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
+        $format->expects($this->never())->method('withHasBraces');
+
+        $yamlFlowMapping = new YamlFlowMapping($format, [], null);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlFlowMapping, $pair);
+        new \ReflectionMethod($yamlFlowMapping, 'onParentChanged')->invoke($yamlFlowMapping);
+
+        $this->assertSame($format, $yamlFlowMapping->format, 'A mapping with braces fits below every parent.');
+        $this->assertFalse($yamlFlowMapping->wasChanged, 'A mapping that keeps its format is not changed.');
     }
 }

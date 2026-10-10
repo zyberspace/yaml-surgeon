@@ -528,6 +528,69 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         yield 'tag of the value' => ['property' => 'tag', 'onValue' => true];
     }
 
+    /**
+     * @param list<string> $valueChunks
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpDropsTheLineBreakAtTheEndOfTheValueCases')]
+    public function testDumpDropsTheLineBreakAtTheEndOfTheValue(array $valueChunks, array $expectedChunks): void
+    {
+        $value = $this->createStub(YamlNull::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('lineComment')->setRawValue($value, null);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, null);
+
+        $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $reflection = new \ReflectionObject($pair);
+        $reflection->getProperty('yaml')->setValue($pair, null);
+        $reflection->getProperty('lineComment')->setRawValue($pair, null);
+        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $reflection->getProperty('format')->setRawValue(
+            $pair,
+            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+        );
+        $pair->method(PropertyHook::get('key'))->willReturn(5);
+        $pair->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createStub(NodeDumperInterface::class);
+        $valueDumper->method('dump')->willReturn($valueChunks);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlFlowMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                false,
+            ),
+            'A value copied from a block collection should lose the line break that ended its line.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{valueChunks: list<string>, expectedChunks: list<string>}>
+     */
+    public static function provideDumpDropsTheLineBreakAtTheEndOfTheValueCases(): iterable
+    {
+        yield 'line feed' => ['valueChunks' => ["plain\n"], 'expectedChunks' => ['5: ', 'plain', '']];
+
+        yield 'carriage return and line feed' => [
+            'valueChunks' => ["plain\r\n"],
+            'expectedChunks' => ['5: ', 'plain', ''],
+        ];
+
+        yield 'value spanning lines' => [
+            'valueChunks' => ["foo\n", "  bar\n"],
+            'expectedChunks' => ['5: ', "foo\n", '  bar', ''],
+        ];
+
+        yield 'no chunk at all' => ['valueChunks' => [], 'expectedChunks' => ['5: ', '', '']];
+    }
+
     public function testDumpThrowsWithoutNodeDumpers(): void
     {
         $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);

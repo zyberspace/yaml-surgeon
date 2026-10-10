@@ -13,8 +13,11 @@ use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -308,5 +311,130 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         $node->key = 'b';
 
         $this->assertSame($otherParent, $value->parent, 'Only a new value should get the node as its parent.');
+    }
+
+    /**
+     * @param class-string<YamlMapping|YamlSequence> $class
+     */
+    #[DataProvider('provideABlockCollectionWithSourceThrowsErrorCases')]
+    public function testABlockCollectionWithSourceThrowsError(
+        string $class,
+        ?int $length,
+        string $expectedMessage,
+    ): void {
+        $yaml = $this->createStub(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'length')->setValue($yaml, $length);
+        $collection = $this->createStub($class);
+        new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, $yaml);
+        $node = new YamlFlowMappingKeyValuePair(
+            $this->createStub(FlowMappingKeyValuePairFormat::class),
+            'a',
+            $this->createStub(YamlNode::class),
+            null,
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $node->value = $collection;
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     class: class-string<YamlMapping|YamlSequence>,
+     *     length: ?int,
+     *     expectedMessage: string,
+     * }>
+     */
+    public static function provideABlockCollectionWithSourceThrowsErrorCases(): iterable
+    {
+        yield 'block mapping' => [
+            'class' => YamlMapping::class,
+            'length' => 1,
+            'expectedMessage' => 'YamlFlowMappingKeyValuePair can not hold a YamlMapping. Build a YamlFlowMapping '
+                .'from its data instead.',
+        ];
+
+        yield 'block sequence reaching the end of the file' => [
+            'class' => YamlSequence::class,
+            'length' => null,
+            'expectedMessage' => 'YamlFlowMappingKeyValuePair can not hold a YamlSequence. Build a YamlFlowSequence '
+                .'from its data instead.',
+        ];
+    }
+
+    /**
+     * @param class-string<YamlMapping|YamlSequence> $class
+     */
+    #[DataProvider('provideANewBlockCollectionThrowsErrorCases')]
+    public function testANewBlockCollectionThrowsError(string $class, string $expectedMessage): void
+    {
+        $collection = $this->createStub($class);
+        new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, null);
+        $node = new YamlFlowMappingKeyValuePair(
+            $this->createStub(FlowMappingKeyValuePairFormat::class),
+            'a',
+            $this->createStub(YamlNode::class),
+            null,
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $node->value = $collection;
+    }
+
+    /**
+     * @return iterable<string, array{class: class-string<YamlMapping|YamlSequence>, expectedMessage: string}>
+     */
+    public static function provideANewBlockCollectionThrowsErrorCases(): iterable
+    {
+        yield 'block mapping' => [
+            'class' => YamlMapping::class,
+            'expectedMessage' => 'YamlFlowMappingKeyValuePair can not hold a YamlMapping. Build a YamlFlowMapping '
+                .'from its data instead.',
+        ];
+
+        yield 'block sequence' => [
+            'class' => YamlSequence::class,
+            'expectedMessage' => 'YamlFlowMappingKeyValuePair can not hold a YamlSequence. Build a YamlFlowSequence '
+                .'from its data instead.',
+        ];
+    }
+
+    /**
+     * @param class-string<YamlMapping|YamlSequence> $class
+     */
+    #[DataProvider('provideABlockCollectionWithAnEmptySourceIsAcceptedCases')]
+    public function testABlockCollectionWithAnEmptySourceIsAccepted(string $class): void
+    {
+        $yaml = $this->createStub(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'length')->setValue($yaml, 0);
+        $collection = $this->createStub($class);
+        new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, $yaml);
+        $node = new YamlFlowMappingKeyValuePair(
+            $this->createStub(FlowMappingKeyValuePairFormat::class),
+            'a',
+            $this->createStub(YamlNode::class),
+            null,
+        );
+
+        $node->value = $collection;
+
+        $this->assertSame(
+            $collection,
+            $node->value,
+            'A tag without content, as in `[!!seq ]`, is parsed as a block collection with an empty source.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{class: class-string<YamlMapping|YamlSequence>}>
+     */
+    public static function provideABlockCollectionWithAnEmptySourceIsAcceptedCases(): iterable
+    {
+        yield 'block mapping' => ['class' => YamlMapping::class];
+
+        yield 'block sequence' => ['class' => YamlSequence::class];
     }
 }

@@ -258,6 +258,64 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         yield 'tag of the value' => ['property' => 'tag', 'onValue' => true];
     }
 
+    /**
+     * @param list<string> $valueChunks
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpDropsTheLineBreakAtTheEndOfTheValueCases')]
+    public function testDumpDropsTheLineBreakAtTheEndOfTheValue(array $valueChunks, array $expectedChunks): void
+    {
+        $value = $this->createStub(YamlNull::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('lineComment')->setRawValue($value, null);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, null);
+
+        $item = $this->createStub(YamlFlowSequenceItem::class);
+        $reflection = new \ReflectionObject($item);
+        $reflection->getProperty('yaml')->setValue($item, null);
+        $reflection->getProperty('lineComment')->setRawValue($item, null);
+        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(' ', ''));
+        $item->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createStub(NodeDumperInterface::class);
+        $valueDumper->method('dump')->willReturn($valueChunks);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false),
+                false,
+            ),
+            'A value copied from a block collection should lose the line break that ended its line.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{valueChunks: list<string>, expectedChunks: list<string>}>
+     */
+    public static function provideDumpDropsTheLineBreakAtTheEndOfTheValueCases(): iterable
+    {
+        yield 'line feed' => ['valueChunks' => ["plain\n"], 'expectedChunks' => [' ', 'plain', '']];
+
+        yield 'carriage return and line feed' => [
+            'valueChunks' => ["plain\r\n"],
+            'expectedChunks' => [' ', 'plain', ''],
+        ];
+
+        yield 'value spanning lines' => [
+            'valueChunks' => ["foo\n", "  bar\n"],
+            'expectedChunks' => [' ', "foo\n", '  bar', ''],
+        ];
+
+        yield 'no chunk at all' => ['valueChunks' => [], 'expectedChunks' => [' ', '', '']];
+    }
+
     public function testDumpThrowsWithoutNodeDumpers(): void
     {
         $item = $this->createStub(YamlFlowSequenceItem::class);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
+use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\YamlReference;
 
@@ -43,6 +44,14 @@ class YamlNull extends YamlNode
     {
         if ($data !== null) {
             throw new \InvalidArgumentException('YamlNull data must be null.');
+        }
+    }
+
+    protected function onParentChanged(): void
+    {
+        // `[a, ]` reads back as `[a]`. This forces `[a, null]`.
+        if ($this->format->type === NullType::EMPTY && $this->parent instanceof YamlFlowSequenceItem) {
+            $this->format = $this->format->withType(NullType::WORD);
         }
     }
 }

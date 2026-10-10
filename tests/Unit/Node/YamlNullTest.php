@@ -7,9 +7,13 @@ namespace YamlSurgeon\Tests\Unit\Node;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Format\NullFormat;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
+use YamlSurgeon\Node\YamlSequenceItem;
 
 /**
  * @internal
@@ -92,5 +96,63 @@ final class YamlNullTest extends TestCase
 
         // @phpstan-ignore method.alreadyNarrowedType
         $this->assertNull($yamlNull->dataOnly, 'A YamlNull is null as plain PHP data.');
+    }
+
+    public function testAnEmptyNullMovedIntoAFlowSequenceIsWrittenAsAWord(): void
+    {
+        $item = $this->createStub(YamlFlowSequenceItem::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($item, null);
+        $wordFormat = $this->createStub(NullFormat::class);
+        $format = $this->createMock(NullFormat::class);
+        new \ReflectionProperty(NullFormat::class, 'type')->setValue($format, NullType::EMPTY);
+        $format->expects($this->once())->method('withType')->with(NullType::WORD)->willReturn($wordFormat);
+
+        $yamlNull = new YamlNull($format, null, null);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlNull, $item);
+        new \ReflectionMethod($yamlNull, 'onParentChanged')->invoke($yamlNull);
+
+        $this->assertSame($wordFormat, $yamlNull->format, 'An empty entry of a flow sequence would be dropped.');
+        $this->assertTrue($yamlNull->wasChanged, 'A null with a new spelling is changed.');
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $parentClass
+     */
+    #[DataProvider('provideANullMovedIntoAnotherParentKeepsItsFormatCases')]
+    public function testANullMovedIntoAnotherParentKeepsItsFormat(string $parentClass, NullType $type): void
+    {
+        $parent = $this->createStub($parentClass);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+        $format = $this->createMock(NullFormat::class);
+        new \ReflectionProperty(NullFormat::class, 'type')->setValue($format, $type);
+        $format->expects($this->never())->method('withType');
+
+        $yamlNull = new YamlNull($format, null, null);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlNull, $parent);
+        new \ReflectionMethod($yamlNull, 'onParentChanged')->invoke($yamlNull);
+
+        $this->assertSame($format, $yamlNull->format, 'A null that fits its new parent should keep its format.');
+        $this->assertFalse($yamlNull->wasChanged, 'A null that keeps its format is not changed.');
+    }
+
+    /**
+     * @return iterable<string, array{parentClass: class-string<YamlNode<mixed>>, type: NullType}>
+     */
+    public static function provideANullMovedIntoAnotherParentKeepsItsFormatCases(): iterable
+    {
+        yield 'tilde in a flow sequence' => [
+            'parentClass' => YamlFlowSequenceItem::class,
+            'type' => NullType::TILDE,
+        ];
+
+        yield 'empty in a flow mapping' => [
+            'parentClass' => YamlFlowMappingKeyValuePair::class,
+            'type' => NullType::EMPTY,
+        ];
+
+        yield 'empty in a block sequence' => [
+            'parentClass' => YamlSequenceItem::class,
+            'type' => NullType::EMPTY,
+        ];
     }
 }

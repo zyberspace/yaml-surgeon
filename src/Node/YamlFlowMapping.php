@@ -300,6 +300,14 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
         }
     }
 
+    protected function onParentChanged(): void
+    {
+        // Only an entry of a flow sequence can hold a mapping without braces, as in `[a: b]`
+        if (!$this->format->hasBraces && !$this->parent instanceof YamlFlowSequenceItem) {
+            $this->format = $this->format->withHasBraces(true);
+        }
+    }
+
     /**
      * @phpstan-assert int|string $offset
      *

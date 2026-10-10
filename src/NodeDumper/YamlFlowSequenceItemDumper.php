@@ -59,10 +59,19 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
 
         yield $this->moveIndentation($node->format->whitespaceBefore, $shift);
 
+        // A value copied from a block collection ends in the line break of its line, which would move the comma or the
+        // closer to the next line
+        $lastChunk = null;
         $valueDumper = $this->nodeDumpers->getDumper($value::class);
         foreach ($valueDumper->dump($value, $forceRecreate, $lineBreak, $indent, true) as $chunk) {
-            yield $chunk;
+            if ($lastChunk !== null) {
+                yield $lastChunk;
+            }
+
+            $lastChunk = $chunk;
         }
+
+        yield rtrim($lastChunk ?? '', "\r\n");
 
         yield $this->moveIndentation($node->format->whitespaceAfter, $shift);
     }

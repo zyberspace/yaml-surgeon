@@ -150,6 +150,43 @@ final class YamlStringTest extends TestCase
     }
 
     /**
+     * @param class-string<YamlNode<mixed>> $parentClass
+     */
+    #[DataProvider('provideABlockScalarInAFlowCollectionIsDoubleQuotedCases')]
+    public function testABlockScalarInAFlowCollectionIsDoubleQuoted(string $parentClass, StringType $type): void
+    {
+        $parent = $this->createStub($parentClass);
+        new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
+
+        $format = new StringFormat($type, ChompingIndicator::CLIP, null, null, 2, null);
+        $yamlString = new YamlString($format, 'foo', $parent);
+
+        $yamlString->data = "a\nb\n";
+
+        $this->assertSame(
+            StringType::DOUBLE_QUOTED,
+            $yamlString->format->type,
+            'A block scalar has no spelling in a flow collection, so it should become double-quoted.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{parentClass: class-string<YamlNode<mixed>>, type: StringType}>
+     */
+    public static function provideABlockScalarInAFlowCollectionIsDoubleQuotedCases(): iterable
+    {
+        yield 'literal block scalar in a flow sequence' => [
+            'parentClass' => YamlFlowSequenceItem::class,
+            'type' => StringType::LITERAL,
+        ];
+
+        yield 'folded block scalar in a flow mapping' => [
+            'parentClass' => YamlFlowMappingKeyValuePair::class,
+            'type' => StringType::FOLDED,
+        ];
+    }
+
+    /**
      * @param null|class-string<YamlNode<mixed>> $parentClass
      */
     #[DataProvider('provideAPlainStringIsQuotedWhenItWouldReadAsSomethingElseCases')]
@@ -467,5 +504,36 @@ final class YamlStringTest extends TestCase
         $yamlString = new YamlString($this->createStub(StringFormat::class), 'This is a string', null);
 
         $this->assertSame('This is a string', $yamlString->dataOnly, 'A YamlString is its string as plain data.');
+    }
+
+    public function testAStringMovedIntoAFlowCollectionIsQuotedWhereItNeedsQuotes(): void
+    {
+        $item = $this->createStub(YamlFlowSequenceItem::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($item, null);
+
+        $yamlString = new YamlString(new StringFormat(StringType::PLAIN, null, null, null, null, null), 'a, b', null);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlString, $item);
+        new \ReflectionMethod($yamlString, 'onParentChanged')->invoke($yamlString);
+
+        $this->assertSame(
+            StringType::SINGLE_QUOTED,
+            $yamlString->format->type,
+            'A plain `a, b` would be two entries in a flow collection, so it should be quoted.',
+        );
+        $this->assertTrue($yamlString->wasChanged, 'A string with new quotes is changed.');
+    }
+
+    public function testAStringMovedIntoAFlowCollectionKeepsAFittingFormat(): void
+    {
+        $item = $this->createStub(YamlFlowSequenceItem::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($item, null);
+
+        $format = new StringFormat(StringType::PLAIN, null, null, null, null, null);
+        $yamlString = new YamlString($format, 'foo', null);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlString, $item);
+        new \ReflectionMethod($yamlString, 'onParentChanged')->invoke($yamlString);
+
+        $this->assertSame($format, $yamlString->format, 'A string that fits its new parent should keep its format.');
+        $this->assertFalse($yamlString->wasChanged, 'A string that keeps its format is not changed.');
     }
 }
