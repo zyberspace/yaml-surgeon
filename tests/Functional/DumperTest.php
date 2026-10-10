@@ -778,6 +778,46 @@ final class DumperTest extends TestCase
 
                 YAML,
         ];
+
+        yield 'block scalars regenerated in front of blank lines' => [
+            'yaml' => <<<'YAML'
+                a:
+                    script: |
+                        composer install
+
+
+                    after: 1
+                list:
+                    - >-
+                        x
+
+                    - y
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+                $a['script']->data = "composer update\n";
+
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+                $list[0]->data = 'w';
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                    script: |
+                        composer update
+
+
+                    after: 1
+                list:
+                    - >-
+                        w
+
+                    - y
+
+                YAML,
+        ];
     }
 
     /**

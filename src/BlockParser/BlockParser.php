@@ -12,16 +12,18 @@ class BlockParser implements BlockParserInterface
     use FlowCollectionParserTrait;
 
     /**
-     * Matches a line whose last content is a block scalar header, so that the lines below it count as its body.
+     * Matches a line whose last content is a block scalar header, so that the lines below it count as its body. The
+     * group "indicators" holds the chomping and the indentation indicator.
      *
      * The indicator has to sit directly behind the mapping colon (":"), the sequence entry indicator ("-") or the
      * line's indentation. Only an anchor or a tag may stand between them. That keeps the plain scalar of `a: b |` out
      * and lets `a: !Foo |` in. A dash inside a plain scalar (`a: x - |`) does match. It only changes how the blank
      * lines around it are grouped, and such a scalar is unsupported anyway.
      *
-     * Easier to read variant: /(?:^ *|[:-] +)(?:[!&]\S* +)*[|>](?:\d+[+-]?|[+-]\d*)?$/
+     * Easier to read variant: /(?:^ *|[:-] +)(?:[!&]\S* +)*[|>](?<indicators>\d+[+-]?|[+-]\d*)?$/
      */
-    private const string BLOCK_SCALAR_HEADER_LINE_PATTERN = '/(?:^ *|[:-] +)(?:[!&]\S* +)*[|>](?:\d+[+-]?|[+-]\d*)?$/';
+    private const string BLOCK_SCALAR_HEADER_LINE_PATTERN
+        = '/(?:^ *|[:-] +)(?:[!&]\S* +)*[|>](?<indicators>\d+[+-]?|[+-]\d*)?$/';
 
     /**
      * Splits the provided YAML into separate blocks based on their indentation.
@@ -70,11 +72,19 @@ class BlockParser implements BlockParserInterface
      *       new Block(start: 14, length: 15, indent: 0), // "- second value\n"
      *     ]
      *
-     * The body of a block scalar turns the blank and comment-only rule above around. A line whose last content is a
+     * The body of a block scalar changes the blank and comment-only rule above. A line whose last content is a
      * header ("foo: |", "- >-", "|2", with its trailing comment cut off first) opens a body. The body runs until the
-     * first line that is no longer more indented than the header. Inside it, blank and comment-only lines join the
-     * block right away and are not held back for the next one. Both belong to the scalar, because under "+" chomping
-     * the blank lines are its value, and a '#' sign in its body is ordinary text.
+     * first line that is no longer more indented than the header. Inside it, a comment-only line joins the block,
+     * because a '#' sign in a body is ordinary text. A blank line joins the block once another body line follows it.
+     * The blank lines behind the last body line join the next block, as they do behind any other value.
+     *
+     *     a: |
+     *       x
+     *     <- this blank line joins the block of "b"
+     *     b: 2
+     *
+     * Under "+" chomping the blank lines behind the body are the value, so they join the block right away. So does a
+     * line of spaces that runs past the body's indentation, because those spaces are content.
      *
      *     a: |+
      *       x
@@ -111,6 +121,8 @@ class BlockParser implements BlockParserInterface
         $currentBlockIsSequenceEntry = false;
         $blockScalarBlock = null;
         $blockScalarIndent = 0;
+        $blockScalarKeepsBlankLines = false;
+        $blockScalarBodyIndent = null;
         $position = $yaml->start;
         $emptyLinesForNextBlockStart = null;
         $emptyLinesForNextBlockLength = 0;
@@ -189,12 +201,25 @@ class BlockParser implements BlockParserInterface
                     continue;
                 }
 
-                // A blank line inside a block scalar body belongs to the body, and so does a comment line indented
-                // deeper than the header. Holding either back would move bytes the block scalar owns into the next
-                // block. Any other comment line ends the body, so the blank lines below it are no longer the body's.
+                // A comment line indented deeper than the header is body text. A blank line is held back until the
+                // next body line takes it in, unless it is part of the value already. Any other comment line ends
+                // the body, so the blank lines held back in front of it join the next block.
                 if ($blockScalarBlock !== null) {
-                    if ($isEmptyLine || $blockDetectionLineIndent > $blockScalarIndent) {
-                        $blockScalarBlock->length += $lineLength;
+                    $isBodyLine = $isEmptyLine
+                        ? $blockScalarKeepsBlankLines
+                            || ($blockScalarBodyIndent !== null && $lineIndent > $blockScalarBodyIndent)
+                        : $blockDetectionLineIndent > $blockScalarIndent;
+                    if ($isBodyLine) {
+                        $blockScalarBlock->length += $emptyLinesForNextBlockLength + $lineLength;
+                        $emptyLinesForNextBlockStart = null;
+                        $emptyLinesForNextBlockLength = 0;
+
+                        continue;
+                    }
+
+                    if ($isEmptyLine) {
+                        $emptyLinesForNextBlockStart ??= $lineStart;
+                        $emptyLinesForNextBlockLength += $lineLength;
 
                         continue;
                     }
@@ -229,12 +254,22 @@ class BlockParser implements BlockParserInterface
                 ? $linePlainScalarColumn
                 : $linePlainScalarColumn + $firstLineIndent;
 
-            // A block scalar body ends at the first line that is not more indented than its header. Until then the
-            // header owns the blank and comment-only lines below it.
-            $opensBlockScalar = !$staysInBlockScalarBody && $this->isBlockScalarHeader($line, $commentColumn);
-            if (!$staysInBlockScalarBody) {
+            // A block scalar body ends at the first line that is not more indented than its header
+            $blockScalarIndicators = $staysInBlockScalarBody
+                ? null
+                : $this->readBlockScalarIndicators($line, $commentColumn);
+            $opensBlockScalar = $blockScalarIndicators !== null;
+            if ($staysInBlockScalarBody) {
+                $blockScalarBodyIndent ??= $lineIndent;
+            } else {
                 $blockScalarBlock = null;
                 $blockScalarIndent = $blockDetectionLineIndent;
+                $blockScalarKeepsBlankLines = str_contains($blockScalarIndicators ?? '', '+');
+
+                // The indentation indicator counts from the parent node, whose column this line does not always
+                // show. The digit alone is the least the body can be indented, so a line of spaces that is content
+                // never leaves the body. A zero counts as no indicator, as in the parser.
+                $blockScalarBodyIndent = (int) trim($blockScalarIndicators ?? '', '+-') ?: null;
             }
 
             // Cheap detect sequence entries
@@ -434,13 +469,17 @@ class BlockParser implements BlockParserInterface
     }
 
     /**
-     * Tells whether the line opens a block scalar (`foo: |`, `- >-`, `|2`). The lines below it then form its body
-     * until one of them stops being more indented.
+     * Returns the indicators of the block scalar the line opens, such as `''` for `foo: |`, `-` for `- >-` and `+2`
+     * for `|+2`, or null when the line opens none. The lines below a header form its body until one of them stops
+     * being more indented.
      */
-    private function isBlockScalarHeader(string $line, ?int $trailingCommentColumn): bool
+    private function readBlockScalarIndicators(string $line, ?int $trailingCommentColumn): ?string
     {
         $withoutComment = $trailingCommentColumn === null ? $line : substr($line, 0, $trailingCommentColumn);
+        if (preg_match(self::BLOCK_SCALAR_HEADER_LINE_PATTERN, rtrim($withoutComment), $matches) !== 1) {
+            return null;
+        }
 
-        return preg_match(self::BLOCK_SCALAR_HEADER_LINE_PATTERN, rtrim($withoutComment)) === 1;
+        return $matches['indicators'] ?? '';
     }
 }
