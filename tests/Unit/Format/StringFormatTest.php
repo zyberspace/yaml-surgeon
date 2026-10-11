@@ -30,6 +30,7 @@ final class StringFormatTest extends TestCase
         );
         $this->assertNull($format->bodyIndentation, 'A new string should have no body indentation.');
         $this->assertNull($format->continuationIndent, 'A new string should have no continuation indent.');
+        $this->assertNull($format->lineBreakColumn, 'A new string should have no line break column.');
     }
 
     #[DataProvider('provideValidCombinationCases')]
@@ -40,6 +41,7 @@ final class StringFormatTest extends TestCase
         ?bool $chompingBeforeIndentation,
         ?int $bodyIndentation,
         ?int $continuationIndent,
+        ?int $lineBreakColumn,
     ): void {
         $format = new StringFormat(
             type: $type,
@@ -48,6 +50,7 @@ final class StringFormatTest extends TestCase
             chompingBeforeIndentation: $chompingBeforeIndentation,
             bodyIndentation: $bodyIndentation,
             continuationIndent: $continuationIndent,
+            lineBreakColumn: $lineBreakColumn,
         );
 
         $this->assertSame($type, $format->type, 'The format should keep the type it was constructed with.');
@@ -76,6 +79,11 @@ final class StringFormatTest extends TestCase
             $format->continuationIndent,
             'The format should keep the continuation indent it was constructed with.',
         );
+        $this->assertSame(
+            $lineBreakColumn,
+            $format->lineBreakColumn,
+            'The format should keep the line break column it was constructed with.',
+        );
     }
 
     /**
@@ -85,7 +93,8 @@ final class StringFormatTest extends TestCase
      *     indentationIndicator: null|int,
      *     chompingBeforeIndentation: null|bool,
      *     bodyIndentation: null|int,
-     *     continuationIndent: null|int
+     *     continuationIndent: null|int,
+     *     lineBreakColumn: null|int
      * }>
      */
     public static function provideValidCombinationCases(): iterable
@@ -97,6 +106,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
         ];
 
         yield 'single quoted' => [
@@ -106,6 +116,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
         ];
 
         yield 'double quoted' => [
@@ -115,6 +126,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
         ];
 
         yield 'plain spanning lines' => [
@@ -124,6 +136,17 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => 2,
+            'lineBreakColumn' => 80,
+        ];
+
+        yield 'single quoted spanning lines' => [
+            'type' => StringType::SINGLE_QUOTED,
+            'chomping' => null,
+            'indentationIndicator' => null,
+            'chompingBeforeIndentation' => null,
+            'bodyIndentation' => null,
+            'continuationIndent' => 2,
+            'lineBreakColumn' => 1,
         ];
 
         yield 'double quoted spanning lines from the very first column' => [
@@ -133,6 +156,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => 0,
+            'lineBreakColumn' => 120,
         ];
 
         yield 'literal' => [
@@ -142,6 +166,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => 2,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
         ];
 
         yield 'literal that strips' => [
@@ -151,6 +176,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
         ];
 
         yield 'folded that keeps' => [
@@ -160,6 +186,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => 4,
             'continuationIndent' => null,
+            'lineBreakColumn' => 80,
         ];
 
         yield 'clipping literal with an indentation indicator writes no order' => [
@@ -169,6 +196,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => 2,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
         ];
 
         yield 'a zero indentation indicator is an indicator as well' => [
@@ -178,6 +206,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => 2,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
         ];
 
         yield 'indentation indicator first' => [
@@ -187,6 +216,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => false,
             'bodyIndentation' => 2,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
         ];
 
         yield 'chomping indicator first' => [
@@ -196,6 +226,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => true,
             'bodyIndentation' => 9,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
         ];
     }
 
@@ -207,6 +238,7 @@ final class StringFormatTest extends TestCase
         ?bool $chompingBeforeIndentation,
         ?int $bodyIndentation,
         ?int $continuationIndent,
+        ?int $lineBreakColumn,
         string $expectedMessage,
     ): void {
         $this->expectException(\InvalidArgumentException::class);
@@ -219,6 +251,7 @@ final class StringFormatTest extends TestCase
             chompingBeforeIndentation: $chompingBeforeIndentation,
             bodyIndentation: $bodyIndentation,
             continuationIndent: $continuationIndent,
+            lineBreakColumn: $lineBreakColumn,
         );
     }
 
@@ -230,6 +263,7 @@ final class StringFormatTest extends TestCase
      *     chompingBeforeIndentation: null|bool,
      *     bodyIndentation: null|int,
      *     continuationIndent: null|int,
+     *     lineBreakColumn: null|int,
      *     expectedMessage: string
      * }>
      */
@@ -242,6 +276,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $chomping must be null when $type is PLAIN.',
         ];
 
@@ -252,6 +287,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $indentationIndicator must be null when $type is SINGLE_QUOTED.',
         ];
 
@@ -262,6 +298,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => false,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $chompingBeforeIndentation must be null unless the header writes both indicators.',
         ];
 
@@ -272,6 +309,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $chomping must not be null when $type is LITERAL.',
         ];
 
@@ -282,6 +320,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $chomping must not be null when $type is FOLDED.',
         ];
 
@@ -292,6 +331,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $indentationIndicator must not be negative.',
         ];
 
@@ -302,6 +342,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $chompingBeforeIndentation must not be null when the header writes both indicators.',
         ];
 
@@ -312,6 +353,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => true,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $chompingBeforeIndentation must be null unless the header writes both indicators.',
         ];
 
@@ -322,6 +364,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => 2,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $bodyIndentation must be null when $type is PLAIN.',
         ];
 
@@ -332,6 +375,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => null,
             'continuationIndent' => -1,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $continuationIndent must not be negative.',
         ];
 
@@ -342,7 +386,41 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => null,
             'bodyIndentation' => 2,
             'continuationIndent' => 2,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $continuationIndent must be null when $type is FOLDED.',
+        ];
+
+        yield 'literal with a line break column' => [
+            'type' => StringType::LITERAL,
+            'chomping' => ChompingIndicator::CLIP,
+            'indentationIndicator' => null,
+            'chompingBeforeIndentation' => null,
+            'bodyIndentation' => 2,
+            'continuationIndent' => null,
+            'lineBreakColumn' => 80,
+            'expectedMessage' => 'StringFormat $lineBreakColumn must be null when $type is LITERAL.',
+        ];
+
+        yield 'plain with a line break column of zero' => [
+            'type' => StringType::PLAIN,
+            'chomping' => null,
+            'indentationIndicator' => null,
+            'chompingBeforeIndentation' => null,
+            'bodyIndentation' => null,
+            'continuationIndent' => 2,
+            'lineBreakColumn' => 0,
+            'expectedMessage' => 'StringFormat $lineBreakColumn must be positive.',
+        ];
+
+        yield 'folded with a negative line break column' => [
+            'type' => StringType::FOLDED,
+            'chomping' => ChompingIndicator::CLIP,
+            'indentationIndicator' => null,
+            'chompingBeforeIndentation' => null,
+            'bodyIndentation' => 2,
+            'continuationIndent' => null,
+            'lineBreakColumn' => -1,
+            'expectedMessage' => 'StringFormat $lineBreakColumn must be positive.',
         ];
 
         yield 'an order behind a clipping block scalar, which writes no chomping indicator' => [
@@ -352,6 +430,7 @@ final class StringFormatTest extends TestCase
             'chompingBeforeIndentation' => false,
             'bodyIndentation' => null,
             'continuationIndent' => null,
+            'lineBreakColumn' => null,
             'expectedMessage' => 'StringFormat $chompingBeforeIndentation must be null unless the header writes both indicators.',
         ];
     }
@@ -365,6 +444,7 @@ final class StringFormatTest extends TestCase
         ?bool $expectedChompingBeforeIndentation,
         ?int $expectedBodyIndentation,
         ?int $expectedContinuationIndent,
+        ?int $expectedLineBreakColumn,
     ): void {
         $newFormat = $format->withType($type);
 
@@ -395,6 +475,11 @@ final class StringFormatTest extends TestCase
             $newFormat->continuationIndent,
             'The continuation indent should be normalized for the new type.',
         );
+        $this->assertSame(
+            $expectedLineBreakColumn,
+            $newFormat->lineBreakColumn,
+            'The line break column should be normalized for the new type.',
+        );
     }
 
     /**
@@ -405,7 +490,8 @@ final class StringFormatTest extends TestCase
      *     expectedIndentationIndicator: null|int,
      *     expectedChompingBeforeIndentation: null|bool,
      *     expectedBodyIndentation: null|int,
-     *     expectedContinuationIndent: null|int
+     *     expectedContinuationIndent: null|int,
+     *     expectedLineBreakColumn: null|int
      * }>
      */
     public static function provideWithTypeCases(): iterable
@@ -424,6 +510,7 @@ final class StringFormatTest extends TestCase
             'expectedChompingBeforeIndentation' => null,
             'expectedBodyIndentation' => null,
             'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => null,
         ];
 
         yield 'a block scalar turned single quoted drops its whole header' => [
@@ -438,6 +525,7 @@ final class StringFormatTest extends TestCase
             'expectedChompingBeforeIndentation' => null,
             'expectedBodyIndentation' => null,
             'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => null,
         ];
 
         yield 'a block scalar turned double quoted drops its whole header' => [
@@ -452,6 +540,7 @@ final class StringFormatTest extends TestCase
             'expectedChompingBeforeIndentation' => null,
             'expectedBodyIndentation' => null,
             'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => null,
         ];
 
         yield 'a plain string turned literal clips by default' => [
@@ -462,6 +551,7 @@ final class StringFormatTest extends TestCase
             'expectedChompingBeforeIndentation' => null,
             'expectedBodyIndentation' => null,
             'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => null,
         ];
 
         yield 'a plain string turned folded clips by default' => [
@@ -472,26 +562,72 @@ final class StringFormatTest extends TestCase
             'expectedChompingBeforeIndentation' => null,
             'expectedBodyIndentation' => null,
             'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => null,
         ];
 
-        yield 'a scalar spanning lines turned literal drops its continuation indent' => [
-            'format' => new StringFormat(type: StringType::DOUBLE_QUOTED, continuationIndent: 2),
+        yield 'a scalar spanning lines turned literal drops its continuation indent and its line break column' => [
+            'format' => new StringFormat(type: StringType::DOUBLE_QUOTED, continuationIndent: 2, lineBreakColumn: 80),
             'type' => StringType::LITERAL,
             'expectedChomping' => ChompingIndicator::CLIP,
             'expectedIndentationIndicator' => null,
             'expectedChompingBeforeIndentation' => null,
             'expectedBodyIndentation' => null,
             'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => null,
         ];
 
-        yield 'a scalar spanning lines turned plain keeps it' => [
-            'format' => new StringFormat(type: StringType::DOUBLE_QUOTED, continuationIndent: 2),
+        yield 'a scalar spanning lines turned folded keeps its line break column' => [
+            'format' => new StringFormat(type: StringType::SINGLE_QUOTED, continuationIndent: 2, lineBreakColumn: 120),
+            'type' => StringType::FOLDED,
+            'expectedChomping' => ChompingIndicator::CLIP,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => null,
+            'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => 120,
+        ];
+
+        yield 'a scalar spanning lines turned plain keeps both' => [
+            'format' => new StringFormat(type: StringType::DOUBLE_QUOTED, continuationIndent: 2, lineBreakColumn: 80),
             'type' => StringType::PLAIN,
             'expectedChomping' => null,
             'expectedIndentationIndicator' => null,
             'expectedChompingBeforeIndentation' => null,
             'expectedBodyIndentation' => null,
             'expectedContinuationIndent' => 2,
+            'expectedLineBreakColumn' => 80,
+        ];
+
+        yield 'a folded scalar turned double quoted keeps its line break column' => [
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::CLIP,
+                bodyIndentation: 2,
+                lineBreakColumn: 120,
+            ),
+            'type' => StringType::DOUBLE_QUOTED,
+            'expectedChomping' => null,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => null,
+            'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => 120,
+        ];
+
+        yield 'a folded scalar turned literal drops its line break column' => [
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::STRIP,
+                bodyIndentation: 2,
+                lineBreakColumn: 80,
+            ),
+            'type' => StringType::LITERAL,
+            'expectedChomping' => ChompingIndicator::STRIP,
+            'expectedIndentationIndicator' => null,
+            'expectedChompingBeforeIndentation' => null,
+            'expectedBodyIndentation' => 2,
+            'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => null,
         ];
 
         yield 'a literal turned folded keeps its header' => [
@@ -508,6 +644,24 @@ final class StringFormatTest extends TestCase
             'expectedChompingBeforeIndentation' => true,
             'expectedBodyIndentation' => 4,
             'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => null,
+        ];
+
+        yield 'a folded scalar turned literal keeps its indicator order' => [
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::STRIP,
+                indentationIndicator: 2,
+                chompingBeforeIndentation: true,
+                bodyIndentation: 2,
+            ),
+            'type' => StringType::LITERAL,
+            'expectedChomping' => ChompingIndicator::STRIP,
+            'expectedIndentationIndicator' => 2,
+            'expectedChompingBeforeIndentation' => true,
+            'expectedBodyIndentation' => 2,
+            'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => null,
         ];
 
         yield 'a clipping block scalar with an indentation indicator needs no order' => [
@@ -523,6 +677,7 @@ final class StringFormatTest extends TestCase
             'expectedChompingBeforeIndentation' => null,
             'expectedBodyIndentation' => 2,
             'expectedContinuationIndent' => null,
+            'expectedLineBreakColumn' => null,
         ];
     }
 
@@ -684,6 +839,47 @@ final class StringFormatTest extends TestCase
         $this->expectExceptionMessage('StringFormat $continuationIndent must be null when $type is LITERAL.');
 
         $format->withContinuationIndent(2);
+    }
+
+    public function testWithLineBreakColumn(): void
+    {
+        $format = new StringFormat(continuationIndent: 2, lineBreakColumn: 80);
+
+        $newFormat = $format->withLineBreakColumn(120);
+
+        $this->assertNotSame($format, $newFormat, 'withLineBreakColumn() should return a new format.');
+        $this->assertSame(
+            120,
+            $newFormat->lineBreakColumn,
+            'The new format should carry the line break column it was given.',
+        );
+        $this->assertSame(StringType::PLAIN, $newFormat->type, 'withLineBreakColumn() should keep the type.');
+        $this->assertSame(
+            2,
+            $newFormat->continuationIndent,
+            'withLineBreakColumn() should keep the continuation indent.',
+        );
+        $this->assertSame(80, $format->lineBreakColumn, 'The original format should not change.');
+    }
+
+    public function testWithLineBreakColumnGuardsAgainstAColumnThatIsNotPositive(): void
+    {
+        $format = new StringFormat(type: StringType::FOLDED, chomping: ChompingIndicator::CLIP, lineBreakColumn: 80);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('StringFormat $lineBreakColumn must be positive.');
+
+        $format->withLineBreakColumn(0);
+    }
+
+    public function testWithLineBreakColumnGuardsAgainstTheLiteralStyle(): void
+    {
+        $format = new StringFormat(type: StringType::LITERAL, chomping: ChompingIndicator::CLIP, bodyIndentation: 2);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('StringFormat $lineBreakColumn must be null when $type is LITERAL.');
+
+        $format->withLineBreakColumn(80);
     }
 
     public function testWithBodyIndentation(): void

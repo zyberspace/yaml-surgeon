@@ -52,15 +52,23 @@ class YamlStringDumper implements NodeDumperInterface
             StringType::DOUBLE_QUOTED => '"'.$this->escapeDoubleQuoted($node->data).'"',
         };
 
+        $continuationColumn = $indent + ($format->continuationIndent ?? 2);
+        $continuation = $lineBreak->value.str_repeat(' ', $continuationColumn);
+        $lines = explode("\n", $scalar);
+        $scalar = implode(
+            $continuation,
+            $this->wrap(array_shift($lines), $format->lineBreakColumn, $column, $continuationColumn),
+        );
+
         // A plain or single-quoted scalar writes a line break as a blank line, because a single line break folds to a
         // space
-        $continuationIndentation = str_repeat(' ', $indent + ($format->continuationIndent ?? 2));
-        $lines = explode("\n", $scalar);
-        $scalar = array_shift($lines);
         foreach ($lines as $line) {
             $scalar .= $line === ''
                 ? $lineBreak->value
-                : $lineBreak->value.$lineBreak->value.$continuationIndentation.$line;
+                : $lineBreak->value.$continuation.implode(
+                    $continuation,
+                    $this->wrap($line, $format->lineBreakColumn, $continuationColumn, $continuationColumn),
+                );
         }
 
         yield $scalar;
@@ -96,12 +104,69 @@ class YamlStringDumper implements NodeDumperInterface
         $bodyIndentation = $format->indentationIndicator > 0
             ? $format->indentationIndicator
             : $format->bodyIndentation ?? 2;
-        $indentation = str_repeat(' ', $indent + $bodyIndentation);
+        $bodyColumn = $indent + $bodyIndentation;
+        $indentation = str_repeat(' ', $bodyColumn);
 
         $body = $format->type === StringType::LITERAL ? $data : $this->unfold($data);
         foreach (explode("\n", $body) as $line) {
-            yield $lineBreak->value.($line === '' ? '' : $indentation.$line);
+            if ($line === '') {
+                yield $lineBreak->value;
+
+                continue;
+            }
+
+            // A line indented deeper keeps its line breaks, so it can not be broken
+            $wrappedLines = $line[0] === ' '
+                ? [$line]
+                : $this->wrap($line, $format->lineBreakColumn, $bodyColumn, $bodyColumn);
+            foreach ($wrappedLines as $wrappedLine) {
+                yield $lineBreak->value.$indentation.$wrappedLine;
+            }
         }
+    }
+
+    /**
+     * Breaks a line into lines that end at or before the line break column, as far as the words allow. A line breaks
+     * only at a single space between two other characters. The line break folds back into that one space, and a second
+     * space next to the break would be lost. A word longer than the room on a line gets a line of its own. A break
+     * never moves `#`, `---` or `...` to the start of a line, where it could open a comment or a document marker.
+     *
+     * @param null|int $lineBreakColumn A null column keeps the line as it is.
+     * @param int      $firstLineColumn The column the first line starts at.
+     * @param int      $column          The column every other line starts at.
+     *
+     * @return list<string>
+     */
+    private function wrap(string $line, ?int $lineBreakColumn, int $firstLineColumn, int $column): array
+    {
+        if ($lineBreakColumn === null) {
+            return [$line];
+        }
+
+        $words = explode(' ', $line);
+        $lines = [];
+        $currentLine = array_shift($words);
+        $previousWord = $currentLine;
+        $room = $lineBreakColumn - $firstLineColumn;
+        foreach ($words as $word) {
+            if (
+                $previousWord === ''
+                || $word === ''
+                || mb_strlen($currentLine) + 1 + mb_strlen($word) <= $room
+                || preg_match('/^(?:#|---|\.\.\.)/', $word) === 1
+            ) {
+                $currentLine .= ' '.$word;
+            } else {
+                $lines[] = $currentLine;
+                $currentLine = $word;
+                $room = $lineBreakColumn - $column;
+            }
+
+            $previousWord = $word;
+        }
+        $lines[] = $currentLine;
+
+        return $lines;
     }
 
     /**

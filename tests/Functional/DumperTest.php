@@ -392,6 +392,71 @@ final class DumperTest extends TestCase
             'expectedYaml' => "m: {a: 7, 'b':3, c: 8, 'd, e': 9, '<<': 10}\n",
         ];
 
+        yield 'new text of scalars broken at a line break column' => [
+            'yaml' => <<<'YAML'
+                a:
+                  text: >
+                    The old text was written by hand and broken where the line reached column
+                    eighty.
+                  plain: The old plain text was written by hand too and broken where its line
+                    reached column eighty.
+                b: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+                $a['text']->data = 'The new text is longer than the old one, so the dumper has to break it into more '
+                    ."lines than before, at the column the file was written with.\n";
+                $a['plain']->data = 'The new text is longer than the old one, so the dumper has to break it into '
+                    .'more lines than before, at the column the file was written with.';
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                  text: >
+                    The new text is longer than the old one, so the dumper has to break it into
+                    more lines than before, at the column the file was written with.
+                  plain: The new text is longer than the old one, so the dumper has to break it
+                    into more lines than before, at the column the file was written with.
+                b: 1
+
+                YAML,
+        ];
+
+        yield 'new text of a folded scalar moved two levels deeper' => [
+            'yaml' => <<<'YAML'
+                text: >-
+                  The old text was written by hand and broken where the line reached column
+                  eighty.
+                deep:
+                  deeper:
+                    key: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $deep */
+                $deep = $documents[0]['deep'];
+
+                /** @var YamlMapping $deeper */
+                $deeper = $deep['deeper'];
+                $deeper['text'] = $documents[0]['text'];
+                $deeper['text']->data = 'The new text is longer than the old one, so the dumper has to break it into '
+                    .'more lines than before, at the column the file was written with.';
+            },
+            'expectedYaml' => <<<'YAML'
+                text: >-
+                  The old text was written by hand and broken where the line reached column
+                  eighty.
+                deep:
+                  deeper:
+                    key: 1
+                    text: >-
+                      The new text is longer than the old one, so the dumper has to break it
+                      into more lines than before, at the column the file was written with.
+
+                YAML,
+        ];
+
         yield 'pair added to a mapping without braces' => [
             'yaml' => "s: [a: b, c]\n",
             'edit' => static function (YamlDocumentCollection $documents): void {

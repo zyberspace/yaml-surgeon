@@ -725,5 +725,191 @@ final class YamlStringDumperTest extends TestCase
             'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>+', "\n", "\n"],
         ];
+
+        yield 'folded with a line that ends at its line break column' => [
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::CLIP,
+                bodyIndentation: 2,
+                lineBreakColumn: 20,
+            ),
+            'data' => "aaaa bbbbbbbbb cc\n",
+            'indent' => 4,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>', "\n      aaaa bbbbbbbbb", "\n      cc", "\n"],
+        ];
+
+        yield 'folded with a line one character past its line break column' => [
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::CLIP,
+                bodyIndentation: 2,
+                lineBreakColumn: 20,
+            ),
+            'data' => "aaaa bbbbbbbbbb cc\n",
+            'indent' => 4,
+            'lineBreak' => LineBreak::CRLF,
+            'expectedChunks' => ['>', "\r\n      aaaa", "\r\n      bbbbbbbbbb cc", "\r\n"],
+        ];
+
+        yield 'folded keeps a line indented deeper whole' => [
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::STRIP,
+                bodyIndentation: 2,
+                lineBreakColumn: 11,
+            ),
+            'data' => "aaaa bbbb cccc\n dddd eeee ffff",
+            'indent' => 0,
+            'lineBreak' => LineBreak::LF,
+            'expectedChunks' => ['>-', "\n  aaaa bbbb", "\n  cccc", "\n   dddd eeee ffff"],
+        ];
+    }
+
+    #[DataProvider('provideDumpBreaksAScalarAtItsLineBreakColumnCases')]
+    public function testDumpBreaksAScalarAtItsLineBreakColumn(
+        StringFormat $format,
+        string $data,
+        int $column,
+        LineBreak $lineBreak,
+        string $expectedYaml,
+    ): void {
+        $node = $this->createStub(YamlString::class);
+        $reflection = new \ReflectionObject($node);
+        $reflection->getProperty('yaml')->setValue($node, null);
+        $reflection->getProperty('lineComment')->setRawValue($node, null);
+        $reflection->getProperty('trailingComment')->setRawValue($node, null);
+        $reflection->getProperty('data')->setRawValue($node, $data);
+        $reflection->getProperty('format')->setRawValue($node, $format);
+
+        $this->assertSame(
+            [$expectedYaml],
+            iterator_to_array(new YamlStringDumper()->dump($node, false, $lineBreak, 2, $column), false),
+            'The scalar should break its lines where they reach its line break column.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     format: StringFormat,
+     *     data: string,
+     *     column: int,
+     *     lineBreak: LineBreak,
+     *     expectedYaml: string,
+     * }>
+     */
+    public static function provideDumpBreaksAScalarAtItsLineBreakColumnCases(): iterable
+    {
+        yield 'a line that fits stays whole' => [
+            'format' => new StringFormat(continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'aaaa bbbbb',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => 'aaaa bbbbb',
+        ];
+
+        yield 'a first line that ends at the line break column' => [
+            'format' => new StringFormat(continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'aaaa bbbbb cc',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "aaaa bbbbb\n    cc",
+        ];
+
+        yield 'a first line one character past the line break column' => [
+            'format' => new StringFormat(continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'aaaa bbbbbb cc',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "aaaa\n    bbbbbb cc",
+        ];
+
+        yield 'a continuation line gets the room behind its indentation' => [
+            'format' => new StringFormat(continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'a bbbbbbb cccccccc d',
+            'column' => 18,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "a\n    bbbbbbb cccccccc\n    d",
+        ];
+
+        yield 'a word longer than the room gets a line of its own' => [
+            'format' => new StringFormat(continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'aaaaaaaaaaaaaaa b cccccccccccccccccccc d',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "aaaaaaaaaaaaaaa\n    b\n    cccccccccccccccccccc\n    d",
+        ];
+
+        yield 'two spaces in a row are no place to break' => [
+            'format' => new StringFormat(type: StringType::SINGLE_QUOTED, continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'aaaaaaa  bbbbbbbb  c',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "'aaaaaaa  bbbbbbbb  c'",
+        ];
+
+        yield 'a character counts once, whatever its bytes' => [
+            'format' => new StringFormat(continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'ääää ääääa cc',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "ääää ääääa\n    cc",
+        ];
+
+        yield 'a double-quoted line counts its quote and its escapes' => [
+            'format' => new StringFormat(type: StringType::DOUBLE_QUOTED, continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'aaaaaa"b c',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "\"aaaaaa\\\"b\n    c\"",
+        ];
+
+        yield 'a comment sign does not start a line' => [
+            'format' => new StringFormat(type: StringType::SINGLE_QUOTED, continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'aaaaaaa #bbb c',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "'aaaaaaa #bbb\n    c'",
+        ];
+
+        yield 'a comment sign inside a word does not keep it on the line' => [
+            'format' => new StringFormat(type: StringType::SINGLE_QUOTED, continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'aaaaaaa bb#b',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "'aaaaaaa\n    bb#b'",
+        ];
+
+        yield 'a document marker does not start a line' => [
+            'format' => new StringFormat(continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'aaaaaaaa --- bbbbbbbbbbbbbbbb',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "aaaaaaaa ---\n    bbbbbbbbbbbbbbbb",
+        ];
+
+        yield 'a document end marker does not start a line' => [
+            'format' => new StringFormat(type: StringType::DOUBLE_QUOTED, continuationIndent: 2, lineBreakColumn: 20),
+            'data' => 'aaaaaaaa ...b',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => '"aaaaaaaa ...b"',
+        ];
+
+        yield 'the line behind a line break starts with the room of a continuation line' => [
+            'format' => new StringFormat(continuationIndent: 2, lineBreakColumn: 20),
+            'data' => "aaaa bbbbb\ncccc dddddddd eeee",
+            'column' => 10,
+            'lineBreak' => LineBreak::CRLF,
+            'expectedYaml' => "aaaa bbbbb\r\n\r\n    cccc dddddddd\r\n    eeee",
+        ];
+
+        yield 'a scalar without a line break column stays on its line' => [
+            'format' => new StringFormat(continuationIndent: 2),
+            'data' => 'aaaa bbbbb cccc ddddd eeee fffff',
+            'column' => 10,
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => 'aaaa bbbbb cccc ddddd eeee fffff',
+        ];
     }
 }

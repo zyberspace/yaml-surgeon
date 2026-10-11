@@ -11,6 +11,6 @@ trait CreateYamlTrait
 {
     private function createYaml(string $yaml, bool $setLength = false): YamlReference
     {
-        return new YamlReference(new YamlDataHolder($yaml), length: $setLength ? mb_strlen($yaml) : null);
+        return new YamlReference(new YamlDataHolder($yaml), length: $setLength ? \strlen($yaml) : null);
     }
 }

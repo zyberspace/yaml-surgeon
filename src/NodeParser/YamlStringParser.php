@@ -57,6 +57,11 @@ class YamlStringParser implements NodeParserInterface
     public const string OPTION_NO_BLOCK_SCALAR = 'noBlockScalar';
 
     /**
+     * The line break columns the parser can guess, in the order it tries them.
+     */
+    public const array LINE_BREAK_COLUMNS = [80, 120];
+
+    /**
      * Matches the whole header line of a block scalar without its trailing comment. The header holds the style
      * indicator, then an optional indentation indicator and an optional chomping indicator in either order. It
      * accepts the same modifiers Symfony does, so `|10` and `|0` are headers here too, although the spec allows only
@@ -146,10 +151,8 @@ class YamlStringParser implements NodeParserInterface
             return $this->parseBlockScalar($yaml, $contentYaml, $parent, $lineComment, $options);
         }
 
-        [$sourceYaml, $trailingComment] = $this->stripScalarComment(
-            $contentYaml,
-            $this->readFirstLineColumnOption($options),
-        );
+        $firstLineColumn = $this->readFirstLineColumnOption($options);
+        [$sourceYaml, $trailingComment] = $this->stripScalarComment($contentYaml, $firstLineColumn);
 
         $string = trim((string) $sourceYaml);
         $type = match (true) {
@@ -184,10 +187,11 @@ class YamlStringParser implements NodeParserInterface
             );
         }
 
-        [$string, $continuationIndent] = $this->foldScalarLines(
+        [$string, $continuationIndent, $lineBreakColumn] = $this->foldScalarLines(
             $string,
             $type,
             $this->readParentIndentOption($options),
+            $firstLineColumn + strspn((string) $sourceYaml, ' '),
             $yaml,
         );
 
@@ -202,7 +206,7 @@ class YamlStringParser implements NodeParserInterface
         }
 
         return new YamlString(
-            new StringFormat(type: $type, continuationIndent: $continuationIndent),
+            new StringFormat(type: $type, continuationIndent: $continuationIndent, lineBreakColumn: $lineBreakColumn),
             $string,
             $parent,
             $yaml,
@@ -213,7 +217,8 @@ class YamlStringParser implements NodeParserInterface
 
     /**
      * Folds a scalar that spans lines into the one line it means, and reports the indentation its continuation lines
-     * were written with. A scalar on one line comes back unchanged, with no indentation to record.
+     * were written with and the column its lines were broken at. A scalar on one line comes back unchanged, with
+     * nothing to record.
      *
      * A line break between two lines becomes a space. A blank line becomes a line break of its own, so a run of `n`
      * breaks yields `n - 1`. A line that ends in a backslash joins the next one with nothing in between. A plain
@@ -221,18 +226,28 @@ class YamlStringParser implements NodeParserInterface
      * the indentation of its continuation lines. All of this follows Symfony (see Parser::lexInlineQuotedString()
      * and the multi-line branch of Parser::parse()).
      *
-     * @return array{0: string, 1: null|int} The folded scalar and the indentation of its first continuation line.
-     *                                       The indentation counts from the node the scalar hangs under, the way a
-     *                                       block scalar's body indentation does. It is null for a scalar that
-     *                                       stays on one line.
+     * @param int $firstLineColumn The column the scalar starts at in its line, which the end of its first line counts
+     *                             from.
+     *
+     * @return array{0: string, 1: null|int, 2: null|int} The folded scalar, the indentation of its first continuation
+     *                                                    line and the guessed line break column. The indentation
+     *                                                    counts from the node the scalar hangs under, the way a block
+     *                                                    scalar's body indentation does. The indentation and the
+     *                                                    column are null for a scalar that stays on one line.
      *
      * @throws ParserException When a plain scalar's continuation line carries a mapping colon, which Symfony rejects
      *                         as well.
      */
-    private function foldScalarLines(string $scalar, StringType $type, int $parentIndent, YamlReference $yaml): array
-    {
+    private function foldScalarLines(
+        string $scalar,
+        StringType $type,
+        int $parentIndent,
+        int $firstLineColumn,
+        YamlReference $yaml,
+    ): array {
         $isPlain = $type === StringType::PLAIN;
         $continuationIndent = null;
+        $lineEnds = [];
         $folded = '';
 
         // The first line opens the scalar, so nothing is folded in front of it
@@ -241,6 +256,7 @@ class YamlStringParser implements NodeParserInterface
         foreach (explode("\n", $scalar) as $index => $line) {
             $line = rtrim($line, "\r");
             $isBlank = trim($line) === '';
+            $lineEnds[] = ($index === 0 ? $firstLineColumn : 0) + mb_strlen(rtrim($line));
             $continuesLine = !$isBlank && $this->endsWithLineContinuation($line, $type);
 
             $content = $line;
@@ -277,7 +293,11 @@ class YamlStringParser implements NodeParserInterface
             $foldsWithoutSpace = $isBlank || $continuesLine;
         }
 
-        return [$folded, $continuationIndent];
+        return [
+            $folded,
+            $continuationIndent,
+            str_contains($scalar, "\n") ? $this->guessLineBreakColumn($lineEnds) : null,
+        ];
     }
 
     /**
@@ -330,7 +350,7 @@ class YamlStringParser implements NodeParserInterface
             ? $parentIndent + $indentationIndicator
             : null;
 
-        [$bodyLines, $endsWithLineBreak, $bodyIndentation] = $this->readBlockScalarBody(
+        [$bodyLines, $endsWithLineBreak, $bodyIndentation, $lineEnds] = $this->readBlockScalarBody(
             $yaml,
             $contentYaml,
             $indentation,
@@ -351,6 +371,7 @@ class YamlStringParser implements NodeParserInterface
                 chompingBeforeIndentation: $chompingBeforeIndentation,
                 // The indicator counts from the parent node, so the body's indentation is recorded the same way
                 bodyIndentation: $bodyIndentation === null ? null : $bodyIndentation - $parentIndent,
+                lineBreakColumn: $type === StringType::FOLDED ? $this->guessLineBreakColumn($lineEnds) : null,
             ),
             $this->chomp($text, $chomping),
             $parent,
@@ -403,20 +424,22 @@ class YamlStringParser implements NodeParserInterface
 
     /**
      * Returns the body lines of a block scalar with their common indentation taken off, whether the last line ended
-     * with a line break, and the indentation that was taken off. A CRLF line ending resolves to a plain "\n", as in
-     * Symfony.
+     * with a line break, the indentation that was taken off, and the column each line that is not blank ends at. A
+     * CRLF line ending resolves to a plain "\n", as in Symfony.
      *
      * @param null|int $indentation The indentation the header's indicator asks for, or null to take it from the first
      *                              body line that is not blank.
      *
-     * @return array{0: list<string>, 1: bool, 2: null|int} The third value stays null for a body without a single
-     *                                                      line to take an indentation from.
+     * @return array{0: list<string>, 1: bool, 2: null|int, 3: list<int>} The third value stays null for a body
+     *                                                                    without a single line to take an indentation
+     *                                                                    from.
      *
      * @throws ParserException When a body line is indented less than the block scalar body is.
      */
     private function readBlockScalarBody(YamlReference $yaml, YamlReference $contentYaml, ?int $indentation): array
     {
         $bodyLines = [];
+        $lineEnds = [];
         $endsWithLineBreak = false;
         $isHeaderLine = true;
 
@@ -449,9 +472,10 @@ class YamlStringParser implements NodeParserInterface
             }
 
             $bodyLines[] = substr($content, $indentation);
+            $lineEnds[] = mb_strlen($content);
         }
 
-        return [$bodyLines, $endsWithLineBreak, $indentation];
+        return [$bodyLines, $endsWithLineBreak, $indentation, $lineEnds];
     }
 
     /**
@@ -489,6 +513,23 @@ class YamlStringParser implements NodeParserInterface
         }
 
         return $text;
+    }
+
+    /**
+     * Returns the first column that every line ends at or before, or the last column when the lines are longer than
+     * all of them.
+     *
+     * @param list<int> $lineEnds The column each line ends at.
+     */
+    private function guessLineBreakColumn(array $lineEnds): int
+    {
+        foreach (self::LINE_BREAK_COLUMNS as $column) {
+            if (array_all($lineEnds, static fn (int $lineEnd): bool => $lineEnd <= $column)) {
+                return $column;
+            }
+        }
+
+        return array_last(self::LINE_BREAK_COLUMNS);
     }
 
     /**

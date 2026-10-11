@@ -1360,6 +1360,142 @@ final class YamlStringParserTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('provideParseGuessesTheLineBreakColumnCases')]
+    public function testParseGuessesTheLineBreakColumn(string $yaml, array $options, ?int $expectedColumn): void
+    {
+        $stringNode = new YamlStringParser()->parse($this->createYaml($yaml, setLength: true), null, $options);
+
+        $this->assertInstanceOf(YamlString::class, $stringNode);
+        $this->assertSame(
+            $expectedColumn,
+            $stringNode->format->lineBreakColumn,
+            'The line break column should be the first one the longest line fits into.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, options: array<string, mixed>, expectedColumn: null|int}>
+     */
+    public static function provideParseGuessesTheLineBreakColumnCases(): iterable
+    {
+        yield 'a scalar on one line keeps its line' => [
+            'yaml' => str_repeat('x', 100)."\n",
+            'options' => [],
+            'expectedColumn' => null,
+        ];
+
+        yield 'a continuation line that ends at column 80' => [
+            'yaml' => "foo\n  ".str_repeat('x', 78)."\n",
+            'options' => [],
+            'expectedColumn' => 80,
+        ];
+
+        yield 'a continuation line that ends at column 81' => [
+            'yaml' => "foo\n  ".str_repeat('x', 79)."\n",
+            'options' => [],
+            'expectedColumn' => 120,
+        ];
+
+        yield 'a line longer than every column' => [
+            'yaml' => "'foo\n  ".str_repeat('x', 130)."'\n",
+            'options' => [],
+            'expectedColumn' => 120,
+        ];
+
+        yield 'the first line counts from the column it starts at' => [
+            'yaml' => str_repeat('x', 70)."\n  foo\n",
+            'options' => [YamlStringParser::OPTION_FIRST_LINE_COLUMN => 11],
+            'expectedColumn' => 120,
+        ];
+
+        yield 'the first line ends at column 80 behind its first line column' => [
+            'yaml' => str_repeat('x', 70)."\n  foo\n",
+            'options' => [YamlStringParser::OPTION_FIRST_LINE_COLUMN => 10],
+            'expectedColumn' => 80,
+        ];
+
+        yield 'the first line counts the spaces in front of it' => [
+            'yaml' => '  '.str_repeat('x', 79)."\n  foo\n",
+            'options' => [],
+            'expectedColumn' => 120,
+        ];
+
+        yield 'a continuation line counts from the start of its line' => [
+            'yaml' => "foo\n  ".str_repeat('x', 78)."\n",
+            'options' => [YamlStringParser::OPTION_FIRST_LINE_COLUMN => 50],
+            'expectedColumn' => 80,
+        ];
+
+        yield 'a character counts once, whatever its bytes' => [
+            'yaml' => "\"foo\n  ".str_repeat('ä', 77)."\"\n",
+            'options' => [],
+            'expectedColumn' => 80,
+        ];
+
+        yield 'spaces at the end of a line do not count' => [
+            'yaml' => "foo\n  ".str_repeat('x', 78)."   \n  bar\n",
+            'options' => [],
+            'expectedColumn' => 80,
+        ];
+
+        yield 'a CRLF line break does not count' => [
+            'yaml' => "foo\r\n  ".str_repeat('x', 78)."\r\n",
+            'options' => [],
+            'expectedColumn' => 80,
+        ];
+
+        yield 'the trailing comment does not count' => [
+            'yaml' => "foo\n  ".str_repeat('x', 78)." # A comment\n",
+            'options' => [],
+            'expectedColumn' => 80,
+        ];
+
+        yield 'a folded body line that ends at column 80' => [
+            'yaml' => ">\n  ".str_repeat('x', 78)."\n",
+            'options' => [],
+            'expectedColumn' => 80,
+        ];
+
+        yield 'a folded body line that ends at column 81' => [
+            'yaml' => ">-\n  foo\n  ".str_repeat('x', 79)."\n",
+            'options' => [],
+            'expectedColumn' => 120,
+        ];
+
+        yield 'a character in a folded body counts once, whatever its bytes' => [
+            'yaml' => ">\n  ".str_repeat('ä', 78)."\n",
+            'options' => [],
+            'expectedColumn' => 80,
+        ];
+
+        yield 'a folded body line indented deeper counts too' => [
+            'yaml' => ">\n  foo\n    ".str_repeat('x', 77)."\n",
+            'options' => [],
+            'expectedColumn' => 120,
+        ];
+
+        yield 'a folded scalar on one line breaks at the first column' => [
+            'yaml' => ">\n  foo\n",
+            'options' => [],
+            'expectedColumn' => 80,
+        ];
+
+        yield 'a folded scalar without a body breaks at the first column' => [
+            'yaml' => ">\n",
+            'options' => [],
+            'expectedColumn' => 80,
+        ];
+
+        yield 'a literal scalar keeps its own line breaks' => [
+            'yaml' => "|\n  ".str_repeat('x', 100)."\n",
+            'options' => [],
+            'expectedColumn' => null,
+        ];
+    }
+
     public function testParseReadsATrailingCommentThatContinuesBelowAValueOnItsKeysLine(): void
     {
         // The scalar starts at column three, like the value of `k: v # first`

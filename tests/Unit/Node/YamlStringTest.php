@@ -264,12 +264,14 @@ final class YamlStringTest extends TestCase
                 type: StringType::FOLDED,
                 chomping: ChompingIndicator::CLIP,
                 bodyIndentation: 2,
+                lineBreakColumn: 120,
             ),
             'data' => "a\n\n",
             'expectedFormat' => new StringFormat(
                 type: StringType::FOLDED,
                 chomping: ChompingIndicator::KEEP,
                 bodyIndentation: 2,
+                lineBreakColumn: 120,
             ),
         ];
 
