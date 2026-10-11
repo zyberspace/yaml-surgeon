@@ -1,0 +1,15 @@
+tasks:
+  - name: Write the hosts file
+    msg: Hosts are {{ groups.web | join(', ') }}.
+  - name: Quote opening a continuation line
+    msg: Run it with 'sudo' first, "then" again.
+  - name: Bracket opening a continuation line
+    msg: Pick one of [a, b
+  - name: Flow indicators outside a flow collection
+    pattern: x[ "'\r\n]{1}
+    list: a, [b
+    quoted: a, "b
+    glued: a[ "b]
+  - - nested 'entry
+  - last
+after: 1

@@ -1,0 +1,12 @@
+# Reserved indicators only refuse to start a plain scalar.
+
+single quoted: '@at sign'
+double quoted: "`backtick"
+percent sign quoted: '%percent sign'
+inside a plain scalar: mail@example.com
+behind a space: a @b `c %d
+on a continuation line: first @second
+in flow style: ['@a', "`b", c@d, {'%k': v}]
+'@quoted key': v
+"`quoted key": v
+'%quoted key': v

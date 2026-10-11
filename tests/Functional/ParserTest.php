@@ -172,6 +172,10 @@ final class ParserTest extends TestCase
         sort($yamlFiles);
 
         foreach ($yamlFiles as $yamlFile) {
+            if (str_ends_with($yamlFile, '.recreated.yaml')) {
+                continue;
+            }
+
             yield [
                 $yamlFile,
             ];

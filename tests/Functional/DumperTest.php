@@ -32,29 +32,6 @@ use YamlSurgeon\Parser;
 #[CoversNothing]
 final class DumperTest extends TestCase
 {
-    // TODO: Remove this constant once every fixture can be recreated
-    /**
-     * The numbers of the fixtures in "fixtures/parser/" that hold nodes we can not regenerate yet, alone or as a span.
-     *
-     * @var string[]
-     */
-    private const array UNRECREATABLE_FIXTURES = [
-        '3',
-        '7',
-        '10',
-        '14',
-        '17-18',
-        '25',
-        '33',
-        '35',
-        '37',
-        '43',
-        '46',
-        '51-52',
-        '54',
-        '60',
-    ];
-
     #[DataProvider('provideAnUnchangedFileIsDumpedByteForByteCases')]
     public function testAnUnchangedFileIsDumpedByteForByte(string $fixture): void
     {
@@ -78,6 +55,10 @@ final class DumperTest extends TestCase
         }
 
         foreach ($fixtures as $fixture) {
+            if (str_ends_with($fixture, '.recreated.yaml')) {
+                continue;
+            }
+
             yield basename($fixture) => [
                 'fixture' => $fixture,
             ];
@@ -85,42 +66,37 @@ final class DumperTest extends TestCase
     }
 
     #[DataProvider('provideARecreatedFileIsDumpedByteForByteCases')]
-    public function testARecreatedFileIsDumpedByteForByte(string $fixture): void
+    public function testARecreatedFileIsDumpedByteForByte(string $fixture, string $expectedFixture): void
     {
         $documents = new Parser()->parseFile($fixture);
 
         $this->assertSame(
-            file_get_contents($fixture),
+            file_get_contents($expectedFixture),
             new Dumper()->asString($documents, forceRecreate: true),
-            'A file regenerated from its nodes should be dumped exactly as it was read.',
+            'A file regenerated from its nodes should match its ".recreated.yaml" fixture, or else the file itself.',
         );
     }
 
     /**
-     * @return iterable<string, array{fixture: string}>
+     * @return iterable<string, array{fixture: string, expectedFixture: string}>
      */
     public static function provideARecreatedFileIsDumpedByteForByteCases(): iterable
     {
-        $unrecreatable = [];
-        foreach (self::UNRECREATABLE_FIXTURES as $span) {
-            [$first, $last] = explode('-', $span) + [1 => $span];
-            foreach (range((int) $first, (int) $last) as $number) {
-                $unrecreatable[$number] = true;
-            }
-        }
-
         $fixtures = glob(__DIR__.'/fixtures/parser/*.{yaml,json}', GLOB_BRACE);
         if ($fixtures === false || $fixtures === []) {
             throw new \RuntimeException('No fixtures found.');
         }
 
         foreach ($fixtures as $fixture) {
-            if (isset($unrecreatable[(int) basename($fixture)])) {
+            if (str_ends_with($fixture, '.recreated.yaml')) {
                 continue;
             }
 
+            $recreatedFixture = \dirname($fixture).'/'.basename($fixture, '.yaml').'.recreated.yaml';
+
             yield basename($fixture) => [
                 'fixture' => $fixture,
+                'expectedFixture' => is_file($recreatedFixture) ? $recreatedFixture : $fixture,
             ];
         }
     }

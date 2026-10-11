@@ -1,0 +1,18 @@
+literal: |
+  [y
+folded: >-
+  {{ item.domains | join(",") }
+nested:
+  body: |
+    {y
+list:
+  - body: |
+      [y
+  - after: 1
+double: "x [y, #z]"
+single: 'x {y, #z}'
+separator: x
+# separated by ','
+quoted_separator: x
+# separated by ","
+after: 1

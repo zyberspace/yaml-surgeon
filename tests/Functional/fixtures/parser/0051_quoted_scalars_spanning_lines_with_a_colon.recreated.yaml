@@ -1,0 +1,8 @@
+single: 'x: y z'
+double: "x: y z"
+below_the_key:
+  'x: y'
+double_below_the_key:
+  "x: y z"
+list:
+  - 'x: y'

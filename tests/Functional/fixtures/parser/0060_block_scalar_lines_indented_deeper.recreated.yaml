@@ -1,0 +1,29 @@
+leading_space_line_literal: |2
+   
+  A
+
+leading_space_line_folded: >2
+   
+  A
+
+leading_deeper_line: >2
+   x
+  A
+
+deeper_line_over_a_blank_line: >
+  x
+    y
+
+  z
+
+spec_example_8_10: >
+
+  folded line
+
+  next line
+    * bullet
+
+    * list
+    * lines
+
+  last line
