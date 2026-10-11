@@ -70,6 +70,6 @@ YAML Surgeon also reads files with several documents. `symfony/yaml` refuses the
 
 ## Further Links
 
-- [Reading YAML](reading.md)
-- [Anchors, Aliases and Tags](anchors-and-tags.md)
+- [Reading YAML](01-reading.md)
+- [Anchors, Aliases and Tags](05-anchors-and-tags.md)
 - [The YAML 1.2.2 specification](https://yaml.org/spec/1.2.2/)

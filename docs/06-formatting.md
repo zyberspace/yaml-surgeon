@@ -13,7 +13,7 @@
 Every node except an alias has a **format**, an object that records how the node's value is written in the file. The
 same string can be written as `Acme Shop`, `'Acme Shop'` or `"Acme Shop"`, and the format of the node says which one.
 You only need this page when you want to choose the style of a value yourself. When you change a value or add a new
-one, YAML Surgeon picks a style that fits, as [Editing YAML](editing.md) shows.
+one, YAML Surgeon picks a style that fits, as [Editing YAML](02-editing.md) shows.
 
 ## Reading and Changing a Format
 
@@ -240,7 +240,7 @@ a comma behind the last entry, as in `[80, 443,]`.
 
 A mapping holds its keys in **entries**, one `YamlMappingKeyValuePair` for each key and its value. The key and the
 spaces around it belong to the entry, which has a format of its own. Find the entry in the `data` list of the mapping,
-as [Editing YAML](editing.md#renaming-a-key) shows, and change its format:
+as [Editing YAML](02-editing.md#renaming-a-key) shows, and change its format:
 
 ```php
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
@@ -268,6 +268,6 @@ entry.
 
 ## Further Links
 
-- [Editing YAML](editing.md)
-- [Writing YAML](writing.md)
-- [Reading YAML](reading.md)
+- [Editing YAML](02-editing.md)
+- [Writing YAML](03-writing.md)
+- [Reading YAML](01-reading.md)

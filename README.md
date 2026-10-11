@@ -151,15 +151,15 @@ Without its own `host`, `replica` now takes `db.example.com` from the merge key.
 Documentation
 -------------
 
-- [Reading YAML](docs/reading.md): Parse files and strings and find your way through the nodes.
-- [Editing YAML](docs/editing.md): Change, add, remove and rename values, and create new nodes.
-- [Writing YAML](docs/writing.md): Save your changes to a file or get them as a string.
-- [Comments](docs/comments.md): Read, change, add and remove comments.
-- [Anchors, Aliases and Tags](docs/anchors-and-tags.md): Work with `&anchors`, `*aliases`, merge keys and `!tags`.
-- [Formatting](docs/formatting.md): Choose how new and changed values are written.
-- [How to Edit the Front Matter of a Markdown File](docs/front-matter.md): Change the YAML at the top of a Markdown
+- [Reading YAML](docs/01-reading.md): Parse files and strings and find your way through the nodes.
+- [Editing YAML](docs/02-editing.md): Change, add, remove and rename values, and create new nodes.
+- [Writing YAML](docs/03-writing.md): Save your changes to a file or get them as a string.
+- [Comments](docs/04-comments.md): Read, change, add and remove comments.
+- [Anchors, Aliases and Tags](docs/05-anchors-and-tags.md): Work with `&anchors`, `*aliases`, merge keys and `!tags`.
+- [Formatting](docs/06-formatting.md): Choose how new and changed values are written.
+- [How to Edit the Front Matter of a Markdown File](docs/07-front-matter.md): Change the YAML at the top of a Markdown
   file and leave the Markdown alone.
-- [Supported YAML](docs/yaml-support.md): The YAML version YAML Surgeon reads, and where it differs from
+- [Supported YAML](docs/08-yaml-support.md): The YAML version YAML Surgeon reads, and where it differs from
   `symfony/yaml`.
 
 Contributing
@@ -174,5 +174,5 @@ docker compose run --rm app composer testall
 ```
 
 A pull request needs a green `composer testall`, which includes 100% mutation coverage. Read the
-[contributing guide](docs/contributing.md) before you start, and
-[How YAML Surgeon Works](docs/internals/architecture.md) if you want to change the parser or the dumper.
+[contributing guide](docs/09-contributing.md) before you start, and
+[How YAML Surgeon Works](docs/internals/01-architecture.md) if you want to change the parser or the dumper.

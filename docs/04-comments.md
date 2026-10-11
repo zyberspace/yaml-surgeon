@@ -157,7 +157,7 @@ The first line removes `# shown in the page title` and the spaces in front of it
 `# Languages the shop is translated into`, but the blank line above it stays.
 
 Removing a node also removes its comments. Replacing a node removes them too, so move them to the new node first, as
-[Replacing a Value](editing.md#replacing-a-value) shows.
+[Replacing a Value](02-editing.md#replacing-a-value) shows.
 
 ## Comments Over Several Lines
 
@@ -194,6 +194,6 @@ they stand in front of, counted from `0`. For `# Acme`, a blank line and `# Shop
 
 ## Further Links
 
-- [Editing YAML](editing.md)
-- [Reading YAML](reading.md)
-- [Writing YAML](writing.md)
+- [Editing YAML](02-editing.md)
+- [Reading YAML](01-reading.md)
+- [Writing YAML](03-writing.md)

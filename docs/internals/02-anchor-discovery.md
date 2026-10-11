@@ -271,6 +271,6 @@ cycle reaches that same alias object again. So one flag per alias finds every cy
 
 ## Further Links
 
-- [How YAML Surgeon Works](architecture.md)
-- [Anchors, Aliases and Tags](../anchors-and-tags.md)
-- [Contributing](../contributing.md)
+- [How YAML Surgeon Works](01-architecture.md)
+- [Anchors, Aliases and Tags](../05-anchors-and-tags.md)
+- [Contributing](../09-contributing.md)

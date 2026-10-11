@@ -84,7 +84,7 @@ gets quotes when the new text would mean something else without them:
 | `"Acme\nStore"` | `name: "Acme\nStore"`, because only double quotes can write a line break |
 
 The node only ever adds quotes and never removes them. After `name` is `"Acme\nStore"`, setting it to `'Acme Store'`
-writes `name: "Acme Store"`. [Formatting](formatting.md) shows how to choose the quotes yourself.
+writes `name: "Acme Store"`. [Formatting](06-formatting.md) shows how to choose the quotes yourself.
 
 Numbers work the same way. When you set the hexadecimal `0x100000` to `-5`, the file gets the integer `-5`, because a
 hexadecimal number can't be negative. When you set it to `1.5`, the file gets the float `1.5`.
@@ -126,7 +126,7 @@ $ports = new YamlFlowSequence(new FlowCollectionFormat(), [], null);
 ```
 
 The format says how the node is written. A format created without arguments gives the plainest form of the value,
-such as `EUR`, `30`, `true` or `null`. [Formatting](formatting.md) lists the formats and their options.
+such as `EUR`, `30`, `true` or `null`. [Formatting](06-formatting.md) lists the formats and their options.
 
 Pass `null` as the parent. When you add the node to a collection, the collection becomes its parent. Create a
 collection with an empty array and add its entries afterwards, as the next sections show.
@@ -158,7 +158,7 @@ $config['shop']['name'] = $newName;
 ```
 
 The new node gets the comment lines above the key in `lineComment` and the comment behind the value in
-`trailingComment`, so `name: Acme Store` keeps `# shown in the page title`. [Comments](comments.md) explains the two
+`trailingComment`, so `name: Acme Store` keeps `# shown in the page title`. [Comments](04-comments.md) explains the two
 properties.
 
 In a sequence, you replace a value by its position instead of its key, as in
@@ -284,8 +284,8 @@ foreach ($config['database']->data as $entry) {
 ```
 
 The value, its comments and the position of the entry stay the same. The `instanceof` check skips a merge key
-(`<<: *base`), which has no key of its own. [Anchors, Aliases and Tags](anchors-and-tags.md#merge-keys) explains merge
-keys.
+(`<<: *base`), which has no key of its own.
+[Anchors, Aliases and Tags](05-anchors-and-tags.md#merge-keys) explains merge keys.
 
 ## Switching Between Block and Flow Style
 
@@ -399,9 +399,9 @@ locales:
 
 ## Further Links
 
-- [Reading YAML](reading.md)
-- [Writing YAML](writing.md)
-- [Formatting](formatting.md)
-- [Comments](comments.md)
-- [Anchors, Aliases and Tags](anchors-and-tags.md)
-- [How to Edit the Front Matter of a Markdown File](front-matter.md)
+- [Reading YAML](01-reading.md)
+- [Writing YAML](03-writing.md)
+- [Formatting](06-formatting.md)
+- [Comments](04-comments.md)
+- [Anchors, Aliases and Tags](05-anchors-and-tags.md)
+- [How to Edit the Front Matter of a Markdown File](07-front-matter.md)

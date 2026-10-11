@@ -67,8 +67,8 @@ The output keeps everything you did not change:
 
 When the first line of the file ends with `\r\n`, every line that the dumper writes ends with `\r\n` as well.
 
-The dumper writes a node you changed in the style it had before, as [Editing YAML](editing.md) shows. It writes a new
-node in the style that its [format](formatting.md) describes. A new entry gets the same indentation as the other
+The dumper writes a node you changed in the style it had before, as [Editing YAML](02-editing.md) shows. It writes a new
+node in the style that its [format](06-formatting.md) describes. A new entry gets the same indentation as the other
 entries of its collection.
 
 When you change a folded string (`>`) or a string that spans several lines, the dumper breaks the new text into lines
@@ -114,8 +114,8 @@ locales: [en, de]
 
 The dumper removes the indentation that the node has in the file, so `name` starts in the first column. The output
 also holds the comments that belong to the node. Comment lines above a key belong to its value, as
-[Where a Comment Belongs](comments.md#where-a-comment-belongs) explains. So the `# config/shop.yaml` line at the top of
-the file is part of the output for `shop`.
+[Where a Comment Belongs](04-comments.md#where-a-comment-belongs) explains. So the `# config/shop.yaml` line at the top
+of the file is part of the output for `shop`.
 
 ## Writing Every Node Again
 
@@ -133,7 +133,7 @@ need it to save your changes.
 
 ## Further Links
 
-- [Comments](comments.md)
-- [Editing YAML](editing.md)
-- [Formatting](formatting.md)
-- [Reading YAML](reading.md)
+- [Comments](04-comments.md)
+- [Editing YAML](02-editing.md)
+- [Formatting](06-formatting.md)
+- [Reading YAML](01-reading.md)

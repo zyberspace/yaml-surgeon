@@ -87,6 +87,6 @@ which `DocumentCollectionFormat` records. A copied line keeps its own line break
 
 ## Further Links
 
-- [Anchor Discovery](anchor-discovery.md)
-- [Contributing](../contributing.md)
-- [Writing YAML](../writing.md)
+- [Anchor Discovery](02-anchor-discovery.md)
+- [Contributing](../09-contributing.md)
+- [Writing YAML](../03-writing.md)

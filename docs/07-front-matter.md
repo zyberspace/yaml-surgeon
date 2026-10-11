@@ -124,6 +124,6 @@ Run `git diff` on the file to see that only the lines you changed differ.
 
 ## Further Links
 
-- [Reading YAML](reading.md)
-- [Editing YAML](editing.md)
-- [Writing YAML](writing.md)
+- [Reading YAML](01-reading.md)
+- [Editing YAML](02-editing.md)
+- [Writing YAML](03-writing.md)

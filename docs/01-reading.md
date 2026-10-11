@@ -134,7 +134,7 @@ $config['shop']['max_upload_size']->data;   // 1048576
 
 `data` holds the value only. `0x100000` is the integer `1048576`, and `'Acme Shop'` in quotes is the same string as
 `Acme Shop` without them. The `format` property of the node stores the way the file writes the value.
-[Formatting](formatting.md) explains this property.
+[Formatting](06-formatting.md) explains this property.
 
 ## Node Types
 
@@ -166,7 +166,7 @@ if ($size instanceof YamlNumber) {
 }
 ```
 
-[Anchors, Aliases and Tags](anchors-and-tags.md) explains aliases.
+[Anchors, Aliases and Tags](05-anchors-and-tags.md) explains aliases.
 
 ## Reading Plain PHP Values
 
@@ -189,7 +189,7 @@ $config['shop']['locales']->dataOnly; // ['en', 'de', 'fr']
 
 `dataOnly` parses every node below the one you read it on. The arrays it returns hold no comments and no format, so
 changing these arrays changes nothing in the file. To change the file, change the nodes, as
-[Editing YAML](editing.md) shows.
+[Editing YAML](02-editing.md) shows.
 
 ## Errors in the YAML
 
@@ -260,8 +260,8 @@ a temporary file.
 
 ## Further Links
 
-- [Editing YAML](editing.md)
-- [Writing YAML](writing.md)
-- [Comments](comments.md)
-- [Anchors, Aliases and Tags](anchors-and-tags.md)
-- [Supported YAML](yaml-support.md)
+- [Editing YAML](02-editing.md)
+- [Writing YAML](03-writing.md)
+- [Comments](04-comments.md)
+- [Anchors, Aliases and Tags](05-anchors-and-tags.md)
+- [Supported YAML](08-yaml-support.md)

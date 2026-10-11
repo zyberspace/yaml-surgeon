@@ -67,7 +67,7 @@ A parser decides how to read each byte of a file. A small change to the parser c
 way, and only the tests notice this. That is why the checks above are this strict.
 
 YAML Surgeon reads YAML 1.2 and uses `symfony/yaml` as its benchmark. A file that `symfony/yaml` reads differently is
-a bug, unless [Supported YAML](yaml-support.md) lists the difference.
+a bug, unless [Supported YAML](08-yaml-support.md) lists the difference.
 
 ## Adding a Test Fixture
 
@@ -91,8 +91,8 @@ example before you add it to a page.
 
 ## Further Links
 
-- [How YAML Surgeon Works](internals/architecture.md)
-- [Anchor Discovery](internals/anchor-discovery.md)
-- [Supported YAML](yaml-support.md)
+- [How YAML Surgeon Works](internals/01-architecture.md)
+- [Anchor Discovery](internals/02-anchor-discovery.md)
+- [Supported YAML](08-yaml-support.md)
 
 [symfony-docs-standards]: https://symfony.com/doc/current/contributing/documentation/standards.html

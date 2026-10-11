@@ -72,7 +72,7 @@ $config['payment_api']['limits']['timeout']->data = 60;
 ```
 
 To change the value in one place only, replace the alias with a node of its own, as
-[Editing YAML](editing.md#replacing-a-value) shows.
+[Editing YAML](02-editing.md#replacing-a-value) shows.
 
 ### Adding an Anchor and an Alias
 
@@ -283,7 +283,7 @@ or give the node a value that means the same without it.
 
 ## Further Links
 
-- [Editing YAML](editing.md)
-- [Reading YAML](reading.md)
-- [Writing YAML](writing.md)
-- [Anchor Discovery](internals/anchor-discovery.md)
+- [Editing YAML](02-editing.md)
+- [Reading YAML](01-reading.md)
+- [Writing YAML](03-writing.md)
+- [Anchor Discovery](internals/02-anchor-discovery.md)
