@@ -326,49 +326,116 @@ final class DumperTest extends TestCase
         );
     }
 
-    public function testAsStringThrowsForCommentLinesInFrontOfAnAnchoredNode(): void
-    {
+    #[DataProvider('provideTheCommentLinesOfAnAnchoredNodeFollowItsAnchorCases')]
+    public function testTheCommentLinesOfAnAnchoredNodeFollowItsAnchor(
+        string $whitespaceAfterAnchor,
+        string $expectedYaml,
+    ): void {
+        $lineComment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($lineComment);
+        $reflection->getProperty('comment')->setRawValue($lineComment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($lineComment, 0);
+        $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
+
         $node = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
+        $reflection->getProperty('lineComment')->setRawValue($node, $lineComment);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a', ' '));
+        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a', $whitespaceAfterAnchor));
         $reflection->getProperty('tag')->setRawValue($node, null);
 
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
+        $nodeDumper = $this->createMock(NodeDumperInterface::class);
+        $nodeDumper->expects($this->once())
+            ->method('dump')
+            ->with($node, false, LineBreak::LF, 0, 0)
+            ->willReturn(['x'])
+        ;
 
-        new Dumper($this->createStub(NodeDumperCollection::class))->asString($node);
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
+
+        $this->assertSame(
+            $expectedYaml,
+            new Dumper($nodeDumpers)->asString($node),
+            'A root node takes an anchor only behind "---", so its comment lines should follow the anchor.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{whitespaceAfterAnchor: string, expectedYaml: string}>
+     */
+    public static function provideTheCommentLinesOfAnAnchoredNodeFollowItsAnchorCases(): iterable
+    {
+        yield 'behind the anchor' => [
+            'whitespaceAfterAnchor' => ' ',
+            'expectedYaml' => <<<'YAML'
+                --- &a # c
+                x
+
+                YAML,
+        ];
+
+        yield 'below the anchor' => [
+            'whitespaceAfterAnchor' => "\n  ",
+            'expectedYaml' => <<<'YAML'
+                --- &a
+                # c
+                x
+
+                YAML,
+        ];
     }
 
     /**
      * @param class-string<YamlMapping|YamlSequence> $nodeClass
      */
-    #[DataProvider('provideAsStringThrowsForATrailingCommentOfABlockCollectionCases')]
-    public function testAsStringThrowsForATrailingCommentOfABlockCollection(string $nodeClass): void
+    #[DataProvider('provideTheTrailingCommentOfABlockCollectionStandsBehindADocumentMarkerCases')]
+    public function testTheTrailingCommentOfABlockCollectionStandsBehindADocumentMarker(string $nodeClass): void
     {
+        $trailingComment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($trailingComment);
+        $reflection->getProperty('comment')->setRawValue($trailingComment, "c\nd");
+        $reflection->getProperty('spacesBefore')->setRawValue($trailingComment, 1);
+        $reflection->getProperty('leadingSpaces')->setRawValue($trailingComment, 1);
+
         $node = $this->createStub($nodeClass);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
         $reflection->getProperty('yaml')->setValue($node, null);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
+        $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
         $reflection->getProperty('anchor')->setRawValue($node, null);
         $reflection->getProperty('tag')->setRawValue($node, null);
         $reflection->getProperty('data')->setRawValue($node, [$this->createStub(YamlNode::class)]);
 
-        $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('Not implemented.');
+        $nodeDumper = $this->createMock(NodeDumperInterface::class);
+        $nodeDumper->expects($this->once())
+            ->method('dump')
+            ->with($node, false, LineBreak::LF, 0, 0)
+            ->willReturn(["a: 1\n"])
+        ;
 
-        new Dumper($this->createStub(NodeDumperCollection::class))->asString($node);
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
+
+        $this->assertSame(
+            <<<'YAML'
+                --- # c
+                    # d
+                a: 1
+
+                YAML,
+            new Dumper($nodeDumpers)->asString($node),
+            'A root block collection starts on the line below "---", so its comment should stand behind "---".',
+        );
     }
 
     /**
      * @return iterable<string, array{nodeClass: class-string<YamlMapping|YamlSequence>}>
      */
-    public static function provideAsStringThrowsForATrailingCommentOfABlockCollectionCases(): iterable
+    public static function provideTheTrailingCommentOfABlockCollectionStandsBehindADocumentMarkerCases(): iterable
     {
         yield 'mapping' => ['nodeClass' => YamlMapping::class];
 

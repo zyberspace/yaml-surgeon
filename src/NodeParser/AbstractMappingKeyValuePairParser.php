@@ -178,7 +178,7 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
 
         // Strip the node properties (anchor only if we are still on the same line as the key)
         $isOnKeyLine = $i < $firstLineLength;
-        [$anchorlessYaml] = $this->stripNodeProperties($valueYaml, $isOnKeyLine, true);
+        [$anchorlessYaml, $anchor, $tag] = $this->stripNodeProperties($valueYaml, $isOnKeyLine, true);
 
         // Throw error on "bar: value\n- foo" invalid YAML, that the block parser may pass us.
         // The block parser adds "-" sequences to the current block, even if they are on the same indention as the
@@ -238,20 +238,50 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         $hasNoValue = trim($valueContentYaml->firstLine ?? '') === '';
         $valueTrailingComment = $isBlockCollection || $hasNoValue ? $keyLineComment : null;
 
-        // A value on a line below the key keeps the line break and the indentation in front of it
+        // A value or properties on a line below the key keep the line breaks and the indentation in front of them. A
+        // comment line of the value keeps its own indentation.
+        $hasProperties = $anchor !== null || $tag !== null;
         $whitespaceAfterColon = '';
         if ($isOnKeyLine) {
             $whitespaceAfterColon = substr($firstLine, $keyLength + 1, $i - $keyLength - 1);
-        } elseif ($keyLineComment === null && !$isBlockCollection && !$hasNoValue) {
-            $whitespaceAfterColon = substr($firstLine, $keyLength + 1);
+        } elseif (!$hasNoValue && (!$isBlockCollection || $hasProperties)) {
+            $whitespaceAfterColon = $keyLineComment === null
+                ? substr($firstLine, $keyLength + 1)
+                : substr($firstLine, \strlen(rtrim($firstLine, "\r\n")));
+            $blankLines = '';
             foreach ($valueYaml->lines() as $line) {
-                if (trim($line) !== '') {
-                    $whitespaceAfterColon .= substr($line, 0, strspn($line, ' '));
+                if (trim($line) === '') {
+                    $blankLines .= $line;
 
-                    break;
+                    continue;
                 }
 
-                $whitespaceAfterColon .= $line;
+                $indentation = strspn($line, ' ');
+                if ($line[$indentation] !== '#') {
+                    $whitespaceAfterColon .= $blankLines.substr($line, 0, $indentation);
+                }
+
+                break;
+            }
+        }
+
+        // The comment lines the value reads itself stand behind the key, and so does a value below them or below its
+        // properties
+        $isValueCommentBehindKey = !$isBlockCollection && !$hasNoValue && $ownLineComment !== null;
+        $whitespaceBeforeValue = '';
+        $propertiesYaml = $valueYaml->newFromSelf($valueYaml->start, $anchorlessYaml->start - $valueYaml->start);
+        if (
+            !$isBlockCollection
+            && !$hasNoValue
+            && ($isValueCommentBehindKey || str_contains((string) $propertiesYaml, "\n"))
+        ) {
+            $valueLine = $valueContentYaml->firstLine ?? '';
+            $whitespaceBeforeValue = substr($valueLine, 0, strspn($valueLine, ' '));
+            if (!$isValueCommentBehindKey) {
+                $whitespaceBeforeValue = $anchorlessYaml->newFromSelf(
+                    $anchorlessYaml->start,
+                    $valueContentYaml->start - $anchorlessYaml->start,
+                )->read().$whitespaceBeforeValue;
             }
         }
 
@@ -270,14 +300,16 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         $keyLine = substr($firstLine, 0, $keyLength);
         $entry = $this->createEntry(
             new MappingKeyValuePairFormat(
-                match (true) {
+                keyType: match (true) {
                     preg_match(YamlStringParser::QUOTED_SCALAR_PATTERN, $keyText) !== 1 => StringType::PLAIN,
                     $keyText[0] === '"' => StringType::DOUBLE_QUOTED,
                     default => StringType::SINGLE_QUOTED,
                 },
-                $blankLinesBefore,
-                substr($keyLine, \strlen(rtrim($keyLine, ' '))),
-                $whitespaceAfterColon,
+                blankLinesBefore: $blankLinesBefore,
+                whitespaceBeforeColon: substr($keyLine, \strlen(rtrim($keyLine, ' '))),
+                whitespaceAfterColon: $whitespaceAfterColon,
+                isValueCommentBehindKey: $isValueCommentBehindKey,
+                whitespaceBeforeValue: $whitespaceBeforeValue,
             ),
             $key,
             $value,

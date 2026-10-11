@@ -53,7 +53,7 @@ class YamlBooleanParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
         [$sourceYaml, $trailingComment] = $this->stripScalarComment(
             $contentYaml,
             $this->readFirstLineColumnOption($options),

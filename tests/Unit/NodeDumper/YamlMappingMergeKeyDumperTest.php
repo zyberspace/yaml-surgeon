@@ -9,7 +9,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineBreak;
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\YamlAlias;
@@ -46,7 +45,7 @@ final class YamlMappingMergeKeyDumperTest extends TestCase
         $reflection = new \ReflectionObject($mergeKey);
         $reflection->getProperty('format')->setRawValue(
             $mergeKey,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($mergeKey, null);
         $reflection->getProperty('lineComment')->setRawValue($mergeKey, null);

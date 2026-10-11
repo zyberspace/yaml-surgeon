@@ -321,6 +321,7 @@ final class YamlBooleanParserTest extends TestCase
     public function testParseReadsTheComments(): void
     {
         $booleanNode = new YamlBooleanParser()->parse($this->createYaml(<<<'YAML'
+
             # Above
             true  # Behind
 
@@ -329,6 +330,11 @@ final class YamlBooleanParserTest extends TestCase
         $this->assertInstanceOf(YamlBoolean::class, $booleanNode);
         $this->assertTrue($booleanNode->data, 'The comments should not end up in the boolean.');
         $this->assertSame('Above', $booleanNode->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertSame(
+            [0 => "\n"],
+            $booleanNode->lineComment->blankLines,
+            'The blank line in front should be kept.',
+        );
         $this->assertSame(2, $booleanNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
         $this->assertSame('Behind', $booleanNode->trailingComment->comment, 'The comment behind should be read.');
     }

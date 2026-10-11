@@ -310,6 +310,56 @@ final class CommentParserTraitTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<int, string> $expectedBlankLines
+     */
+    #[DataProvider('provideStripLineCommentsKeepsTheBlankLinesInFrontOnlyWhenAskedCases')]
+    public function testStripLineCommentsKeepsTheBlankLinesInFrontOnlyWhenAsked(
+        bool $keepBlankLinesInFront,
+        array $expectedBlankLines,
+    ): void {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml, bool $keepBlankLinesInFront): array
+            {
+                return $this->stripLineComments($yaml, $keepBlankLinesInFront);
+            }
+        };
+
+        [$content, $comment] = $parser->strip(
+            $this->createYaml("\n  \n# c\n\nfoo\n", setLength: true),
+            $keepBlankLinesInFront,
+        );
+
+        $this->assertSame("foo\n", (string) $content, 'The blank lines should be cut off with the comment lines.');
+        $this->assertInstanceOf(Comment::class, $comment, 'The comment lines should be read into a comment.');
+        $this->assertSame(
+            $expectedBlankLines,
+            $comment->blankLines,
+            'The comment should hold the blank lines in front of its first line only when asked to.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{keepBlankLinesInFront: bool, expectedBlankLines: array<int, string>}>
+     */
+    public static function provideStripLineCommentsKeepsTheBlankLinesInFrontOnlyWhenAskedCases(): iterable
+    {
+        yield 'blank lines kept by the comment' => [
+            'keepBlankLinesInFront' => true,
+            'expectedBlankLines' => [0 => "\n  \n", 1 => "\n"],
+        ];
+
+        yield 'blank lines read by the entry' => [
+            'keepBlankLinesInFront' => false,
+            'expectedBlankLines' => [1 => "\n"],
+        ];
+    }
+
     #[DataProvider('provideReadBlankLinesInFrontCases')]
     public function testReadBlankLinesInFront(string $yaml, string $expectedBlankLines): void
     {

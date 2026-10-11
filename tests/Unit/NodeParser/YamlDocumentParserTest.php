@@ -21,7 +21,9 @@ use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -929,6 +931,504 @@ final class YamlDocumentParserTest extends TestCase
 
         yield 'a sequence' => [
             'nodeClass' => YamlSequence::class,
+        ];
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $nodeClass
+     */
+    #[DataProvider('provideACommentBehindABareMarkerGoesToARootBlockCollectionOrAnEmptyRootNodeCases')]
+    public function testACommentBehindABareMarkerGoesToARootBlockCollectionOrAnEmptyRootNode(
+        string $yaml,
+        string $header,
+        string $nodeClass,
+        string $expectedHeader,
+        string $expectedComment,
+        string $expectedRootNode,
+        string $expectedWhitespaceAfterHeader,
+    ): void {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($nodeClass);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame(
+            $expectedHeader,
+            $document->documentHeader,
+            'The header should end where the comment starts.',
+        );
+        $this->assertSame(
+            $expectedComment,
+            $document->data->trailingComment?->comment,
+            'The root node should hold the comment behind the marker as its trailing comment.',
+        );
+        $this->assertSame(
+            $expectedRootNode,
+            (string) $document->data->yaml,
+            'The root node should start on the line below the comment.',
+        );
+        $this->assertSame(
+            $expectedWhitespaceAfterHeader,
+            $document->format->whitespaceAfterHeader,
+            'The document should hold the line break behind the comment and the indentation of the line below it.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     header: string,
+     *     nodeClass: class-string<YamlNode<mixed>>,
+     *     expectedHeader: string,
+     *     expectedComment: string,
+     *     expectedRootNode: string,
+     *     expectedWhitespaceAfterHeader: string,
+     * }>
+     */
+    public static function provideACommentBehindABareMarkerGoesToARootBlockCollectionOrAnEmptyRootNodeCases(): iterable
+    {
+        yield 'a mapping' => [
+            'yaml' => <<<'YAML'
+                --- # c
+                a: 1
+
+                YAML,
+            'header' => "--- # c\n",
+            'nodeClass' => YamlMapping::class,
+            'expectedHeader' => '---',
+            'expectedComment' => 'c',
+            'expectedRootNode' => "a: 1\n",
+            'expectedWhitespaceAfterHeader' => "\n",
+        ];
+
+        yield 'a sequence below a directive' => [
+            'yaml' => <<<'YAML'
+                %YAML 1.2
+                --- # c
+                - a
+
+                YAML,
+            'header' => "%YAML 1.2\n--- # c\n",
+            'nodeClass' => YamlSequence::class,
+            'expectedHeader' => "%YAML 1.2\n---",
+            'expectedComment' => 'c',
+            'expectedRootNode' => "- a\n",
+            'expectedWhitespaceAfterHeader' => "\n",
+        ];
+
+        yield 'an indented mapping below a comment spanning lines' => [
+            'yaml' => <<<'YAML'
+                ---   # c
+                      # d
+                  a: 1
+
+                YAML,
+            'header' => "---   # c\n",
+            'nodeClass' => YamlMapping::class,
+            'expectedHeader' => '---',
+            'expectedComment' => "c\nd",
+            'expectedRootNode' => "  a: 1\n",
+            'expectedWhitespaceAfterHeader' => "\n  ",
+        ];
+
+        yield 'an empty root node' => [
+            'yaml' => "--- # c\n",
+            'header' => "--- # c\n",
+            'nodeClass' => YamlNull::class,
+            'expectedHeader' => '---',
+            'expectedComment' => 'c',
+            'expectedRootNode' => '',
+            'expectedWhitespaceAfterHeader' => '',
+        ];
+
+        yield 'an empty root node at the end of the file' => [
+            'yaml' => '--- # c',
+            'header' => '--- # c',
+            'nodeClass' => YamlNull::class,
+            'expectedHeader' => '---',
+            'expectedComment' => 'c',
+            'expectedRootNode' => '',
+            'expectedWhitespaceAfterHeader' => '',
+        ];
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $nodeClass
+     */
+    #[DataProvider('provideTheHeaderKeepsACommentBehindTheMarkerCases')]
+    public function testTheHeaderKeepsACommentBehindTheMarker(
+        string $yaml,
+        string $header,
+        string $nodeClass,
+        string $expectedHeader,
+        string $expectedRootNode,
+    ): void {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($nodeClass);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame($expectedHeader, $document->documentHeader, 'The header should keep the comment.');
+        $this->assertSame(
+            $expectedRootNode,
+            (string) $document->data->yaml,
+            'The root node should start below the header.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     header: string,
+     *     nodeClass: class-string<YamlNode<mixed>>,
+     *     expectedHeader: string,
+     *     expectedRootNode: string,
+     * }>
+     */
+    public static function provideTheHeaderKeepsACommentBehindTheMarkerCases(): iterable
+    {
+        yield 'a mapping below a comment line holding a marker' => [
+            'yaml' => <<<'YAML'
+                # --- # c
+                a: 1
+
+                YAML,
+            'header' => "# --- # c\n",
+            'nodeClass' => YamlMapping::class,
+            'expectedHeader' => "# --- # c\n",
+            'expectedRootNode' => "a: 1\n",
+        ];
+
+        yield 'a scalar, which can have a trailing comment of its own' => [
+            'yaml' => <<<'YAML'
+                --- # c
+                foo
+
+                YAML,
+            'header' => "--- # c\n",
+            'nodeClass' => YamlString::class,
+            'expectedHeader' => "--- # c\n",
+            'expectedRootNode' => "foo\n",
+        ];
+
+        yield 'a mapping below a comment line that is no marker' => [
+            'yaml' => <<<'YAML'
+                # --- # c
+                ---
+                a: 1
+
+                YAML,
+            'header' => "# --- # c\n---\n",
+            'nodeClass' => YamlMapping::class,
+            'expectedHeader' => "# --- # c\n---\n",
+            'expectedRootNode' => "a: 1\n",
+        ];
+    }
+
+    #[DataProvider('provideTheWhitespaceInFrontOfTheRootNodeIsRecordedCases')]
+    public function testTheWhitespaceInFrontOfTheRootNodeIsRecorded(
+        string $yaml,
+        string $header,
+        string $nodeClass,
+        string $expectedWhitespaceAfterHeader,
+        string $expectedWhitespaceBeforeRootNode,
+    ): void {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn($nodeClass);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame(
+            $expectedWhitespaceAfterHeader,
+            $document->format->whitespaceAfterHeader,
+            'The document should hold the whitespace between the header and the root node or its properties.',
+        );
+        $this->assertSame(
+            $expectedWhitespaceBeforeRootNode,
+            $document->format->whitespaceBeforeRootNode,
+            'The document should hold the whitespace in front of a root node below its properties or comment lines.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     header: string,
+     *     nodeClass: class-string<YamlNode<mixed>>,
+     *     expectedWhitespaceAfterHeader: string,
+     *     expectedWhitespaceBeforeRootNode: string,
+     * }>
+     */
+    public static function provideTheWhitespaceInFrontOfTheRootNodeIsRecordedCases(): iterable
+    {
+        yield 'a scalar behind the marker' => [
+            'yaml' => "--- foo\n",
+            'header' => '--- ',
+            'nodeClass' => YamlString::class,
+            'expectedWhitespaceAfterHeader' => '',
+            'expectedWhitespaceBeforeRootNode' => '',
+        ];
+
+        yield 'an indented scalar below the marker' => [
+            'yaml' => <<<'YAML'
+                ---
+                  foo
+
+                YAML,
+            'header' => "---\n",
+            'nodeClass' => YamlString::class,
+            'expectedWhitespaceAfterHeader' => '  ',
+            'expectedWhitespaceBeforeRootNode' => '',
+        ];
+
+        yield 'a scalar below a blank line without a header' => [
+            'yaml' => "\nfoo\n",
+            'header' => '',
+            'nodeClass' => YamlString::class,
+            'expectedWhitespaceAfterHeader' => "\n",
+            'expectedWhitespaceBeforeRootNode' => '',
+        ];
+
+        yield 'an indented scalar below its comment lines' => [
+            'yaml' => <<<'YAML'
+                ---
+
+                # c
+                  foo
+
+                YAML,
+            'header' => "---\n",
+            'nodeClass' => YamlString::class,
+            'expectedWhitespaceAfterHeader' => '',
+            'expectedWhitespaceBeforeRootNode' => '  ',
+        ];
+
+        yield 'an indented scalar below its tag' => [
+            'yaml' => <<<'YAML'
+                --- !t
+                  foo
+
+                YAML,
+            'header' => '--- ',
+            'nodeClass' => YamlString::class,
+            'expectedWhitespaceAfterHeader' => '',
+            'expectedWhitespaceBeforeRootNode' => '  ',
+        ];
+
+        yield 'an indented scalar below its tag and a blank line' => [
+            'yaml' => "--- !t\n\n  foo\n",
+            'header' => '--- ',
+            'nodeClass' => YamlString::class,
+            'expectedWhitespaceAfterHeader' => '',
+            'expectedWhitespaceBeforeRootNode' => "\n  ",
+        ];
+
+        yield 'an indented scalar below its anchor and its tag' => [
+            'yaml' => <<<'YAML'
+                --- &a !t
+                  foo
+
+                YAML,
+            'header' => '--- ',
+            'nodeClass' => YamlString::class,
+            'expectedWhitespaceAfterHeader' => '',
+            'expectedWhitespaceBeforeRootNode' => '  ',
+        ];
+
+        yield 'a scalar below two blank lines without a header' => [
+            'yaml' => "\n\nfoo\n",
+            'header' => '',
+            'nodeClass' => YamlString::class,
+            'expectedWhitespaceAfterHeader' => "\n\n",
+            'expectedWhitespaceBeforeRootNode' => '',
+        ];
+
+        yield 'a scalar behind its tag' => [
+            'yaml' => "--- !t foo\n",
+            'header' => '--- ',
+            'nodeClass' => YamlString::class,
+            'expectedWhitespaceAfterHeader' => '',
+            'expectedWhitespaceBeforeRootNode' => '',
+        ];
+
+        yield 'an indented tag below the marker' => [
+            'yaml' => <<<'YAML'
+                ---
+
+                  !t foo
+
+                YAML,
+            'header' => "---\n",
+            'nodeClass' => YamlString::class,
+            'expectedWhitespaceAfterHeader' => "\n  ",
+            'expectedWhitespaceBeforeRootNode' => '',
+        ];
+
+        yield 'an indented mapping below the marker' => [
+            'yaml' => <<<'YAML'
+                ---
+
+                # c
+                  a: 1
+
+                YAML,
+            'header' => "---\n",
+            'nodeClass' => YamlMapping::class,
+            'expectedWhitespaceAfterHeader' => '  ',
+            'expectedWhitespaceBeforeRootNode' => '',
+        ];
+
+        yield 'an indented mapping below its tag and a blank line' => [
+            'yaml' => <<<'YAML'
+                --- !t
+
+                  a: 1
+
+                YAML,
+            'header' => '--- ',
+            'nodeClass' => YamlMapping::class,
+            'expectedWhitespaceAfterHeader' => '',
+            'expectedWhitespaceBeforeRootNode' => '  ',
+        ];
+
+        yield 'an indented mapping below a comment behind its anchor' => [
+            'yaml' => <<<'YAML'
+                --- &a # c
+                  a: 1
+
+                YAML,
+            'header' => '--- ',
+            'nodeClass' => YamlMapping::class,
+            'expectedWhitespaceAfterHeader' => '',
+            'expectedWhitespaceBeforeRootNode' => '  ',
+        ];
+
+        yield 'a mapping below its tag below a comment behind the marker' => [
+            'yaml' => <<<'YAML'
+                --- # c
+                !t
+                a: 1
+
+                YAML,
+            'header' => "--- # c\n",
+            'nodeClass' => YamlMapping::class,
+            'expectedWhitespaceAfterHeader' => "\n",
+            'expectedWhitespaceBeforeRootNode' => '',
+        ];
+
+        yield 'an empty root node' => [
+            'yaml' => "---\n\n",
+            'header' => "---\n",
+            'nodeClass' => YamlNull::class,
+            'expectedWhitespaceAfterHeader' => '',
+            'expectedWhitespaceBeforeRootNode' => '',
+        ];
+    }
+
+    public function testTheRootNodeBelowACommentBehindTheMarkerEndsInFrontOfTheFooter(): void
+    {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn(YamlMapping::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml("--- # c\na: 1\n...\n", setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [
+                YamlDocumentParser::OPTION_DOCUMENT_HEADER => "--- # c\n",
+                YamlDocumentParser::OPTION_DOCUMENT_FOOTER => "...\n",
+            ],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame("a: 1\n", (string) $document->data->yaml, 'The root node should end in front of the footer.');
+    }
+
+    #[DataProvider('provideTheRootNodeBelowACommentBehindTheMarkerIsDetectedPastItsTagCases')]
+    public function testTheRootNodeBelowACommentBehindTheMarkerIsDetectedPastItsTag(
+        string $yaml,
+        string $expectedHeader,
+    ): void {
+        $mappingParser = $this->createStub(NodeParserInterface::class);
+        $mappingParser->method('supports')->willReturnCallback(
+            static fn (YamlReference $yaml): bool => !\in_array(
+                substr(trim($yaml->firstLine ?? ''), 0, 1),
+                ['&', '!'],
+                true,
+            ),
+        );
+        $mappingParser->method('willReturn')->willReturn(YamlMapping::class);
+        $stringParser = $this->createStub(NodeParserInterface::class);
+        $stringParser->method('supports')->willReturn(true);
+        $stringParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$mappingParser, $stringParser]),
+        );
+
+        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => "--- # c\n"],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame(
+            $expectedHeader,
+            $document->documentHeader,
+            'The comment behind the marker should move to a mapping below a tag, but not past an anchor.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedHeader: string}>
+     */
+    public static function provideTheRootNodeBelowACommentBehindTheMarkerIsDetectedPastItsTagCases(): iterable
+    {
+        yield 'a mapping below its tag' => [
+            'yaml' => <<<'YAML'
+                --- # c
+                !t
+                a: 1
+
+                YAML,
+            'expectedHeader' => '---',
+        ];
+
+        yield 'an anchor, which can not stand below the marker' => [
+            'yaml' => <<<'YAML'
+                --- # c
+                &a
+                a: 1
+
+                YAML,
+            'expectedHeader' => "--- # c\n",
         ];
     }
 

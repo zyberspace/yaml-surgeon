@@ -96,7 +96,7 @@ final class SequenceItemFormatTest extends TestCase
 
     public function testWithBlankLinesBefore(): void
     {
-        $format = new SequenceItemFormat('', '  ');
+        $format = new SequenceItemFormat(whitespaceAfterIndicator: '  ');
 
         $newFormat = $format->withBlankLinesBefore("\n");
 
@@ -116,7 +116,7 @@ final class SequenceItemFormatTest extends TestCase
 
     public function testWithBlankLinesBeforeGuardsAgainstSpacesAtTheEnd(): void
     {
-        $format = new SequenceItemFormat('', ' ');
+        $format = new SequenceItemFormat();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -128,7 +128,7 @@ final class SequenceItemFormatTest extends TestCase
 
     public function testWithWhitespaceAfterIndicator(): void
     {
-        $format = new SequenceItemFormat("\n", ' ');
+        $format = new SequenceItemFormat(blankLinesBefore: "\n");
 
         $newFormat = $format->withWhitespaceAfterIndicator("\n  ");
 
@@ -148,11 +148,78 @@ final class SequenceItemFormatTest extends TestCase
 
     public function testWithWhitespaceAfterIndicatorGuardsAgainstContent(): void
     {
-        $format = new SequenceItemFormat('', ' ');
+        $format = new SequenceItemFormat();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('SequenceItemFormat $whitespaceAfterIndicator must be whitespace only.');
 
         $format->withWhitespaceAfterIndicator('a');
+    }
+
+    public function testDefaultValues(): void
+    {
+        $format = new SequenceItemFormat();
+
+        $this->assertSame('', $format->blankLinesBefore, 'A new entry should follow the line above directly.');
+        $this->assertSame(' ', $format->whitespaceAfterIndicator, 'A new entry should have one space behind the "-".');
+        $this->assertFalse(
+            $format->isValueCommentBehindIndicator,
+            'The comment lines of a new value should stand in front of the "-".',
+        );
+        $this->assertSame('', $format->whitespaceBeforeValue, 'A new value should have no whitespace below the "-".');
+    }
+
+    public function testTheValueCommentAndTheWhitespaceBeforeTheValueAreKept(): void
+    {
+        $format = new SequenceItemFormat(isValueCommentBehindIndicator: true, whitespaceBeforeValue: "\n  ");
+
+        $this->assertTrue(
+            $format->isValueCommentBehindIndicator,
+            'The format should keep the place of the comment lines it was constructed with.',
+        );
+        $this->assertSame(
+            "\n  ",
+            $format->whitespaceBeforeValue,
+            'The format should keep the whitespace in front of the value it was constructed with.',
+        );
+    }
+
+    public function testWithIsValueCommentBehindIndicator(): void
+    {
+        $format = new SequenceItemFormat();
+
+        $newFormat = $format->withIsValueCommentBehindIndicator(true);
+
+        $this->assertNotSame($format, $newFormat, 'withIsValueCommentBehindIndicator() should return a new format.');
+        $this->assertTrue(
+            $newFormat->isValueCommentBehindIndicator,
+            'The new format should carry the place of the comment lines it was given.',
+        );
+        $this->assertFalse($format->isValueCommentBehindIndicator, 'The original format should not change.');
+    }
+
+    public function testWithWhitespaceBeforeValue(): void
+    {
+        $format = new SequenceItemFormat();
+
+        $newFormat = $format->withWhitespaceBeforeValue('  ');
+
+        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeValue() should return a new format.');
+        $this->assertSame(
+            '  ',
+            $newFormat->whitespaceBeforeValue,
+            'The new format should carry the whitespace it was given.',
+        );
+        $this->assertSame('', $format->whitespaceBeforeValue, 'The original format should not change.');
+    }
+
+    public function testWithWhitespaceBeforeValueGuardsAgainstContent(): void
+    {
+        $format = new SequenceItemFormat();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('SequenceItemFormat $whitespaceBeforeValue must be whitespace only.');
+
+        $format->withWhitespaceBeforeValue('1');
     }
 }

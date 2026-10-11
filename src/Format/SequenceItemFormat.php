@@ -13,18 +13,35 @@ use YamlSurgeon\Node\YamlSequenceItem;
 readonly class SequenceItemFormat
 {
     /**
-     * @param string $blankLinesBefore         The blank lines in front of the entry, ahead of its comment lines, such
-     *                                         as the "\n" of `- a` over a blank line over `- b`. It is empty when the
-     *                                         entry follows the line above directly.
-     * @param string $whitespaceAfterIndicator The whitespace between the "-" and the value or its properties, such as
-     *                                         the "   " of `-   a`. When the value starts on a line below the "-", it
-     *                                         holds the line break and the indentation of that line, as in `-` over
-     *                                         `  [1, 2]`. It is empty when a comment follows the "-", when the value
-     *                                         is a block collection on a line below and when there is no value.
+     * @param string $blankLinesBefore              The blank lines in front of the entry, ahead of its comment lines,
+     *                                              such as the "\n" of `- a` over a blank line over `- b`. It is empty
+     *                                              when the entry follows the line above directly.
+     * @param string $whitespaceAfterIndicator      The whitespace between the "-" and the value, its properties or its
+     *                                              comment lines, such as the "   " of `-   a`. When they start on a
+     *                                              line below the "-", it holds the line breaks and the indentation of
+     *                                              that line, as in `-` over `  [1, 2]`. A comment behind the "-" ends
+     *                                              its line, so the whitespace then starts behind that comment, as the
+     *                                              "\n  " of `- # c` over `  !t b`. In front of comment lines it ends
+     *                                              with the line break, because a comment line holds its own
+     *                                              indentation. It is empty for a block collection on a line below
+     *                                              without properties and when there is no value.
+     * @param bool   $isValueCommentBehindIndicator Whether the comment lines of the value stand between the "-" and the
+     *                                              value, as the `# c` of `- !t # c` over `  b`, or of `-` over `  # c`
+     *                                              over `  b`. Otherwise they stand in front of the "-", as in `# c`
+     *                                              over `- b`.
+     * @param string $whitespaceBeforeValue         The whitespace in front of a value that starts a line of its own
+     *                                              below its properties or its comment lines, such as the "  " of
+     *                                              `- !t` over `  b`. Below the properties it holds the blank lines
+     *                                              too, as the "\n  " of `- !t` over a blank line over `  b`. Comment
+     *                                              lines keep the blank lines behind them. It is empty when the value
+     *                                              follows on the line of its properties, and for a block collection,
+     *                                              whose format holds its indentation.
      */
     public function __construct(
-        public string $blankLinesBefore,
-        public string $whitespaceAfterIndicator,
+        public string $blankLinesBefore = '',
+        public string $whitespaceAfterIndicator = ' ',
+        public bool $isValueCommentBehindIndicator = false,
+        public string $whitespaceBeforeValue = '',
     ) {
         $this->guard();
     }
@@ -52,6 +69,22 @@ readonly class SequenceItemFormat
         return $format;
     }
 
+    public function withIsValueCommentBehindIndicator(bool $isValueCommentBehindIndicator): self
+    {
+        return clone ($this, ['isValueCommentBehindIndicator' => $isValueCommentBehindIndicator]);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
+     */
+    public function withWhitespaceBeforeValue(string $whitespaceBeforeValue): self
+    {
+        $format = clone ($this, ['whitespaceBeforeValue' => $whitespaceBeforeValue]);
+        $format->guard();
+
+        return $format;
+    }
+
     /**
      * @throws \InvalidArgumentException On an invalid combination. See the withX() methods above.
      */
@@ -72,6 +105,10 @@ readonly class SequenceItemFormat
             throw new \InvalidArgumentException(
                 'SequenceItemFormat $whitespaceAfterIndicator must be whitespace only.',
             );
+        }
+
+        if (trim($this->whitespaceBeforeValue) !== '') {
+            throw new \InvalidArgumentException('SequenceItemFormat $whitespaceBeforeValue must be whitespace only.');
         }
     }
 }

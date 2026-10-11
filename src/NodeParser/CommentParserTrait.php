@@ -41,13 +41,17 @@ trait CommentParserTrait
      * Cuts the blank and comment-only lines off the front of the selected YAML.
      *
      * The comment keeps the blank lines between its lines and behind its last line. The blank lines in front of its
-     * first line are cut off too, but they are not part of the comment. {@see readBlankLinesInFront()} reads them.
+     * first line are cut off too. By default they are no part of the comment, because an entry or a collection reads
+     * them with {@see readBlankLinesInFront()}.
+     *
+     * @param bool $keepBlankLinesInFront Whether the comment keeps the blank lines in front of its first line, as the
+     *                                    comment lines of a value below its key or of a root node do.
      *
      * @return array{0: YamlReference, 1: null|Comment} The YAML from its first content line on, and the comment lines
      *                                                  cut off in front of it, if any. Store the comment in the node
      *                                                  property `$lineComment`.
      */
-    protected function stripLineComments(YamlReference $yaml): array
+    protected function stripLineComments(YamlReference $yaml, bool $keepBlankLinesInFront = false): array
     {
         $contentStart = $yaml->start;
         $comments = [];
@@ -56,7 +60,7 @@ trait CommentParserTrait
 
         foreach ($yaml->lines() as $line) {
             if (trim($line) === '') {
-                if ($firstCommentLine !== null) {
+                if ($firstCommentLine !== null || $keepBlankLinesInFront) {
                     $index = \count($comments);
                     $blankLines[$index] = ($blankLines[$index] ?? '').$line;
                 }

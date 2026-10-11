@@ -64,6 +64,12 @@ final class ParserTest extends TestCase
         '0060_block_scalar_lines_indented_deeper.yaml',
         // Symfony throws `ParseException: Unable to parse … near "plain"`, because the file holds several documents
         '0064_lines_behind_a_root_node.yaml',
+        // Symfony throws `ParseException: The built-in tag "!!str" is not implemented` for a `!!str` with no value
+        // behind it on its line, and `Unable to parse` for a blank line between a key and the value below it. The PHP
+        // YAML extension reads both, as we do.
+        '0065_comments_between_a_key_and_its_value.yaml',
+        // Symfony throws `ParseException: Multiple documents are not supported`
+        '0066_comments_next_to_the_document_marker.yaml',
     ];
 
     /**

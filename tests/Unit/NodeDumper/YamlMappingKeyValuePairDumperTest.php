@@ -63,7 +63,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, $yaml);
         $reflection->getProperty('originalParent')->setValue($pair, null);
@@ -99,7 +99,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, $yaml);
         $reflection->getProperty('originalParent')->setValue($pair, null);
@@ -162,7 +162,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -250,7 +250,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', $whitespaceAfterColon),
+            new MappingKeyValuePairFormat(whitespaceAfterColon: $whitespaceAfterColon),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -380,7 +380,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -432,7 +432,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -488,7 +488,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -536,7 +536,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -578,7 +578,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue($pair, new MappingKeyValuePairFormat($keyType, '', '', ' '));
+        $reflection->getProperty('format')->setRawValue($pair, new MappingKeyValuePairFormat(keyType: $keyType));
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
@@ -654,7 +654,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -703,7 +703,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -826,7 +826,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, new YamlReference($dataHolder, 3, 18));
         $reflection->getProperty('originalParent')->setValue($pair, $mapping);
@@ -869,7 +869,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -920,7 +920,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -989,7 +989,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, $hasPairComment ? $pairComment : null);
@@ -1061,7 +1061,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', "\n  "),
+            new MappingKeyValuePairFormat(whitespaceAfterColon: "\n  "),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -1117,7 +1117,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -1156,7 +1156,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, "\n\n", '  ', ' '),
+            new MappingKeyValuePairFormat(blankLinesBefore: "\n\n", whitespaceBeforeColon: '  '),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -1202,7 +1202,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', $whitespaceAfterColon),
+            new MappingKeyValuePairFormat(whitespaceAfterColon: $whitespaceAfterColon),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -1289,7 +1289,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, $blankLinesBefore, '', ' '),
+            new MappingKeyValuePairFormat(blankLinesBefore: $blankLinesBefore),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, $hasPairComment ? $pairComment : null);
@@ -1376,7 +1376,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -1464,7 +1464,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -1589,7 +1589,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -1638,7 +1638,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -1688,7 +1688,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -1755,7 +1755,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('parent')->setValue($pair, $mapping);
@@ -1814,6 +1814,417 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
             'mappingIndentation' => 4,
             'expectedColumn' => 6,
             'expectedSeparator' => "\n      ",
+        ];
+    }
+
+    /**
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpWritesTheCommentLinesOfTheValueBehindTheKeyCases')]
+    public function testDumpWritesTheCommentLinesOfTheValueBehindTheKey(
+        ?Tag $tag,
+        int $spacesBefore,
+        MappingKeyValuePairFormat $format,
+        int $expectedColumn,
+        array $expectedChunks,
+    ): void {
+        $lineComment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($lineComment);
+        $reflection->getProperty('comment')->setRawValue($lineComment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($lineComment, $spacesBefore);
+        $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
+
+        $value = $this->createStub(YamlString::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('yaml')->setValue($value, null);
+        $reflection->getProperty('originalParent')->setValue($value, null);
+        $reflection->getProperty('wasChanged')->setValue($value, true);
+        $reflection->getProperty('lineComment')->setRawValue($value, $lineComment);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, $tag);
+
+        $entry = $this->createStub(YamlMappingKeyValuePair::class);
+        $reflection = new \ReflectionObject($entry);
+        $reflection->getProperty('format')->setRawValue($entry, $format);
+        $reflection->getProperty('yaml')->setValue($entry, null);
+        $reflection->getProperty('parent')->setValue($entry, null);
+        $reflection->getProperty('lineComment')->setRawValue($entry, null);
+        $reflection->getProperty('trailingComment')->setRawValue($entry, null);
+        $reflection->getProperty('keyTag')->setRawValue($entry, null);
+        $entry->method(PropertyHook::get('key'))->willReturn(5);
+        $entry->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createMock(NodeDumperInterface::class);
+        $valueDumper->expects($this->once())
+            ->method('dump')
+            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->willReturn(['v'])
+        ;
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false),
+                false,
+            ),
+            'The comment lines of the value should stand where its format records them.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     tag: ?Tag,
+     *     spacesBefore: int,
+     *     format: MappingKeyValuePairFormat,
+     *     expectedColumn: int,
+     *     expectedChunks: list<string>,
+     * }>
+     */
+    public static function provideDumpWritesTheCommentLinesOfTheValueBehindTheKeyCases(): iterable
+    {
+        yield 'below the key' => [
+            'tag' => null,
+            'spacesBefore' => 2,
+            'format' => new MappingKeyValuePairFormat(
+                whitespaceAfterColon: "\n",
+                isValueCommentBehindKey: true,
+                whitespaceBeforeValue: '  ',
+            ),
+            'expectedColumn' => 2,
+            'expectedChunks' => ['5:', "\n  # c\n", '  v'],
+        ];
+
+        yield 'below the key with an indentation on record' => [
+            'tag' => null,
+            'spacesBefore' => 2,
+            'format' => new MappingKeyValuePairFormat(
+                whitespaceAfterColon: "\n  ",
+                isValueCommentBehindKey: true,
+                whitespaceBeforeValue: '  ',
+            ),
+            'expectedColumn' => 2,
+            'expectedChunks' => ['5:', "\n  # c\n", '  v'],
+        ];
+
+        yield 'behind the tag' => [
+            'tag' => new Tag('!t', ' '),
+            'spacesBefore' => 0,
+            'format' => new MappingKeyValuePairFormat(isValueCommentBehindKey: true, whitespaceBeforeValue: '  '),
+            'expectedColumn' => 2,
+            'expectedChunks' => ['5:', ' !t', " # c\n", '  v'],
+        ];
+
+        yield 'behind a tag without whitespace on record' => [
+            'tag' => new Tag('!t', ''),
+            'spacesBefore' => 0,
+            'format' => new MappingKeyValuePairFormat(isValueCommentBehindKey: true, whitespaceBeforeValue: '  '),
+            'expectedColumn' => 2,
+            'expectedChunks' => ['5:', ' !t', " # c\n", '  v'],
+        ];
+
+        yield 'below the tag' => [
+            'tag' => new Tag('!t', "\n  "),
+            'spacesBefore' => 2,
+            'format' => new MappingKeyValuePairFormat(isValueCommentBehindKey: true, whitespaceBeforeValue: '    '),
+            'expectedColumn' => 4,
+            'expectedChunks' => ['5:', ' !t', "\n  # c\n", '    v'],
+        ];
+
+        yield 'below the key without a line break or an indentation on record' => [
+            'tag' => null,
+            'spacesBefore' => 2,
+            'format' => new MappingKeyValuePairFormat(isValueCommentBehindKey: true),
+            'expectedColumn' => 2,
+            'expectedChunks' => ['5:', "\n  # c\n", '  v'],
+        ];
+
+        yield 'in front of the key' => [
+            'tag' => null,
+            'spacesBefore' => 0,
+            'format' => new MappingKeyValuePairFormat(),
+            'expectedColumn' => 3,
+            'expectedChunks' => ["# c\n", '5:', ' v'],
+        ];
+    }
+
+    public function testDumpWritesTheCommentLinesOfABlockCollectionInFrontOfTheKey(): void
+    {
+        $lineComment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($lineComment);
+        $reflection->getProperty('comment')->setRawValue($lineComment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($lineComment, 0);
+        $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
+
+        $collectionFormat = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($collectionFormat, 2);
+
+        $value = $this->createStub(YamlMapping::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('yaml')->setValue($value, null);
+        $reflection->getProperty('originalParent')->setValue($value, null);
+        $reflection->getProperty('wasChanged')->setValue($value, true);
+        $reflection->getProperty('lineComment')->setRawValue($value, $lineComment);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, null);
+        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($value, $collectionFormat);
+
+        $entry = $this->createStub(YamlMappingKeyValuePair::class);
+        $reflection = new \ReflectionObject($entry);
+        $reflection->getProperty('format')->setRawValue(
+            $entry,
+            new MappingKeyValuePairFormat(isValueCommentBehindKey: true),
+        );
+        $reflection->getProperty('yaml')->setValue($entry, null);
+        $reflection->getProperty('parent')->setValue($entry, null);
+        $reflection->getProperty('lineComment')->setRawValue($entry, null);
+        $reflection->getProperty('trailingComment')->setRawValue($entry, null);
+        $reflection->getProperty('keyTag')->setRawValue($entry, null);
+        $entry->method(PropertyHook::get('key'))->willReturn(5);
+        $entry->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createMock(NodeDumperInterface::class);
+        $valueDumper->expects($this->once())->method('dump')->willReturn(['  a: 1']);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            ["# c\n", '5:', "\n  a: 1"],
+            iterator_to_array(
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false),
+                false,
+            ),
+            'The comment lines of a block collection should stand in front of the key.',
+        );
+    }
+
+    /**
+     * @param class-string<YamlMapping|YamlString> $valueClass
+     * @param list<string>                         $expectedChunks
+     */
+    #[DataProvider('provideDumpWritesTheCommentBehindTheKeyWhereItsFormatRecordsItCases')]
+    public function testDumpWritesTheCommentBehindTheKeyWhereItsFormatRecordsIt(
+        string $valueClass,
+        Tag $tag,
+        MappingKeyValuePairFormat $format,
+        int $expectedColumn,
+        array $expectedChunks,
+    ): void {
+        $comment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($comment);
+        $reflection->getProperty('comment')->setRawValue($comment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
+        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+
+        $isBlockCollection = $valueClass === YamlMapping::class;
+
+        $value = $this->createStub($valueClass);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('yaml')->setValue($value, null);
+        $reflection->getProperty('originalParent')->setValue($value, null);
+        $reflection->getProperty('wasChanged')->setValue($value, true);
+        $reflection->getProperty('lineComment')->setRawValue($value, null);
+        $reflection->getProperty('trailingComment')->setRawValue($value, $isBlockCollection ? $comment : null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, $tag);
+        if ($isBlockCollection) {
+            $collectionFormat = $this->createStub(BlockCollectionFormat::class);
+            new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($collectionFormat, 2);
+            $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
+            $reflection->getProperty('format')->setRawValue($value, $collectionFormat);
+        }
+
+        $entry = $this->createStub(YamlMappingKeyValuePair::class);
+        $reflection = new \ReflectionObject($entry);
+        $reflection->getProperty('format')->setRawValue($entry, $format);
+        $reflection->getProperty('yaml')->setValue($entry, null);
+        $reflection->getProperty('parent')->setValue($entry, null);
+        $reflection->getProperty('lineComment')->setRawValue($entry, null);
+        $reflection->getProperty('trailingComment')->setRawValue($entry, $isBlockCollection ? null : $comment);
+        $reflection->getProperty('keyTag')->setRawValue($entry, null);
+        $entry->method(PropertyHook::get('key'))->willReturn(5);
+        $entry->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createMock(NodeDumperInterface::class);
+        $valueDumper->expects($this->once())
+            ->method('dump')
+            ->with($value, false, LineBreak::LF, $isBlockCollection ? 2 : 0, $expectedColumn)
+            ->willReturn([$isBlockCollection ? '  a: 1' : 'v'])
+        ;
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false),
+                false,
+            ),
+            'The comment should stand in front of properties on a line below, and behind properties on its line.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     valueClass: class-string<YamlMapping|YamlString>,
+     *     tag: Tag,
+     *     format: MappingKeyValuePairFormat,
+     *     expectedColumn: int,
+     *     expectedChunks: list<string>,
+     * }>
+     */
+    public static function provideDumpWritesTheCommentBehindTheKeyWhereItsFormatRecordsItCases(): iterable
+    {
+        yield 'in front of the tag of a block collection below' => [
+            'valueClass' => YamlMapping::class,
+            'tag' => new Tag('!t', "\n"),
+            'format' => new MappingKeyValuePairFormat(whitespaceAfterColon: "\n  "),
+            'expectedColumn' => 0,
+            'expectedChunks' => ['5:', ' # c', "\n  !t", "\n  a: 1"],
+        ];
+
+        yield 'behind the tag of a block collection' => [
+            'valueClass' => YamlMapping::class,
+            'tag' => new Tag('!t', "\n"),
+            'format' => new MappingKeyValuePairFormat(),
+            'expectedColumn' => 0,
+            'expectedChunks' => ['5:', ' !t', ' # c', "\n  a: 1"],
+        ];
+
+        yield 'behind the tag of a scalar' => [
+            'valueClass' => YamlString::class,
+            'tag' => new Tag('!t', ' '),
+            'format' => new MappingKeyValuePairFormat(),
+            'expectedColumn' => 2,
+            'expectedChunks' => ['5:', ' !t', ' # c', "\n  v"],
+        ];
+
+        yield 'in front of the tag of a scalar below' => [
+            'valueClass' => YamlString::class,
+            'tag' => new Tag('!t', ' '),
+            'format' => new MappingKeyValuePairFormat(whitespaceAfterColon: "\n  "),
+            'expectedColumn' => 5,
+            'expectedChunks' => ['5:', ' # c', "\n  !t", ' v'],
+        ];
+    }
+
+    /**
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpWritesAScalarBelowItsPropertiesOrItsCommentCases')]
+    public function testDumpWritesAScalarBelowItsPropertiesOrItsComment(
+        ?Tag $tag,
+        bool $hasComment,
+        MappingKeyValuePairFormat $format,
+        int $expectedColumn,
+        array $expectedChunks,
+    ): void {
+        $comment = null;
+        if ($hasComment) {
+            $comment = $this->createStub(Comment::class);
+            $reflection = new \ReflectionObject($comment);
+            $reflection->getProperty('comment')->setRawValue($comment, 'c');
+            $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
+            $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+        }
+
+        $value = $this->createStub(YamlString::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('yaml')->setValue($value, null);
+        $reflection->getProperty('originalParent')->setValue($value, null);
+        $reflection->getProperty('wasChanged')->setValue($value, true);
+        $reflection->getProperty('lineComment')->setRawValue($value, null);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, $tag);
+
+        $entry = $this->createStub(YamlMappingKeyValuePair::class);
+        $reflection = new \ReflectionObject($entry);
+        $reflection->getProperty('format')->setRawValue($entry, $format);
+        $reflection->getProperty('yaml')->setValue($entry, null);
+        $reflection->getProperty('parent')->setValue($entry, null);
+        $reflection->getProperty('lineComment')->setRawValue($entry, null);
+        $reflection->getProperty('trailingComment')->setRawValue($entry, $comment);
+        $reflection->getProperty('keyTag')->setRawValue($entry, null);
+        $entry->method(PropertyHook::get('key'))->willReturn(5);
+        $entry->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createMock(NodeDumperInterface::class);
+        $valueDumper->expects($this->once())
+            ->method('dump')
+            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->willReturn(['v'])
+        ;
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false),
+                false,
+            ),
+            'A scalar should start at the line and the indentation its format records.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     tag: ?Tag,
+     *     hasComment: bool,
+     *     format: MappingKeyValuePairFormat,
+     *     expectedColumn: int,
+     *     expectedChunks: list<string>,
+     * }>
+     */
+    public static function provideDumpWritesAScalarBelowItsPropertiesOrItsCommentCases(): iterable
+    {
+        yield 'below its tag and a blank line' => [
+            'tag' => new Tag('!t', "\n"),
+            'hasComment' => false,
+            'format' => new MappingKeyValuePairFormat(whitespaceBeforeValue: "\n  "),
+            'expectedColumn' => 2,
+            'expectedChunks' => ['5:', ' !t', "\n\n  v"],
+        ];
+
+        yield 'below its tag with spaces behind its line break' => [
+            'tag' => new Tag('!t', "\n  "),
+            'hasComment' => false,
+            'format' => new MappingKeyValuePairFormat(whitespaceBeforeValue: "\n  "),
+            'expectedColumn' => 2,
+            'expectedChunks' => ['5:', ' !t', "\n\n  v"],
+        ];
+
+        yield 'below the comment behind the key without a line break on record' => [
+            'tag' => null,
+            'hasComment' => true,
+            'format' => new MappingKeyValuePairFormat(),
+            'expectedColumn' => 2,
+            'expectedChunks' => ['5:', ' # c', "\n  v"],
+        ];
+
+        yield 'below its tag without an indentation on record' => [
+            'tag' => new Tag('!t', "\n"),
+            'hasComment' => false,
+            'format' => new MappingKeyValuePairFormat(),
+            'expectedColumn' => 6,
+            'expectedChunks' => ['5:', ' !t', ' v'],
+        ];
+
+        yield 'below the comment behind the key' => [
+            'tag' => null,
+            'hasComment' => true,
+            'format' => new MappingKeyValuePairFormat(whitespaceAfterColon: "\n\n     "),
+            'expectedColumn' => 5,
+            'expectedChunks' => ['5:', ' # c', "\n\n     v"],
         ];
     }
 

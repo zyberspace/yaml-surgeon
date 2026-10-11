@@ -59,7 +59,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             );
         }
 
-        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
         // The cut comment lines ended with their line break, so the rest starts a line of its own
         $firstLineColumn = $contentYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 

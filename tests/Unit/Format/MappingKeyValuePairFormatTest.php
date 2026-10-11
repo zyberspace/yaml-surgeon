@@ -183,7 +183,11 @@ final class MappingKeyValuePairFormatTest extends TestCase
 
     public function testWithKeyType(): void
     {
-        $format = new MappingKeyValuePairFormat(StringType::PLAIN, "\n", ' ', '  ');
+        $format = new MappingKeyValuePairFormat(
+            blankLinesBefore: "\n",
+            whitespaceBeforeColon: ' ',
+            whitespaceAfterColon: '  ',
+        );
 
         $newFormat = $format->withKeyType(StringType::DOUBLE_QUOTED);
 
@@ -199,7 +203,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
 
     public function testWithKeyTypeGuardsAgainstABlockScalar(): void
     {
-        $format = new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ');
+        $format = new MappingKeyValuePairFormat();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -211,7 +215,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
 
     public function testWithBlankLinesBefore(): void
     {
-        $format = new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ');
+        $format = new MappingKeyValuePairFormat();
 
         $newFormat = $format->withBlankLinesBefore("\n\n");
 
@@ -226,7 +230,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
 
     public function testWithWhitespaceBeforeColon(): void
     {
-        $format = new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ');
+        $format = new MappingKeyValuePairFormat();
 
         $newFormat = $format->withWhitespaceBeforeColon(' ');
 
@@ -241,7 +245,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
 
     public function testWithWhitespaceAfterColon(): void
     {
-        $format = new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ');
+        $format = new MappingKeyValuePairFormat();
 
         $newFormat = $format->withWhitespaceAfterColon("\n  ");
 
@@ -254,10 +258,69 @@ final class MappingKeyValuePairFormatTest extends TestCase
         $this->assertSame(' ', $format->whitespaceAfterColon, 'The original format should not change.');
     }
 
+    public function testDefaultValues(): void
+    {
+        $format = new MappingKeyValuePairFormat();
+
+        $this->assertSame(StringType::PLAIN, $format->keyType, 'A new pair should have a plain key.');
+        $this->assertSame('', $format->blankLinesBefore, 'A new pair should follow the line above directly.');
+        $this->assertSame('', $format->whitespaceBeforeColon, 'A new pair should have no space in front of the colon.');
+        $this->assertSame(' ', $format->whitespaceAfterColon, 'A new pair should have one space behind the colon.');
+        $this->assertFalse(
+            $format->isValueCommentBehindKey,
+            'The comment lines of a new value should stand in front of the key.',
+        );
+        $this->assertSame('', $format->whitespaceBeforeValue, 'A new value should have no whitespace below the key.');
+    }
+
+    public function testTheValueCommentAndTheWhitespaceBeforeTheValueAreKept(): void
+    {
+        $format = new MappingKeyValuePairFormat(isValueCommentBehindKey: true, whitespaceBeforeValue: "\n  ");
+
+        $this->assertTrue(
+            $format->isValueCommentBehindKey,
+            'The format should keep the place of the comment lines it was constructed with.',
+        );
+        $this->assertSame(
+            "\n  ",
+            $format->whitespaceBeforeValue,
+            'The format should keep the whitespace in front of the value it was constructed with.',
+        );
+    }
+
+    public function testWithIsValueCommentBehindKey(): void
+    {
+        $format = new MappingKeyValuePairFormat();
+
+        $newFormat = $format->withIsValueCommentBehindKey(true);
+
+        $this->assertNotSame($format, $newFormat, 'withIsValueCommentBehindKey() should return a new format.');
+        $this->assertTrue(
+            $newFormat->isValueCommentBehindKey,
+            'The new format should carry the place of the comment lines it was given.',
+        );
+        $this->assertFalse($format->isValueCommentBehindKey, 'The original format should not change.');
+    }
+
+    public function testWithWhitespaceBeforeValue(): void
+    {
+        $format = new MappingKeyValuePairFormat();
+
+        $newFormat = $format->withWhitespaceBeforeValue('  ');
+
+        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeValue() should return a new format.');
+        $this->assertSame(
+            '  ',
+            $newFormat->whitespaceBeforeValue,
+            'The new format should carry the whitespace it was given.',
+        );
+        $this->assertSame('', $format->whitespaceBeforeValue, 'The original format should not change.');
+    }
+
     #[DataProvider('provideEveryWhitespaceSetterValidatesItsValueCases')]
     public function testEveryWhitespaceSetterValidatesItsValue(string $setter, string $expectedMessage): void
     {
-        $format = new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ');
+        $format = new MappingKeyValuePairFormat();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
@@ -283,6 +346,11 @@ final class MappingKeyValuePairFormatTest extends TestCase
         yield 'behind the colon' => [
             'setter' => 'withWhitespaceAfterColon',
             'expectedMessage' => 'MappingKeyValuePairFormat $whitespaceAfterColon must be whitespace only.',
+        ];
+
+        yield 'in front of the value' => [
+            'setter' => 'withWhitespaceBeforeValue',
+            'expectedMessage' => 'MappingKeyValuePairFormat $whitespaceBeforeValue must be whitespace only.',
         ];
     }
 }

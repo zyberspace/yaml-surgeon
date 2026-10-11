@@ -145,10 +145,11 @@ final class YamlAliasParserTest extends TestCase
 
     public function testParseReadsTheCommentsAroundTheAlias(): void
     {
-        $alias = new YamlAliasParser()->parse($this->createYaml("# above\n*base # behind\n", setLength: true));
+        $alias = new YamlAliasParser()->parse($this->createYaml("\n# above\n*base # behind\n", setLength: true));
 
         $this->assertInstanceOf(YamlAlias::class, $alias);
         $this->assertSame('above', $alias->lineComment?->comment, 'The comment run in front becomes the line comment.');
+        $this->assertSame([0 => "\n"], $alias->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame('behind', $alias->trailingComment?->comment, 'The comment behind it trails the alias.');
     }
 

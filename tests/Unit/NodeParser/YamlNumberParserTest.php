@@ -1116,6 +1116,7 @@ final class YamlNumberParserTest extends TestCase
     public function testParseReadsTheComments(): void
     {
         $numberNode = new YamlNumberParser()->parse($this->createYaml(<<<'YAML'
+
             # Above
             1_000  # Behind
 
@@ -1125,6 +1126,7 @@ final class YamlNumberParserTest extends TestCase
         $this->assertSame(1000, $numberNode->data, 'The comments should not end up in the number.');
         $this->assertTrue($numberNode->format->splitByUnderscore, 'The format should be read from the number alone.');
         $this->assertSame('Above', $numberNode->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertSame([0 => "\n"], $numberNode->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame(2, $numberNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
         $this->assertSame('Behind', $numberNode->trailingComment->comment, 'The comment behind should be read.');
     }

@@ -76,7 +76,42 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
             start: $yaml->start + \strlen($documentHeader),
             length: $yaml->length - \strlen($documentHeader) - \strlen($documentFooter),
         );
-        $childOptions = [
+        $childOptions = [];
+        $whitespaceAfterHeader = '';
+
+        // A comment behind a bare "---" ends the marker's line. A block collection or an empty root node takes it as
+        // its trailing comment, the way it takes one behind a key. Any other root node can have a trailing comment of
+        // its own, so the header keeps it.
+        $markerLineStart = strrpos(rtrim($documentHeader, "\r\n"), "\n");
+        $markerLineStart = $markerLineStart === false ? 0 : $markerLineStart + 1;
+        if (preg_match('/^--- +#/', substr($documentHeader, $markerLineStart)) === 1) {
+            $behindMarkerStart = $yaml->start + $markerLineStart + 3;
+            [$behindComment, $comment] = $this->stripCommentBehindSeparator(
+                $yaml->newFromSelf($behindMarkerStart, null),
+                3,
+            );
+            $lineBreak = $behindComment->firstLine ?? '';
+            $rootStart = $behindComment->start + \strlen($lineBreak);
+            $root = $yaml->newFromSelf($rootStart, $body->start + $body->length - $rootStart);
+            [$rootContent] = $this->stripLineComments($root);
+
+            if (
+                \in_array(
+                    $this->findParserForYaml($root, false, true)->willReturn(),
+                    [YamlMapping::class, YamlSequence::class],
+                    true,
+                )
+                || trim($rootContent->firstLine ?? '') === ''
+            ) {
+                $documentHeader = substr($documentHeader, 0, $markerLineStart + 3);
+                $body = $root;
+                $firstLineColumn = 0;
+                $childOptions[self::OPTION_TRAILING_COMMENT] = $comment;
+                $whitespaceAfterHeader = $lineBreak;
+            }
+        }
+
+        $childOptions += [
             self::OPTION_CAN_CONTAIN_TAG => true,
             // Like a key or a sequence indicator, the marker takes an anchor behind it on its own line
             self::OPTION_CAN_CONTAIN_ANCHOR => $firstLineColumn > 0,
@@ -107,13 +142,61 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
 
             $closingYaml = $body->newFromSelf($contentEnd, $body->start + $body->length - $contentEnd);
             [, $closingComment] = $this->stripLineComments($closingYaml);
-            $format = new DocumentFormat($this->readBlankLinesInFront($closingYaml));
+            $format = new DocumentFormat(blankLinesBehindRootNode: $this->readBlankLinesInFront($closingYaml));
 
             [$childNode, $setChildNodeParent] = $this->createLazyYamlNode(
                 $body->newFromSelf($body->start, $contentEnd - $body->start),
                 parserOptions: $childOptions,
             );
         }
+
+        // Read the whitespace in front of the root node, its properties or its comment lines. In front of a block
+        // collection, the blank lines and the comment lines belong to its first entry. Properties on a line of their
+        // own stand on the first line of the body, so no blank line or comment line comes in front of them.
+        $nodeYaml = $childNode->yaml ?? $body;
+        [$nodeContent, $ownLineComment] = $this->stripLineComments($nodeYaml);
+        $isEmpty = trim($nodeContent->firstLine ?? '') === '';
+        if ($isEmpty) {
+            $whitespaceAfterHeader = '';
+        } elseif ($firstLineColumn === 0) {
+            $blankLines = '';
+            foreach ($body->lines() as $line) {
+                $indentation = strspn($line, ' ');
+                if (trim($line) === '' || ($isBlockCollection && $line[$indentation] === '#')) {
+                    $blankLines .= $isBlockCollection ? '' : $line;
+
+                    continue;
+                }
+
+                if ($line[$indentation] !== '#') {
+                    $whitespaceAfterHeader .= $blankLines.substr($line, 0, $indentation);
+                }
+
+                break;
+            }
+        }
+
+        // Read the whitespace in front of a root node that starts its own line below its properties or comment lines
+        $propertiesYaml = $body->newFromSelf($body->start, $nodeYaml->start - $body->start);
+        $isBelowProperties = str_contains($propertiesYaml->read(), "\n");
+        $isBelowComment = !$isBlockCollection && $ownLineComment !== null;
+        $whitespaceBeforeRootNode = '';
+        if (!$isEmpty && ($isBelowProperties || $isBelowComment)) {
+            $rootLine = $nodeContent->firstLine ?? '';
+            $whitespaceBeforeRootNode = substr($rootLine, 0, strspn($rootLine, ' '));
+            if (!$isBlockCollection && !$isBelowComment) {
+                $whitespaceBeforeRootNode = $nodeYaml->newFromSelf(
+                    $nodeYaml->start,
+                    $nodeContent->start - $nodeYaml->start,
+                )->read().$whitespaceBeforeRootNode;
+            }
+        }
+
+        $format = new DocumentFormat(
+            whitespaceAfterHeader: $whitespaceAfterHeader,
+            whitespaceBeforeRootNode: $whitespaceBeforeRootNode,
+            blankLinesBehindRootNode: $format->blankLinesBehindRootNode,
+        );
 
         $document = new YamlDocument(
             $format,

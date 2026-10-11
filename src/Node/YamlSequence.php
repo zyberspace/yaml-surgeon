@@ -114,7 +114,7 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
 
         if ($offset === null) {
             $data = $this->data;
-            $item = new YamlSequenceItem(new SequenceItemFormat('', ' '), $value, $this);
+            $item = new YamlSequenceItem(new SequenceItemFormat(), $value, $this);
             $item->adoptChild($value);
             $data[] = $item;
             $this->data = $data;

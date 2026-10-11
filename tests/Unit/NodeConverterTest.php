@@ -65,13 +65,13 @@ final class NodeConverterTest extends TestCase
         $second = $this->createStub(YamlNode::class);
         $mapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             new YamlMappingKeyValuePair(
-                new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+                new MappingKeyValuePairFormat(),
                 'a',
                 $first,
                 null,
             ),
             new YamlMappingKeyValuePair(
-                new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+                new MappingKeyValuePairFormat(),
                 1,
                 $second,
                 null,
@@ -93,13 +93,13 @@ final class NodeConverterTest extends TestCase
     {
         $mapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             new YamlMappingKeyValuePair(
-                new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+                new MappingKeyValuePairFormat(),
                 'a',
                 $this->createStub(YamlNode::class),
                 null,
             ),
             new YamlMappingKeyValuePair(
-                new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+                new MappingKeyValuePairFormat(),
                 'b',
                 $this->createStub(YamlNode::class),
                 null,
@@ -130,7 +130,7 @@ final class NodeConverterTest extends TestCase
         $mapping = new YamlMapping(
             $this->createStub(BlockCollectionFormat::class),
             [new YamlMappingKeyValuePair(
-                new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+                new MappingKeyValuePairFormat(),
                 'a',
                 $this->createStub(YamlNode::class),
                 null,
@@ -187,7 +187,7 @@ final class NodeConverterTest extends TestCase
         $keyTag = $this->createStub(Tag::class);
         $mapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             new YamlMappingKeyValuePair(
-                new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+                new MappingKeyValuePairFormat(),
                 'a',
                 $this->createStub(YamlNode::class),
                 null,
@@ -213,7 +213,7 @@ final class NodeConverterTest extends TestCase
         $trailingComment = new Comment('trailing', 1, 0, []);
         $mapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             new YamlMappingMergeKey(
-                new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+                new MappingKeyValuePairFormat(),
                 $value,
                 null,
                 null,
@@ -221,7 +221,7 @@ final class NodeConverterTest extends TestCase
                 $trailingComment,
             ),
             new YamlMappingKeyValuePair(
-                new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+                new MappingKeyValuePairFormat(),
                 'a',
                 $this->createStub(YamlNode::class),
                 null,
@@ -247,13 +247,13 @@ final class NodeConverterTest extends TestCase
     {
         $mapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             new YamlMappingKeyValuePair(
-                new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+                new MappingKeyValuePairFormat(),
                 'm',
                 new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null),
                 null,
             ),
             new YamlMappingKeyValuePair(
-                new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+                new MappingKeyValuePairFormat(),
                 's',
                 new YamlSequence($this->createStub(BlockCollectionFormat::class), [], null),
                 null,
@@ -302,8 +302,8 @@ final class NodeConverterTest extends TestCase
         $second = $this->createStub(YamlNode::class);
         $sequence = new YamlSequence(
             $this->createStub(BlockCollectionFormat::class),
-            [new YamlSequenceItem(new SequenceItemFormat('', ' '), $first, null), new YamlSequenceItem(
-                new SequenceItemFormat('', ' '),
+            [new YamlSequenceItem(new SequenceItemFormat(), $first, null), new YamlSequenceItem(
+                new SequenceItemFormat(),
                 $second,
                 null,
             )],
@@ -328,8 +328,8 @@ final class NodeConverterTest extends TestCase
     public function testASequenceConvertedToFlowStyleIsWrittenInThePlainestSpellingThereIs(): void
     {
         $sequence = new YamlSequence($this->createStub(BlockCollectionFormat::class), [
-            new YamlSequenceItem(new SequenceItemFormat('', ' '), $this->createStub(YamlNode::class), null),
-            new YamlSequenceItem(new SequenceItemFormat('', ' '), $this->createStub(YamlNode::class), null),
+            new YamlSequenceItem(new SequenceItemFormat(), $this->createStub(YamlNode::class), null),
+            new YamlSequenceItem(new SequenceItemFormat(), $this->createStub(YamlNode::class), null),
         ], null);
 
         $yamlFlowSequence = new NodeConverter()->blockSequenceToFlowSequence($sequence);
@@ -391,7 +391,7 @@ final class NodeConverterTest extends TestCase
         $trailingComment = new Comment('trailing', 1, 0, []);
         $sequence = new YamlSequence($this->createStub(BlockCollectionFormat::class), [
             new YamlSequenceItem(
-                new SequenceItemFormat('', ' '),
+                new SequenceItemFormat(),
                 $this->createStub(YamlNode::class),
                 null,
                 null,
@@ -410,12 +410,12 @@ final class NodeConverterTest extends TestCase
     {
         $sequence = new YamlSequence($this->createStub(BlockCollectionFormat::class), [
             new YamlSequenceItem(
-                new SequenceItemFormat('', ' '),
+                new SequenceItemFormat(),
                 new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null),
                 null,
             ),
             new YamlSequenceItem(
-                new SequenceItemFormat('', ' '),
+                new SequenceItemFormat(),
                 new YamlSequence($this->createStub(BlockCollectionFormat::class), [], null),
                 null,
             ),
@@ -755,13 +755,13 @@ final class NodeConverterTest extends TestCase
     {
         $mapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             new YamlMappingKeyValuePair(
-                new MappingKeyValuePairFormat(StringType::DOUBLE_QUOTED, '', '', ' '),
+                new MappingKeyValuePairFormat(keyType: StringType::DOUBLE_QUOTED),
                 'a',
                 $this->createStub(YamlNode::class),
                 null,
             ),
             new YamlMappingKeyValuePair(
-                new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+                new MappingKeyValuePairFormat(),
                 'b, c',
                 $this->createStub(YamlNode::class),
                 null,

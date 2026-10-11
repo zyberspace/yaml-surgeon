@@ -54,10 +54,15 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         $format = $node->format;
         $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
         $isValueCopied = !$forceRecreate && !$value->wasChanged && $value->yaml !== null;
+        $isBlockCollection = ($value instanceof YamlMapping || $value instanceof YamlSequence) && $value->data !== [];
 
-        // The comment lines of the value stand in front of the key, unless the copy of the value writes them
+        // The comment lines of the value stand in front of the key or behind it, unless the copied value writes them
         $valueLineComment = $value->lineComment;
         if ($valueLineComment !== null && $isValueCopied && $this->isLineCommentInSource($value)) {
+            $valueLineComment = null;
+        }
+        $valueCommentBehindKey = $format->isValueCommentBehindKey && !$isBlockCollection ? $valueLineComment : null;
+        if ($valueCommentBehindKey !== null) {
             $valueLineComment = null;
         }
 
@@ -85,14 +90,12 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
 
         yield $column !== 0 ? ltrim($line, ' ') : $line;
 
-        $isBlockCollection = ($value instanceof YamlMapping || $value instanceof YamlSequence) && $value->data !== [];
-
         $valueIndent = $isBlockCollection ? $indent + $value->format->indentation : $indent;
 
         // A value from a line below the key stays there. A copy writes its own indentation, at the distance it had to
         // its key or "-". A document's root node has no such distance, so a copy of it moves behind the key.
         [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
-        $isLineBelowKey = !$isBlockCollection && str_contains($format->whitespaceAfterColon, "\n");
+        $isLineBelowKey = str_contains($format->whitespaceAfterColon, "\n");
         $isCopiedFromBelow = !$forceRecreate
             && !$value->wasChanged
             && $value->yaml !== null
@@ -107,9 +110,21 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
                 $format->whitespaceAfterColon,
                 $shift,
             ),
-            $format->whitespaceAfterColon === '', str_contains($format->whitespaceAfterColon, "\n") => ' ',
+            $format->whitespaceAfterColon === '', $isLineBelowKey => ' ',
             default => $format->whitespaceAfterColon,
         };
+
+        // A comment behind the key ends the line. A block collection holds the comment behind the key, so the pair
+        // writes it. It stands behind properties on the key's line, and in front of properties on a line below.
+        $keyLineComments = array_filter([$node->trailingComment, $isBlockCollection ? $value->trailingComment : null]);
+        $isLineEnded = false;
+        if ($keyLineComments !== [] && ($properties === '' || $isLineBelowKey)) {
+            foreach ($keyLineComments as $trailingComment) {
+                yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
+            }
+
+            $isLineEnded = true;
+        }
 
         if ($properties !== '') {
             $written = $whitespaceAfterColon.$properties;
@@ -117,14 +132,12 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
             yield $written;
 
             $line = array_last(explode("\n", $line.$written));
-        }
+            $isLineEnded = false;
 
-        // A comment behind the key ends the line. A block collection holds the comment behind the key, so the pair
-        // writes it.
-        $isLineEnded = false;
-        foreach ([$node->trailingComment, $isBlockCollection ? $value->trailingComment : null] as $trailingComment) {
-            if ($trailingComment !== null) {
-                yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
+            if ($keyLineComments !== [] && !$isLineBelowKey) {
+                foreach ($keyLineComments as $trailingComment) {
+                    yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
+                }
 
                 $isLineEnded = true;
             }
@@ -133,15 +146,41 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         // A scalar below a comment takes the step of the mapping around the pair. A pair outside a mapping gets the
         // default.
         $parentStep = $node->parent->format->indentation ?? 2;
+        $lineBreakAndIndent = $lineBreak->value.str_repeat(' ', $indent + $parentStep);
 
-        // A line break behind the properties stays only where the value starts on the next line. An empty value
-        // writes nothing, so it gets no separator.
+        // The comment lines of the value continue the line of its properties, or start below the key or below the
+        // properties
+        if ($valueCommentBehindKey !== null) {
+            $inFront = match (true) {
+                $properties === '' => str_contains($format->whitespaceAfterColon, "\n")
+                    ? rtrim($format->whitespaceAfterColon, ' ')
+                    : $lineBreak->value,
+                str_contains($whitespace, "\n") => rtrim($whitespace, ' '),
+                default => $whitespace === '' ? ' ' : $whitespace,
+            };
+            $written = $inFront.$this->writeLineComment($valueCommentBehindKey, $shift, $lineBreak);
+
+            yield $written;
+
+            $line = '';
+        }
+
+        // A line break behind the properties stays where the value starts on the next line, or where the format records
+        // the whitespace in front of the value. An empty value writes nothing, so it gets no separator.
+        $isBelowProperties = $properties !== '' && str_contains($whitespace, "\n");
         $separator = match (true) {
-            $isLineEnded && !$startsLine => $lineBreak->value.str_repeat(' ', $indent + $parentStep),
+            $valueCommentBehindKey !== null => $format->whitespaceBeforeValue === ''
+                ? substr($lineBreakAndIndent, \strlen($lineBreak->value))
+                : substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1),
+            $isLineEnded && !$startsLine => $isLineBelowKey
+                ? $whitespaceAfterColon
+                : $lineBreakAndIndent,
             $isLineEnded => $lineBreak->value,
             $properties === '' => $startsLine ? $lineBreak->value : $whitespaceAfterColon,
-            $startsLine => str_contains($whitespace, "\n") ? $whitespace : $lineBreak->value,
-            default => str_contains($whitespace, "\n") ? ' ' : $whitespace,
+            $startsLine => $isBelowProperties ? $whitespace : $lineBreak->value,
+            $isBelowProperties && $format->whitespaceBeforeValue !== '' => rtrim($whitespace, ' ')
+                .substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1),
+            default => $isBelowProperties ? ' ' : $whitespace,
         };
 
         $valueColumn = $startsLine ? 0 : \strlen(array_last(explode("\n", $line.$separator)));

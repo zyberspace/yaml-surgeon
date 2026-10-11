@@ -1,0 +1,33 @@
+# Comments and properties between a key or a "-" and the value below it
+comment behind the key: # behind the key
+  !!str
+  12
+comment behind the tag: !!str # behind the tag
+  13
+comment behind the anchor: &behind # behind the anchor
+    deeper
+comment lines below the key:
+
+  # below the key
+  value
+comment lines below the tag: !!str
+  # below the tag
+    14
+value below a comment: # behind the key
+
+      deeper
+value below its tag: !!str
+
+  15
+sequence:
+  - # behind the indicator
+    !!str
+    16
+  - !!str # behind the tag
+    17
+  -
+    # below the indicator
+    value
+  - !!str
+
+    18

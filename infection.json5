@@ -74,14 +74,14 @@
                 // This check skips the lines in front of the closing quote of a scalar spanning lines. The two sides
                 // are only equal when the quote ends exactly at a line end. That leaves nothing on the line to search
                 // for a comment either way, so no test can tell the two comparisons apart.
-                "YamlSurgeon\\NodeParser\\CommentParserTrait::stripScalarComment::141"
+                "YamlSurgeon\\NodeParser\\CommentParserTrait::stripScalarComment::145"
             ],
         },
         "TrueValue": {
             ignore: [
                 // The set of seen keys is only read with isset(), which is true for false as well. So the value
                 // stored for a key makes no difference and no test can kill this mutant.
-                "YamlSurgeon\\Node\\YamlMapping::guardUniqueKeys::365",
+                "YamlSurgeon\\Node\\YamlMapping::guardUniqueKeys::364",
                 "YamlSurgeon\\Node\\YamlFlowMapping::guardUniqueKeys::390"
             ],
         },

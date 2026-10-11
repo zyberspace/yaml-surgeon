@@ -135,7 +135,7 @@ class YamlStringParser implements NodeParserInterface
      */
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
 
         // A separate method parses block scalars ("|" or ">"). The option is read first on purpose. Its reader guards
         // the option's type, and putting it behind the indicator test would leave that guard untested.

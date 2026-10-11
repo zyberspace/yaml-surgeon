@@ -255,7 +255,7 @@ final class YamlFlowMappingParserTest extends TestCase
     {
         $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
 
-        $mapping = $parser->parse($this->createYaml("# in front\n{a: 1} # behind\n", setLength: true));
+        $mapping = $parser->parse($this->createYaml("\n# in front\n{a: 1} # behind\n", setLength: true));
 
         $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
         $this->assertSame(
@@ -263,6 +263,7 @@ final class YamlFlowMappingParserTest extends TestCase
             $mapping->lineComment?->comment,
             'The comment lines in front of the collection should be kept on it.',
         );
+        $this->assertSame([0 => "\n"], $mapping->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame(
             'behind',
             $mapping->trailingComment?->comment,

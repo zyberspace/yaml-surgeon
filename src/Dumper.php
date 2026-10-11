@@ -154,27 +154,28 @@ readonly class Dumper
             $lineComment = null;
         }
 
-        // A root node takes an anchor only behind "---" on the marker's line, so no comment line can stand between the
-        // two. A root block collection starts on the line below its properties, so its trailing comment can only stand
-        // behind those.
+        // A root node takes an anchor only behind "---" on the marker's line, so its comment lines follow the anchor. A
+        // root block collection starts on the line below its properties, so its trailing comment stands behind "---" or
+        // behind the properties.
         $isBlockCollection = ($node instanceof YamlMapping || $node instanceof YamlSequence) && $node->data !== [];
         [$properties, $whitespace] = $this->writeNodeProperties($node, $shift);
-        if (
-            ($lineComment !== null && $node->anchor !== null)
-            || ($node->trailingComment !== null && $isBlockCollection && $properties === '')
-        ) {
-            throw new DumperException('Not implemented.');
-        }
+        $markerComment = $isBlockCollection ? $node->trailingComment : null;
 
         $lastChunk = '';
-        if ($node->anchor !== null) {
+        if ($markerComment !== null && $properties === '') {
+            $lastChunk = '---'.$this->writeTrailingComment($markerComment, 3, $lineBreak).$lineBreak->value;
+            $markerComment = null;
+        } elseif ($node->anchor !== null || $markerComment !== null) {
             $lastChunk = '--- ';
+        }
 
+        if ($lastChunk !== '') {
             yield $lastChunk;
         }
 
-        if ($lineComment !== null) {
+        if ($lineComment !== null && $node->anchor === null) {
             $lastChunk = $this->writeLineComment($lineComment, $shift, $lineBreak);
+            $lineComment = null;
 
             yield $lastChunk;
         }
@@ -184,19 +185,20 @@ readonly class Dumper
         $column = \strlen($line);
         if ($properties !== '') {
             // A block collection and a copied node from the line below stay on the next line. Any other node moves
-            // onto the line of its properties.
+            // onto the line of its properties, unless comment lines follow them.
             $startsLine = $isBlockCollection || ($isCopied && str_contains($whitespace, "\n"));
 
-            $comment = $isBlockCollection && $node->trailingComment !== null
-                ? $this->writeTrailingComment(
-                    $node->trailingComment,
+            $comment = $markerComment === null
+                ? ''
+                : $this->writeTrailingComment(
+                    $markerComment,
                     \strlen(array_last(explode("\n", $line.$properties))),
                     $lineBreak,
-                )
-                : '';
+                );
 
             $lastChunk = $properties.$comment.match (true) {
                 $comment !== '' => $lineBreak->value,
+                $lineComment !== null => str_contains($whitespace, "\n") ? rtrim($whitespace, ' ') : $whitespace,
                 $startsLine => str_contains($whitespace, "\n") ? $whitespace : $lineBreak->value,
                 default => str_contains($whitespace, "\n") ? ' ' : $whitespace,
             };
@@ -205,6 +207,15 @@ readonly class Dumper
 
             $line = array_last(explode("\n", $line.$lastChunk));
             $column = $startsLine ? 0 : \strlen($line);
+        }
+
+        if ($lineComment !== null) {
+            $lastChunk = $this->writeLineComment($lineComment, $shift, $lineBreak);
+
+            yield $lastChunk;
+
+            $line = '';
+            $column = 0;
         }
 
         foreach ($dumper->dump($node, $forceRecreate, $lineBreak, 0, $column) as $chunk) {

@@ -191,12 +191,7 @@ class NodeConverter
                 };
             }
 
-            $format = new MappingKeyValuePairFormat(
-                keyType: $entry->format->keyType,
-                blankLinesBefore: '',
-                whitespaceBeforeColon: '',
-                whitespaceAfterColon: ' ',
-            );
+            $format = new MappingKeyValuePairFormat(keyType: $entry->format->keyType);
 
             if ($entry instanceof YamlFlowMappingMergeKey) {
                 $mergeKey = new YamlMappingMergeKey(
@@ -269,7 +264,7 @@ class NodeConverter
             }
 
             $blockItem = new YamlSequenceItem(
-                format: new SequenceItemFormat(blankLinesBefore: '', whitespaceAfterIndicator: ' '),
+                format: new SequenceItemFormat(),
                 value: $value,
                 parent: $blockSequence,
                 lineComment: $item->lineComment,

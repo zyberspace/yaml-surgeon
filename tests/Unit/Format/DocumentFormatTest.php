@@ -41,10 +41,38 @@ final class DocumentFormatTest extends TestCase
 
     public function testDefaultValues(): void
     {
+        $format = new DocumentFormat();
+
         $this->assertSame(
             '',
-            new DocumentFormat()->blankLinesBehindRootNode,
+            $format->whitespaceAfterHeader,
+            'A new document should have no whitespace behind its header.',
+        );
+        $this->assertSame(
+            '',
+            $format->whitespaceBeforeRootNode,
+            'A new document should have no whitespace in front of its root node.',
+        );
+        $this->assertSame(
+            '',
+            $format->blankLinesBehindRootNode,
             'A new document should have no blank lines behind its root node.',
+        );
+    }
+
+    public function testTheWhitespaceAroundTheHeaderIsKept(): void
+    {
+        $format = new DocumentFormat(whitespaceAfterHeader: "\n  ", whitespaceBeforeRootNode: "\n");
+
+        $this->assertSame(
+            "\n  ",
+            $format->whitespaceAfterHeader,
+            'The format should keep the whitespace behind the header it was constructed with.',
+        );
+        $this->assertSame(
+            "\n",
+            $format->whitespaceBeforeRootNode,
+            'The format should keep the whitespace in front of the root node it was constructed with.',
         );
     }
 
@@ -99,5 +127,67 @@ final class DocumentFormatTest extends TestCase
         );
 
         $format->withBlankLinesBehindRootNode(' ');
+    }
+
+    public function testWithWhitespaceAfterHeader(): void
+    {
+        $format = new DocumentFormat();
+
+        $newFormat = $format->withWhitespaceAfterHeader("\n  ");
+
+        $this->assertNotSame($format, $newFormat, 'withWhitespaceAfterHeader() should return a new format.');
+        $this->assertSame(
+            "\n  ",
+            $newFormat->whitespaceAfterHeader,
+            'The new format should carry the whitespace it was given.',
+        );
+        $this->assertSame('', $format->whitespaceAfterHeader, 'The original format should not change.');
+    }
+
+    public function testWithWhitespaceBeforeRootNode(): void
+    {
+        $format = new DocumentFormat();
+
+        $newFormat = $format->withWhitespaceBeforeRootNode('  ');
+
+        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeRootNode() should return a new format.');
+        $this->assertSame(
+            '  ',
+            $newFormat->whitespaceBeforeRootNode,
+            'The new format should carry the whitespace it was given.',
+        );
+        $this->assertSame('', $format->whitespaceBeforeRootNode, 'The original format should not change.');
+    }
+
+    #[DataProvider('provideEveryWhitespaceSetterValidatesItsValueCases')]
+    public function testEveryWhitespaceSetterValidatesItsValue(string $setter, string $expectedMessage): void
+    {
+        $format = new DocumentFormat();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $format->{$setter}('1');
+    }
+
+    /**
+     * @return iterable<string, array{setter: string, expectedMessage: string}>
+     */
+    public static function provideEveryWhitespaceSetterValidatesItsValueCases(): iterable
+    {
+        yield 'behind the header' => [
+            'setter' => 'withWhitespaceAfterHeader',
+            'expectedMessage' => 'DocumentFormat $whitespaceAfterHeader must be whitespace only.',
+        ];
+
+        yield 'in front of the root node' => [
+            'setter' => 'withWhitespaceBeforeRootNode',
+            'expectedMessage' => 'DocumentFormat $whitespaceBeforeRootNode must be whitespace only.',
+        ];
+
+        yield 'behind the root node' => [
+            'setter' => 'withBlankLinesBehindRootNode',
+            'expectedMessage' => 'DocumentFormat $blankLinesBehindRootNode must be whitespace only.',
+        ];
     }
 }

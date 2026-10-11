@@ -35,7 +35,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $value = $this->createStub(YamlNode::class);
 
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -45,7 +45,11 @@ final class YamlMappingMergeKeyTest extends TestCase
 
     public function testTheFormatIsTakenFromTheConstructorWithoutMarkingTheNodeAsChanged(): void
     {
-        $format = new MappingKeyValuePairFormat(StringType::PLAIN, "\n", ' ', '  ');
+        $format = new MappingKeyValuePairFormat(
+            blankLinesBefore: "\n",
+            whitespaceBeforeColon: ' ',
+            whitespaceAfterColon: '  ',
+        );
 
         $mergeKey = new YamlMappingMergeKey($format, $this->createStub(YamlNode::class), null);
 
@@ -55,9 +59,9 @@ final class YamlMappingMergeKeyTest extends TestCase
 
     public function testChangingTheFormatMarksTheNodeAsChanged(): void
     {
-        $format = new MappingKeyValuePairFormat(StringType::PLAIN, '', ' ', ' ');
+        $format = new MappingKeyValuePairFormat(whitespaceBeforeColon: ' ');
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -78,7 +82,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         ));
 
         new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat($keyType, '', '', ' '),
+            new MappingKeyValuePairFormat(keyType: $keyType),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -88,7 +92,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     public function testAQuotedKeyTypeThrowsErrorInTheSetter(StringType $keyType): void
     {
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -99,7 +103,7 @@ final class YamlMappingMergeKeyTest extends TestCase
             $keyType->name,
         ));
 
-        $mergeKey->format = new MappingKeyValuePairFormat($keyType, '', '', ' ');
+        $mergeKey->format = new MappingKeyValuePairFormat(keyType: $keyType);
     }
 
     /**
@@ -116,7 +120,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     public function testSettingDataWithInvalidDataThrowsError(mixed $data): void
     {
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -143,7 +147,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     {
         $value = $this->createStub(YamlNode::class);
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -166,7 +170,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $collection = $this->createStub($class);
 
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $collection,
             null,
         );
@@ -195,7 +199,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $alias->method(PropertyHook::get('data'))->willReturn($collection);
 
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $alias,
             null,
         );
@@ -243,7 +247,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         ]));
 
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -271,7 +275,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $value->method('getIterator')->willReturn(new \ArrayIterator([]));
 
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -292,7 +296,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         ]));
 
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -322,7 +326,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $value->method('getIterator')->willReturn(new \ArrayIterator([$alias]));
 
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -340,7 +344,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     public function testAValueThatIsNoCollectionThrowsError(string $class): void
     {
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $this->createStub($class),
             null,
         );
@@ -367,7 +371,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $alias->method(PropertyHook::get('data'))->willReturn($this->createStub(YamlString::class));
 
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $alias,
             null,
         );
@@ -391,7 +395,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $value->method('getIterator')->willReturn(new \ArrayIterator([$first, $second, $third]));
 
         $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -406,7 +410,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     public function testSettingTheValueMakesTheNodeItsParent(): void
     {
         $node = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(StringType::PLAIN, '', '', ' '),
+            new MappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
