@@ -16,17 +16,29 @@ use YamlSurgeon\Node\YamlFlowSequenceItem;
 readonly class FlowSequenceItemFormat
 {
     /**
-     * @param string $whitespaceBeforeLineComment The whitespace between the opener or the comma in front of the entry
-     *                                            and the comment lines in front of the entry, such as the "\n" of
-     *                                            `[` over `  # c` over `  1]`. It is empty without comment lines, and
-     *                                            when they start on the line of the opener or the comma.
-     * @param string $whitespaceBefore            The whitespace between the opener, the comma or the comment lines in
-     *                                            front of the entry and the entry itself.
-     * @param string $whitespaceAfter             The whitespace between the entry and the comma or closer behind it.
+     * @param string $whitespaceBeforeLineComment    The whitespace between the opener or the comma in front of the
+     *                                               entry and the comment lines in front of the entry, such as the "\n"
+     *                                               of `[` over `  # c` over `  1]`. It is empty without comment lines,
+     *                                               and when they start on the line of the opener or the comma.
+     * @param string $whitespaceBefore               The whitespace between the opener, the comma or the comment lines
+     *                                               in front of the entry and the entry itself.
+     * @param bool   $isValueCommentBehindProperties Whether the comment lines of the value stand between its properties
+     *                                               and the value, as the `# c` of `[!t` over `  # c` over `  a]`.
+     *                                               Otherwise they stand in front of the entry, as in `[# c` over
+     *                                               `  !t a]`.
+     * @param string $whitespaceBeforeValue          The whitespace in front of a value that starts a line of its own
+     *                                               below its properties or its comment lines, such as the "  " of
+     *                                               `[!t` over `  a]`. Below the properties it holds the blank lines
+     *                                               too, as the "\n  " of `[!t` over a blank line over `  a]`. Comment
+     *                                               lines keep the blank lines behind them. It is empty when the value
+     *                                               follows on the line of its properties.
+     * @param string $whitespaceAfter                The whitespace between the entry and the comma or closer behind it.
      */
     public function __construct(
         public string $whitespaceBeforeLineComment = '',
         public string $whitespaceBefore = '',
+        public bool $isValueCommentBehindProperties = false,
+        public string $whitespaceBeforeValue = '',
         public string $whitespaceAfter = '',
     ) {
         $this->guard();
@@ -50,6 +62,22 @@ readonly class FlowSequenceItemFormat
     public function withWhitespaceBefore(string $whitespaceBefore): self
     {
         $format = clone ($this, ['whitespaceBefore' => $whitespaceBefore]);
+        $format->guard();
+
+        return $format;
+    }
+
+    public function withIsValueCommentBehindProperties(bool $isValueCommentBehindProperties): self
+    {
+        return clone ($this, ['isValueCommentBehindProperties' => $isValueCommentBehindProperties]);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
+     */
+    public function withWhitespaceBeforeValue(string $whitespaceBeforeValue): self
+    {
+        $format = clone ($this, ['whitespaceBeforeValue' => $whitespaceBeforeValue]);
         $format->guard();
 
         return $format;
@@ -86,6 +114,12 @@ readonly class FlowSequenceItemFormat
 
         if (trim($this->whitespaceBefore) !== '') {
             throw new \InvalidArgumentException('FlowSequenceItemFormat $whitespaceBefore must be whitespace only.');
+        }
+
+        if (trim($this->whitespaceBeforeValue) !== '') {
+            throw new \InvalidArgumentException(
+                'FlowSequenceItemFormat $whitespaceBeforeValue must be whitespace only.',
+            );
         }
 
         if (trim($this->whitespaceAfter) !== '') {

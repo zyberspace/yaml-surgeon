@@ -158,6 +158,57 @@ final class AbstractNodeParserTest extends TestCase
         $this->assertSame($newParent, $lazyNode->parent, 'The node should keep the parent it was moved below.');
     }
 
+    public function testCreateLazyYamlNodeKeepsAnEditMadeBeforeTheNodeWasRead(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $anchor = new Anchor(name: 'edited');
+        $tag = new Tag(name: '!edited');
+        $lineComment = $this->createStub(Comment::class);
+        $trailingComment = $this->createStub(Comment::class);
+
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->method('parse')->willReturn($node);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml('&x !x foo'),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+                AbstractNodeParser::OPTION_LINE_COMMENT => $this->createStub(Comment::class),
+                AbstractNodeParser::OPTION_TRAILING_COMMENT => $this->createStub(Comment::class),
+            ],
+        );
+        $reflection = new \ReflectionClass($lazyNode);
+        $reflection->getProperty('anchor')->setRawValueWithoutLazyInitialization($lazyNode, $anchor);
+        $reflection->getProperty('tag')->setRawValueWithoutLazyInitialization($lazyNode, $tag);
+        $reflection->getProperty('lineComment')->setRawValueWithoutLazyInitialization($lazyNode, $lineComment);
+        $reflection->getProperty('trailingComment')->setRawValueWithoutLazyInitialization($lazyNode, $trailingComment);
+        $reflection->getProperty('wasChanged')->setRawValueWithoutLazyInitialization($lazyNode, true);
+
+        $reflection->initializeLazyObject($lazyNode);
+
+        $this->assertSame($anchor, $node->anchor, 'An anchor set before the node was read survives the parse.');
+        $this->assertSame($tag, $node->tag, 'A tag set before the node was read survives the parse.');
+        $this->assertSame(
+            $lineComment,
+            $node->lineComment,
+            'A comment set before the node was read survives the parse.',
+        );
+        $this->assertSame(
+            $trailingComment,
+            $node->trailingComment,
+            'A trailing comment set before the node was read survives the parse.',
+        );
+        $this->assertTrue($node->wasChanged, 'An edit made before the node was read keeps the node changed.');
+    }
+
     public function testCreateLazyYamlNodeDefaultsToNoParserOptions(): void
     {
         $testYaml = $this->createStub(YamlReference::class);
@@ -947,6 +998,8 @@ final class AbstractNodeParserTest extends TestCase
         yield 'a flow indicator behind it names nothing' => ['yaml' => '&,base', 'expectedParseYaml' => '&,base'];
 
         yield 'the indicator has to open the region' => ['yaml' => 'x &base', 'expectedParseYaml' => 'x &base'];
+
+        yield 'blank lines in front of no anchor' => ['yaml' => "\n\n  bar", 'expectedParseYaml' => "\n\n  bar"];
     }
 
     public function testFindParserForYamlDetectsThroughAnAnchor(): void
@@ -1014,6 +1067,263 @@ final class AbstractNodeParserTest extends TestCase
 
         $this->assertSame('!!str', $node->tag?->name, 'The tag survives the node being parsed.');
         $this->assertFalse($node->wasChanged, 'Taking the tag of a freshly parsed node does not change it.');
+    }
+
+    public function testCreateLazyYamlNodeCutsATagBelowBlankLines(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(
+                static fn (YamlReference $yaml): bool => (string) $yaml === '  bar' && $yaml->length === 5,
+            ))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml("\n\n  !Foo\n  bar", setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        $this->assertSame('!Foo', $lazyNode->tag?->name, 'A tag below blank lines should be cut off the YAML string.');
+        $this->assertSame(4, $lazyNode->tag->start, 'It should carry the offset the "!" sits at, below the lines.');
+        $this->assertSame("\n", $lazyNode->tag->whitespaceAfter, 'It should carry the whitespace behind it.');
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+    }
+
+    public function testCreateLazyYamlNodeCutsATagBelowCommentLinesAndHandsTheCommentToTheNode(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+
+        $nodeParser = $this->createMock(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->expects($this->once())->method('parse')
+            ->with($this->callback(
+                static fn (YamlReference $yaml): bool => (string) $yaml === '  bar' && $yaml->length === 5,
+            ))
+            ->willReturn($node)
+        ;
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml("\n  # c\n\n  !Foo\n  bar", setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        $this->assertSame(
+            '!Foo',
+            $lazyNode->tag?->name,
+            'A tag below comment lines should be cut off the YAML string.',
+        );
+        $this->assertSame(10, $lazyNode->tag->start, 'It should carry the offset the "!" sits at, below the lines.');
+        $this->assertSame('c', $lazyNode->lineComment?->comment, 'The node should hold the comment above its tag.');
+        $this->assertSame(
+            [0 => "\n", 1 => "\n"],
+            $lazyNode->lineComment->blankLines,
+            'The comment should hold the blank lines around it.',
+        );
+
+        new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
+
+        $this->assertSame('c', $node->lineComment?->comment, 'The comment survives the node being parsed.');
+    }
+
+    public function testCreateLazyYamlNodePrefersTheHandedLineCommentOverTheOneAboveTheTag(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $lineComment = $this->createStub(Comment::class);
+
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+        $nodeParser->method('parse')->willReturn($node);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml("# c\n!Foo\nbar", setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+                AbstractNodeParser::OPTION_LINE_COMMENT => $lineComment,
+            ],
+        );
+
+        $this->assertSame(
+            $lineComment,
+            $lazyNode->lineComment,
+            'The node should take the comment from the caller over the comment above the tag.',
+        );
+    }
+
+    #[DataProvider('provideCreateLazyYamlNodeKeepsTheCommentAboveBothPropertiesCases')]
+    public function testCreateLazyYamlNodeKeepsTheCommentAboveBothProperties(string $yaml): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml($yaml, setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+            ],
+        );
+
+        $this->assertSame(
+            'c',
+            $lazyNode->lineComment?->comment,
+            'The second property should not drop the comment above the first.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string}>
+     */
+    public static function provideCreateLazyYamlNodeKeepsTheCommentAboveBothPropertiesCases(): iterable
+    {
+        yield 'the anchor first' => ['yaml' => "# c\n&a !Foo bar"];
+
+        yield 'the tag first' => ['yaml' => "# c\n!Foo &a bar"];
+    }
+
+    #[DataProvider('provideCreateLazyYamlNodeThrowsOnACommentLineBetweenTheTwoPropertiesCases')]
+    public function testCreateLazyYamlNodeThrowsOnACommentLineBetweenTheTwoProperties(
+        string $yaml,
+        string $expectedMessage,
+    ): void {
+        $node = $this->createStub(YamlNode::class);
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml($yaml, setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+            ],
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideCreateLazyYamlNodeThrowsOnACommentLineBetweenTheTwoPropertiesCases(): iterable
+    {
+        yield 'the anchor first' => [
+            'yaml' => <<<'YAML'
+                &a
+                  # c
+                  !Foo bar
+                YAML,
+            'expectedMessage' => 'A comment line can not stand between the anchor and the tag.',
+        ];
+
+        yield 'the tag first' => [
+            'yaml' => <<<'YAML'
+                !Foo
+                  # c
+                  &a bar
+                YAML,
+            'expectedMessage' => 'A comment line can not stand between the tag and the anchor.',
+        ];
+    }
+
+    public function testCreateLazyYamlNodeThrowsOnCommentLinesAboveAndBelowTheTagOfAScalar(): void
+    {
+        $node = $this->createStub(YamlNode::class);
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Comment lines can not stand both in front of its properties and behind them.');
+
+        $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml(
+                <<<'YAML'
+                    # c
+                    !Foo
+                    # d
+                    bar
+                    YAML,
+                setLength: true,
+            ),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+    }
+
+    #[DataProvider('provideCreateLazyYamlNodeGivesTheFirstEntryTheCommentLinesBelowATagCases')]
+    public function testCreateLazyYamlNodeGivesTheFirstEntryTheCommentLinesBelowATag(
+        string $nodeClass,
+    ): void {
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($nodeClass);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml("# c\n!Foo\n# d\nx", setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+        );
+
+        $this->assertSame("# d\nx", (string) $lazyNode->yaml, 'The first entry should read the comment below the tag.');
+        $this->assertSame(
+            'c',
+            $lazyNode->lineComment?->comment,
+            'The collection should hold the comment above its tag.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{nodeClass: class-string<YamlNode<mixed>>}>
+     */
+    public static function provideCreateLazyYamlNodeGivesTheFirstEntryTheCommentLinesBelowATagCases(): iterable
+    {
+        yield 'a mapping' => ['nodeClass' => YamlMapping::class];
+
+        yield 'a sequence' => ['nodeClass' => YamlSequence::class];
     }
 
     public function testCreateLazyYamlNodeHandsTheTagToTheParserItPicks(): void
@@ -1284,6 +1594,22 @@ final class AbstractNodeParserTest extends TestCase
             'expectedAnchorWhitespace' => ' ',
             'expectedTagWhitespace' => "\n  ",
         ];
+
+        yield 'the tag below a blank line under the anchor' => [
+            'yaml' => "&base\n\n  !Foo bar",
+            'expectedAnchorStart' => 0,
+            'expectedTagStart' => 9,
+            'expectedAnchorWhitespace' => "\n\n  ",
+            'expectedTagWhitespace' => ' ',
+        ];
+
+        yield 'the anchor below two blank lines under the tag' => [
+            'yaml' => "!Foo\n\n\n  &base bar",
+            'expectedAnchorStart' => 9,
+            'expectedTagStart' => 0,
+            'expectedAnchorWhitespace' => ' ',
+            'expectedTagWhitespace' => "\n\n\n  ",
+        ];
     }
 
     #[DataProvider('provideCreateLazyYamlNodeReadsNoTagCases')]
@@ -1327,6 +1653,10 @@ final class AbstractNodeParserTest extends TestCase
         ];
 
         yield 'the indicator has to open the region' => ['yaml' => 'x !Foo', 'expectedParseYaml' => 'x !Foo'];
+
+        yield 'blank lines in front of no tag' => ['yaml' => "\n\n  bar", 'expectedParseYaml' => "\n\n  bar"];
+
+        yield 'comment lines in front of no tag' => ['yaml' => "# c\nbar", 'expectedParseYaml' => "# c\nbar"];
     }
 
     public function testCreateLazyYamlNodeCutsTheNonSpecificTag(): void

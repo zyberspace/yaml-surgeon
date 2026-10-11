@@ -178,7 +178,11 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
 
         // Strip the node properties (anchor only if we are still on the same line as the key)
         $isOnKeyLine = $i < $firstLineLength;
-        [$anchorlessYaml, $anchor, $tag] = $this->stripNodeProperties($valueYaml, $isOnKeyLine, true);
+        [$anchorlessYaml, $anchor, $tag, $propertiesComment] = $this->stripNodeProperties(
+            $valueYaml,
+            $isOnKeyLine,
+            true,
+        );
 
         // Throw error on "bar: value\n- foo" invalid YAML, that the block parser may pass us.
         // The block parser adds "-" sequences to the current block, even if they are on the same indention as the
@@ -228,9 +232,11 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
 
         // The comment lines in front of the pair belong to the value. A block mapping or block sequence never reads
         // comment lines itself, because its first entry does. Any other value can start with its own comment lines.
-        // In that case the pair keeps the comment lines in front of it.
+        // In that case the pair keeps the comment lines in front of it. The pair also keeps them when comment lines
+        // stand in front of the properties.
         [$valueContentYaml, $ownLineComment] = $this->stripLineComments($anchorlessYaml);
-        $valueLineComment = $isBlockCollection || $ownLineComment === null ? $lineComment : null;
+        $valueLineComment = $propertiesComment
+            ?? ($isBlockCollection || $ownLineComment === null ? $lineComment : null);
 
         // The comment behind the key belongs to a block mapping, a block sequence or an empty value, because those
         // never read a trailing comment themselves. Any other value can have its own trailing comment. In that case
@@ -244,19 +250,20 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         $whitespaceAfterColon = '';
         if ($isOnKeyLine) {
             $whitespaceAfterColon = substr($firstLine, $keyLength + 1, $i - $keyLength - 1);
-        } elseif (!$hasNoValue && (!$isBlockCollection || $hasProperties)) {
+        } elseif ((!$hasNoValue || $hasProperties) && (!$isBlockCollection || $hasProperties)) {
             $whitespaceAfterColon = $keyLineComment === null
                 ? substr($firstLine, $keyLength + 1)
                 : substr($firstLine, \strlen(rtrim($firstLine, "\r\n")));
             $blankLines = '';
             foreach ($valueYaml->lines() as $line) {
-                if (trim($line) === '') {
-                    $blankLines .= $line;
+                // The comment in front of the properties holds the blank lines around it
+                $indentation = strspn($line, ' ');
+                if (trim($line) === '' || ($propertiesComment !== null && $line[$indentation] === '#')) {
+                    $blankLines .= $propertiesComment === null ? $line : '';
 
                     continue;
                 }
 
-                $indentation = strspn($line, ' ');
                 if ($line[$indentation] !== '#') {
                     $whitespaceAfterColon .= $blankLines.substr($line, 0, $indentation);
                 }
@@ -267,7 +274,8 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
 
         // The comment lines the value reads itself stand behind the key, and so does a value below them or below its
         // properties
-        $isValueCommentBehindKey = !$isBlockCollection && !$hasNoValue && $ownLineComment !== null;
+        $isValueCommentBehindKey = (!$isBlockCollection && !$hasNoValue && $ownLineComment !== null)
+            || $propertiesComment !== null;
         $whitespaceBeforeValue = '';
         $propertiesYaml = $valueYaml->newFromSelf($valueYaml->start, $anchorlessYaml->start - $valueYaml->start);
         if (
@@ -277,7 +285,7 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         ) {
             $valueLine = $valueContentYaml->firstLine ?? '';
             $whitespaceBeforeValue = substr($valueLine, 0, strspn($valueLine, ' '));
-            if (!$isValueCommentBehindKey) {
+            if ($ownLineComment === null) {
                 $whitespaceBeforeValue = $anchorlessYaml->newFromSelf(
                     $anchorlessYaml->start,
                     $valueContentYaml->start - $anchorlessYaml->start,
@@ -309,13 +317,15 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
                 whitespaceBeforeColon: substr($keyLine, \strlen(rtrim($keyLine, ' '))),
                 whitespaceAfterColon: $whitespaceAfterColon,
                 isValueCommentBehindKey: $isValueCommentBehindKey,
+                isValueCommentInFrontOfProperties: $propertiesComment !== null,
+                isValueTrailingCommentBehindKey: $valueTrailingComment !== null,
                 whitespaceBeforeValue: $whitespaceBeforeValue,
             ),
             $key,
             $value,
             $parent,
             $yaml,
-            $valueLineComment === null ? $lineComment : null,
+            $valueLineComment === $lineComment ? null : $lineComment,
             $valueTrailingComment === null ? $keyLineComment : null,
             $keyTag,
         );

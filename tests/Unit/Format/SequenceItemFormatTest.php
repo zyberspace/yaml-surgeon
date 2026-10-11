@@ -166,6 +166,14 @@ final class SequenceItemFormatTest extends TestCase
             $format->isValueCommentBehindIndicator,
             'The comment lines of a new value should stand in front of the "-".',
         );
+        $this->assertFalse(
+            $format->isValueCommentInFrontOfProperties,
+            'The comment lines of a new value should not stand in front of its properties.',
+        );
+        $this->assertFalse(
+            $format->isValueTrailingCommentBehindIndicator,
+            'The trailing comment of a new value should stand behind its properties.',
+        );
         $this->assertSame('', $format->whitespaceBeforeValue, 'A new value should have no whitespace below the "-".');
     }
 
@@ -196,6 +204,42 @@ final class SequenceItemFormatTest extends TestCase
             'The new format should carry the place of the comment lines it was given.',
         );
         $this->assertFalse($format->isValueCommentBehindIndicator, 'The original format should not change.');
+    }
+
+    public function testWithIsValueCommentInFrontOfProperties(): void
+    {
+        $format = new SequenceItemFormat();
+
+        $newFormat = $format->withIsValueCommentInFrontOfProperties(true);
+
+        $this->assertNotSame(
+            $format,
+            $newFormat,
+            'withIsValueCommentInFrontOfProperties() should return a new format.',
+        );
+        $this->assertTrue(
+            $newFormat->isValueCommentInFrontOfProperties,
+            'The new format should carry the place of the comment lines it was given.',
+        );
+        $this->assertFalse($format->isValueCommentInFrontOfProperties, 'The original format should not change.');
+    }
+
+    public function testWithIsValueTrailingCommentBehindIndicator(): void
+    {
+        $format = new SequenceItemFormat();
+
+        $newFormat = $format->withIsValueTrailingCommentBehindIndicator(true);
+
+        $this->assertNotSame(
+            $format,
+            $newFormat,
+            'withIsValueTrailingCommentBehindIndicator() should return a new format.',
+        );
+        $this->assertTrue(
+            $newFormat->isValueTrailingCommentBehindIndicator,
+            'The new format should carry the place of the trailing comment it was given.',
+        );
+        $this->assertFalse($format->isValueTrailingCommentBehindIndicator, 'The original format should not change.');
     }
 
     public function testWithWhitespaceBeforeValue(): void

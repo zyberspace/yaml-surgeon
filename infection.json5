@@ -66,7 +66,7 @@
             ignore: [
                 // The anchor and the tag of a node never start at the same offset, so ">" and ">=" choose the same
                 // last property, and no test can kill this mutant.
-                "YamlSurgeon\\NodeParser\\AbstractNodeParser::createLazyYamlNode::135"
+                "YamlSurgeon\\NodeParser\\AbstractNodeParser::createLazyYamlNode::141"
             ],
         },
         "GreaterThanOrEqualTo": {

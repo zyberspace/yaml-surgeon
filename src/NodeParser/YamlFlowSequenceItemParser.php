@@ -79,8 +79,19 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
 
         // The comment lines in front of the entry belong to the value. The value can also have its own comment lines,
         // behind its anchor or tag. In that case the item keeps the comment lines in front of the entry.
-        [, $ownLineComment] = $this->stripLineComments($nodeYaml);
+        [$valueContentYaml, $ownLineComment] = $this->stripLineComments($nodeYaml);
         $valueLineComment = $ownLineComment === null ? $lineComment : null;
+
+        // A value below its properties or its comment lines keeps the whitespace in front of it. The whitespace in
+        // front of any other value is part of $whitespaceBefore, so this whitespace is empty.
+        $valueLine = $valueContentYaml->firstLine ?? '';
+        $whitespaceBeforeValue = substr($valueLine, 0, strspn($valueLine, ' '));
+        if ($ownLineComment === null) {
+            $whitespaceBeforeValue = $nodeYaml->newFromSelf(
+                $nodeYaml->start,
+                $valueContentYaml->start - $nodeYaml->start,
+            )->read().$whitespaceBeforeValue;
+        }
 
         // The comment behind the comma describes this entry, but the YAML string of this entry ends at the comma
         // and does not hold it. So the sequence parser cuts it off the next entry and passes it in for the value.
@@ -106,6 +117,8 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
             new FlowSequenceItemFormat(
                 whitespaceBeforeLineComment: $whitespaceBeforeLineComment,
                 whitespaceBefore: $whitespaceBefore,
+                isValueCommentBehindProperties: $ownLineComment !== null,
+                whitespaceBeforeValue: $whitespaceBeforeValue,
                 whitespaceAfter: $whitespaceAfter,
             ),
             $value,

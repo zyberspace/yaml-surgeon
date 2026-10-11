@@ -12,6 +12,7 @@ use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
@@ -971,6 +972,57 @@ final class YamlDocumentDumperTest extends TestCase
         ];
     }
 
+    public function testDumpWritesTheCommentAboveTheTagOfACopiedRootCollectionThatOpensWithAComment(): void
+    {
+        $lineComment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($lineComment);
+        $reflection->getProperty('comment')->setRawValue($lineComment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($lineComment, 0);
+        $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
+
+        $collectionFormat = $this->createStub(BlockCollectionFormat::class);
+        new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($collectionFormat, 0);
+
+        $child = $this->createStub(YamlMapping::class);
+        $reflection = new \ReflectionObject($child);
+        $reflection->getProperty('yaml')->setValue(
+            $child,
+            new YamlReference(new YamlDataHolder("# c\n!t\n# d\na: 1\n"), 7, 9),
+        );
+        $reflection->getProperty('originalParent')->setValue($child, null);
+        $reflection->getProperty('wasChanged')->setValue($child, false);
+        $reflection->getProperty('lineComment')->setRawValue($child, $lineComment);
+        $reflection->getProperty('trailingComment')->setRawValue($child, null);
+        $reflection->getProperty('anchor')->setRawValue($child, null);
+        $reflection->getProperty('tag')->setRawValue($child, new Tag(name: '!t', whitespaceAfter: "\n"));
+        $reflection->getProperty('data')->setRawValue($child, [$this->createStub(YamlNode::class)]);
+        $reflection->getProperty('format')->setRawValue($child, $collectionFormat);
+
+        $document = $this->createStub(YamlDocument::class);
+        $reflection = new \ReflectionObject($document);
+        $reflection->getProperty('yaml')->setValue($document, null);
+        $reflection->getProperty('data')->setRawValue($document, $child);
+        $reflection->getProperty('documentHeader')->setRawValue($document, '');
+        $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue(
+            $document,
+            new DocumentFormat(isRootNodeCommentInFrontOfProperties: true),
+        );
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
+
+        $childDumper = $this->createStub(NodeDumperInterface::class);
+        $childDumper->method('dump')->willReturn(["# d\na: 1\n"]);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($childDumper);
+
+        $this->assertSame(
+            ['', "# c\n!t\n", "# d\na: 1\n", ''],
+            iterator_to_array(new YamlDocumentDumper()->setNodeDumpers($nodeDumpers)->dump($document, false), false),
+            'The comment above the tag is not in the source of the copied root node, so the document should write it.',
+        );
+    }
+
     public function testDumpLeavesTheTrailingCommentOfABlockScalarToIt(): void
     {
         $trailingComment = $this->createStub(Comment::class);
@@ -1165,6 +1217,93 @@ final class YamlDocumentDumperTest extends TestCase
             'anchor' => new Anchor(name: 'a', whitespaceAfter: "\n  "),
             'format' => new DocumentFormat(),
             'expectedChunks' => ['--- ', '&a', "\n# c\n", 'x', "\n", ''],
+        ];
+    }
+
+    /**
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpWritesTheCommentLinesOfARootNodeNextToItsTagCases')]
+    public function testDumpWritesTheCommentLinesOfARootNodeNextToItsTag(
+        string $header,
+        DocumentFormat $format,
+        array $expectedChunks,
+    ): void {
+        $lineComment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($lineComment);
+        $reflection->getProperty('comment')->setRawValue($lineComment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($lineComment, 0);
+        $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
+
+        $child = $this->createStub(YamlString::class);
+        $reflection = new \ReflectionObject($child);
+        $reflection->getProperty('yaml')->setValue($child, null);
+        $reflection->getProperty('lineComment')->setRawValue($child, $lineComment);
+        $reflection->getProperty('trailingComment')->setRawValue($child, null);
+        $reflection->getProperty('anchor')->setRawValue($child, null);
+        $reflection->getProperty('tag')->setRawValue($child, new Tag(name: '!t', whitespaceAfter: "\n"));
+
+        $document = $this->createStub(YamlDocument::class);
+        $reflection = new \ReflectionObject($document);
+        $reflection->getProperty('yaml')->setValue($document, null);
+        $reflection->getProperty('data')->setRawValue($document, $child);
+        $reflection->getProperty('documentHeader')->setRawValue($document, $header);
+        $reflection->getProperty('documentFooter')->setRawValue($document, '');
+        $reflection->getProperty('format')->setRawValue($document, $format);
+        $reflection->getProperty('closingComment')->setRawValue($document, null);
+
+        $childDumper = $this->createMock(NodeDumperInterface::class);
+        $childDumper->expects($this->once())
+            ->method('dump')
+            ->with($child, false, LineBreak::LF, 0, \strlen($format->whitespaceBeforeRootNode))
+            ->willReturn(['x'])
+        ;
+
+        $nodeDumpers = $this->createMock(NodeDumperCollection::class);
+        $nodeDumpers->expects($this->once())->method('getDumper')->with($child::class)->willReturn($childDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(new YamlDocumentDumper()->setNodeDumpers($nodeDumpers)->dump($document, false), false),
+            'The comment lines should stand in front of the tag or behind it, as the format records.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{header: string, format: DocumentFormat, expectedChunks: list<string>}>
+     */
+    public static function provideDumpWritesTheCommentLinesOfARootNodeNextToItsTagCases(): iterable
+    {
+        yield 'below the marker' => [
+            'header' => "---\n",
+            'format' => new DocumentFormat(isRootNodeCommentInFrontOfProperties: true),
+            'expectedChunks' => ["---\n", "# c\n!t\n", 'x', "\n", ''],
+        ];
+
+        yield 'indented without a header' => [
+            'header' => '',
+            'format' => new DocumentFormat(
+                whitespaceAfterHeader: '  ',
+                whitespaceBeforeRootNode: '  ',
+                isRootNodeCommentInFrontOfProperties: true,
+            ),
+            'expectedChunks' => ['', "# c\n  !t\n  ", 'x', "\n", ''],
+        ];
+
+        yield 'below a blank line on record behind the marker' => [
+            'header' => '--- ',
+            'format' => new DocumentFormat(
+                whitespaceAfterHeader: "\n\n  ",
+                whitespaceBeforeRootNode: '  ',
+                isRootNodeCommentInFrontOfProperties: true,
+            ),
+            'expectedChunks' => ['--- ', "\n\n# c\n  !t\n  ", 'x', "\n", ''],
+        ];
+
+        yield 'behind the tag' => [
+            'header' => "---\n",
+            'format' => new DocumentFormat(),
+            'expectedChunks' => ["---\n", '!t', "\n# c\n", 'x', "\n", ''],
         ];
     }
 
@@ -1476,11 +1615,41 @@ final class YamlDocumentDumperTest extends TestCase
             'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
             'lineComment' => null,
             'trailingComment' => 'c',
-            'format' => new DocumentFormat(),
+            'format' => new DocumentFormat(isRootNodeTrailingCommentBehindMarker: true),
             'childChunks' => ["a: 1\n"],
             'expectedIndent' => 0,
             'expectedColumn' => 0,
             'expectedYaml' => "--- !t # c\na: 1\n",
+        ];
+
+        yield 'tag below the marker in front of the comment of a block collection' => [
+            'childClass' => YamlMapping::class,
+            'isCopied' => false,
+            'header' => "---\n",
+            'anchor' => null,
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'lineComment' => null,
+            'trailingComment' => 'c',
+            'format' => new DocumentFormat(),
+            'childChunks' => ["a: 1\n"],
+            'expectedIndent' => 0,
+            'expectedColumn' => 0,
+            'expectedYaml' => "---\n!t # c\na: 1\n",
+        ];
+
+        yield 'tag in front of the comment of a block collection without a marker' => [
+            'childClass' => YamlMapping::class,
+            'isCopied' => false,
+            'header' => '',
+            'anchor' => null,
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'lineComment' => null,
+            'trailingComment' => 'c',
+            'format' => new DocumentFormat(),
+            'childChunks' => ["a: 1\n"],
+            'expectedIndent' => 0,
+            'expectedColumn' => 0,
+            'expectedYaml' => "!t # c\na: 1\n",
         ];
 
         yield 'anchor on the marker line' => [
@@ -1551,7 +1720,10 @@ final class YamlDocumentDumperTest extends TestCase
             'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
             'lineComment' => null,
             'trailingComment' => 'c',
-            'format' => new DocumentFormat(whitespaceAfterHeader: "\n"),
+            'format' => new DocumentFormat(
+                whitespaceAfterHeader: "\n",
+                isRootNodeTrailingCommentBehindMarker: true,
+            ),
             'childChunks' => ["a: 1\n"],
             'expectedIndent' => 0,
             'expectedColumn' => 0,

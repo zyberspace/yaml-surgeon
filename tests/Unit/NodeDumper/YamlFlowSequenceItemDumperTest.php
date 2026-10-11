@@ -18,6 +18,7 @@ use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
@@ -299,6 +300,199 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
             'expectedColumn' => 0,
             'expectedChunks' => [' ', "&a !t\n", '  1', ''],
         ];
+    }
+
+    /**
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpWritesWhatStandsBetweenThePropertiesAndTheValueCases')]
+    public function testDumpWritesWhatStandsBetweenThePropertiesAndTheValue(
+        ?Tag $tag,
+        int $spacesBefore,
+        bool $hasComment,
+        FlowSequenceItemFormat $format,
+        int $expectedColumn,
+        array $expectedChunks,
+    ): void {
+        $comment = null;
+        if ($hasComment) {
+            $comment = $this->createStub(Comment::class);
+            $reflection = new \ReflectionObject($comment);
+            $reflection->getProperty('comment')->setRawValue($comment, 'b');
+            $reflection->getProperty('spacesBefore')->setRawValue($comment, $spacesBefore);
+            $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+        }
+
+        $value = $this->createStub(YamlNull::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('yaml')->setValue($value, null);
+        $reflection->getProperty('lineComment')->setRawValue($value, $comment);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, $tag);
+
+        $item = $this->createStub(YamlFlowSequenceItem::class);
+        $reflection = new \ReflectionObject($item);
+        $reflection->getProperty('yaml')->setValue($item, null);
+        $reflection->getProperty('lineComment')->setRawValue($item, null);
+        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $reflection->getProperty('format')->setRawValue($item, $format);
+        $item->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createMock(NodeDumperInterface::class);
+        $valueDumper->expects($this->once())
+            ->method('dump')
+            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->willReturn(['1'])
+        ;
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false),
+                false,
+            ),
+            'The comment lines and the whitespace between the properties and the value should stand where the format '
+                .'records them.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     tag: ?Tag,
+     *     spacesBefore: int,
+     *     hasComment: bool,
+     *     format: FlowSequenceItemFormat,
+     *     expectedColumn: int,
+     *     expectedChunks: list<string>,
+     * }>
+     */
+    public static function provideDumpWritesWhatStandsBetweenThePropertiesAndTheValueCases(): iterable
+    {
+        yield 'comment lines behind the tag' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'spacesBefore' => 2,
+            'hasComment' => true,
+            'format' => new FlowSequenceItemFormat(isValueCommentBehindProperties: true, whitespaceBeforeValue: '   '),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['', "!t\n  # b\n   ", '1', ''],
+        ];
+
+        yield 'comment lines behind the tag without whitespace on record' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'spacesBefore' => 2,
+            'hasComment' => true,
+            'format' => new FlowSequenceItemFormat(isValueCommentBehindProperties: true),
+            'expectedColumn' => 2,
+            'expectedChunks' => ['', "!t\n  # b\n  ", '1', ''],
+        ];
+
+        yield 'comment on the line of the tag' => [
+            'tag' => new Tag(name: '!t'),
+            'spacesBefore' => 0,
+            'hasComment' => true,
+            'format' => new FlowSequenceItemFormat(isValueCommentBehindProperties: true, whitespaceBeforeValue: '   '),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['', "!t # b\n   ", '1', ''],
+        ];
+
+        yield 'comment glued to the tag' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: ''),
+            'spacesBefore' => 0,
+            'hasComment' => true,
+            'format' => new FlowSequenceItemFormat(isValueCommentBehindProperties: true, whitespaceBeforeValue: '   '),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['', "!t # b\n   ", '1', ''],
+        ];
+
+        yield 'comment lines of a value whose tag was removed' => [
+            'tag' => null,
+            'spacesBefore' => 2,
+            'hasComment' => true,
+            'format' => new FlowSequenceItemFormat(isValueCommentBehindProperties: true, whitespaceBeforeValue: '   '),
+            'expectedColumn' => 0,
+            'expectedChunks' => ["  # b\n", '1', ''],
+        ];
+
+        yield 'value below its tag and a blank line' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'spacesBefore' => 0,
+            'hasComment' => false,
+            'format' => new FlowSequenceItemFormat(whitespaceBeforeValue: "\n   "),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['', "!t\n\n   ", '1', ''],
+        ];
+
+        yield 'comment lines behind a tag whose whitespace holds an indentation' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n  "),
+            'spacesBefore' => 2,
+            'hasComment' => true,
+            'format' => new FlowSequenceItemFormat(isValueCommentBehindProperties: true, whitespaceBeforeValue: '   '),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['', "!t\n  # b\n   ", '1', ''],
+        ];
+
+        yield 'value below a tag whose whitespace holds an indentation' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n  "),
+            'spacesBefore' => 0,
+            'hasComment' => false,
+            'format' => new FlowSequenceItemFormat(whitespaceBeforeValue: "\n   "),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['', "!t\n\n   ", '1', ''],
+        ];
+    }
+
+    public function testDumpIndentsTheValueBelowCommentLinesByTheStepOfTheSequence(): void
+    {
+        $comment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionObject($comment);
+        $reflection->getProperty('comment')->setRawValue($comment, 'b');
+        $reflection->getProperty('spacesBefore')->setRawValue($comment, 2);
+        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+
+        $value = $this->createStub(YamlNull::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('yaml')->setValue($value, null);
+        $reflection->getProperty('lineComment')->setRawValue($value, $comment);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t', whitespaceAfter: "\n"));
+
+        $sequence = $this->createStub(YamlFlowSequence::class);
+        new \ReflectionObject($sequence)->getProperty('format')->setRawValue(
+            $sequence,
+            new FlowCollectionFormat(indentation: 4),
+        );
+
+        $item = $this->createStub(YamlFlowSequenceItem::class);
+        $reflection = new \ReflectionObject($item);
+        $reflection->getProperty('yaml')->setValue($item, null);
+        $reflection->getProperty('parent')->setValue($item, $sequence);
+        $reflection->getProperty('lineComment')->setRawValue($item, null);
+        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $reflection->getProperty('format')->setRawValue(
+            $item,
+            new FlowSequenceItemFormat(isValueCommentBehindProperties: true),
+        );
+        $item->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createStub(NodeDumperInterface::class);
+        $valueDumper->method('dump')->willReturn(['1']);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            ['', "!t\n  # b\n      ", '1', ''],
+            iterator_to_array(
+                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                false,
+            ),
+            'Without whitespace on record, the value below the comment lines should take the step of its sequence.',
+        );
     }
 
     #[DataProvider('provideDumpWritesTheCommentLinesInFrontOfTheItemCases')]

@@ -16,32 +16,49 @@ use YamlSurgeon\Node\YamlMappingMergeKey;
 readonly class MappingKeyValuePairFormat
 {
     /**
-     * @param StringType $keyType                 The quoting of the key, such as plain `a`, single-quoted `'true'` or
-     *                                            double-quoted `"a\tb"`. A key is never a block scalar.
-     * @param string     $blankLinesBefore        The blank lines in front of the pair, ahead of its comment lines, such
-     *                                            as the "\n" of `a: 1` over a blank line over `b: 2`. It is empty when
-     *                                            the pair follows the line above directly.
-     * @param string     $whitespaceBeforeColon   The whitespace between the key and the colon, as in `a :`.
-     * @param string     $whitespaceAfterColon    The whitespace between the colon and the value, its properties or its
-     *                                            comment lines, such as the "   " of `a:   1`. When they start on a
-     *                                            line below the key, it holds the line breaks and the indentation of
-     *                                            that line, as in `a:` over `  [1, 2]`. A comment behind the colon ends
-     *                                            the key's line, so the whitespace then starts behind that comment, as
-     *                                            the "\n  " of `a: # c` over `  !t b`. In front of comment lines it
-     *                                            ends with the line break, because a comment line holds its own
-     *                                            indentation. It is empty for a block collection without properties and
-     *                                            when there is no value.
-     * @param bool       $isValueCommentBehindKey Whether the comment lines of the value stand between the key and the
-     *                                            value, as the `# c` of `a: !t # c` over `  b`, or of `a:` over `  # c`
-     *                                            over `  b`. Otherwise they stand in front of the key, as in `# c` over
-     *                                            `a: b`.
-     * @param string     $whitespaceBeforeValue   The whitespace in front of a value that starts a line of its own below
-     *                                            its properties or its comment lines, such as the "  " of `a: !t` over
-     *                                            `  b`. Below the properties it holds the blank lines too, as the
-     *                                            "\n  " of `a: !t` over a blank line over `  b`. Comment lines keep the
-     *                                            blank lines behind them. It is empty when the value follows on the
-     *                                            line of its properties, and for a block collection, whose format holds
-     *                                            its indentation.
+     * @param StringType $keyType                           The quoting of the key, such as plain `a`, single-quoted
+     *                                                      `'true'` or double-quoted `"a\tb"`. A key is never a block
+     *                                                      scalar.
+     * @param string     $blankLinesBefore                  The blank lines in front of the pair, ahead of its comment
+     *                                                      lines, such as the "\n" of `a: 1` over a blank line over
+     *                                                      `b: 2`. It is empty when the pair follows the line above
+     *                                                      directly.
+     * @param string     $whitespaceBeforeColon             The whitespace between the key and the colon, as in `a :`.
+     * @param string     $whitespaceAfterColon              The whitespace between the colon and the value, its
+     *                                                      properties or its comment lines, such as the "   " of
+     *                                                      `a:   1`. When they start on a line below the key, it holds
+     *                                                      the line breaks and the indentation of that line, as in `a:`
+     *                                                      over `  [1, 2]`. A comment behind the colon ends the key's
+     *                                                      line, so the whitespace then starts behind that comment, as
+     *                                                      the "\n  " of `a: # c` over `  !t b`. In front of comment
+     *                                                      lines it ends with the line break, because a comment line
+     *                                                      holds its own indentation. When properties follow the
+     *                                                      comment lines, the indentation of the properties' line
+     *                                                      follows that line break, as the "\n  " of `a:` over `  # c`
+     *                                                      over `  !t b`. It is empty for a block collection without
+     *                                                      properties and when there is no value.
+     * @param bool       $isValueCommentBehindKey           Whether the comment lines of the value stand between the key
+     *                                                      and the value, as the `# c` of `a: !t # c` over `  b`, or of
+     *                                                      `a:` over `  # c` over `  b`. Otherwise they stand in front
+     *                                                      of the key, as in `# c` over `a: b`.
+     * @param bool       $isValueCommentInFrontOfProperties Whether the comment lines of the value stand between the key
+     *                                                      and the properties, as the `# c` of `a:` over `  # c` over
+     *                                                      `  !t b`. Otherwise they stand behind the properties, as in
+     *                                                      `a: !t # c` over `  b`.
+     * @param bool       $isValueTrailingCommentBehindKey   Whether the trailing comment of a block collection or an
+     *                                                      empty value stands behind the key, as the `# c` of `a: # c`
+     *                                                      over `  !t` over `  b: 1`. Otherwise it stands behind the
+     *                                                      properties, as in `a:` over `  !t # c` over `  b: 1`. When
+     *                                                      the properties stand on the key's line, the comment always
+     *                                                      stands behind them.
+     * @param string     $whitespaceBeforeValue             The whitespace in front of a value that starts a line of its
+     *                                                      own below its properties or its comment lines, such as the
+     *                                                      "  " of `a: !t` over `  b`. Below the properties it holds
+     *                                                      the blank lines too, as the "\n  " of `a: !t` over a blank
+     *                                                      line over `  b`. Comment lines keep the blank lines behind
+     *                                                      them. It is empty when the value follows on the line of its
+     *                                                      properties, and for a block collection, whose format holds
+     *                                                      its indentation.
      */
     public function __construct(
         public StringType $keyType = StringType::PLAIN,
@@ -49,6 +66,8 @@ readonly class MappingKeyValuePairFormat
         public string $whitespaceBeforeColon = '',
         public string $whitespaceAfterColon = ' ',
         public bool $isValueCommentBehindKey = false,
+        public bool $isValueCommentInFrontOfProperties = false,
+        public bool $isValueTrailingCommentBehindKey = false,
         public string $whitespaceBeforeValue = '',
     ) {
         $this->guard();
@@ -102,6 +121,16 @@ readonly class MappingKeyValuePairFormat
     public function withIsValueCommentBehindKey(bool $isValueCommentBehindKey): self
     {
         return clone ($this, ['isValueCommentBehindKey' => $isValueCommentBehindKey]);
+    }
+
+    public function withIsValueCommentInFrontOfProperties(bool $isValueCommentInFrontOfProperties): self
+    {
+        return clone ($this, ['isValueCommentInFrontOfProperties' => $isValueCommentInFrontOfProperties]);
+    }
+
+    public function withIsValueTrailingCommentBehindKey(bool $isValueTrailingCommentBehindKey): self
+    {
+        return clone ($this, ['isValueTrailingCommentBehindKey' => $isValueTrailingCommentBehindKey]);
     }
 
     /**

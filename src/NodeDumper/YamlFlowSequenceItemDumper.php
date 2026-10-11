@@ -50,7 +50,10 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
         $format = $node->format;
         $line = str_repeat(' ', $column);
 
-        // The comment lines of the value stand in front of the entry, unless the copy of the value writes them
+        [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
+
+        // The comment lines of the value stand in front of the entry or behind its properties, unless the copy of the
+        // value writes them
         $valueLineComment = $value->lineComment;
         if (
             $valueLineComment !== null
@@ -59,6 +62,12 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
             && $value->yaml !== null
             && $this->isLineCommentInSource($value)
         ) {
+            $valueLineComment = null;
+        }
+        $valueCommentBehindProperties = $format->isValueCommentBehindProperties && $properties !== ''
+            ? $valueLineComment
+            : null;
+        if ($valueCommentBehindProperties !== null) {
             $valueLineComment = null;
         }
 
@@ -80,14 +89,26 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
 
         $line = array_last(explode("\n", $line.$whitespaceBefore));
 
-        // A copied value from the line below its properties stays there, and a regenerated one moves onto their line
-        [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
+        // A copied value from the line below its properties stays there. A regenerated one takes the whitespace on
+        // record, or moves onto the line of its properties. Comment lines behind the properties continue the line of
+        // the properties or start below it, and the value below them takes the step of the sequence when no whitespace
+        // is on record. An item outside a sequence gets the default step.
         $startsLine = str_contains($whitespace, "\n")
             && !$forceRecreate
             && !$value->wasChanged
             && $value->yaml !== null;
-        if (!$startsLine && str_contains($whitespace, "\n")) {
-            $whitespace = ' ';
+        $whitespaceBeforeValue = $format->whitespaceBeforeValue === ''
+            ? str_repeat(' ', $indent + ($node->parent->format->indentation ?? 2))
+            : substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1);
+        if ($valueCommentBehindProperties !== null) {
+            $inFront = match (true) {
+                str_contains($whitespace, "\n") => rtrim($whitespace, ' '),
+                default => $whitespace === '' ? ' ' : $whitespace,
+            };
+            $whitespace = $inFront.$this->writeLineComment($valueCommentBehindProperties, $shift, $lineBreak)
+                .$whitespaceBeforeValue;
+        } elseif (!$startsLine && str_contains($whitespace, "\n")) {
+            $whitespace = $format->whitespaceBeforeValue === '' ? ' ' : rtrim($whitespace, ' ').$whitespaceBeforeValue;
         }
         if ($properties !== '') {
             yield $properties.$whitespace;

@@ -97,17 +97,45 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
             $this->columnOf($entryYaml, $colon + 1, $firstLineColumn),
         );
 
+        // Comment lines behind the colon hold the blank lines in front of them and their own indentation, so the
+        // whitespace behind the colon ends at its first line break
         $behindColon = (string) $behindColonYaml;
         $valueText = ltrim($behindColon);
         $whitespaceAfterColon = substr($behindColon, 0, \strlen($behindColon) - \strlen($valueText));
+        if (str_starts_with($valueText, '#')) {
+            $whitespaceAfterColon = substr($whitespaceAfterColon, 0, strcspn($whitespaceAfterColon, "\n") + 1);
+        }
         $valueStart = $behindColonYaml->start + \strlen($whitespaceAfterColon);
-        $valueYaml = $pairYaml->newFromSelf($valueStart, \strlen($valueText));
+        $valueYaml = $pairYaml->newFromSelf($valueStart, \strlen($behindColon) - \strlen($whitespaceAfterColon));
 
         // The comment lines in front of the pair belong to the value. The value can also have its own comment lines,
-        // behind its anchor or tag. In that case the pair keeps the comment lines in front of it.
-        [$nodeYaml] = $this->stripNodeProperties($valueYaml, true, true);
-        [, $ownLineComment] = $this->stripLineComments($nodeYaml);
-        $valueLineComment = $ownLineComment === null ? $lineComment : null;
+        // in front of its anchor or tag or behind them. In that case the pair keeps the comment lines in front of it.
+        [$nodeYaml, , , $propertiesComment] = $this->stripNodeProperties($valueYaml, true, true);
+        [$valueContentYaml, $ownLineComment] = $this->stripLineComments($nodeYaml);
+        $valueLineComment = $propertiesComment ?? ($ownLineComment === null ? $lineComment : null);
+
+        // Properties below comment lines keep the indentation of their line
+        if ($propertiesComment !== null) {
+            foreach ($valueYaml->lines() as $line) {
+                $indentation = strspn($line, ' ');
+                if (trim($line) !== '' && $line[$indentation] !== '#') {
+                    $whitespaceAfterColon .= substr($line, 0, $indentation);
+
+                    break;
+                }
+            }
+        }
+
+        // A value below its properties or its comment lines keeps the whitespace in front of it. The whitespace in
+        // front of any other value is part of $whitespaceAfterColon, so this whitespace is empty.
+        $valueLine = $valueContentYaml->firstLine ?? '';
+        $whitespaceBeforeValue = substr($valueLine, 0, strspn($valueLine, ' '));
+        if ($ownLineComment === null) {
+            $whitespaceBeforeValue = $nodeYaml->newFromSelf(
+                $nodeYaml->start,
+                $valueContentYaml->start - $nodeYaml->start,
+            )->read().$whitespaceBeforeValue;
+        }
 
         // The comment behind the comma describes this pair, but the YAML string of this pair ends at the comma
         // and does not hold it. So the mapping parser cuts it off the next pair and passes it in for the value. An
@@ -144,13 +172,16 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
                 whitespaceBefore: $whitespaceBefore,
                 whitespaceBeforeColon: $whitespaceBeforeColon,
                 whitespaceAfterColon: $whitespaceAfterColon,
+                isValueCommentBehindColon: $propertiesComment !== null || $ownLineComment !== null,
+                isValueCommentInFrontOfProperties: $propertiesComment !== null,
+                whitespaceBeforeValue: $whitespaceBeforeValue,
                 whitespaceAfter: $whitespaceAfter,
             ),
             $this->readKey($keyYaml, $yaml, $keyTag),
             $value,
             $parent,
             $yaml,
-            $valueLineComment === null ? $lineComment : null,
+            $valueLineComment === $lineComment ? null : $lineComment,
             $valueTrailingComment === $keyLineComment ? null : $keyLineComment,
             $keyTag,
         );

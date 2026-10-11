@@ -1,0 +1,8 @@
+!!map # behind the tag of a root mapping without a marker
+a: 1
+---
+!!seq # behind the tag
+- 1
+--- # behind the marker
+!!map
+a: 1

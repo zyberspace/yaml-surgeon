@@ -58,16 +58,24 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             : -$this->readSourceIndent($child->originalParent);
 
         [$properties, $whitespace] = $this->writeNodeProperties($child, $shift);
+        $isCommentInFrontOfProperties = $format->isRootNodeCommentInFrontOfProperties && $properties !== '';
 
         // The document writes the comment lines in front of the root node, unless the copy of the root node writes them
         $lineComment = $child->lineComment;
-        if ($lineComment !== null && $isChildCopied && $this->isLineCommentInSource($child)) {
+        if (
+            $lineComment !== null
+            && $isChildCopied
+            && !$isCommentInFrontOfProperties
+            && $this->isLineCommentInSource($child)
+        ) {
             $lineComment = null;
         }
 
         // A block collection starts on the line below its properties, so its comment stands behind the marker or behind
-        // the properties
-        $markerComment = $isBlockCollection ? $child->trailingComment : null;
+        // the properties. With properties, the format records which of the two it was.
+        $isCommentBehindMarker = $properties === '' || $format->isRootNodeTrailingCommentBehindMarker;
+        $markerComment = $isBlockCollection && $isCommentBehindMarker ? $child->trailingComment : null;
+        $propertiesComment = $isBlockCollection && !$isCommentBehindMarker ? $child->trailingComment : null;
 
         $header = $node->documentHeader;
         $markerLineStart = strrpos(rtrim($header, "\r\n"), "\n");
@@ -120,14 +128,26 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         $line = array_last(explode("\n", $header));
 
         if ($properties !== '') {
-            $written = match (true) {
+            $inFront = match (true) {
                 $isPropertiesBelowMarker => $format->whitespaceAfterHeader,
                 default => str_ends_with($header, ' ') ? '' : ' ',
-            }.$properties.$headerComment;
+            };
+            if ($isCommentInFrontOfProperties && $isPropertiesBelowMarker && $lineComment !== null) {
+                $lastLineBreak = strrpos($inFront, "\n");
+                $indentationStart = $lastLineBreak === false ? 0 : $lastLineBreak + 1;
+                $inFront = substr($inFront, 0, $indentationStart)
+                    .$this->writeLineComment($lineComment, $shift, $lineBreak)
+                    .substr($inFront, $indentationStart);
+                $lineComment = null;
+            }
+            $written = $inFront.$properties.$headerComment;
             $line = array_last(explode("\n", $line.$written));
-            $isLineEnded = $hasMarkerLineComments;
+            $isLineEnded = $hasMarkerLineComments || $propertiesComment !== null;
             if ($markerComment !== null && $hasMarkerLineComments) {
                 $written .= $this->writeTrailingComment($markerComment, \strlen($line), $lineBreak);
+            }
+            if ($propertiesComment !== null) {
+                $written .= $this->writeTrailingComment($propertiesComment, \strlen($line), $lineBreak);
             }
 
             $chunks[] = $written;
@@ -200,7 +220,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         // A block scalar writes the comment behind its header itself
         if (
             $child->trailingComment !== null
-            && $markerComment === null
+            && !$isBlockCollection
             && !(
                 $child instanceof YamlString
                 && ($child->format->type === StringType::LITERAL || $child->format->type === StringType::FOLDED)

@@ -151,19 +151,22 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         }
 
         // Read the whitespace in front of the root node, its properties or its comment lines. In front of a block
-        // collection, the blank lines and the comment lines belong to its first entry. Properties on a line of their
-        // own stand on the first line of the body, so no blank line or comment line comes in front of them.
+        // collection without properties, the blank lines and the comment lines belong to its first entry.
         $nodeYaml = $childNode->yaml ?? $body;
         [$nodeContent, $ownLineComment] = $this->stripLineComments($nodeYaml);
+        [, , , $propertiesComment] = $this->stripNodeProperties($body, $firstLineColumn > 0, true);
         $isEmpty = trim($nodeContent->firstLine ?? '') === '';
+        $isFirstEntryInFront = $isBlockCollection && $nodeYaml->start === $body->start;
         if ($isEmpty) {
             $whitespaceAfterHeader = '';
         } elseif ($firstLineColumn === 0) {
+            // A comment in front of the properties holds the blank lines around it
+            $isCommentSkipped = $isFirstEntryInFront || $propertiesComment !== null;
             $blankLines = '';
             foreach ($body->lines() as $line) {
                 $indentation = strspn($line, ' ');
-                if (trim($line) === '' || ($isBlockCollection && $line[$indentation] === '#')) {
-                    $blankLines .= $isBlockCollection ? '' : $line;
+                if (trim($line) === '' || ($isCommentSkipped && $line[$indentation] === '#')) {
+                    $blankLines .= $isCommentSkipped ? '' : $line;
 
                     continue;
                 }
@@ -195,6 +198,8 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         $format = new DocumentFormat(
             whitespaceAfterHeader: $whitespaceAfterHeader,
             whitespaceBeforeRootNode: $whitespaceBeforeRootNode,
+            isRootNodeCommentInFrontOfProperties: $propertiesComment !== null,
+            isRootNodeTrailingCommentBehindMarker: isset($childOptions[self::OPTION_TRAILING_COMMENT]),
             blankLinesBehindRootNode: $format->blankLinesBehindRootNode,
         );
 

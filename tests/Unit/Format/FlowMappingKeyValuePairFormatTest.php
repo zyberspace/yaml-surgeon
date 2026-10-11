@@ -302,6 +302,15 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
         $this->assertSame('', $format->whitespaceBefore, 'A new pair should have no whitespace in front of the key.');
         $this->assertSame('', $format->whitespaceBeforeColon, 'A new pair should have no space in front of the colon.');
         $this->assertSame(' ', $format->whitespaceAfterColon, 'A new pair should have one space behind the colon.');
+        $this->assertFalse(
+            $format->isValueCommentBehindColon,
+            'The comment lines of a new value should stand in front of the pair.',
+        );
+        $this->assertFalse(
+            $format->isValueCommentInFrontOfProperties,
+            'The comment lines of a new value should not stand in front of its properties.',
+        );
+        $this->assertSame('', $format->whitespaceBeforeValue, 'A new value should have no whitespace below the colon.');
         $this->assertSame('', $format->whitespaceAfter, 'A new pair should have no whitespace behind the value.');
     }
 
@@ -389,6 +398,57 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
         $this->assertSame('', $format->whitespaceAfterColon, 'The original format should not change.');
     }
 
+    public function testWithIsValueCommentBehindColon(): void
+    {
+        $format = new FlowMappingKeyValuePairFormat();
+
+        $newFormat = $format->withIsValueCommentBehindColon(true);
+
+        $this->assertNotSame(
+            $format,
+            $newFormat,
+            'withIsValueCommentBehindColon() should return a new format.',
+        );
+        $this->assertTrue(
+            $newFormat->isValueCommentBehindColon,
+            'The new format should carry the place of the comment lines it was given.',
+        );
+        $this->assertFalse($format->isValueCommentBehindColon, 'The original format should not change.');
+    }
+
+    public function testWithIsValueCommentInFrontOfProperties(): void
+    {
+        $format = new FlowMappingKeyValuePairFormat();
+
+        $newFormat = $format->withIsValueCommentInFrontOfProperties(true);
+
+        $this->assertNotSame(
+            $format,
+            $newFormat,
+            'withIsValueCommentInFrontOfProperties() should return a new format.',
+        );
+        $this->assertTrue(
+            $newFormat->isValueCommentInFrontOfProperties,
+            'The new format should carry the place of the comment lines it was given.',
+        );
+        $this->assertFalse($format->isValueCommentInFrontOfProperties, 'The original format should not change.');
+    }
+
+    public function testWithWhitespaceBeforeValue(): void
+    {
+        $format = new FlowMappingKeyValuePairFormat();
+
+        $newFormat = $format->withWhitespaceBeforeValue("\n  ");
+
+        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeValue() should return a new format.');
+        $this->assertSame(
+            "\n  ",
+            $newFormat->whitespaceBeforeValue,
+            'The new format should carry the whitespace it was given.',
+        );
+        $this->assertSame('', $format->whitespaceBeforeValue, 'The original format should not change.');
+    }
+
     public function testWithWhitespaceAfter(): void
     {
         $format = new FlowMappingKeyValuePairFormat();
@@ -434,6 +494,11 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
         yield 'behind the colon' => [
             'setter' => 'withWhitespaceAfterColon',
             'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceAfterColon must be whitespace only.',
+        ];
+
+        yield 'in front of the value' => [
+            'setter' => 'withWhitespaceBeforeValue',
+            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceBeforeValue must be whitespace only.',
         ];
 
         yield 'behind the pair' => [

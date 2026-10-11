@@ -280,6 +280,72 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideParseRecordsWhatStandsBetweenThePropertiesAndTheValueCases')]
+    public function testParseRecordsWhatStandsBetweenThePropertiesAndTheValue(
+        string $yaml,
+        FlowSequenceItemFormat $expectedFormat,
+    ): void {
+        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $item = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowSequence::class));
+
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
+        $this->assertEquals(
+            $expectedFormat,
+            $item->format,
+            'The comment lines and the whitespace between the properties and the value should be recorded.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedFormat: FlowSequenceItemFormat}>
+     */
+    public static function provideParseRecordsWhatStandsBetweenThePropertiesAndTheValueCases(): iterable
+    {
+        yield 'comment lines behind the tag' => [
+            'yaml' => <<<'YAML'
+
+                  !!str
+
+                  # c
+                  1
+                YAML,
+            'expectedFormat' => new FlowSequenceItemFormat(
+                whitespaceBefore: "\n  ",
+                isValueCommentBehindProperties: true,
+                whitespaceBeforeValue: '  ',
+            ),
+        ];
+
+        yield 'value below its tag and a blank line' => [
+            'yaml' => <<<'YAML'
+
+                  !!str
+
+                  1
+                YAML,
+            'expectedFormat' => new FlowSequenceItemFormat(whitespaceBefore: "\n  ", whitespaceBeforeValue: "\n  "),
+        ];
+
+        yield 'value on the line of its anchor below its tag' => [
+            'yaml' => <<<'YAML'
+
+                  !!str
+                  &x 1
+                YAML,
+            'expectedFormat' => new FlowSequenceItemFormat(whitespaceBefore: "\n  "),
+        ];
+
+        yield 'comment lines in front of the entry' => [
+            'yaml' => <<<'YAML'
+
+                  # c
+                  &x 1
+                YAML,
+            'expectedFormat' => new FlowSequenceItemFormat(whitespaceBeforeLineComment: "\n", whitespaceBefore: '  '),
+        ];
+    }
+
     #[DataProvider('provideParseKeepsACommentInFrontOfTheEntryWhenTheValueOpensWithItsOwnCases')]
     public function testParseKeepsACommentInFrontOfTheEntryWhenTheValueOpensWithItsOwn(string $yaml): void
     {

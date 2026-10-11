@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeDumper;
 
 use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\Node\YamlString;
@@ -55,13 +57,23 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
         $isValueCopied = !$forceRecreate && !$value->wasChanged && $value->yaml !== null;
         $isBlockCollection = ($value instanceof YamlMapping || $value instanceof YamlSequence) && $value->data !== [];
+        [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
+        $isCommentInFrontOfProperties = $format->isValueCommentInFrontOfProperties && $properties !== '';
 
         // The comment lines of the value stand in front of the key or behind it, unless the copied value writes them
         $valueLineComment = $value->lineComment;
-        if ($valueLineComment !== null && $isValueCopied && $this->isLineCommentInSource($value)) {
+        if (
+            $valueLineComment !== null
+            && $isValueCopied
+            && !$isCommentInFrontOfProperties
+            && $this->isLineCommentInSource($value)
+        ) {
             $valueLineComment = null;
         }
-        $valueCommentBehindKey = $format->isValueCommentBehindKey && !$isBlockCollection ? $valueLineComment : null;
+        $valueCommentBehindKey = ($format->isValueCommentBehindKey && !$isBlockCollection)
+            || $isCommentInFrontOfProperties
+            ? $valueLineComment
+            : null;
         if ($valueCommentBehindKey !== null) {
             $valueLineComment = null;
         }
@@ -94,7 +106,6 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
 
         // A value from a line below the key stays there. A copy writes its own indentation, at the distance it had to
         // its key or "-". A document's root node has no such distance, so a copy of it moves behind the key.
-        [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
         $isLineBelowKey = str_contains($format->whitespaceAfterColon, "\n");
         $isCopiedFromBelow = !$forceRecreate
             && !$value->wasChanged
@@ -114,11 +125,25 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
             default => $format->whitespaceAfterColon,
         };
 
-        // A comment behind the key ends the line. A block collection holds the comment behind the key, so the pair
-        // writes it. It stands behind properties on the key's line, and in front of properties on a line below.
-        $keyLineComments = array_filter([$node->trailingComment, $isBlockCollection ? $value->trailingComment : null]);
+        // A comment behind the key ends the line. A block collection or an empty value holds the comment behind the
+        // key, so the pair writes it. It stands behind properties on the key's line. When the properties sit on a line
+        // below the key, the format records whether the comment stands behind the key or behind the properties.
+        $valueTrailingComment = $value->trailingComment !== null
+            && ($isBlockCollection || ($value instanceof YamlNull && $value->format->type === NullType::EMPTY))
+            ? $value->trailingComment
+            : null;
+        $isValueCommentBehindProperties = $properties !== ''
+            && (!$isLineBelowKey || !$format->isValueTrailingCommentBehindKey);
+        $keyLineComments = array_filter([
+            $properties === '' || $isLineBelowKey ? $node->trailingComment : null,
+            $isValueCommentBehindProperties ? null : $valueTrailingComment,
+        ]);
+        $propertiesLineComments = array_filter([
+            $isLineBelowKey ? null : $node->trailingComment,
+            $isValueCommentBehindProperties ? $valueTrailingComment : null,
+        ]);
         $isLineEnded = false;
-        if ($keyLineComments !== [] && ($properties === '' || $isLineBelowKey)) {
+        if ($keyLineComments !== []) {
             foreach ($keyLineComments as $trailingComment) {
                 yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
             }
@@ -126,27 +151,39 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
             $isLineEnded = true;
         }
 
+        // A scalar below a comment takes the step of the mapping around the pair. A pair outside a mapping gets the
+        // default.
+        $parentStep = $node->parent->format->indentation ?? 2;
+        $lineBreakAndIndent = $lineBreak->value.str_repeat(' ', $indent + $parentStep);
+
         if ($properties !== '') {
             $written = $whitespaceAfterColon.$properties;
+            if ($isCommentInFrontOfProperties && $valueCommentBehindKey !== null) {
+                $lastLineBreak = strrpos($whitespaceAfterColon, "\n");
+                [$inFront, $indentation] = $lastLineBreak === false
+                    ? [$lineBreak->value, substr($lineBreakAndIndent, \strlen($lineBreak->value))]
+                    : [
+                        substr($whitespaceAfterColon, 0, $lastLineBreak + 1),
+                        substr($whitespaceAfterColon, $lastLineBreak + 1),
+                    ];
+                $written = $inFront.$this->writeLineComment($valueCommentBehindKey, $shift, $lineBreak).$indentation
+                    .$properties;
+                $valueCommentBehindKey = null;
+            }
 
             yield $written;
 
             $line = array_last(explode("\n", $line.$written));
             $isLineEnded = false;
 
-            if ($keyLineComments !== [] && !$isLineBelowKey) {
-                foreach ($keyLineComments as $trailingComment) {
+            if ($propertiesLineComments !== []) {
+                foreach ($propertiesLineComments as $trailingComment) {
                     yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
                 }
 
                 $isLineEnded = true;
             }
         }
-
-        // A scalar below a comment takes the step of the mapping around the pair. A pair outside a mapping gets the
-        // default.
-        $parentStep = $node->parent->format->indentation ?? 2;
-        $lineBreakAndIndent = $lineBreak->value.str_repeat(' ', $indent + $parentStep);
 
         // The comment lines of the value continue the line of its properties, or start below the key or below the
         // properties
@@ -199,7 +236,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         // A copied value writes its own trailing comment, and a block scalar writes it behind its header
         if (
             $value->trailingComment !== null
-            && !$isBlockCollection
+            && $valueTrailingComment === null
             && !(
                 $value instanceof YamlString
                 && ($value->format->type === StringType::LITERAL || $value->format->type === StringType::FOLDED)

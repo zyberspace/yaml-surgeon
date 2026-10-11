@@ -53,6 +53,14 @@ final class DocumentFormatTest extends TestCase
             $format->whitespaceBeforeRootNode,
             'A new document should have no whitespace in front of its root node.',
         );
+        $this->assertFalse(
+            $format->isRootNodeCommentInFrontOfProperties,
+            'The comment lines of a new root node should not stand in front of its properties.',
+        );
+        $this->assertFalse(
+            $format->isRootNodeTrailingCommentBehindMarker,
+            'The trailing comment of a new root node should stand behind its properties.',
+        );
         $this->assertSame(
             '',
             $format->blankLinesBehindRootNode,
@@ -142,6 +150,42 @@ final class DocumentFormatTest extends TestCase
             'The new format should carry the whitespace it was given.',
         );
         $this->assertSame('', $format->whitespaceAfterHeader, 'The original format should not change.');
+    }
+
+    public function testWithIsRootNodeCommentInFrontOfProperties(): void
+    {
+        $format = new DocumentFormat();
+
+        $newFormat = $format->withIsRootNodeCommentInFrontOfProperties(true);
+
+        $this->assertNotSame(
+            $format,
+            $newFormat,
+            'withIsRootNodeCommentInFrontOfProperties() should return a new format.',
+        );
+        $this->assertTrue(
+            $newFormat->isRootNodeCommentInFrontOfProperties,
+            'The new format should carry the place of the comment lines it was given.',
+        );
+        $this->assertFalse($format->isRootNodeCommentInFrontOfProperties, 'The original format should not change.');
+    }
+
+    public function testWithIsRootNodeTrailingCommentBehindMarker(): void
+    {
+        $format = new DocumentFormat();
+
+        $newFormat = $format->withIsRootNodeTrailingCommentBehindMarker(true);
+
+        $this->assertNotSame(
+            $format,
+            $newFormat,
+            'withIsRootNodeTrailingCommentBehindMarker() should return a new format.',
+        );
+        $this->assertTrue(
+            $newFormat->isRootNodeTrailingCommentBehindMarker,
+            'The new format should carry the place of the trailing comment it was given.',
+        );
+        $this->assertFalse($format->isRootNodeTrailingCommentBehindMarker, 'The original format should not change.');
     }
 
     public function testWithWhitespaceBeforeRootNode(): void

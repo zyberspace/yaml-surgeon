@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeDumper;
 
 use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\Node\YamlString;
@@ -53,13 +55,21 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
         $isValueCopied = !$forceRecreate && !$value->wasChanged && $value->yaml !== null;
         $isBlockCollection = ($value instanceof YamlMapping || $value instanceof YamlSequence) && $value->data !== [];
+        [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
+        $isCommentInFrontOfProperties = $format->isValueCommentInFrontOfProperties && $properties !== '';
 
         // The value's comment lines stand in front of the indicator or behind it, unless the copied value writes them
         $valueLineComment = $value->lineComment;
-        if ($valueLineComment !== null && $isValueCopied && $this->isLineCommentInSource($value)) {
+        if (
+            $valueLineComment !== null
+            && $isValueCopied
+            && !$isCommentInFrontOfProperties
+            && $this->isLineCommentInSource($value)
+        ) {
             $valueLineComment = null;
         }
-        $valueCommentBehindIndicator = $format->isValueCommentBehindIndicator && !$isBlockCollection
+        $valueCommentBehindIndicator = ($format->isValueCommentBehindIndicator && !$isBlockCollection)
+            || $isCommentInFrontOfProperties
             ? $valueLineComment
             : null;
         if ($valueCommentBehindIndicator !== null) {
@@ -93,7 +103,6 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         // A collection or any other value from a line below the indicator stays there. A copy writes its own
         // indentation, at the distance it had to its key or "-". A document's root node has no such distance, so a
         // copy of it moves behind the indicator.
-        [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
         $isLineBelowIndicator = str_contains($format->whitespaceAfterIndicator, "\n");
         $isCopiedFromBelow = !$forceRecreate
             && !$value->wasChanged
@@ -114,15 +123,26 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             default => $format->whitespaceAfterIndicator,
         };
 
-        // A comment behind the indicator ends the line. A block collection holds the comment behind the indicator, so
-        // the item writes it, and the collection starts on the next line. The comment stands behind properties on the
-        // indicator's line, and in front of properties on a line below.
+        // A comment behind the indicator ends the line. A block collection or an empty value holds the comment behind
+        // the indicator, so the item writes it, and a collection starts on the next line. The comment stands behind
+        // properties on the indicator's line. When the properties sit on a line below the "-", the format records
+        // whether the comment stands behind the "-" or behind the properties.
+        $valueTrailingComment = $value->trailingComment !== null
+            && ($isBlockCollection || ($value instanceof YamlNull && $value->format->type === NullType::EMPTY))
+            ? $value->trailingComment
+            : null;
+        $isValueCommentBehindProperties = $properties !== ''
+            && (!$isLineBelowIndicator || !$format->isValueTrailingCommentBehindIndicator);
         $indicatorLineComments = array_filter([
-            $node->trailingComment,
-            $isBlockCollection ? $value->trailingComment : null,
+            $properties === '' || $isLineBelowIndicator ? $node->trailingComment : null,
+            $isValueCommentBehindProperties ? null : $valueTrailingComment,
+        ]);
+        $propertiesLineComments = array_filter([
+            $isLineBelowIndicator ? null : $node->trailingComment,
+            $isValueCommentBehindProperties ? $valueTrailingComment : null,
         ]);
         $isLineEnded = false;
-        if ($indicatorLineComments !== [] && ($properties === '' || $isLineBelowIndicator)) {
+        if ($indicatorLineComments !== []) {
             foreach ($indicatorLineComments as $trailingComment) {
                 yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
             }
@@ -131,7 +151,27 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             $startsLine = $startsLine || $isBlockCollection;
         }
 
+        // A scalar below a comment takes the step of the sequence around the item. A sequence in the column of its
+        // key has no step, but the scalar has to stand right of the "-". An item outside a sequence gets the default.
+        $parentStep = max(1, $node->parent->format->indentation ?? 2);
+        $lineBreakAndIndent = $lineBreak->value.str_repeat(' ', $indent + $parentStep);
+
         if ($properties !== '') {
+            if ($isCommentInFrontOfProperties && $valueCommentBehindIndicator !== null) {
+                $lastLineBreak = strrpos($whitespaceAfterIndicator, "\n");
+                [$inFront, $whitespaceAfterIndicator] = $lastLineBreak === false
+                    ? [$lineBreak->value, substr($lineBreakAndIndent, \strlen($lineBreak->value))]
+                    : [
+                        substr($whitespaceAfterIndicator, 0, $lastLineBreak + 1),
+                        substr($whitespaceAfterIndicator, $lastLineBreak + 1),
+                    ];
+
+                yield $inFront.$this->writeLineComment($valueCommentBehindIndicator, $shift, $lineBreak);
+
+                $line = '';
+                $valueCommentBehindIndicator = null;
+            }
+
             $properties = $whitespaceAfterIndicator.$properties;
 
             yield $properties;
@@ -139,8 +179,8 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             $line = array_last(explode("\n", $line.$properties));
             $isLineEnded = false;
 
-            if ($indicatorLineComments !== [] && !$isLineBelowIndicator) {
-                foreach ($indicatorLineComments as $trailingComment) {
+            if ($propertiesLineComments !== []) {
+                foreach ($propertiesLineComments as $trailingComment) {
                     yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
                 }
 
@@ -148,11 +188,6 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
                 $startsLine = $startsLine || $isBlockCollection;
             }
         }
-
-        // A scalar below a comment takes the step of the sequence around the item. A sequence in the column of its
-        // key has no step, but the scalar has to stand right of the "-". An item outside a sequence gets the default.
-        $parentStep = max(1, $node->parent->format->indentation ?? 2);
-        $lineBreakAndIndent = $lineBreak->value.str_repeat(' ', $indent + $parentStep);
 
         // The comment lines of the value continue the line of its properties, or start below the indicator or below
         // the properties
@@ -220,7 +255,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         // A copied value writes its own trailing comment, and a block scalar writes it behind its header
         if (
             $value->trailingComment !== null
-            && !$isBlockCollection
+            && $valueTrailingComment === null
             && !(
                 $value instanceof YamlString
                 && ($value->format->type === StringType::LITERAL || $value->format->type === StringType::FOLDED)

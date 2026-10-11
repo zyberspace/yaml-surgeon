@@ -70,6 +70,15 @@ final class ParserTest extends TestCase
         '0065_comments_between_a_key_and_its_value.yaml',
         // Symfony throws `ParseException: Multiple documents are not supported`
         '0066_comments_next_to_the_document_marker.yaml',
+        // Symfony throws `ParseException: The built-in tag "!!map" is not implemented`. The PHP YAML extension reads
+        // the tag below the comment line, as we do.
+        '0067_comment_lines_above_a_root_tag.yaml',
+        // Symfony throws `ParseException: The built-in tag "!!map" is not implemented`. The PHP YAML extension reads
+        // the tag in front of the comment, as we do.
+        '0068_comments_behind_a_tag_below_its_key.yaml',
+        // Symfony throws `ParseException: The built-in tag "!!map" is not implemented`. The PHP YAML extension reads
+        // the tag in front of the comment, as we do.
+        '0069_comments_behind_a_root_tag.yaml',
     ];
 
     /**

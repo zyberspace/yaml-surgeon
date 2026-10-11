@@ -270,6 +270,14 @@ final class MappingKeyValuePairFormatTest extends TestCase
             $format->isValueCommentBehindKey,
             'The comment lines of a new value should stand in front of the key.',
         );
+        $this->assertFalse(
+            $format->isValueCommentInFrontOfProperties,
+            'The comment lines of a new value should not stand in front of its properties.',
+        );
+        $this->assertFalse(
+            $format->isValueTrailingCommentBehindKey,
+            'The trailing comment of a new value should stand behind its properties.',
+        );
         $this->assertSame('', $format->whitespaceBeforeValue, 'A new value should have no whitespace below the key.');
     }
 
@@ -300,6 +308,42 @@ final class MappingKeyValuePairFormatTest extends TestCase
             'The new format should carry the place of the comment lines it was given.',
         );
         $this->assertFalse($format->isValueCommentBehindKey, 'The original format should not change.');
+    }
+
+    public function testWithIsValueCommentInFrontOfProperties(): void
+    {
+        $format = new MappingKeyValuePairFormat();
+
+        $newFormat = $format->withIsValueCommentInFrontOfProperties(true);
+
+        $this->assertNotSame(
+            $format,
+            $newFormat,
+            'withIsValueCommentInFrontOfProperties() should return a new format.',
+        );
+        $this->assertTrue(
+            $newFormat->isValueCommentInFrontOfProperties,
+            'The new format should carry the place of the comment lines it was given.',
+        );
+        $this->assertFalse($format->isValueCommentInFrontOfProperties, 'The original format should not change.');
+    }
+
+    public function testWithIsValueTrailingCommentBehindKey(): void
+    {
+        $format = new MappingKeyValuePairFormat();
+
+        $newFormat = $format->withIsValueTrailingCommentBehindKey(true);
+
+        $this->assertNotSame(
+            $format,
+            $newFormat,
+            'withIsValueTrailingCommentBehindKey() should return a new format.',
+        );
+        $this->assertTrue(
+            $newFormat->isValueTrailingCommentBehindKey,
+            'The new format should carry the place of the trailing comment it was given.',
+        );
+        $this->assertFalse($format->isValueTrailingCommentBehindKey, 'The original format should not change.');
     }
 
     public function testWithWhitespaceBeforeValue(): void

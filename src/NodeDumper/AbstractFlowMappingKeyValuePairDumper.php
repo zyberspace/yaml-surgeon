@@ -54,7 +54,11 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
         $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
         $line = str_repeat(' ', $column);
 
-        // The comment lines of the value stand in front of the pair, unless the copy of the value writes them
+        [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
+        $isCommentInFrontOfProperties = $format->isValueCommentInFrontOfProperties && $properties !== '';
+
+        // The comment lines of the value stand in front of the pair or behind the colon, unless the copy of the value
+        // writes them
         $valueLineComment = $value->lineComment;
         if (
             $valueLineComment !== null
@@ -63,6 +67,12 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
             && $value->yaml !== null
             && $this->isLineCommentInSource($value)
         ) {
+            $valueLineComment = null;
+        }
+        $valueCommentBehindColon = $format->isValueCommentBehindColon || $isCommentInFrontOfProperties
+            ? $valueLineComment
+            : null;
+        if ($valueCommentBehindColon !== null) {
             $valueLineComment = null;
         }
 
@@ -84,6 +94,9 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
 
         $written = $whitespaceBefore.$key.$this->moveIndentation($format->whitespaceBeforeColon, $shift).':';
 
+        // A pair outside a mapping has no step to keep, so it gets the default
+        $stepIndentation = str_repeat(' ', $indent + ($node->parent->format->indentation ?? 2));
+
         // A comment behind the colon ends the line
         $whitespaceAfterColon = $this->moveIndentation($format->whitespaceAfterColon, $shift);
         if ($node->trailingComment !== null) {
@@ -94,10 +107,27 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
             );
 
             if (!str_contains($whitespaceAfterColon, "\n")) {
-                // A pair outside a mapping has no step to keep, so it gets the default
-                $step = $node->parent->format->indentation ?? 2;
-                $whitespaceAfterColon = $lineBreak->value.str_repeat(' ', $indent + $step);
+                $whitespaceAfterColon = $lineBreak->value.$stepIndentation;
             }
+        }
+
+        $whitespaceBeforeValue = $format->whitespaceBeforeValue === ''
+            ? $stepIndentation
+            : substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1);
+
+        // The comment lines of the value start below the colon. The properties behind them keep the indentation of
+        // their line.
+        if ($valueCommentBehindColon !== null && ($properties === '' || $isCommentInFrontOfProperties)) {
+            $lastLineBreak = strrpos($whitespaceAfterColon, "\n");
+            [$inFront, $indentation] = $lastLineBreak === false
+                ? [$lineBreak->value, $stepIndentation]
+                : [
+                    substr($whitespaceAfterColon, 0, $lastLineBreak + 1),
+                    substr($whitespaceAfterColon, $lastLineBreak + 1),
+                ];
+            $whitespaceAfterColon = $inFront.$this->writeLineComment($valueCommentBehindColon, $shift, $lineBreak)
+                .($properties === '' ? $whitespaceBeforeValue : $indentation);
+            $valueCommentBehindColon = null;
         }
 
         yield $written.$whitespaceAfterColon;
@@ -108,14 +138,22 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
         // its glued colon and `{a: 1}` needs the space
         $needsSpace = $isKeyPlain && $whitespaceAfterColon === '';
 
-        // A copied value from the line below its properties stays there, and a regenerated one moves onto their line
-        [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
+        // A copied value from the line below its properties stays there. A regenerated one takes the whitespace on
+        // record, or moves onto the line of its properties. Comment lines behind the properties continue the line of
+        // the properties or start below it.
         $startsLine = str_contains($whitespace, "\n")
             && !$forceRecreate
             && !$value->wasChanged
             && $value->yaml !== null;
-        if (!$startsLine && str_contains($whitespace, "\n")) {
-            $whitespace = ' ';
+        if ($valueCommentBehindColon !== null) {
+            $inFront = match (true) {
+                str_contains($whitespace, "\n") => rtrim($whitespace, ' '),
+                default => $whitespace === '' ? ' ' : $whitespace,
+            };
+            $whitespace = $inFront.$this->writeLineComment($valueCommentBehindColon, $shift, $lineBreak)
+                .$whitespaceBeforeValue;
+        } elseif (!$startsLine && str_contains($whitespace, "\n")) {
+            $whitespace = $format->whitespaceBeforeValue === '' ? ' ' : rtrim($whitespace, ' ').$whitespaceBeforeValue;
         }
         if ($properties !== '') {
             $written = ($needsSpace ? ' ' : '').$properties.$whitespace;

@@ -1,0 +1,25 @@
+# Comments behind a tag on the line below the key or the "-", and comments behind the key or the "-" above a tag
+comment behind the tag of a mapping:
+  !!map # behind the tag
+  a: 1
+mapping below a comment behind the key: # behind the key
+  !!map
+  a: 1
+comment behind the tag of a sequence:
+  !!seq # behind the tag
+  - 1
+comment behind the tag of an empty value:
+  !!null # behind the tag
+empty value below a comment behind the key: # behind the key
+  !!null
+items:
+  -
+    !!map # behind the tag
+    a: 1
+  - # behind the indicator
+    !!map
+    a: 1
+  -
+    !!null # behind the tag
+  - # behind the indicator
+    !!null

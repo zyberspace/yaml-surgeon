@@ -11,7 +11,9 @@ use YamlSurgeon\Dumper;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlFlowMapping;
@@ -476,6 +478,65 @@ final class DumperTest extends TestCase
                   <<: *other
                   c: &c !!int 4
                   d: *c
+
+                YAML,
+        ];
+
+        yield 'properties and comments set on values that were never read' => [
+            'yaml' => <<<'YAML'
+                a: foo
+                # About b
+                b:
+                  c: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]['a']->anchor = new Anchor(name: 'x');
+                $documents[0]['a']->tag = new Tag(name: '!!str');
+                $documents[0]['b']->lineComment = null;
+            },
+            'expectedYaml' => <<<'YAML'
+                a: &x !!str foo
+                b:
+                  c: 1
+
+                YAML,
+        ];
+
+        yield 'values below comment lines and their tag regenerated' => [
+            'yaml' => <<<'YAML'
+                services:
+                  # Loaded from the env file
+                  !!map
+                  db: postgres
+                list:
+                  -
+                    # The default
+                    !!str
+                    a
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $services */
+                $services = $documents[0]['services'];
+                $services['db']->data = 'mysql';
+                $services['cache'] = new Parser()->parseString('redis')[0]->data;
+
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+                $list[0]->data = 'b';
+            },
+            'expectedYaml' => <<<'YAML'
+                services:
+                  # Loaded from the env file
+                  !!map
+                  db: mysql
+                  cache: redis
+                list:
+                  -
+                    # The default
+                    !!str
+                    b
 
                 YAML,
         ];

@@ -157,6 +157,11 @@ final class FlowSequenceItemFormatTest extends TestCase
             'A new entry should have no whitespace in front of comment lines.',
         );
         $this->assertSame('', $format->whitespaceBefore, 'A new entry should have no whitespace in front of it.');
+        $this->assertFalse(
+            $format->isValueCommentBehindProperties,
+            'The comment lines of a new value should stand in front of the entry.',
+        );
+        $this->assertSame('', $format->whitespaceBeforeValue, 'A new value should follow its properties directly.');
         $this->assertSame('', $format->whitespaceAfter, 'A new entry should have no whitespace behind it.');
     }
 
@@ -220,6 +225,49 @@ final class FlowSequenceItemFormatTest extends TestCase
         $this->expectExceptionMessage('FlowSequenceItemFormat $whitespaceBefore must be whitespace only.');
 
         $format->withWhitespaceBefore('1');
+    }
+
+    public function testWithIsValueCommentBehindProperties(): void
+    {
+        $format = new FlowSequenceItemFormat();
+
+        $newFormat = $format->withIsValueCommentBehindProperties(true);
+
+        $this->assertNotSame(
+            $format,
+            $newFormat,
+            'withIsValueCommentBehindProperties() should return a new format.',
+        );
+        $this->assertTrue(
+            $newFormat->isValueCommentBehindProperties,
+            'The new format should carry the place of the comment lines it was given.',
+        );
+        $this->assertFalse($format->isValueCommentBehindProperties, 'The original format should not change.');
+    }
+
+    public function testWithWhitespaceBeforeValue(): void
+    {
+        $format = new FlowSequenceItemFormat();
+
+        $newFormat = $format->withWhitespaceBeforeValue("\n  ");
+
+        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeValue() should return a new format.');
+        $this->assertSame(
+            "\n  ",
+            $newFormat->whitespaceBeforeValue,
+            'The new format should carry the whitespace it was given.',
+        );
+        $this->assertSame('', $format->whitespaceBeforeValue, 'The original format should not change.');
+    }
+
+    public function testWithWhitespaceBeforeValueGuardsAgainstContent(): void
+    {
+        $format = new FlowSequenceItemFormat();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('FlowSequenceItemFormat $whitespaceBeforeValue must be whitespace only.');
+
+        $format->withWhitespaceBeforeValue('1');
     }
 
     public function testWithWhitespaceAfter(): void

@@ -627,6 +627,201 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         ];
     }
 
+    /**
+     * @param list<string> $expectedChunks
+     */
+    #[DataProvider('provideDumpWritesWhatStandsBetweenTheColonAndTheValueCases')]
+    public function testDumpWritesWhatStandsBetweenTheColonAndTheValue(
+        ?Tag $tag,
+        int $spacesBefore,
+        bool $hasComment,
+        FlowMappingKeyValuePairFormat $format,
+        int $expectedColumn,
+        array $expectedChunks,
+    ): void {
+        $comment = null;
+        if ($hasComment) {
+            $comment = $this->createStub(Comment::class);
+            $reflection = new \ReflectionObject($comment);
+            $reflection->getProperty('comment')->setRawValue($comment, 'b');
+            $reflection->getProperty('spacesBefore')->setRawValue($comment, $spacesBefore);
+            $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+        }
+
+        $value = $this->createStub(YamlNull::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('yaml')->setValue($value, null);
+        $reflection->getProperty('lineComment')->setRawValue($value, $comment);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, $tag);
+
+        $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $reflection = new \ReflectionObject($pair);
+        $reflection->getProperty('yaml')->setValue($pair, null);
+        $reflection->getProperty('lineComment')->setRawValue($pair, null);
+        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $reflection->getProperty('format')->setRawValue($pair, $format);
+        $pair->method(PropertyHook::get('key'))->willReturn(5);
+        $pair->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createMock(NodeDumperInterface::class);
+        $valueDumper->expects($this->once())
+            ->method('dump')
+            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->willReturn(['1'])
+        ;
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            $expectedChunks,
+            iterator_to_array(
+                new YamlFlowMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                false,
+            ),
+            'The comment lines and the whitespace between the colon and the value should stand where the format '
+                .'records them.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     tag: ?Tag,
+     *     spacesBefore: int,
+     *     hasComment: bool,
+     *     format: FlowMappingKeyValuePairFormat,
+     *     expectedColumn: int,
+     *     expectedChunks: list<string>,
+     * }>
+     */
+    public static function provideDumpWritesWhatStandsBetweenTheColonAndTheValueCases(): iterable
+    {
+        yield 'comment lines below the colon' => [
+            'tag' => null,
+            'spacesBefore' => 2,
+            'hasComment' => true,
+            'format' => new FlowMappingKeyValuePairFormat(
+                whitespaceAfterColon: "\n",
+                isValueCommentBehindColon: true,
+                whitespaceBeforeValue: '   ',
+            ),
+            'expectedColumn' => 3,
+            'expectedChunks' => ["5:\n  # b\n   ", '1', ''],
+        ];
+
+        yield 'comment lines below the colon without whitespace on record' => [
+            'tag' => null,
+            'spacesBefore' => 2,
+            'hasComment' => true,
+            'format' => new FlowMappingKeyValuePairFormat(isValueCommentBehindColon: true),
+            'expectedColumn' => 2,
+            'expectedChunks' => ["5:\n  # b\n  ", '1', ''],
+        ];
+
+        yield 'comment lines in front of the tag' => [
+            'tag' => new Tag(name: '!t'),
+            'spacesBefore' => 2,
+            'hasComment' => true,
+            'format' => new FlowMappingKeyValuePairFormat(
+                whitespaceAfterColon: "\n   ",
+                isValueCommentBehindColon: true,
+                isValueCommentInFrontOfProperties: true,
+            ),
+            'expectedColumn' => 6,
+            'expectedChunks' => ["5:\n  # b\n   ", '!t ', '1', ''],
+        ];
+
+        yield 'comment lines in front of the tag without a line break on record' => [
+            'tag' => new Tag(name: '!t'),
+            'spacesBefore' => 2,
+            'hasComment' => true,
+            'format' => new FlowMappingKeyValuePairFormat(
+                isValueCommentBehindColon: true,
+                isValueCommentInFrontOfProperties: true,
+            ),
+            'expectedColumn' => 5,
+            'expectedChunks' => ["5:\n  # b\n  ", '!t ', '1', ''],
+        ];
+
+        yield 'comment lines behind the tag' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'spacesBefore' => 2,
+            'hasComment' => true,
+            'format' => new FlowMappingKeyValuePairFormat(
+                isValueCommentBehindColon: true,
+                whitespaceBeforeValue: '   ',
+            ),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['5: ', "!t\n  # b\n   ", '1', ''],
+        ];
+
+        yield 'comment lines behind the tag without whitespace on record' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'spacesBefore' => 2,
+            'hasComment' => true,
+            'format' => new FlowMappingKeyValuePairFormat(isValueCommentBehindColon: true),
+            'expectedColumn' => 2,
+            'expectedChunks' => ['5: ', "!t\n  # b\n  ", '1', ''],
+        ];
+
+        yield 'comment on the line of the tag' => [
+            'tag' => new Tag(name: '!t'),
+            'spacesBefore' => 0,
+            'hasComment' => true,
+            'format' => new FlowMappingKeyValuePairFormat(
+                isValueCommentBehindColon: true,
+                whitespaceBeforeValue: '   ',
+            ),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['5: ', "!t # b\n   ", '1', ''],
+        ];
+
+        yield 'comment glued to the tag' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: ''),
+            'spacesBefore' => 0,
+            'hasComment' => true,
+            'format' => new FlowMappingKeyValuePairFormat(
+                isValueCommentBehindColon: true,
+                whitespaceBeforeValue: '   ',
+            ),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['5: ', "!t # b\n   ", '1', ''],
+        ];
+
+        yield 'value below its tag and a blank line' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'spacesBefore' => 0,
+            'hasComment' => false,
+            'format' => new FlowMappingKeyValuePairFormat(whitespaceBeforeValue: "\n   "),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['5: ', "!t\n\n   ", '1', ''],
+        ];
+
+        yield 'comment lines behind a tag whose whitespace holds an indentation' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n  "),
+            'spacesBefore' => 2,
+            'hasComment' => true,
+            'format' => new FlowMappingKeyValuePairFormat(
+                isValueCommentBehindColon: true,
+                whitespaceBeforeValue: '   ',
+            ),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['5: ', "!t\n  # b\n   ", '1', ''],
+        ];
+
+        yield 'value below a tag whose whitespace holds an indentation' => [
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n  "),
+            'spacesBefore' => 0,
+            'hasComment' => false,
+            'format' => new FlowMappingKeyValuePairFormat(whitespaceBeforeValue: "\n   "),
+            'expectedColumn' => 3,
+            'expectedChunks' => ['5: ', "!t\n\n   ", '1', ''],
+        ];
+    }
+
     #[DataProvider('provideDumpWritesTheCommentLinesInFrontOfThePairCases')]
     public function testDumpWritesTheCommentLinesInFrontOfThePair(
         bool $onPair,
