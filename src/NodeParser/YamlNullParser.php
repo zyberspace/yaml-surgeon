@@ -80,6 +80,12 @@ class YamlNullParser implements NodeParserInterface
             default => new NullFormat(),
         };
 
-        return new YamlNull($format, null, $parent, $yaml, $lineComment, $trailingComment);
+        return new YamlNull(
+            format: $format,
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            parent: $parent,
+            yaml: $yaml,
+        );
     }
 }

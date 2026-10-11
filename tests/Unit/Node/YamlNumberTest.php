@@ -13,6 +13,7 @@ use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNumber;
+use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -23,14 +24,14 @@ final class YamlNumberTest extends TestCase
 {
     public function testDataCanBeAnInteger(): void
     {
-        $yamlNumber = new YamlNumber($this->createStub(NumberFormat::class), 23, null);
+        $yamlNumber = new YamlNumber(23);
 
         $this->assertSame(23, $yamlNumber->data);
     }
 
     public function testDataCanBeAFloat(): void
     {
-        $yamlNumber = new YamlNumber($this->createStub(NumberFormat::class), 24.0, null);
+        $yamlNumber = new YamlNumber(24.0);
 
         $this->assertSame(24.0, $yamlNumber->data);
     }
@@ -38,7 +39,7 @@ final class YamlNumberTest extends TestCase
     #[DataProvider('provideNonNumberDataThrowsErrorCases')]
     public function testNonNumberDataThrowsError(mixed $nonNumberValue): void
     {
-        $yamlNumber = new YamlNumber($this->createStub(NumberFormat::class), 23, null);
+        $yamlNumber = new YamlNumber(23);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlNumber data must be an integer or a float');
@@ -64,7 +65,12 @@ final class YamlNumberTest extends TestCase
         // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
         new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
 
-        $yamlNumber = new YamlNumber($format, 23, $parent);
+        $yamlNumber = new YamlNumber(
+            23,
+            format: $format,
+            parent: $parent,
+            yaml: $this->createStub(YamlReference::class),
+        );
 
         $this->assertSame($format, $yamlNumber->format, 'The number should keep the format it was parsed with.');
         $this->assertFalse($yamlNumber->wasChanged, 'A freshly parsed number is not changed.');
@@ -81,7 +87,7 @@ final class YamlNumberTest extends TestCase
         $format = $this->createStub(NumberFormat::class);
         $format->method('withType')->willThrowException(new \InvalidArgumentException());
 
-        $yamlNumber = new YamlNumber($format, 23, null);
+        $yamlNumber = new YamlNumber(23, format: $format, yaml: $this->createStub(YamlReference::class));
 
         try {
             $yamlNumber->format = $yamlNumber->format->withType(NumberType::HEXADECIMAL);
@@ -91,6 +97,53 @@ final class YamlNumberTest extends TestCase
 
         $this->assertSame($format, $yamlNumber->format, 'A failed format change should keep the old format.');
         $this->assertFalse($yamlNumber->wasChanged, 'A failed format change should not mark the number as changed.');
+    }
+
+    #[DataProvider('provideANumberBuiltInCodeGetsAFormatThatFitsItCases')]
+    public function testANumberBuiltInCodeGetsAFormatThatFitsIt(
+        float|int $data,
+        NumberType $expectedType,
+        NumberSign $expectedSign,
+    ): void {
+        $yamlNumber = new YamlNumber($data);
+
+        $this->assertSame($expectedType, $yamlNumber->format->type, 'The format should get a type that fits.');
+        $this->assertSame($expectedSign, $yamlNumber->format->sign, 'The format should get a sign that fits.');
+    }
+
+    /**
+     * @return iterable<string, array{data: float|int, expectedType: NumberType, expectedSign: NumberSign}>
+     */
+    public static function provideANumberBuiltInCodeGetsAFormatThatFitsItCases(): iterable
+    {
+        yield 'positive integer' => [
+            'data' => 5,
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'negative integer' => [
+            'data' => -5,
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NEGATIVE,
+        ];
+
+        yield 'float' => [
+            'data' => 1.5,
+            'expectedType' => NumberType::FLOAT,
+            'expectedSign' => NumberSign::NONE,
+        ];
+    }
+
+    public function testANumberBuiltInCodeLeavesItsParentUnchanged(): void
+    {
+        $parent = $this->createStub(YamlNode::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+
+        $yamlNumber = new YamlNumber(-5, parent: $parent);
+
+        $this->assertSame(NumberSign::NEGATIVE, $yamlNumber->format->sign, 'The format should get a sign that fits.');
+        $this->assertFalse($parent->wasChanged, 'Fitting the format should not mark the parent as changed.');
     }
 
     #[DataProvider('provideChangingTheDataBringsTheFormatInLineCases')]
@@ -105,7 +158,7 @@ final class YamlNumberTest extends TestCase
             ->withType($type)
             ->withSign($sign)
         ;
-        $yamlNumber = new YamlNumber($format, 1, null);
+        $yamlNumber = new YamlNumber(1, format: $format, yaml: $this->createStub(YamlReference::class));
 
         $yamlNumber->data = $data;
 
@@ -287,8 +340,8 @@ final class YamlNumberTest extends TestCase
 
     public function testDataOnlyIsTheNumber(): void
     {
-        $yamlInteger = new YamlNumber($this->createStub(NumberFormat::class), 23, null);
-        $yamlFloat = new YamlNumber($this->createStub(NumberFormat::class), 24.0, null);
+        $yamlInteger = new YamlNumber(23);
+        $yamlFloat = new YamlNumber(24.0);
 
         $this->assertSame(23, $yamlInteger->dataOnly, 'An integer YamlNumber is its integer as plain PHP data.');
         $this->assertSame(24.0, $yamlFloat->dataOnly, 'A float YamlNumber is its float as plain PHP data.');

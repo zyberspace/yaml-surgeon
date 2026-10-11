@@ -22,6 +22,7 @@ abstract class YamlNode
             $this->data = $value;
 
             $this->markAsChanged();
+            $this->fitFormatToData($oldData, $this->data);
             $this->onDataChanged($oldData, $this->data);
         }
     }
@@ -117,10 +118,10 @@ abstract class YamlNode
      */
     public function __construct(
         mixed $data,
-        public protected(set) ?self $parent,
-        public readonly ?YamlReference $yaml = null,
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
+        public protected(set) ?self $parent = null,
+        public readonly ?YamlReference $yaml = null,
     ) {
         $this->guardData($data);
 
@@ -139,6 +140,11 @@ abstract class YamlNode
         }
         if ($trailingComment !== null) {
             $trailingComment->parent = $this;
+        }
+
+        // A node built in code has no source to dump, so its format has to fit its data
+        if ($yaml === null) {
+            $this->fitFormatToData(null, $data);
         }
     }
 
@@ -184,6 +190,21 @@ abstract class YamlNode
      * @throws \InvalidArgumentException On unsupported data.
      */
     abstract protected function guardData(mixed $data): void;
+
+    /**
+     * Brings the format in line with the data. Gets called every time the data is changed, and once from the
+     * constructor of a node built in code, with a null as `$oldData`.
+     *
+     * Write the format raw, as in the example below. The setter of `$format` marks this node and its parents as
+     * changed, and the fit alone must not do that.
+     *
+     * ```
+     * new \ReflectionProperty($this, 'format')->setRawValue($this, $format);
+     * ```
+     */
+    protected function fitFormatToData(mixed $oldData, mixed $newData): void
+    {
+    }
 
     /**
      * Gets called every time the data is changed, after the initial construct of the node.

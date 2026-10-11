@@ -97,16 +97,14 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
      * @param null|YamlNode<mixed>                                      $parent
      */
     public function __construct(
-        FlowCollectionFormat $format,
-        array $entries,
-        ?YamlNode $parent,
-        ?YamlReference $yaml = null,
+        array $entries = [],
+        FlowCollectionFormat $format = new FlowCollectionFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
         ?Comment $closingComment = null,
+        ?YamlNode $parent = null,
+        ?YamlReference $yaml = null,
     ) {
-        parent::__construct($entries, $parent, $yaml, $lineComment, $trailingComment);
-
         // Set the initial format and closing comment without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('format')->setRawValue($this, $format);
@@ -115,6 +113,8 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
         if ($closingComment !== null) {
             $closingComment->parent = $this;
         }
+
+        parent::__construct($entries, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     /**
@@ -196,10 +196,10 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
         // A new key gets a new entry in the plainest spelling, so `{a: 1, b: 2}`
         $data = $this->data;
         $pair = new YamlFlowMappingKeyValuePair(
-            new FlowMappingKeyValuePairFormat(whitespaceBefore: $data === [] ? '' : ' '),
             $offset,
             $value,
-            $this,
+            format: new FlowMappingKeyValuePairFormat(whitespaceBefore: $data === [] ? '' : ' '),
+            parent: $this,
         );
         $pair->adoptChild($value);
         $data[] = $pair;
@@ -282,6 +282,17 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
     }
 
     /**
+     * @param list<YamlFlowMappingKeyValuePair|YamlFlowMappingMergeKey> $newData
+     */
+    protected function fitFormatToData(mixed $oldData, mixed $newData): void
+    {
+        // Without braces, `[a: b, c: d]` would read back as two mappings and `[]` as no mapping at all
+        if (!$this->format->hasBraces && \count($newData) !== 1) {
+            new \ReflectionProperty($this, 'format')->setRawValue($this, $this->format->withHasBraces(true));
+        }
+    }
+
+    /**
      * @param list<YamlFlowMappingKeyValuePair|YamlFlowMappingMergeKey> $oldData
      * @param list<YamlFlowMappingKeyValuePair|YamlFlowMappingMergeKey> $newData
      */
@@ -291,11 +302,6 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
 
         foreach ($newData as $entry) {
             $this->adoptChild($entry);
-        }
-
-        // Without braces, `[a: b, c: d]` would read back as two mappings and `[]` as no mapping at all
-        if (!$this->format->hasBraces && \count($newData) !== 1) {
-            $this->format = $this->format->withHasBraces(true);
         }
     }
 

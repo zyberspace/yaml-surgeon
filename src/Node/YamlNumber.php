@@ -27,18 +27,18 @@ class YamlNumber extends YamlNode
     }
 
     public function __construct(
-        NumberFormat $format,
         float|int $data,
-        ?YamlNode $parent,
-        ?YamlReference $yaml = null,
+        NumberFormat $format = new NumberFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
+        ?YamlNode $parent = null,
+        ?YamlReference $yaml = null,
     ) {
-        parent::__construct($data, $parent, $yaml, $lineComment, $trailingComment);
-
         // Set the initial format without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('format')->setRawValue($this, $format);
+
+        parent::__construct($data, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
@@ -54,7 +54,7 @@ class YamlNumber extends YamlNode
      *
      * @param float|int $newData
      */
-    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    protected function fitFormatToData(mixed $oldData, mixed $newData): void
     {
         $format = $this->format;
 
@@ -75,10 +75,10 @@ class YamlNumber extends YamlNode
         }
 
         // Zero keeps its sign, so `-0` stays `-0`
-        $this->format = $format->withSign(match (true) {
+        new \ReflectionProperty($this, 'format')->setRawValue($this, $format->withSign(match (true) {
             $newData < 0 => NumberSign::NEGATIVE,
             $newData > 0 && $format->sign === NumberSign::NEGATIVE => NumberSign::NONE,
             default => $format->sign,
-        });
+        }));
     }
 }

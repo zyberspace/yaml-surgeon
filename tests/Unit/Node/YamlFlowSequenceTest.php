@@ -15,6 +15,7 @@ use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -23,6 +24,7 @@ use YamlSurgeon\Node\YamlNode;
 #[UsesClass(Comment::class)]
 #[UsesClass(YamlFlowSequenceItem::class)]
 #[UsesClass(FlowSequenceItemFormat::class)]
+#[UsesClass(FlowCollectionFormat::class)]
 final class YamlFlowSequenceTest extends TestCase
 {
     public function testValidDataGetsAccepted(): void
@@ -32,10 +34,10 @@ final class YamlFlowSequenceTest extends TestCase
             $this->createStub(YamlFlowSequenceItem::class),
         ];
 
-        $yamlFlowSequence1 = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), $items, null);
+        $yamlFlowSequence1 = new YamlFlowSequence($items);
         $this->assertSame($items, $yamlFlowSequence1->data, 'The items should be kept in the order they were passed in.');
 
-        $yamlFlowSequence2 = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowSequence2 = new YamlFlowSequence();
         $this->assertSame([], $yamlFlowSequence2->data, 'An empty sequence should be accepted.');
     }
 
@@ -48,7 +50,7 @@ final class YamlFlowSequenceTest extends TestCase
         );
 
         // @phpstan-ignore argument.type
-        new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), $data, null);
+        new YamlFlowSequence($data);
     }
 
     /**
@@ -77,7 +79,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testReplacingTheDataWithSomethingThatIsNoArrayThrowsError(): void
     {
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowSequence = new YamlFlowSequence();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -89,7 +91,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testUpdatingDataMarksNodeAsChanged(): void
     {
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [$this->createStub(YamlFlowSequenceItem::class)], null);
+        $yamlFlowSequence = new YamlFlowSequence([$this->createStub(YamlFlowSequenceItem::class)]);
 
         $this->assertFalse($yamlFlowSequence->wasChanged, 'A freshly parsed sequence is not changed.');
 
@@ -100,10 +102,10 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testOffsetExistsChecksTheIndex(): void
     {
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [
+        $yamlFlowSequence = new YamlFlowSequence([
             $this->createStub(YamlFlowSequenceItem::class),
             $this->createStub(YamlFlowSequenceItem::class),
-        ], null);
+        ]);
 
         $this->assertTrue(isset($yamlFlowSequence[0]), 'The first item should be found at index 0.');
         $this->assertTrue(isset($yamlFlowSequence[1]), 'The second item should be found at index 1.');
@@ -113,7 +115,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testOffsetExistsThrowsErrorOnWrongOffsetType(): void
     {
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [$this->createStub(YamlFlowSequenceItem::class)], null);
+        $yamlFlowSequence = new YamlFlowSequence([$this->createStub(YamlFlowSequenceItem::class)]);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlFlowSequence indexes have to be integers.');
@@ -131,7 +133,7 @@ final class YamlFlowSequenceTest extends TestCase
         $item2 = $this->createMock(YamlFlowSequenceItem::class);
         $item2->expects($this->once())->method(PropertyHook::get('value'))->willReturn($value2);
 
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [$item1, $item2], null);
+        $yamlFlowSequence = new YamlFlowSequence([$item1, $item2]);
 
         $this->assertSame($value1, $yamlFlowSequence[0], 'Index 0 should return the value of the first item.');
         $this->assertSame($value2, $yamlFlowSequence[1], 'Index 1 should return the value of the second item.');
@@ -139,10 +141,10 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testOffsetGetThrowsErrorOnUnknownIndex(): void
     {
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [
+        $yamlFlowSequence = new YamlFlowSequence([
             $this->createStub(YamlFlowSequenceItem::class),
             $this->createStub(YamlFlowSequenceItem::class),
-        ], null);
+        ]);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown index 2 in YamlFlowSequence with 2 items.');
@@ -166,7 +168,7 @@ final class YamlFlowSequenceTest extends TestCase
         );
         $item2->expects($this->once())->method(PropertyHook::set('value'))->with($newValue);
 
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [$item1, $item2], null);
+        $yamlFlowSequence = new YamlFlowSequence([$item1, $item2]);
         $this->assertSame($value2, $yamlFlowSequence[1], 'Index 1 should return the value of the second item.');
 
         $yamlFlowSequence[1] = $newValue; // @phpstan-ignore offsetAssign.valueType
@@ -184,7 +186,7 @@ final class YamlFlowSequenceTest extends TestCase
 
         $newValue = $this->createStub(YamlNode::class);
 
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [$item], null);
+        $yamlFlowSequence = new YamlFlowSequence([$item]);
         $yamlFlowSequence[] = $newValue; // @phpstan-ignore offsetAssign.valueType
 
         $this->assertCount(2, $yamlFlowSequence, 'Appending should add exactly one item.');
@@ -205,7 +207,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testTheFirstAppendedItemNeedsNoSpaceInFrontOfIt(): void
     {
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowSequence = new YamlFlowSequence();
 
         $yamlFlowSequence[] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
 
@@ -218,7 +220,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testOffsetSetThrowsErrorOnUnknownIndex(): void
     {
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [$this->createStub(YamlFlowSequenceItem::class)], null);
+        $yamlFlowSequence = new YamlFlowSequence([$this->createStub(YamlFlowSequenceItem::class)]);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown index 1 in YamlFlowSequence with 1 items.');
@@ -228,7 +230,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testValueHasToBeAYamlNodeInstance(): void
     {
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowSequence = new YamlFlowSequence();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlFlowSequence only allows YamlNodes as value.');
@@ -238,7 +240,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testOffsetUnsetThrowsErrorOnUnknownIndex(): void
     {
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [$this->createStub(YamlFlowSequenceItem::class)], null);
+        $yamlFlowSequence = new YamlFlowSequence([$this->createStub(YamlFlowSequenceItem::class)]);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown index 3 in YamlFlowSequence with 1 items.');
@@ -253,7 +255,7 @@ final class YamlFlowSequenceTest extends TestCase
         $item2 = $this->createMock(YamlFlowSequenceItem::class);
         $item2->expects($this->once())->method(PropertyHook::get('value'))->willReturn($value2);
 
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [$item1, $item2], null);
+        $yamlFlowSequence = new YamlFlowSequence([$item1, $item2]);
 
         unset($yamlFlowSequence[0]);
 
@@ -264,14 +266,14 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testCount(): void
     {
-        $yamlFlowSequence1 = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowSequence1 = new YamlFlowSequence();
         $this->assertCount(0, $yamlFlowSequence1, 'An empty sequence should count zero items.');
 
-        $yamlFlowSequence2 = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [
+        $yamlFlowSequence2 = new YamlFlowSequence([
             $this->createStub(YamlFlowSequenceItem::class),
             $this->createStub(YamlFlowSequenceItem::class),
             $this->createStub(YamlFlowSequenceItem::class),
-        ], null);
+        ]);
         $this->assertCount(3, $yamlFlowSequence2, 'A sequence should count each of its items.');
     }
 
@@ -285,7 +287,7 @@ final class YamlFlowSequenceTest extends TestCase
         $item2 = $this->createMock(YamlFlowSequenceItem::class);
         $item2->expects($this->once())->method(PropertyHook::get('value'))->willReturn($value2);
 
-        $yamlFlowSequence = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [$item1, $item2], null);
+        $yamlFlowSequence = new YamlFlowSequence([$item1, $item2]);
 
         $iterated = [];
         foreach ($yamlFlowSequence as $index => $value) {
@@ -303,7 +305,7 @@ final class YamlFlowSequenceTest extends TestCase
         // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
         new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
 
-        $node = new YamlFlowSequence($format, [], $parent);
+        $node = new YamlFlowSequence(format: $format, parent: $parent, yaml: $this->createStub(YamlReference::class));
 
         $this->assertSame($format, $node->format, 'The node should keep the format it was parsed with.');
         $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
@@ -319,15 +321,7 @@ final class YamlFlowSequenceTest extends TestCase
     {
         $closingComment = new Comment(comment: 'done');
 
-        $node = new YamlFlowSequence(
-            $this->createStub(FlowCollectionFormat::class),
-            [],
-            null,
-            null,
-            null,
-            null,
-            $closingComment,
-        );
+        $node = new YamlFlowSequence(closingComment: $closingComment);
 
         $this->assertSame(
             $closingComment,
@@ -342,7 +336,7 @@ final class YamlFlowSequenceTest extends TestCase
     {
         $closingComment = new Comment(comment: 'done');
 
-        $node = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $node = new YamlFlowSequence();
         $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
 
         $node->closingComment = $closingComment;
@@ -356,15 +350,7 @@ final class YamlFlowSequenceTest extends TestCase
     {
         $closingComment = new Comment(comment: 'done');
 
-        $node = new YamlFlowSequence(
-            $this->createStub(FlowCollectionFormat::class),
-            [],
-            null,
-            null,
-            null,
-            null,
-            $closingComment,
-        );
+        $node = new YamlFlowSequence(closingComment: $closingComment);
 
         $node->closingComment = null;
 
@@ -376,15 +362,7 @@ final class YamlFlowSequenceTest extends TestCase
     {
         $closingComment = new Comment(comment: 'done');
 
-        $node = new YamlFlowSequence(
-            $this->createStub(FlowCollectionFormat::class),
-            [],
-            null,
-            null,
-            null,
-            null,
-            $closingComment,
-        );
+        $node = new YamlFlowSequence(closingComment: $closingComment);
 
         $closingComment->comment = 'not done after all';
 
@@ -404,7 +382,7 @@ final class YamlFlowSequenceTest extends TestCase
         $item2->expects($this->once())->method(PropertyHook::get('value'))->willReturn($value2);
 
         $format = $this->createStub(FlowCollectionFormat::class);
-        $yamlFlowSequence = new YamlFlowSequence($format, [$item1, $item2], null);
+        $yamlFlowSequence = new YamlFlowSequence([$item1, $item2], format: $format);
 
         $this->assertSame(
             ['foo', ['bar', 'baz']],
@@ -420,7 +398,7 @@ final class YamlFlowSequenceTest extends TestCase
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasTrailingComma')->setValue($format, true);
         $format->expects($this->once())->method('withHasTrailingComma')->with(false)->willReturn($formatWithoutComma);
 
-        $yamlFlowSequence = new YamlFlowSequence($format, [$this->createStub(YamlFlowSequenceItem::class)], null);
+        $yamlFlowSequence = new YamlFlowSequence([$this->createStub(YamlFlowSequenceItem::class)], format: $format);
         $yamlFlowSequence->data = [];
 
         $this->assertSame(
@@ -430,6 +408,20 @@ final class YamlFlowSequenceTest extends TestCase
         );
     }
 
+    public function testASequenceBuiltInCodeLeavesItsParentUnchanged(): void
+    {
+        $parent = $this->createStub(YamlNode::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+
+        $yamlFlowSequence = new YamlFlowSequence(
+            format: new FlowCollectionFormat(hasTrailingComma: true),
+            parent: $parent,
+        );
+
+        $this->assertFalse($yamlFlowSequence->format->hasTrailingComma, 'An empty sequence should drop its comma.');
+        $this->assertFalse($parent->wasChanged, 'Fitting the format should not mark the parent as changed.');
+    }
+
     #[DataProvider('provideTheTrailingCommaIsKeptWhereItFollowsAnItemCases')]
     public function testTheTrailingCommaIsKeptWhereItFollowsAnItem(bool $hasTrailingComma, int $itemCount): void
     {
@@ -437,7 +429,7 @@ final class YamlFlowSequenceTest extends TestCase
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasTrailingComma')->setValue($format, $hasTrailingComma);
         $format->expects($this->never())->method('withHasTrailingComma');
 
-        $yamlFlowSequence = new YamlFlowSequence($format, [], null);
+        $yamlFlowSequence = new YamlFlowSequence(format: $format, yaml: $this->createStub(YamlReference::class));
         $yamlFlowSequence->data = array_fill(0, $itemCount, $this->createStub(YamlFlowSequenceItem::class));
 
         $this->assertSame($format, $yamlFlowSequence->format, 'The format should be kept as it is.');
@@ -455,7 +447,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void
     {
-        $node = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $node = new YamlFlowSequence();
         $entry = $this->createStub(YamlFlowSequenceItem::class);
 
         $node->data = [$entry];
@@ -465,7 +457,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testAnAppendedValueGetsItsNewEntryAsParent(): void
     {
-        $node = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $node = new YamlFlowSequence();
         $value = $this->createStub(YamlNode::class);
 
         $node[] = $value; // @phpstan-ignore offsetAssign.valueType

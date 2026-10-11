@@ -57,6 +57,12 @@ class YamlAliasParser extends AbstractNodeParser implements NodeParserInterface
         }
 
         // The node looks up the anchor this name refers to on the first read of its data
-        return new YamlAlias(substr($alias, 1), $parent, $yaml, $lineComment, $trailingComment);
+        return new YamlAlias(
+            substr($alias, 1),
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            parent: $parent,
+            yaml: $yaml,
+        );
     }
 }

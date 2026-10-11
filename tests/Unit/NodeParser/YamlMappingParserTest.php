@@ -432,11 +432,10 @@ final class YamlMappingParserTest extends TestCase
         $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
 
         $keyValuePair = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $this->createStub(YamlNode::class),
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
         $keyValuePairParser = $this->createMock(YamlMappingKeyValuePairParser::class);
         $keyValuePairParser->method('willReturn')->willReturn(YamlMappingKeyValuePair::class);
@@ -738,11 +737,10 @@ final class YamlMappingParserTest extends TestCase
                 $columns[] = $options[YamlMappingParser::OPTION_FIRST_LINE_COLUMN];
 
                 return new YamlMappingKeyValuePair(
-                    $this->createStub(MappingKeyValuePairFormat::class),
                     'foo',
                     $this->createStub(YamlNode::class),
-                    null,
-                    $this->createStub(YamlReference::class),
+                    format: $this->createStub(MappingKeyValuePairFormat::class),
+                    yaml: $this->createStub(YamlReference::class),
                 );
             },
         );

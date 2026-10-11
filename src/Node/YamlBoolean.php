@@ -25,18 +25,18 @@ class YamlBoolean extends YamlNode
     }
 
     public function __construct(
-        BooleanFormat $format,
         bool $data,
-        ?YamlNode $parent,
-        ?YamlReference $yaml = null,
+        BooleanFormat $format = new BooleanFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
+        ?YamlNode $parent = null,
+        ?YamlReference $yaml = null,
     ) {
-        parent::__construct($data, $parent, $yaml, $lineComment, $trailingComment);
-
         // Set the initial format without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('format')->setRawValue($this, $format);
+
+        parent::__construct($data, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void

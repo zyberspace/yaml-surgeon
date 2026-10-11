@@ -46,19 +46,19 @@ class YamlMappingMergeKey extends YamlNode
      * @param YamlNode<mixed> $value
      */
     public function __construct(
-        MappingKeyValuePairFormat $format,
         YamlNode $value,
-        ?YamlMapping $parent,
-        ?YamlReference $yaml = null,
+        MappingKeyValuePairFormat $format = new MappingKeyValuePairFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
+        ?YamlMapping $parent = null,
+        ?YamlReference $yaml = null,
     ) {
         $this->guardFormat($format);
 
-        parent::__construct($value, $parent, $yaml, $lineComment, $trailingComment);
-
         // Set the initial format without marking the node as changed
         new \ReflectionClass($this)->getProperty('format')->setRawValue($this, $format);
+
+        parent::__construct($value, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void

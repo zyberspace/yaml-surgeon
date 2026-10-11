@@ -72,12 +72,12 @@ class YamlBooleanParser implements NodeParserInterface
         });
 
         return new YamlBoolean(
-            $format,
             strtolower($source) === 'true',
-            $parent,
-            $yaml,
-            $lineComment,
-            $trailingComment,
+            format: $format,
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            parent: $parent,
+            yaml: $yaml,
         );
     }
 }

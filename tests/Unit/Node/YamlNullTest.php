@@ -23,7 +23,7 @@ final class YamlNullTest extends TestCase
 {
     public function testDataCanBeNull(): void
     {
-        $yamlNull = new YamlNull($this->createStub(NullFormat::class), null, null);
+        $yamlNull = new YamlNull(format: $this->createStub(NullFormat::class));
 
         // @phpstan-ignore method.alreadyNarrowedType
         $this->assertNull($yamlNull->data, 'A YamlNull holds null.');
@@ -32,7 +32,7 @@ final class YamlNullTest extends TestCase
     #[DataProvider('provideNonNullDataThrowsErrorCases')]
     public function testNonNullDataThrowsError(mixed $nonNullValue): void
     {
-        $yamlNull = new YamlNull($this->createStub(NullFormat::class), null, null);
+        $yamlNull = new YamlNull(format: $this->createStub(NullFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlNull data must be null.');
@@ -78,7 +78,7 @@ final class YamlNullTest extends TestCase
         // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
         new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
 
-        $nullNode = new YamlNull($format, null, $parent);
+        $nullNode = new YamlNull(format: $format, parent: $parent);
 
         $this->assertSame($format, $nullNode->format, 'The null should keep the format it was parsed with.');
         $this->assertFalse($nullNode->wasChanged, 'A freshly parsed null is not changed.');
@@ -92,7 +92,7 @@ final class YamlNullTest extends TestCase
 
     public function testDataOnlyIsNull(): void
     {
-        $yamlNull = new YamlNull($this->createStub(NullFormat::class), null, null);
+        $yamlNull = new YamlNull(format: $this->createStub(NullFormat::class));
 
         // @phpstan-ignore method.alreadyNarrowedType
         $this->assertNull($yamlNull->dataOnly, 'A YamlNull is null as plain PHP data.');
@@ -107,7 +107,7 @@ final class YamlNullTest extends TestCase
         new \ReflectionProperty(NullFormat::class, 'type')->setValue($format, NullType::EMPTY);
         $format->expects($this->once())->method('withType')->with(NullType::WORD)->willReturn($wordFormat);
 
-        $yamlNull = new YamlNull($format, null, null);
+        $yamlNull = new YamlNull(format: $format);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlNull, $item);
         new \ReflectionMethod($yamlNull, 'onParentChanged')->invoke($yamlNull);
 
@@ -127,7 +127,7 @@ final class YamlNullTest extends TestCase
         new \ReflectionProperty(NullFormat::class, 'type')->setValue($format, $type);
         $format->expects($this->never())->method('withType');
 
-        $yamlNull = new YamlNull($format, null, null);
+        $yamlNull = new YamlNull(format: $format);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlNull, $parent);
         new \ReflectionMethod($yamlNull, 'onParentChanged')->invoke($yamlNull);
 

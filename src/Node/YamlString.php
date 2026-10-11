@@ -28,18 +28,18 @@ class YamlString extends YamlNode
     }
 
     public function __construct(
-        StringFormat $format,
         string $data,
-        ?YamlNode $parent,
-        ?YamlReference $yaml = null,
+        StringFormat $format = new StringFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
+        ?YamlNode $parent = null,
+        ?YamlReference $yaml = null,
     ) {
-        parent::__construct($data, $parent, $yaml, $lineComment, $trailingComment);
-
         // Set the initial format without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('format')->setRawValue($this, $format);
+
+        parent::__construct($data, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
@@ -55,11 +55,11 @@ class YamlString extends YamlNode
      *
      * @param string $newData
      */
-    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    protected function fitFormatToData(mixed $oldData, mixed $newData): void
     {
         $format = $this->format->withType($this->findFittingType($newData));
         if ($format->type !== StringType::LITERAL && $format->type !== StringType::FOLDED) {
-            $this->format = $format;
+            new \ReflectionProperty($this, 'format')->setRawValue($this, $format);
 
             return;
         }
@@ -83,14 +83,14 @@ class YamlString extends YamlNode
         }
 
         $writesBothIndicators = $chomping !== ChompingIndicator::CLIP && $indentationIndicator !== null;
-        $this->format = new StringFormat(
+        new \ReflectionProperty($this, 'format')->setRawValue($this, new StringFormat(
             type: $format->type,
             chomping: $chomping,
             indentationIndicator: $indentationIndicator,
             chompingBeforeIndentation: $writesBothIndicators ? $format->chompingBeforeIndentation ?? false : null,
             bodyIndentation: $format->bodyIndentation,
             lineBreakColumn: $format->lineBreakColumn,
-        );
+        ));
     }
 
     /**

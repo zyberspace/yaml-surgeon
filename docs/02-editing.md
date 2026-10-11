@@ -96,15 +96,9 @@ such as `YamlString data must be a string`. To give a key a value of another typ
 
 ## Creating Nodes
 
-To add a value, you create a node for it. The constructor of each node takes a **format**, the value and the parent:
+To add a value, create a node for it. Each constructor takes the value as its first argument:
 
 ```php
-use YamlSurgeon\Format\BlockCollectionFormat;
-use YamlSurgeon\Format\BooleanFormat;
-use YamlSurgeon\Format\FlowCollectionFormat;
-use YamlSurgeon\Format\NullFormat;
-use YamlSurgeon\Format\NumberFormat;
-use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequence;
@@ -114,29 +108,44 @@ use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlString;
 
-$currency = new YamlString(new StringFormat(), 'EUR', null);
-$timeout = new YamlNumber(new NumberFormat(), 30, null);
-$ssl = new YamlBoolean(new BooleanFormat(), true, null);
-$maintenance = new YamlNull(new NullFormat(), null, null);
+$currency = new YamlString('EUR');
+$timeout = new YamlNumber(30);
+$ssl = new YamlBoolean(true);
+$maintenance = new YamlNull();
 
-$cache = new YamlMapping(new BlockCollectionFormat(), [], null);
-$tags = new YamlSequence(new BlockCollectionFormat(), [], null);
-$limits = new YamlFlowMapping(new FlowCollectionFormat(), [], null);
-$ports = new YamlFlowSequence(new FlowCollectionFormat(), [], null);
+$cache = new YamlMapping();
+$tags = new YamlSequence();
+$limits = new YamlFlowMapping();
+$ports = new YamlFlowSequence();
 ```
 
-The format says how the node is written. A format created without arguments gives the plainest form of the value,
-such as `EUR`, `30`, `true` or `null`. [Formatting](06-formatting.md) lists the formats and their options.
+`new YamlNull()` needs no argument, because its value is always `null`. A collection created without an argument is
+empty, and you add its entries afterwards, as the next sections show.
 
-Pass `null` as the parent. When you add the node to a collection, the collection becomes its parent. Create a
-collection with an empty array and add its entries afterwards, as the next sections show.
+The other arguments are optional, and you pass them by name. One of them is the **format**, which says how the node is
+written:
+
+```php
+use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Format\StringFormat;
+
+$slogan = new YamlString(
+    'Tools for people who build things',
+    format: new StringFormat(type: StringType::SINGLE_QUOTED),
+);
+```
+
+This format writes the slogan in single quotes, although it doesn't need them. Without a format, a node gets the
+plainest form of its value, such as `EUR`, `30`, `true` or `null`. The node changes that form where the value needs
+it, so `new YamlString('true')` writes `'true'` in quotes and `new YamlNumber(-5)` writes `-5` with its sign.
+[Formatting](06-formatting.md) lists the formats and their options.
 
 ## Replacing a Value
 
 Assign a new node to an existing key to replace its value:
 
 ```php
-$config['shop']['max_upload_size'] = new YamlString(new StringFormat(), '1M', null);
+$config['shop']['max_upload_size'] = new YamlString('1M');
 ```
 
 ```diff
@@ -150,7 +159,7 @@ to the new node before you replace the old one:
 ```php
 $oldName = $config['shop']['name'];
 
-$newName = new YamlString(new StringFormat(), 'Acme Store', null);
+$newName = new YamlString('Acme Store');
 $newName->lineComment = $oldName->lineComment;
 $newName->trailingComment = $oldName->trailingComment;
 
@@ -169,12 +178,12 @@ In a sequence, you replace a value by its position instead of its key, as in
 Assign a node to a new key to add it to a mapping. Use `[]` to add an entry to the end of a sequence:
 
 ```php
-$config['shop']['currency'] = new YamlString(new StringFormat(), 'EUR', null);
-$config['shop']['locales'][] = new YamlString(new StringFormat(), 'nl', null);
+$config['shop']['currency'] = new YamlString('EUR');
+$config['shop']['locales'][] = new YamlString('nl');
 
-$cache = new YamlMapping(new BlockCollectionFormat(), [], null);
-$cache['ttl'] = new YamlNumber(new NumberFormat(), 3600, null);
-$cache['enabled'] = new YamlBoolean(new BooleanFormat(), true, null);
+$cache = new YamlMapping();
+$cache['ttl'] = new YamlNumber(3600);
+$cache['enabled'] = new YamlBoolean(true);
 $config['cache'] = $cache;
 ```
 
@@ -210,17 +219,11 @@ The `data` property of a mapping holds its entries as a list. Each entry is a `Y
 the key and the value. To add a key at a position other than the end, create the entry and insert it into that list:
 
 ```php
-use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 
 $shop = $config['shop'];
 
-$pair = new YamlMappingKeyValuePair(
-    new MappingKeyValuePairFormat(),
-    'currency',
-    new YamlString(new StringFormat(), 'EUR', null),
-    null,
-);
+$pair = new YamlMappingKeyValuePair('currency', new YamlString('EUR'));
 
 $entries = $shop->data;
 array_splice($entries, 1, 0, [$pair]);
@@ -237,8 +240,8 @@ $shop->data = $entries;
 `array_splice()` inserts the entry at position `1`, behind `name`. Read the list into a variable, change it and assign
 it back. PHP doesn't allow you to change the list in place, so `$shop->data[] = $pair` throws an `\Error`.
 
-The entries of a sequence are `YamlSequenceItem` objects. To insert a value into a sequence, wrap it in a
-`YamlSequenceItem` with `new SequenceItemFormat()` and insert the item into the list in the same way.
+The entries of a sequence are `YamlSequenceItem` objects. To insert a value into a sequence, wrap it in an item, as in
+`new YamlSequenceItem(new YamlString('nl'))`, and insert the item into the list in the same way.
 
 ## Removing Values
 
@@ -346,13 +349,12 @@ The documents behind it move up, so the former `$documents[2]` is `$documents[1]
 To add a document, create a `YamlDocument` with the node that holds its content and add it with `[]`:
 
 ```php
-use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Node\YamlDocument;
 
-$staging = new YamlMapping(new BlockCollectionFormat(), [], null);
-$staging['name'] = new YamlString(new StringFormat(), 'staging', null);
+$staging = new YamlMapping();
+$staging['name'] = new YamlString('staging');
 
-$documents[] = new YamlDocument(new DocumentFormat(), "---\n", '', $staging, $documents);
+$documents[] = new YamlDocument($staging);
 ```
 
 ```diff
@@ -363,27 +365,28 @@ $documents[] = new YamlDocument(new DocumentFormat(), "---\n", '', $staging, $do
 +name: staging
 ```
 
-The second argument is the text in front of the content, here the `---` line that separates two documents. The third
-argument is the text behind the content, which can hold a `...` line that ends the document. The fourth argument is
-the content, and the last argument is the document collection the document belongs to.
+The new document has no header, so `Dumper` writes the `---` line that separates it from the document in front of it.
+To write other text in front of the content or behind it, pass it to the constructor as `documentHeader` or
+`documentFooter`. For example, `documentFooter: "...\n"` writes the `...` line that ends a document. A header takes
+the place of the `---` line, so it must end with one, as in `documentHeader: "# staging\n---\n"`.
 
 ## Creating a File from Scratch
 
-Parse an empty string to get a document collection with one empty document. Set the content of that document, then
-write the collection to a new file:
+Create a document collection with one document that holds the content, then write the collection to a new file:
 
 ```php
-$documents = new Parser()->parseString('');
+use YamlSurgeon\Node\YamlDocument;
+use YamlSurgeon\Node\YamlDocumentCollection;
 
-$shop = new YamlMapping(new BlockCollectionFormat(), [], null);
-$shop['name'] = new YamlString(new StringFormat(), 'Acme Shop', null);
+$shop = new YamlMapping();
+$shop['name'] = new YamlString('Acme Shop');
 
-$locales = new YamlSequence(new BlockCollectionFormat(), [], null);
-$locales[] = new YamlString(new StringFormat(), 'en', null);
-$locales[] = new YamlString(new StringFormat(), 'de', null);
+$locales = new YamlSequence();
+$locales[] = new YamlString('en');
+$locales[] = new YamlString('de');
 $shop['locales'] = $locales;
 
-$documents[0]->data = $shop;
+$documents = new YamlDocumentCollection([new YamlDocument($shop)]);
 
 new Dumper()->writeFile($documents, 'config/shop.yaml');
 ```

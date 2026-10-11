@@ -121,11 +121,11 @@ class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterfa
         }
 
         $sequence = new YamlSequence(
-            $format,
             $items,
-            $parent,
-            $yaml,
+            format: $format,
             closingComment: $closingComment,
+            parent: $parent,
+            yaml: $yaml,
         );
         foreach ($setParentCallbacks as $setParent) {
             $setParent($sequence);

@@ -76,14 +76,15 @@ To change the value in one place only, replace the alias with a node of its own,
 
 ### Adding an Anchor and an Alias
 
-Assign an `Anchor` to a node, and add a `YamlAlias` with the same name where you want to reuse the value:
+Assign an `Anchor` to a node to give its value a name. Add a `YamlAlias` with the name of an anchor where you want to
+reuse the value of that anchor. This example names the URL of `payment_api` and reuses `defaults` in `search_api`:
 
 ```php
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\YamlAlias;
 
 $config['payment_api']['url']->anchor = new Anchor('payment_url');
-$config['search_api']['limits'] = new YamlAlias('defaults', null);
+$config['search_api']['limits'] = new YamlAlias('defaults');
 ```
 
 ```diff
@@ -96,9 +97,8 @@ $config['search_api']['limits'] = new YamlAlias('defaults', null);
 +  limits: *defaults
 ```
 
-Write the name of an anchor without the `&` and the name of an alias without the `*`. Pass `null` as the parent of
-the alias, because the mapping becomes its parent when you assign it. The name of an anchor must not be empty and must
-not contain whitespace or any of `[]{},`, or the `Anchor` throws an `\InvalidArgumentException`.
+Write the name of an anchor without the `&` and the name of an alias without the `*`. The name of an anchor must not
+be empty and must not contain whitespace or any of `[]{},`, or the `Anchor` throws an `\InvalidArgumentException`.
 
 ### Renaming or Removing an Anchor
 
@@ -158,20 +158,13 @@ When you assign a node to a merged key or remove the key with `unset()`, you cha
 `replica` its own `port` and leave `database` as it is, add an entry to the `data` list of `replica`:
 
 ```php
-use YamlSurgeon\Format\MappingKeyValuePairFormat;
-use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNumber;
 
 $replica = $config['replica'];
 $replica->data = [
     ...$replica->data,
-    new YamlMappingKeyValuePair(
-        new MappingKeyValuePairFormat(),
-        'port',
-        new YamlNumber(new NumberFormat(), 6543, null),
-        null,
-    ),
+    new YamlMappingKeyValuePair('port', new YamlNumber(6543)),
 ];
 ```
 
@@ -219,8 +212,8 @@ $config['password']->tag->name;  // '!vault'
 ```
 
 YAML defines the tags `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`, `!!seq` and `!!map`. Each of them gives the
-value its type, so `!!str 2.0` is a string and `!!float 80` is a float. A tag never cuts a value short, so `!!int 3.5`
-stays the float `3.5` and doesn't lose its `.5`.
+value its type, so `!!str 2.0` is a string and `!!float 80` is a float. A tag never drops part of a value, so
+`!!int 3.5` stays the float `3.5` and keeps its `.5`.
 
 YAML Surgeon reads a value with a tag it doesn't know, such as `!vault`, as if the tag were not there. The tag stays on
 the node, so your code can read it and act on it. `tag` is `null` for a node without a tag.

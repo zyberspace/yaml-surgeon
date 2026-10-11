@@ -220,7 +220,8 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, $valueParserOptions);
 
         $sequenceItem = new YamlSequenceItem(
-            new SequenceItemFormat(
+            $value,
+            format: new SequenceItemFormat(
                 blankLinesBefore: $blankLinesBefore,
                 whitespaceAfterIndicator: $whitespaceAfterIndicator,
                 isValueCommentBehindIndicator: $isValueCommentBehindIndicator,
@@ -228,11 +229,10 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
                 isValueTrailingCommentBehindIndicator: $valueTrailingComment !== null,
                 whitespaceBeforeValue: $whitespaceBeforeValue,
             ),
-            $value,
-            $parent,
-            $yaml,
-            $valueLineComment === $lineComment ? null : $lineComment,
-            $valueTrailingComment === null ? $indicatorLineComment : null,
+            lineComment: $valueLineComment === $lineComment ? null : $lineComment,
+            trailingComment: $valueTrailingComment === null ? $indicatorLineComment : null,
+            parent: $parent,
+            yaml: $yaml,
         );
         $setValueParent($sequenceItem);
 

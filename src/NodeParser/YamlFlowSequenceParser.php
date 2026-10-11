@@ -142,13 +142,13 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
         }
 
         $sequence = new YamlFlowSequence(
-            $format,
             $items,
-            $parent,
-            $yaml,
-            $lineComment,
-            $trailingComment,
-            $commentRun === null ? null : $this->stripLineComments($commentRun)[1],
+            format: $format,
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            closingComment: $commentRun === null ? null : $this->stripLineComments($commentRun)[1],
+            parent: $parent,
+            yaml: $yaml,
         );
         foreach ($setParentCallbacks as $setParent) {
             $setParent($sequence);

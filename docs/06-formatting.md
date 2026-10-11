@@ -75,16 +75,15 @@ A `YamlString` has a `StringFormat`. Its `type` is one of the `StringType` cases
 | `LITERAL` | a `\|` block | Text over several lines, with every line break kept. |
 | `FOLDED` | a `>` block | Long text over several lines, read as one line. |
 
-To choose the quotes of a new string, pass a format to the constructor of the node:
+To choose the quotes of a new string, pass a `StringFormat` to its constructor as the named argument `format`:
 
 ```php
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\YamlString;
 
 $config['shop']['slogan'] = new YamlString(
-    new StringFormat(type: StringType::SINGLE_QUOTED),
     'Tools for people who build things',
-    null,
+    format: new StringFormat(type: StringType::SINGLE_QUOTED),
 );
 ```
 
@@ -92,8 +91,9 @@ $config['shop']['slogan'] = new YamlString(
   slogan: 'Tools for people who build things'
 ```
 
-YAML Surgeon adds quotes to a string that needs them as soon as you add the string to a collection or change its
-value, whatever its format says. It only adds quotes and never removes them.
+When you create a string, add it to a collection or change its value, YAML Surgeon adds the quotes the string needs,
+whatever its format says. A plain `true` gets single quotes, and a plain or single-quoted string with a line break
+gets double quotes. YAML Surgeon never removes quotes, so the `slogan` above keeps its single quotes.
 
 ### Block Scalars
 
@@ -102,13 +102,12 @@ breaks long text into lines that YAML joins again with spaces:
 
 ```php
 $motd = new StringFormat()->withType(StringType::LITERAL);
-$config['motd'] = new YamlString($motd, "Welcome to the Acme shop.\nOrders ship within two days.\n", null);
+$config['motd'] = new YamlString("Welcome to the Acme shop.\nOrders ship within two days.\n", format: $motd);
 
 $about = new StringFormat()->withType(StringType::FOLDED)->withLineBreakColumn(80);
 $config['about'] = new YamlString(
-    $about,
     "Acme sells tools for people who build things with their own hands, from hammers to laser cutters.\n",
-    null,
+    format: $about,
 );
 ```
 
@@ -132,10 +131,9 @@ These properties of `StringFormat` apply to block scalars:
 - `bodyIndentation` (`?int`, default `null`): Sets the number of spaces in front of each line, counted from the key or
   the `-` that holds the string. `null` writes 2 spaces.
 
-For a new block scalar, choose the `chomping` that matches the end of your text. Use `CLIP` for text that ends in one
-line break, `STRIP` for text without one and `KEEP` for text that ends in more than one. When the text starts with a
-space, set the `indentationIndicator` too. When you set the value of a block scalar later, YAML Surgeon picks the
-chomping and the indentation indicator that the new text needs.
+When you create a block scalar or set its value later, YAML Surgeon picks the `chomping` that matches the end of the
+text. It switches to `STRIP` for text without a line break at the end and to `KEEP` for text that ends in more than
+one. When the text starts with a space, YAML Surgeon sets the `indentationIndicator` as well.
 
 A plain or quoted string over several lines has a `lineBreakColumn` as well. The parser sets it to `80` or `120`,
 whichever is the first column that all lines of the string fit into. When you change the value, YAML Surgeon breaks
@@ -160,20 +158,21 @@ use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Node\YamlNumber;
 
 $hexadecimal = new NumberFormat()->withType(NumberType::HEXADECIMAL)->withLetterCase(LetterCase::UPPERCASE);
-$config['color'] = new YamlNumber($hexadecimal, 255, null);
+$config['color'] = new YamlNumber(255, format: $hexadecimal);
 
-$config['ratio'] = new YamlNumber(new NumberFormat()->withType(NumberType::FLOAT), 2.0, null);
-$config['max_products'] = new YamlNumber(new NumberFormat(splitByUnderscore: true), 1000000, null);
+$config['max_weight'] = new YamlNumber(1500.0, format: new NumberFormat()->withType(NumberType::EXPONENTIAL));
+$config['max_products'] = new YamlNumber(1000000, format: new NumberFormat(splitByUnderscore: true));
 ```
 
 ```yaml
 color: 0xFF
-ratio: 2.0
+max_weight: 1.5e3
 max_products: 1_000_000
 ```
 
-The type decides whether YAML reads an `int` or a `float`, so give a float the type `FLOAT` or `EXPONENTIAL`. When you
-set the value of an existing number, YAML Surgeon changes the type and the sign to fit the new value.
+The type decides whether YAML reads an `int` or a `float`. When you create a number or set its value, YAML Surgeon
+changes the type and the sign to fit the value, so a float under the type `INTEGER` gets the type `FLOAT`. Set the type
+yourself when you want another style for the value, such as `EXPONENTIAL` or `HEXADECIMAL`.
 
 ## Booleans
 
@@ -183,7 +182,7 @@ A `YamlBoolean` has a `BooleanFormat` with one property, `letterCase`:
 use YamlSurgeon\Format\BooleanFormat;
 use YamlSurgeon\Node\YamlBoolean;
 
-$config['debug'] = new YamlBoolean(new BooleanFormat(LetterCase::CAPITALIZED), true, null);
+$config['debug'] = new YamlBoolean(true, format: new BooleanFormat(LetterCase::CAPITALIZED));
 // debug: True
 ```
 
@@ -204,7 +203,7 @@ use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\Node\YamlNull;
 
-$config['maintenance'] = new YamlNull(new NullFormat()->withType(NullType::TILDE), null, null);
+$config['maintenance'] = new YamlNull(format: new NullFormat()->withType(NullType::TILDE));
 // maintenance: ~
 ```
 
@@ -220,8 +219,8 @@ four spaces, give a new collection the same indentation:
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Node\YamlMapping;
 
-$worker = new YamlMapping(new BlockCollectionFormat(indentation: 4), [], null);
-$worker['image'] = new YamlString(new StringFormat(), 'php:8.5', null);
+$worker = new YamlMapping(format: new BlockCollectionFormat(indentation: 4));
+$worker['image'] = new YamlString('php:8.5');
 $config['services']['worker'] = $worker;
 ```
 

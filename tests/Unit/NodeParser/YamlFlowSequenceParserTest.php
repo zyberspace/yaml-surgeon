@@ -354,11 +354,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
-            ->willReturn(new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat(),
-                new YamlFlowSequence(new FlowCollectionFormat(), [], null),
-                null,
-            ))
+            ->willReturn(new YamlFlowSequenceItem(new YamlFlowSequence()))
         ;
 
         $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection($itemParser));
@@ -387,11 +383,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
-            ->willReturn(new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat(),
-                new YamlFlowSequence(new FlowCollectionFormat(), [], null),
-                null,
-            ))
+            ->willReturn(new YamlFlowSequenceItem(new YamlFlowSequence()))
         ;
 
         $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection($itemParser));
@@ -419,11 +411,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 4,
                 ],
             )
-            ->willReturn(new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat(),
-                new YamlFlowSequence(new FlowCollectionFormat(), [], null),
-                null,
-            ))
+            ->willReturn(new YamlFlowSequenceItem(new YamlFlowSequence()))
         ;
 
         $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection($itemParser));
@@ -579,11 +567,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
-            ->willReturn(new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat(),
-                new YamlFlowSequence(new FlowCollectionFormat(), [], null),
-                null,
-            ))
+            ->willReturn(new YamlFlowSequenceItem(new YamlFlowSequence()))
         ;
 
         $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection($itemParser));
@@ -620,11 +604,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     $commentBehindComma instanceof Comment ? $commentBehindComma->comment : null,
                 ];
 
-                return new YamlFlowSequenceItem(
-                    new FlowSequenceItemFormat(),
-                    new YamlFlowSequence(new FlowCollectionFormat(), [], null),
-                    null,
-                );
+                return new YamlFlowSequenceItem(new YamlFlowSequence());
             },
         );
 
@@ -667,11 +647,7 @@ final class YamlFlowSequenceParserTest extends TestCase
             static function (YamlReference $yaml, ?YamlNode $parent, array $options) use (&$itemCalls): YamlNode {
                 $itemCalls[] = [(string) $yaml, $options[YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA]];
 
-                return new YamlFlowSequenceItem(
-                    new FlowSequenceItemFormat(),
-                    new YamlFlowSequence(new FlowCollectionFormat(), [], null),
-                    null,
-                );
+                return new YamlFlowSequenceItem(new YamlFlowSequence());
             },
         );
 

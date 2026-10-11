@@ -68,27 +68,21 @@ class YamlFlowMappingKeyValuePair extends YamlNode
      * @param YamlNode<int|mixed|string> $value
      */
     public function __construct(
-        FlowMappingKeyValuePairFormat $format,
         int|string $key,
         YamlNode $value,
-        ?YamlFlowMapping $parent,
-        ?YamlReference $yaml = null,
+        FlowMappingKeyValuePairFormat $format = new FlowMappingKeyValuePairFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
         ?Tag $keyTag = null,
+        ?YamlFlowMapping $parent = null,
+        ?YamlReference $yaml = null,
     ) {
-        parent::__construct([$key, $value], $parent, $yaml, $lineComment, $trailingComment);
-
         // Set the initial format and key tag without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('format')->setRawValue($this, $format);
         $reflection->getProperty('keyTag')->setRawValue($this, $keyTag);
 
-        // A new pair has no spelling of its own yet, so its key gets the quotes it needs
-        if ($yaml === null) {
-            $fittingFormat = $format->withKeyType($this->findFittingKeyType($key));
-            $reflection->getProperty('format')->setRawValue($this, $fittingFormat);
-        }
+        parent::__construct([$key, $value], $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
@@ -129,6 +123,19 @@ class YamlFlowMappingKeyValuePair extends YamlNode
     }
 
     /**
+     * @param null|array{0: int|string, 1: YamlNode<mixed>} $oldData
+     * @param array{0: int|string, 1: YamlNode<mixed>}      $newData
+     */
+    protected function fitFormatToData(mixed $oldData, mixed $newData): void
+    {
+        // Only a new key gets a new key type, because the tag of a key like `!!str 12` is not part of the fit
+        if ($oldData === null || $oldData[0] !== $newData[0]) {
+            $format = $this->format->withKeyType($this->findFittingKeyType($newData[0]));
+            new \ReflectionProperty($this, 'format')->setRawValue($this, $format);
+        }
+    }
+
+    /**
      * @param array{0: int|string, 1: YamlNode<mixed>} $oldData
      * @param array{0: int|string, 1: YamlNode<mixed>} $newData
      */
@@ -137,8 +144,6 @@ class YamlFlowMappingKeyValuePair extends YamlNode
         // If key changed, force a rebuild of the key to index map on the next access
         if ($oldData[0] !== $newData[0]) {
             $this->parent?->markKeyToIndexMapAsOutdated();
-
-            $this->format = $this->format->withKeyType($this->findFittingKeyType($newData[0]));
         }
 
         // A new key alone leaves the value where it is, and reading a value that was not read yet would parse it
@@ -158,8 +163,7 @@ class YamlFlowMappingKeyValuePair extends YamlNode
         }
 
         // Below this pair, the string follows the rules of a flow collection
-        $keyNode = new YamlString(new StringFormat(type: $this->format->keyType), '', $this);
-        $keyNode->data = $key;
+        $keyNode = new YamlString($key, format: new StringFormat(type: $this->format->keyType), parent: $this);
 
         // A plain "<<" is a merge key
         if ($key === '<<' && $keyNode->format->type === StringType::PLAIN) {

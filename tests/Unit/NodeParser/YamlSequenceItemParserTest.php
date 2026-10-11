@@ -129,8 +129,8 @@ final class YamlSequenceItemParserTest extends TestCase
         // picks an option for can not be doubled here. Every other value type takes the stub, whose own class name
         // is what the parser then sees.
         $value = match ($valueNodeClass) {
-            YamlMapping::class => new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null),
-            YamlSequence::class => new YamlSequence($this->createStub(BlockCollectionFormat::class), [], null),
+            YamlMapping::class => new YamlMapping(format: $this->createStub(BlockCollectionFormat::class)),
+            YamlSequence::class => new YamlSequence(format: $this->createStub(BlockCollectionFormat::class)),
             default => $this->createStub(YamlNode::class),
         };
         $sequence = $this->createStub(YamlSequence::class);

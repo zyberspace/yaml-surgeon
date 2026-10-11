@@ -67,13 +67,13 @@ class YamlAlias extends YamlNode implements \ArrayAccess
      */
     public function __construct(
         string $name,
-        ?YamlNode $parent,
-        ?YamlReference $yaml = null,
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
+        ?YamlNode $parent = null,
+        ?YamlReference $yaml = null,
     ) {
         // @phpstan-ignore argument.type (Null is the unresolved state an alias starts out in)
-        parent::__construct(null, $parent, $yaml, $lineComment, $trailingComment);
+        parent::__construct(null, $lineComment, $trailingComment, $parent, $yaml);
 
         // Set the initial name without marking the node as changed
         new \ReflectionClass($this)->getProperty('name')->setRawValue($this, $name);

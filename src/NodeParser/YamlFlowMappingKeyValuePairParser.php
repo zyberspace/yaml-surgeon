@@ -41,14 +41,14 @@ class YamlFlowMappingKeyValuePairParser extends AbstractFlowMappingKeyValuePairP
         ?Tag $keyTag,
     ): YamlFlowMappingKeyValuePair {
         return new YamlFlowMappingKeyValuePair(
-            $format,
             $key,
             $value,
-            $parent,
-            $yaml,
-            $lineComment,
-            $trailingComment,
-            $keyTag,
+            format: $format,
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            keyTag: $keyTag,
+            parent: $parent,
+            yaml: $yaml,
         );
     }
 }

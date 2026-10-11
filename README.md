@@ -38,7 +38,6 @@ replica:
 
 ```php
 use YamlSurgeon\Dumper;
-use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\Parser;
 
@@ -46,13 +45,13 @@ $documents = new Parser()->parseFile('config/shop.yaml');
 $config = $documents[0];
 
 $config['shop']['name']->data = 'Acme Store';
-$config['shop']['locales'][] = new YamlString(new StringFormat(), 'fr', null);
+$config['shop']['locales'][] = new YamlString('fr');
 
 new Dumper()->writeFile($documents, 'config/shop.yaml');
 ```
 
-**Only the two lines you edit change.** Every other byte of the file stays as it was, including the comment behind
-`name`, the blank lines and the `&database` anchor with its alias. This is the full diff:
+Only the two lines that hold the edited values change. The comment behind `name`, the blank lines and the `&database`
+anchor with its alias stay as they were. This is the full diff:
 
 ```diff
  shop:
@@ -108,7 +107,6 @@ Usage
 
 ```php
 use YamlSurgeon\Dumper;
-use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\Parser;
 
@@ -125,14 +123,14 @@ $shop = $config['shop']->dataOnly; // ['name' => 'Acme Shop', 'locales' => ['en'
 
 // Change, add and remove values
 $config['database']['port']->data = 5433;
-$config['database']['timeout'] = new YamlNumber(new NumberFormat(), 30, null);
+$config['database']['timeout'] = new YamlNumber(30);
 unset($config['replica']['host']);
 
 new Dumper()->writeFile($documents, 'config/shop.yaml');
 ```
 
 `writeFile()` changes the `port` line, adds a `timeout` line and removes the `host` line of `replica`. Every other
-line stays as it was. Below is the full diff:
+line stays as it was. This is the full diff:
 
 ```diff
  database: &database

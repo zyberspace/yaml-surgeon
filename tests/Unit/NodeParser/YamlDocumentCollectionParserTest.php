@@ -107,7 +107,11 @@ final class YamlDocumentCollectionParserTest extends TestCase
                 $parsedHeaders[] = $options[YamlDocumentParser::OPTION_DOCUMENT_HEADER];
                 $parsedFooters[] = $options[YamlDocumentParser::OPTION_DOCUMENT_FOOTER];
 
-                return new YamlDocument($this->createStub(DocumentFormat::class), '', '', $documentData, $parent);
+                return new YamlDocument(
+                    $documentData,
+                    format: $this->createStub(DocumentFormat::class),
+                    parent: $parent,
+                );
             },
         );
         $nodeParsers = $this->createStub(NodeParserCollection::class);

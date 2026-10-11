@@ -21,6 +21,7 @@ use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -34,11 +35,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     {
         $value = $this->createStub(YamlNode::class);
 
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $value,
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($value);
 
         $this->assertSame($value, $mergeKey->data, 'The value should be kept as the data of the merge key.');
     }
@@ -51,7 +48,7 @@ final class YamlMappingMergeKeyTest extends TestCase
             whitespaceAfterColon: '  ',
         );
 
-        $mergeKey = new YamlMappingMergeKey($format, $this->createStub(YamlNode::class), null);
+        $mergeKey = new YamlMappingMergeKey($this->createStub(YamlNode::class), format: $format);
 
         $this->assertSame($format, $mergeKey->format, 'The format should be kept as it was passed.');
         $this->assertFalse($mergeKey->wasChanged, 'A freshly parsed merge key is not changed.');
@@ -60,11 +57,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     public function testChangingTheFormatMarksTheNodeAsChanged(): void
     {
         $format = new MappingKeyValuePairFormat(whitespaceBeforeColon: ' ');
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($this->createStub(YamlNode::class));
 
         $mergeKey->format = $format;
 
@@ -82,20 +75,15 @@ final class YamlMappingMergeKeyTest extends TestCase
         ));
 
         new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(keyType: $keyType),
             $this->createStub(YamlNode::class),
-            null,
+            format: new MappingKeyValuePairFormat(keyType: $keyType),
         );
     }
 
     #[DataProvider('provideAQuotedKeyTypeThrowsErrorCases')]
     public function testAQuotedKeyTypeThrowsErrorInTheSetter(StringType $keyType): void
     {
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(\sprintf(
@@ -119,11 +107,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     #[DataProvider('provideSettingDataWithInvalidDataThrowsErrorCases')]
     public function testSettingDataWithInvalidDataThrowsError(mixed $data): void
     {
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlMappingMergeKey data must be a YamlNode.');
@@ -146,11 +130,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     public function testChangingTheValueMarksTheNodeAsChanged(): void
     {
         $value = $this->createStub(YamlNode::class);
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->assertFalse($mergeKey->wasChanged, 'A freshly parsed merge key is not changed.');
 
@@ -169,11 +149,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     {
         $collection = $this->createStub($class);
 
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $collection,
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($collection, yaml: $this->createStub(YamlReference::class));
 
         $this->assertSame([$collection], $mergeKey->mergedCollections, 'A mapping as the value is the one to merge.');
     }
@@ -198,11 +174,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $alias = $this->createStub(YamlAlias::class);
         $alias->method(PropertyHook::get('data'))->willReturn($collection);
 
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $alias,
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($alias);
 
         $this->assertSame(
             [$collection],
@@ -246,11 +218,7 @@ final class YamlMappingMergeKeyTest extends TestCase
             $flowSequence,
         ]));
 
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $value,
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($value);
 
         $this->assertSame(
             [$mapping, $flowMapping, $sequence, $flowSequence],
@@ -274,11 +242,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $value = $this->createStub(YamlFlowSequence::class);
         $value->method('getIterator')->willReturn(new \ArrayIterator([]));
 
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $value,
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($value);
 
         $this->assertSame([], $mergeKey->mergedCollections, 'An empty sequence should merge nothing.');
     }
@@ -295,11 +259,7 @@ final class YamlMappingMergeKeyTest extends TestCase
             $this->createStub($class),
         ]));
 
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $value,
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($value);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Merge items must be arrays.');
@@ -325,11 +285,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $value = $this->createStub(YamlFlowSequence::class);
         $value->method('getIterator')->willReturn(new \ArrayIterator([$alias]));
 
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $value,
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($value);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Merge items must be arrays.');
@@ -343,11 +299,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     #[DataProvider('provideAValueThatIsNoCollectionThrowsErrorCases')]
     public function testAValueThatIsNoCollectionThrowsError(string $class): void
     {
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $this->createStub($class),
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($this->createStub($class), yaml: $this->createStub(YamlReference::class));
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('YAML merge keys used with a scalar value instead of an array.');
@@ -370,11 +322,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $alias = $this->createStub(YamlAlias::class);
         $alias->method(PropertyHook::get('data'))->willReturn($this->createStub(YamlString::class));
 
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $alias,
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($alias);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('YAML merge keys used with a scalar value instead of an array.');
@@ -394,11 +342,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $value = $this->createStub(YamlSequence::class);
         $value->method('getIterator')->willReturn(new \ArrayIterator([$first, $second, $third]));
 
-        $mergeKey = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $value,
-            null,
-        );
+        $mergeKey = new YamlMappingMergeKey($value);
 
         $this->assertSame(
             ['a' => 1, 'b' => 1, 0 => 'p', 1 => 'q', 'c' => 2],
@@ -409,11 +353,7 @@ final class YamlMappingMergeKeyTest extends TestCase
 
     public function testSettingTheValueMakesTheNodeItsParent(): void
     {
-        $node = new YamlMappingMergeKey(
-            new MappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $node = new YamlMappingMergeKey($this->createStub(YamlNode::class));
         $value = $this->createStub(YamlNode::class);
 
         $node->data = $value;

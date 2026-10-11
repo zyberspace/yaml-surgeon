@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Format\DocumentFormat;
+use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlDocument;
@@ -17,6 +18,7 @@ use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\YamlReference;
@@ -27,16 +29,29 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(YamlDocument::class)]
 #[UsesClass(Anchor::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(DocumentFormat::class)]
+#[UsesClass(NullFormat::class)]
+#[UsesClass(YamlNull::class)]
 final class YamlDocumentTest extends TestCase
 {
+    public function testDefaultValues(): void
+    {
+        $document = new YamlDocument();
+
+        $this->assertInstanceOf(YamlNull::class, $document->data, 'A new document should be empty.');
+        $this->assertNull($document->data->parent, 'A new document should not adopt its root node.');
+        $this->assertSame('', $document->documentHeader, 'A new document should have no header.');
+        $this->assertSame('', $document->documentFooter, 'A new document should have no footer.');
+        $this->assertNull($document->closingComment, 'A new document should have no closing comment.');
+        $this->assertNull($document->parent, 'A new document should belong to no collection yet.');
+    }
+
     public function testInvalidDataThrowsError(): void
     {
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlNode::class),
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->expectException(\InvalidArgumentException::class);
@@ -52,11 +67,10 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($collection)->getProperty('parent')->setRawValue($collection, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            "---\n",
-            '',
             $this->createStub(YamlNode::class),
-            $collection,
+            format: $this->createStub(DocumentFormat::class),
+            documentHeader: "---\n",
+            parent: $collection,
         );
 
         $this->assertSame("---\n", $document->documentHeader);
@@ -74,11 +88,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($collection)->getProperty('parent')->setRawValue($collection, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlNode::class),
-            $collection,
+            format: $this->createStub(DocumentFormat::class),
+            parent: $collection,
         );
 
         $this->assertSame('', $document->documentFooter);
@@ -98,7 +110,7 @@ final class YamlDocumentTest extends TestCase
         $format = $this->createStub(DocumentFormat::class);
         $newFormat = $this->createStub(DocumentFormat::class);
 
-        $document = new YamlDocument($format, '', '', $this->createStub(YamlNode::class), $collection);
+        $document = new YamlDocument($this->createStub(YamlNode::class), format: $format, parent: $collection);
 
         $this->assertSame($format, $document->format, 'The document should keep the format it was parsed with.');
         $this->assertFalse($document->wasChanged, 'A freshly parsed document is not changed.');
@@ -115,13 +127,10 @@ final class YamlDocumentTest extends TestCase
         $closingComment = new Comment(comment: 'done', spacesBefore: 0);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlNode::class),
-            $this->createStub(YamlDocumentCollection::class),
-            null,
-            $closingComment,
+            format: $this->createStub(DocumentFormat::class),
+            closingComment: $closingComment,
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertSame(
@@ -145,11 +154,9 @@ final class YamlDocumentTest extends TestCase
         $closingComment = new Comment(comment: 'done', spacesBefore: 0);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlNode::class),
-            $collection,
+            format: $this->createStub(DocumentFormat::class),
+            parent: $collection,
         );
         $this->assertNull($document->closingComment, 'A document without a closing comment carries none.');
 
@@ -174,13 +181,10 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($collection)->getProperty('parent')->setRawValue($collection, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlNode::class),
-            $collection,
-            null,
-            new Comment(comment: 'done', spacesBefore: 0),
+            format: $this->createStub(DocumentFormat::class),
+            closingComment: new Comment(comment: 'done', spacesBefore: 0),
+            parent: $collection,
         );
 
         $document->closingComment = null;
@@ -197,13 +201,10 @@ final class YamlDocumentTest extends TestCase
         $closingComment = new Comment(comment: 'done', spacesBefore: 0);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlNode::class),
-            $collection,
-            null,
-            $closingComment,
+            format: $this->createStub(DocumentFormat::class),
+            closingComment: $closingComment,
+            parent: $collection,
         );
 
         $closingComment->comment = 'not done after all';
@@ -221,12 +222,11 @@ final class YamlDocumentTest extends TestCase
         $reference->expects($this->once())->method('__toString')->with()->willReturn($yaml);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            "---\n",
-            '',
             $this->createStub(YamlNode::class),
-            $this->createStub(YamlDocumentCollection::class),
-            $reference,
+            format: $this->createStub(DocumentFormat::class),
+            documentHeader: "---\n",
+            parent: $this->createStub(YamlDocumentCollection::class),
+            yaml: $reference,
         );
 
         $this->assertSame($yaml, $document->raw);
@@ -235,11 +235,9 @@ final class YamlDocumentTest extends TestCase
     public function testRawIsEmptyWithoutAYamlReference(): void
     {
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlNode::class),
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertSame('', $document->raw);
@@ -251,11 +249,9 @@ final class YamlDocumentTest extends TestCase
         $data->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['title' => 'A title']);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $data,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertSame(
@@ -280,11 +276,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertSame(
@@ -309,11 +303,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertNull(
@@ -338,12 +330,17 @@ final class YamlDocumentTest extends TestCase
         $firstBody = $this->createStub(YamlMapping::class);
         new \ReflectionObject($firstBody)->getProperty('data')->setRawValue($firstBody, [$anchoredNodePair]);
         new \ReflectionObject($firstBody)->getProperty('anchor')->setRawValue($firstBody, null);
-        $first = new YamlDocument($this->createStub(DocumentFormat::class), '', '', $firstBody, $collection);
+        $first = new YamlDocument($firstBody, format: $this->createStub(DocumentFormat::class), parent: $collection);
 
         $secondBody = $this->createStub(YamlMapping::class);
         new \ReflectionObject($secondBody)->getProperty('data')->setRawValue($secondBody, []);
         new \ReflectionObject($secondBody)->getProperty('anchor')->setRawValue($secondBody, null);
-        $second = new YamlDocument($this->createStub(DocumentFormat::class), "---\n", '', $secondBody, $collection);
+        $second = new YamlDocument(
+            $secondBody,
+            format: $this->createStub(DocumentFormat::class),
+            documentHeader: "---\n",
+            parent: $collection,
+        );
 
         $this->assertSame(
             $anchoredNode,
@@ -371,11 +368,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertNull(
@@ -399,11 +394,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertSame(
@@ -437,11 +430,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertSame(
@@ -475,11 +466,10 @@ final class YamlDocumentTest extends TestCase
         ));
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '--- ',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            documentHeader: '--- ',
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertSame(
@@ -512,11 +502,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertNull(
@@ -548,11 +536,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertSame(
@@ -580,11 +566,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertSame(
@@ -609,11 +593,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $document->findAnchoredNode('base', 100);
@@ -640,11 +622,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $document->findAnchoredNode('base', 100);
@@ -663,11 +643,9 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, null);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertNull(
@@ -682,11 +660,9 @@ final class YamlDocumentTest extends TestCase
         $body->expects($this->once())->method('offsetExists')->with('title')->willReturn(true);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertTrue(isset($document['title']), 'A document should ask its body whether a key exists.');
@@ -695,11 +671,10 @@ final class YamlDocumentTest extends TestCase
     public function testIssetIsFalseForAScalarBody(): void
     {
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlString::class),
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertFalse(isset($document['title']), 'A document whose body is a scalar holds no keys.');
@@ -712,11 +687,9 @@ final class YamlDocumentTest extends TestCase
         $body->expects($this->once())->method('offsetGet')->with('title')->willReturn($node);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $this->assertSame($node, $document['title'], 'A document should hand out the node its body holds.');
@@ -725,11 +698,10 @@ final class YamlDocumentTest extends TestCase
     public function testOffsetGetThrowsForAScalarBody(): void
     {
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlString::class),
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->expectException(\LogicException::class);
@@ -747,11 +719,9 @@ final class YamlDocumentTest extends TestCase
         $body->expects($this->once())->method('offsetSet')->with('title', $node);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $document['title'] = $node; // @phpstan-ignore offsetAssign.valueType
@@ -764,11 +734,9 @@ final class YamlDocumentTest extends TestCase
         $body->expects($this->once())->method('offsetSet')->with(null, $node);
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         $document[] = $node; // @phpstan-ignore offsetAssign.valueType
@@ -777,11 +745,10 @@ final class YamlDocumentTest extends TestCase
     public function testOffsetSetThrowsForAScalarBody(): void
     {
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlString::class),
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->expectException(\LogicException::class);
@@ -798,11 +765,9 @@ final class YamlDocumentTest extends TestCase
         $body->expects($this->once())->method('offsetUnset')->with('title');
 
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $body,
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
         );
 
         unset($document['title']);
@@ -811,11 +776,10 @@ final class YamlDocumentTest extends TestCase
     public function testOffsetUnsetThrowsForAScalarBody(): void
     {
         $document = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlString::class),
-            $this->createStub(YamlDocumentCollection::class),
+            format: $this->createStub(DocumentFormat::class),
+            parent: $this->createStub(YamlDocumentCollection::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->expectException(\LogicException::class);
@@ -831,11 +795,9 @@ final class YamlDocumentTest extends TestCase
         $collection = $this->createStub(YamlDocumentCollection::class);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($collection, null);
         $node = new YamlDocument(
-            $this->createStub(DocumentFormat::class),
-            '',
-            '',
             $this->createStub(YamlNode::class),
-            $collection,
+            format: $this->createStub(DocumentFormat::class),
+            parent: $collection,
         );
         $value = $this->createStub(YamlNode::class);
 

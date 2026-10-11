@@ -114,17 +114,17 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, $valueOptions);
 
         $item = new YamlFlowSequenceItem(
-            new FlowSequenceItemFormat(
+            $value,
+            format: new FlowSequenceItemFormat(
                 whitespaceBeforeLineComment: $whitespaceBeforeLineComment,
                 whitespaceBefore: $whitespaceBefore,
                 isValueCommentBehindProperties: $ownLineComment !== null,
                 whitespaceBeforeValue: $whitespaceBeforeValue,
                 whitespaceAfter: $whitespaceAfter,
             ),
-            $value,
-            $parent,
-            $yaml,
-            $valueLineComment === null ? $lineComment : null,
+            lineComment: $valueLineComment === null ? $lineComment : null,
+            parent: $parent,
+            yaml: $yaml,
         );
         $setValueParent($item);
 

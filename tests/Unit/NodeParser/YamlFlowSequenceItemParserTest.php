@@ -38,6 +38,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(Tag::class)]
 #[UsesClass(FlowCollectionFormat::class)]
 #[UsesClass(FlowSequenceItemFormat::class)]
+#[UsesClass(StringFormat::class)]
 #[UsesClass(YamlFlowMapping::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -495,7 +496,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                 $this->callback(static fn (array $options): bool => ($options[YamlFlowMappingParser::OPTION_BRACELESS]
                     ?? false) === true),
             )
-            ->willReturn(new YamlFlowMapping(new FlowCollectionFormat(), [], null))
+            ->willReturn(new YamlFlowMapping())
         ;
 
         $picked = null;
@@ -529,7 +530,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
-            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+            ->willReturn(new YamlString('1'))
         ;
 
         $nodeParsers = $this->createStub(NodeParserCollection::class);
@@ -565,7 +566,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 4,
                 ],
             )
-            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+            ->willReturn(new YamlString('1'))
         ;
 
         $nodeParsers = $this->createStub(NodeParserCollection::class);
@@ -605,7 +606,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
-            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+            ->willReturn(new YamlString('1'))
         ;
 
         $nodeParsers = $this->createStub(NodeParserCollection::class);

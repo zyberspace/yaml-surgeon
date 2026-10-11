@@ -148,11 +148,11 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
         }
 
         $mapping = new YamlMapping(
-            $format,
             $entries,
-            $parent,
-            $yaml,
+            format: $format,
             closingComment: $closingComment,
+            parent: $parent,
+            yaml: $yaml,
         );
         foreach ($setParentCallbacks as $setParent) {
             $setParent($mapping);

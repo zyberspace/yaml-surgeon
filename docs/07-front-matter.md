@@ -6,9 +6,9 @@
 4. [Checking the Result](#checking-the-result)
 5. [Further Links](#further-links)
 
-Many static site generators and blog engines keep the title, date and tags of a page in **front matter**, a block of
-YAML at the top of a Markdown file. This page shows how to change the front matter and leave the Markdown below it
-untouched, byte for byte.
+This page shows how to change the front matter of a Markdown file and leave the Markdown below it untouched, byte
+for byte. **Front matter** is a block of YAML at the top of the file. Static site generators and blog engines read the
+title, date and tags of a page from it.
 
 ## Reading the Front Matter
 
@@ -65,15 +65,14 @@ echo $markdown->raw;
 
 ## Changing the Front Matter
 
-Change the values of the front matter and write the file back:
+Change the values in the front matter, then write all documents to the same file:
 
 ```php
 use YamlSurgeon\Dumper;
-use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\YamlString;
 
 $frontMatter['title']->data = 'Hello Again, YAML';
-$frontMatter['tags'][] = new YamlString(new StringFormat(), 'php', null);
+$frontMatter['tags'][] = new YamlString('php');
 
 new Dumper()->writeFile($documents, 'blog/posts/2026-03-14-hello-yaml.md');
 ```
@@ -96,11 +95,7 @@ The tags keep their `[...]` style. The dumper copies the Markdown from the file,
 
 ## Files Without Front Matter
 
-The parser also reads a Markdown file without front matter. Then the first document is the Markdown itself, and a
-`---` line in the Markdown, such as a horizontal rule, still splits the file into two documents. Check that the file
-starts with front matter before you read values from it. The `documentHeader` property of the first document holds
-the lines in front of its content. In a file with front matter, it starts with the `---` line that opens the front
-matter:
+Check that the file starts with front matter before you read values from it:
 
 ```php
 $documents = new Parser()->parseFile('blog/posts/2026-03-14-hello-yaml.md');
@@ -109,6 +104,17 @@ if (!str_starts_with($documents[0]->documentHeader, '---') || count($documents) 
     throw new \RuntimeException('The post has no front matter.');
 }
 ```
+
+The parser also reads a Markdown file without front matter. Then the first document is the Markdown itself, and a
+`---` line in the Markdown, such as a horizontal rule, still splits the file into two documents. So the number of
+documents alone doesn't prove that the file has front matter. The `documentHeader` property of the first document
+holds the lines in front of its content. In a file with front matter, it starts with the `---` line that opens the
+front matter. The first half of the check tests for that line.
+
+The second half of the check catches a file that opens its front matter with `---` but never closes it. Without the
+closing `---` line, the whole file is one document, so `count($documents)` is `1` and the Markdown is part of the
+first document. In the example post, reading `title` from that document throws a `ParserException`, because the
+parser reads the Markdown below the title as YAML.
 
 ## Checking the Result
 

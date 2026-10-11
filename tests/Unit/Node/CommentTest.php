@@ -81,7 +81,7 @@ final class CommentTest extends TestCase
 
     public function testChangingTheCommentMarksTheParentNodeAsChanged(): void
     {
-        $parent = new class(null, null) extends YamlNode {
+        $parent = new class(null) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }

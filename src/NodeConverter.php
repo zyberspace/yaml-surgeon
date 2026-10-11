@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace YamlSurgeon;
 
-use YamlSurgeon\Format\BlockCollectionFormat;
-use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
-use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
@@ -36,9 +33,6 @@ class NodeConverter
     public function blockMappingToFlowMapping(YamlMapping $mapping): YamlFlowMapping
     {
         $flowMapping = new YamlFlowMapping(
-            format: new FlowCollectionFormat(),
-            entries: [],
-            parent: null,
             lineComment: $mapping->lineComment,
             trailingComment: $mapping->trailingComment,
             closingComment: $mapping->closingComment,
@@ -63,11 +57,11 @@ class NodeConverter
 
             if ($entry instanceof YamlMappingMergeKey) {
                 $mergeKey = new YamlFlowMappingMergeKey(
+                    $value,
                     format: $format,
-                    value: $value,
-                    parent: $flowMapping,
                     lineComment: $entry->lineComment,
                     trailingComment: $entry->trailingComment,
+                    parent: $flowMapping,
                 );
                 $mergeKey->adoptChild($value);
                 $entries[] = $mergeKey;
@@ -76,13 +70,13 @@ class NodeConverter
             }
 
             $pair = new YamlFlowMappingKeyValuePair(
+                $entry->key,
+                $value,
                 format: $format,
-                key: $entry->key,
-                value: $value,
-                parent: $flowMapping,
                 lineComment: $entry->lineComment,
                 trailingComment: $entry->trailingComment,
                 keyTag: $entry->keyTag,
+                parent: $flowMapping,
             );
             $pair->adoptChild($value);
             $entries[] = $pair;
@@ -109,9 +103,6 @@ class NodeConverter
     public function blockSequenceToFlowSequence(YamlSequence $sequence): YamlFlowSequence
     {
         $flowSequence = new YamlFlowSequence(
-            format: new FlowCollectionFormat(),
-            items: [],
-            parent: null,
             lineComment: $sequence->lineComment,
             trailingComment: $sequence->trailingComment,
             closingComment: $sequence->closingComment,
@@ -130,11 +121,11 @@ class NodeConverter
             };
 
             $flowItem = new YamlFlowSequenceItem(
+                $value,
                 format: new FlowSequenceItemFormat(whitespaceBefore: $items === [] ? '' : ' '),
-                value: $value,
-                parent: $flowSequence,
                 lineComment: $item->lineComment,
                 trailingComment: $item->trailingComment,
+                parent: $flowSequence,
             );
             $flowItem->adoptChild($value);
             $items[] = $flowItem;
@@ -161,9 +152,6 @@ class NodeConverter
     public function flowMappingToBlockMapping(YamlFlowMapping $mapping, bool $deepConvert = true): YamlMapping
     {
         $blockMapping = new YamlMapping(
-            format: new BlockCollectionFormat(),
-            data: [],
-            parent: null,
             lineComment: $mapping->lineComment,
             trailingComment: $mapping->trailingComment,
             closingComment: $mapping->closingComment,
@@ -187,11 +175,11 @@ class NodeConverter
 
             if ($entry instanceof YamlFlowMappingMergeKey) {
                 $mergeKey = new YamlMappingMergeKey(
+                    $value,
                     format: $format,
-                    value: $value,
-                    parent: $blockMapping,
                     lineComment: $entry->lineComment,
                     trailingComment: $entry->trailingComment,
+                    parent: $blockMapping,
                 );
                 $mergeKey->adoptChild($value);
                 $entries[] = $mergeKey;
@@ -200,13 +188,13 @@ class NodeConverter
             }
 
             $pair = new YamlMappingKeyValuePair(
+                $entry->key,
+                $value,
                 format: $format,
-                key: $entry->key,
-                value: $value,
-                parent: $blockMapping,
                 lineComment: $entry->lineComment,
                 trailingComment: $entry->trailingComment,
                 keyTag: $entry->keyTag,
+                parent: $blockMapping,
             );
             $pair->adoptChild($value);
             $entries[] = $pair;
@@ -233,9 +221,6 @@ class NodeConverter
     public function flowSequenceToBlockSequence(YamlFlowSequence $sequence, bool $deepConvert = true): YamlSequence
     {
         $blockSequence = new YamlSequence(
-            format: new BlockCollectionFormat(),
-            data: [],
-            parent: null,
             lineComment: $sequence->lineComment,
             trailingComment: $sequence->trailingComment,
             closingComment: $sequence->closingComment,
@@ -256,11 +241,10 @@ class NodeConverter
             }
 
             $blockItem = new YamlSequenceItem(
-                format: new SequenceItemFormat(),
-                value: $value,
-                parent: $blockSequence,
+                $value,
                 lineComment: $item->lineComment,
                 trailingComment: $item->trailingComment,
+                parent: $blockSequence,
             );
             $blockItem->adoptChild($value);
             $items[] = $blockItem;

@@ -830,7 +830,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                 $this->anything(),
                 [YamlStringParser::OPTION_NO_BLOCK_SCALAR => true],
             )
-            ->willReturn(new YamlString($this->createStub(StringFormat::class), '|', null))
+            ->willReturn(new YamlString('|'))
         ;
 
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
@@ -864,7 +864,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $numberParser = $this->createStub(YamlNumberParser::class);
         $numberParser->method('supports')->willReturn(true);
         $numberParser->method('parse')->willReturn(
-            new YamlNumber($this->createStub(NumberFormat::class), 1.5, null),
+            new YamlNumber(1.5),
         );
 
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
@@ -904,7 +904,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
-            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+            ->willReturn(new YamlString('1'))
         ;
 
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
@@ -937,7 +937,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 4,
                 ],
             )
-            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+            ->willReturn(new YamlString('1'))
         ;
 
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
@@ -974,7 +974,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
-            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+            ->willReturn(new YamlString('1'))
         ;
 
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
@@ -1062,11 +1062,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             static fn (YamlReference $yaml): bool => ctype_digit(trim((string) $yaml)),
         );
         $numberParser->method('parse')->willReturnCallback(
-            fn (YamlReference $yaml): YamlNumber => new YamlNumber(
-                $this->createStub(NumberFormat::class),
-                (int) trim((string) $yaml),
-                null,
-            ),
+            static fn (YamlReference $yaml): YamlNumber => new YamlNumber((int) trim((string) $yaml)),
         );
         $stringParser = new YamlStringParser();
         $nodeParsers = $this->createStub(NodeParserCollection::class);
@@ -1168,11 +1164,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                 static fn (YamlReference $yaml): bool => ctype_digit(trim((string) $yaml)),
             );
             $numberParser->method('parse')->willReturnCallback(
-                fn (YamlReference $yaml): YamlNumber => new YamlNumber(
-                    $this->createStub(NumberFormat::class),
-                    (int) trim((string) $yaml),
-                    null,
-                ),
+                static fn (YamlReference $yaml): YamlNumber => new YamlNumber((int) trim((string) $yaml)),
             );
         }
 
@@ -1181,11 +1173,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             $stringParser->method('supports')->willReturn(true);
             $stringParser->method('willReturn')->willReturn(YamlString::class);
             $stringParser->method('parse')->willReturnCallback(
-                fn (YamlReference $yaml): YamlString => new YamlString(
-                    $this->createStub(StringFormat::class),
-                    trim((string) $yaml, " \"'"),
-                    null,
-                ),
+                static fn (YamlReference $yaml): YamlString => new YamlString(trim((string) $yaml, " \"'")),
             );
         }
 

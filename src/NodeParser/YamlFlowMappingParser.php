@@ -221,13 +221,13 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         }
 
         $mapping = new YamlFlowMapping(
-            $format,
             $entries,
-            $parent,
-            $yaml,
-            $lineComment,
-            $trailingComment,
-            $closingComment,
+            format: $format,
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            closingComment: $closingComment,
+            parent: $parent,
+            yaml: $yaml,
         );
         foreach ($setParentCallbacks as $setParent) {
             $setParent($mapping);

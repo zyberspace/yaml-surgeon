@@ -44,6 +44,13 @@ class YamlFlowMappingMergeKeyParser extends AbstractFlowMappingKeyValuePairParse
         ?Comment $trailingComment,
         ?Tag $keyTag,
     ): YamlFlowMappingMergeKey {
-        return new YamlFlowMappingMergeKey($format, $value, $parent, $yaml, $lineComment, $trailingComment);
+        return new YamlFlowMappingMergeKey(
+            $value,
+            format: $format,
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            parent: $parent,
+            yaml: $yaml,
+        );
     }
 }
