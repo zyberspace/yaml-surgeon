@@ -72,8 +72,8 @@ A `YamlString` has a `StringFormat`. Its `type` is one of the `StringType` cases
 | `PLAIN` (default) | `Acme Shop` | Text that means the same without quotes. |
 | `SINGLE_QUOTED` | `'Acme Shop'` | Text such as `true`, `42` or `a: b`, which means something else without quotes. |
 | `DOUBLE_QUOTED` | `"Acme\nShop"` | Text with a line break or a control character, which needs double quotes. |
-| `LITERAL` | a `\|` block | Text over several lines, with every line break kept. |
-| `FOLDED` | a `>` block | Long text over several lines, read as one line. |
+| `LITERAL` | <pre>\|<br>  Acme<br>  Shop</pre> | Text over several lines, with every line break kept. |
+| `FOLDED` | <pre>><br>  Acme<br>  Shop</pre> | Long text over several lines, read as one line. |
 
 To choose the quotes of a new string, pass a `StringFormat` to its constructor as the named argument `format`:
 

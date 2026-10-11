@@ -142,10 +142,10 @@ Each kind of YAML value has its own node class in the `YamlSurgeon\Node` namespa
 
 | Class | YAML | `data` |
 | --- | --- | --- |
-| `YamlMapping` | `name: Acme Shop` on lines of their own | the entries, which you read with `$node['key']` |
-| `YamlFlowMapping` | `{name: Acme Shop}` | the entries, which you read with `$node['key']` |
-| `YamlSequence` | `- en` on lines of their own | the entries, which you read with `$node[0]` |
-| `YamlFlowSequence` | `[en, de]` | the entries, which you read with `$node[0]` |
+| `YamlMapping` | <pre>name: Acme Shop<br>locale: en</pre> | the entries, which you read with `$node['key']` |
+| `YamlFlowMapping` | <pre>{name: Acme Shop}</pre> | the entries, which you read with `$node['key']` |
+| `YamlSequence` | <pre>- en<br>- de</pre> | the entries, which you read with `$node[0]` |
+| `YamlFlowSequence` | <pre>[en, de]</pre> | the entries, which you read with `$node[0]` |
 | `YamlString` | `Acme Shop`, `'Acme Shop'`, `"Acme Shop"`, `\|` and `>` blocks | `string` |
 | `YamlNumber` | `42`, `-1.5`, `0x1A`, `0o755`, `1e3`, `.inf`, `.nan` | `int` or `float` |
 | `YamlBoolean` | `true`, `false` | `bool` |

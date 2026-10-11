@@ -48,7 +48,7 @@ YAML Surgeon follows the YAML 1.2 specification in places where `symfony/yaml` d
 | `offset: -0` | the integer `0` | the string `'-0'` |
 | `limit: .iNf` | the string `'.iNf'`, because only `.inf`, `.Inf` and `.INF` are infinite | `INF` |
 | `id: 100000000000000000000` | the float `1.0E+20` | the string `'100000000000000000000'` |
-| `ids: [1`, newline, `2]` | `['1 2']` | `[12]` |
+| <pre>ids: [1<br>2]</pre> | `['1 2']` | `[12]` |
 | `'<<': {x: 1}` | the key `'<<'`, because only `<<` without quotes is a merge key | the merged key `x` |
 | `--- production` | the string `'production'` | `null` |
 | `emoji: "\ud83d\ude00"` | the emoji 😀 | invalid UTF-8 |
@@ -61,9 +61,9 @@ YAML Surgeon follows the YAML 1.2 specification in places where `symfony/yaml` d
 | YAML | YAML Surgeon | `symfony/yaml` |
 | --- | --- | --- |
 | `name: Acme:` | throws, because a value must not end with a colon | the string `'Acme:'` |
-| `name: Acme # note`, newline, `  Shop` | throws, because a comment ends the value | `'Acme'`, without `Shop` |
-| a second `<<` in one mapping | throws, because it is a duplicate key | merges both |
-| a key twice in a mapping with `<<` | throws `Duplicate key "url" detected.` | the last value |
+| <pre>name: Acme # note<br>  Shop</pre> | throws, because a comment ends the value | `'Acme'`, without `Shop` |
+| <pre><<: *defaults<br><<: *limits</pre> | throws, because it is a duplicate key | merges both |
+| <pre><<: *defaults<br>port: 80<br>port: 8080</pre> | throws `Duplicate key "port" detected.` | the last value |
 
 YAML Surgeon also reads files with several documents. `symfony/yaml` refuses them with
 `Multiple documents are not supported.`

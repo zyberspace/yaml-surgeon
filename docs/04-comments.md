@@ -42,9 +42,9 @@ A comment above a key belongs to the **value** of that key, because the value is
 `$shop['locales']`. So the first line of the file, `# config/shop.yaml`, is the line comment of the value of `shop`.
 
 Both properties hold a `YamlSurgeon\Node\Comment` object, or `null` when the node has no such comment. A `Comment` has
-four properties:
+four properties. The last column shows them for the trailing comment of `name` in the file above:
 
-| Property | Holds | In `  name: Acme Shop    # shown in the page title` |
+| Property | Holds | Trailing comment of `name` |
 | --- | --- | --- |
 | `comment` | the text behind the `#` sign and the spaces after it | `'shown in the page title'` |
 | `spacesBefore` | the spaces in front of the `#` sign | `4` |

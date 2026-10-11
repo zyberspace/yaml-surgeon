@@ -243,14 +243,14 @@ on, not the line where the node starts:
 | --- | --- | --- |
 | `k: &x 1` | anchor `x` on `1` | The `&` is on the key's line. |
 | `- &x 1` | anchor `x` on `1` | The `&` is on the indicator's line. |
-| `k: &x\n  b: 1` | anchor `x` on the mapping | The `&` is on the key's line, the node starts below it. |
-| `k:\n  &x 1` | the plain scalar `'&x 1'` | The `&` starts a line of its own. |
-| `-\n  &x 1` | the plain scalar `'&x 1'` | The `&` starts a line of its own. |
-| `k:\n  &x a: 1` | the key `'&x a'` | The `&` starts a line and is part of the key. |
+| <pre>k: &x<br>  b: 1</pre> | anchor `x` on the mapping | The `&` is on the key's line, the node starts below it. |
+| <pre>k:<br>  &x 1</pre> | the plain scalar `'&x 1'` | The `&` starts a line of its own. |
+| <pre>-<br>  &x 1</pre> | the plain scalar `'&x 1'` | The `&` starts a line of its own. |
+| <pre>k:<br>  &x a: 1</pre> | the key `'&x a'` | The `&` starts a line and is part of the key. |
 | `&x a: 1` at the document root | the key `'&x a'` | The `&` starts a line and is part of the key. |
 | `&x [1, 2]` at the document root | the plain scalar `'&x [1, 2]'` | The `&` starts a line of its own. |
 | `--- &x [1, 2]` | anchor `x` on the sequence | The `&` is on the marker's line. |
-| `a: [\n&x 1,\n*x]` | anchor `x` on `1` | In flow style, brackets define the structure, not lines. |
+| <pre>a: [<br>&x 1,<br>*x]</pre> | anchor `x` on `1` | In flow style, brackets define the structure, not lines. |
 
 The `---` row is the one place where the parser differs from Symfony. Symfony drops the whole marker line and reads
 `--- &x [1, 2]` as `null`. The parser follows the spec there.
