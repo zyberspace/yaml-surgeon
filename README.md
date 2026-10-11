@@ -162,6 +162,15 @@ Documentation
 - [Supported YAML](docs/08-yaml-support.md): The YAML version YAML Surgeon reads, and where it differs from
   `symfony/yaml`.
 
+### Internals
+
+If you are interested in the internals, these pages explain how the parser and the dumper work.
+
+- [How YAML Surgeon Works](docs/internals/01-architecture.md): How the parser turns a file into nodes that remember
+  their source bytes, and how the dumper copies every unchanged node from those bytes.
+- [Anchor Discovery](docs/internals/02-anchor-discovery.md): How an alias finds its anchor without parsing the whole
+  document.
+
 Contributing
 ------------
 
@@ -174,5 +183,4 @@ docker compose run --rm app composer testall
 ```
 
 A pull request needs a green `composer testall`, which includes 100% mutation coverage. Read the
-[contributing guide](docs/09-contributing.md) before you start, and
-[How YAML Surgeon Works](docs/internals/01-architecture.md) if you want to change the parser or the dumper.
+[contributing guide](docs/09-contributing.md) before you start.
