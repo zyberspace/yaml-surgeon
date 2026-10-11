@@ -1,0 +1,273 @@
+# Formatting
+
+1. [Reading and Changing a Format](#reading-and-changing-a-format)
+2. [Strings](#strings)
+   1. [Block Scalars](#block-scalars)
+3. [Numbers](#numbers)
+4. [Booleans](#booleans)
+5. [Nulls](#nulls)
+6. [Collections](#collections)
+7. [Keys and Entries](#keys-and-entries)
+8. [Further Links](#further-links)
+
+Every node except an alias has a **format**, an object that records how the node's value is written in the file. The
+same string can be written as `Acme Shop`, `'Acme Shop'` or `"Acme Shop"`, and the format of the node says which one.
+You only need this page when you want to choose the style of a value yourself. When you change a value or add a new
+one, YAML Surgeon picks a style that fits, as [Editing YAML](editing.md) shows.
+
+## Reading and Changing a Format
+
+Read the format from the `format` property of the node. The examples on this page use `$config` for the first
+document of a parsed file:
+
+```php
+use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Parser;
+
+$config = new Parser()->parseFile('config/shop.yaml')[0];
+$name = $config['shop']['name'];    // name: Acme Shop
+
+$name->format->type;                // StringType::PLAIN
+```
+
+A format can't be changed. Each `withX()` method returns a new format with one property changed, and you assign that
+format to the node:
+
+```php
+$name->format = $name->format->withType(StringType::SINGLE_QUOTED);
+```
+
+```diff
+-  name: Acme Shop
++  name: 'Acme Shop'
+```
+
+`withType()` changes the other properties of the format so that they fit the new type. The other `withX()` methods
+and the constructor change nothing on their own. They throw an `\InvalidArgumentException` when a combination of
+properties can't be written, with a message such as `NumberFormat $sign must be NONE when $type is HEXADECIMAL.` So
+call `withType()` first and the other `withX()` methods after it:
+
+```php
+use YamlSurgeon\Enum\ChompingIndicator;
+use YamlSurgeon\Format\StringFormat;
+
+$format = new StringFormat()
+    ->withType(StringType::LITERAL)
+    ->withChomping(ChompingIndicator::STRIP);
+```
+
+A format doesn't check the value of its node. When you assign a format to a node, make sure the format fits the
+value. For example, when you give a `YamlString` with the text `true` the type `StringType::PLAIN`, YAML Surgeon writes
+`true`, which YAML reads as a boolean.
+
+The formats live in the `YamlSurgeon\Format` namespace and the enums they use in `YamlSurgeon\Enum`. The constructor
+of each format takes every property as an optional named argument, so `new StringFormat()` is a valid format.
+
+## Strings
+
+A `YamlString` has a `StringFormat`. Its `type` is one of the `StringType` cases:
+
+| `type` | Written as | When you need it |
+| --- | --- | --- |
+| `PLAIN` (default) | `Acme Shop` | Text that means the same without quotes. |
+| `SINGLE_QUOTED` | `'Acme Shop'` | Text such as `true`, `42` or `a: b`, which means something else without quotes. |
+| `DOUBLE_QUOTED` | `"Acme\nShop"` | Text with a line break or a control character, which needs double quotes. |
+| `LITERAL` | a `\|` block | Text over several lines, with every line break kept. |
+| `FOLDED` | a `>` block | Long text over several lines, read as one line. |
+
+To choose the quotes of a new string, pass a format to the constructor of the node:
+
+```php
+use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\YamlString;
+
+$config['shop']['slogan'] = new YamlString(
+    new StringFormat(type: StringType::SINGLE_QUOTED),
+    'Tools for people who build things',
+    null,
+);
+```
+
+```yaml
+  slogan: 'Tools for people who build things'
+```
+
+YAML Surgeon adds quotes to a string that needs them as soon as you add the string to a collection or change its
+value, whatever its format says. It only adds quotes and never removes them.
+
+### Block Scalars
+
+A **block scalar** writes a string over several lines below its key. `LITERAL` keeps each line break, and `FOLDED`
+breaks long text into lines that YAML joins again with spaces:
+
+```php
+$motd = new StringFormat()->withType(StringType::LITERAL);
+$config['motd'] = new YamlString($motd, "Welcome to the Acme shop.\nOrders ship within two days.\n", null);
+
+$about = new StringFormat()->withType(StringType::FOLDED)->withLineBreakColumn(80);
+$config['about'] = new YamlString(
+    $about,
+    "Acme sells tools for people who build things with their own hands, from hammers to laser cutters.\n",
+    null,
+);
+```
+
+```yaml
+motd: |
+  Welcome to the Acme shop.
+  Orders ship within two days.
+about: >
+  Acme sells tools for people who build things with their own hands, from
+  hammers to laser cutters.
+```
+
+These properties of `StringFormat` apply to block scalars:
+
+- `chomping` (`?ChompingIndicator`, `CLIP` after `withType()`): Says what happens to the line breaks at the end of the
+  text. `CLIP` keeps one (`|`), `STRIP` keeps none (`|-`) and `KEEP` keeps all of them (`|+`).
+- `lineBreakColumn` (`?int`, default `null`): Sets the column a `FOLDED` string breaks its lines at. `null` keeps each
+  line of the text on one line.
+- `indentationIndicator` (`?int`, default `null`): Writes a number behind the `|` or `>`, as in `|2`. YAML needs it
+  when the text starts with a space.
+- `bodyIndentation` (`?int`, default `null`): Sets the number of spaces in front of each line, counted from the key or
+  the `-` that holds the string. `null` writes 2 spaces.
+
+For a new block scalar, choose the `chomping` that matches the end of your text. Use `CLIP` for text that ends in one
+line break, `STRIP` for text without one and `KEEP` for text that ends in more than one. When the text starts with a
+space, set the `indentationIndicator` too. When you set the value of a block scalar later, YAML Surgeon picks the
+chomping and the indentation indicator that the new text needs.
+
+A plain or quoted string over several lines has a `lineBreakColumn` as well. The parser sets it to `80` or `120`,
+whichever is the first column that all lines of the string fit into. When you change the value, YAML Surgeon breaks
+the new text into lines at that column.
+
+## Numbers
+
+A `YamlNumber` has a `NumberFormat`:
+
+- `type` (`NumberType`, default `INTEGER`): Chooses `INTEGER` (`42`), `FLOAT` (`1.5`), `EXPONENTIAL` (`1.5e3`),
+  `HEXADECIMAL` (`0xff`), `OCTAL` (`0o755`), `INFINITY` (`.inf`) or `NOT_A_NUMBER` (`.nan`).
+- `sign` (`NumberSign`, default `NONE`): Chooses `NONE` (`5`), `POSITIVE` (`+5`) or `NEGATIVE` (`-5`).
+- `splitByUnderscore` (`bool`, default `false`): Splits the digits into groups of three, as in `1_000_000`.
+- `letterCase` (`?LetterCase`, default `null`): Writes the letters of `0xff`, `1e3` or `.inf` in `LOWERCASE`,
+  `UPPERCASE` (`0xFF`) or `CAPITALIZED` (`.Inf`).
+- `exponentSign` (`?NumberSign`, default `null`): Writes the sign of the exponent, as in `1e+3`.
+
+```php
+use YamlSurgeon\Enum\LetterCase;
+use YamlSurgeon\Enum\NumberType;
+use YamlSurgeon\Format\NumberFormat;
+use YamlSurgeon\Node\YamlNumber;
+
+$hexadecimal = new NumberFormat()->withType(NumberType::HEXADECIMAL)->withLetterCase(LetterCase::UPPERCASE);
+$config['color'] = new YamlNumber($hexadecimal, 255, null);
+
+$config['ratio'] = new YamlNumber(new NumberFormat()->withType(NumberType::FLOAT), 2.0, null);
+$config['max_products'] = new YamlNumber(new NumberFormat(splitByUnderscore: true), 1000000, null);
+```
+
+```yaml
+color: 0xFF
+ratio: 2.0
+max_products: 1_000_000
+```
+
+The type decides whether YAML reads an `int` or a `float`, so give a float the type `FLOAT` or `EXPONENTIAL`. When you
+set the value of an existing number, YAML Surgeon changes the type and the sign to fit the new value.
+
+## Booleans
+
+A `YamlBoolean` has a `BooleanFormat` with one property, `letterCase`:
+
+```php
+use YamlSurgeon\Format\BooleanFormat;
+use YamlSurgeon\Node\YamlBoolean;
+
+$config['debug'] = new YamlBoolean(new BooleanFormat(LetterCase::CAPITALIZED), true, null);
+// debug: True
+```
+
+`LOWERCASE` (the default) writes `true`, `CAPITALIZED` writes `True` and `UPPERCASE` writes `TRUE`.
+
+## Nulls
+
+A `YamlNull` has a `NullFormat`. Its `type` is one of the `NullType` cases:
+
+| `type` | Written as |
+| --- | --- |
+| `WORD` (default) | `null`, `Null` or `NULL`, depending on `letterCase` |
+| `TILDE` | `~` |
+| `EMPTY` | nothing, as in `maintenance:` |
+
+```php
+use YamlSurgeon\Enum\NullType;
+use YamlSurgeon\Format\NullFormat;
+use YamlSurgeon\Node\YamlNull;
+
+$config['maintenance'] = new YamlNull(new NullFormat()->withType(NullType::TILDE), null, null);
+// maintenance: ~
+```
+
+`TILDE` and `EMPTY` have no letters, so `withType()` sets `letterCase` to `null` for them.
+
+## Collections
+
+A `YamlMapping` and a `YamlSequence` have a `BlockCollectionFormat`. Its `indentation` sets how many spaces the
+entries sit to the right of the key or the `-` that holds the collection. It defaults to `2`. In a file indented by
+four spaces, give a new collection the same indentation:
+
+```php
+use YamlSurgeon\Format\BlockCollectionFormat;
+use YamlSurgeon\Node\YamlMapping;
+
+$worker = new YamlMapping(new BlockCollectionFormat(indentation: 4), [], null);
+$worker['image'] = new YamlString(new StringFormat(), 'php:8.5', null);
+$config['services']['worker'] = $worker;
+```
+
+```yaml
+services:
+    web:
+        image: nginx
+    worker:
+        image: php:8.5
+```
+
+A `YamlFlowMapping` and a `YamlFlowSequence` have a `FlowCollectionFormat`. Set `hasTrailingComma` to `true` to write
+a comma behind the last entry, as in `[80, 443,]`.
+
+## Keys and Entries
+
+A mapping holds its keys in **entries**, one `YamlMappingKeyValuePair` for each key and its value. The key and the
+spaces around it belong to the entry, which has a format of its own. Find the entry in the `data` list of the mapping,
+as [Editing YAML](editing.md#renaming-a-key) shows, and change its format:
+
+```php
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
+
+foreach ($config->data->data as $entry) {
+    if ($entry instanceof YamlMappingKeyValuePair && $entry->key === 'locales') {
+        // Write a blank line above the key
+        $entry->format = $entry->format->withBlankLinesBefore("\n");
+    }
+}
+```
+
+`MappingKeyValuePairFormat` holds these properties for an entry of a block mapping:
+
+- `keyType` (`StringType`, default `PLAIN`): Quotes the key, as in `'locales': [en, de]`. A new key gets the quotes it
+  needs.
+- `blankLinesBefore` (`string`, default `''`): Writes blank lines above the entry, one `"\n"` for each.
+- `whitespaceBeforeColon` (`string`, default `''`): Writes spaces between the key and the colon, as in `name :`.
+- `whitespaceAfterColon` (`string`, default `' '`): Writes spaces between the colon and the value, as in
+  `name:   Acme Shop`.
+
+An entry of a block sequence has a `SequenceItemFormat`, which has `blankLinesBefore` too. The entries of flow
+collections have a `FlowMappingKeyValuePairFormat` or a `FlowSequenceItemFormat`, which record the spaces around each
+entry.
+
+## Further Links
+
+- [Editing YAML](editing.md)
+- [Writing YAML](writing.md)
+- [Reading YAML](reading.md)

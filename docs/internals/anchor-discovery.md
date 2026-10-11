@@ -1,5 +1,17 @@
 # Anchor Discovery
 
+1. [Finding the Anchor of an Alias](#finding-the-anchor-of-an-alias)
+2. [Skipping Branches Without Parsing Them](#skipping-branches-without-parsing-them)
+3. [Walking the Document](#walking-the-document)
+4. [The Example Step by Step](#the-example-step-by-step)
+   1. [The First Lookup](#the-first-lookup)
+   2. [A Partly Parsed Document](#a-partly-parsed-document)
+   3. [A Filled Index](#a-filled-index)
+5. [Editing an Anchor](#editing-an-anchor)
+6. [Where the Parser Reads an Anchor](#where-the-parser-reads-an-anchor)
+7. [Nodes That Contain Themselves](#nodes-that-contain-themselves)
+8. [Further Links](#further-links)
+
 An alias such as `*shared-limits` points to the node that has the anchor `&shared-limits`. YAML Surgeon parses a
 child node only when you first read it. Until then, the child is a
 [lazy proxy](https://www.php.net/manual/en/language.oop5.lazy-objects.php), an object that is not parsed yet. So when
@@ -34,8 +46,8 @@ echo $limits['cpu']->data;           // 4
 When you read `$alias->data`, the alias goes up the tree to its `YamlDocument` and calls
 `findAnchoredNode('shared-limits', 158)`. The number `158` is the offset of the alias, which is the position of its
 `*` in the file, counted in bytes. The document returns the last node with the anchor `&shared-limits` that starts
-before this offset. In the example, this is the mapping under `api`, so `use` gets `cpu: 4`. YAML 1.2.2 defines this
-in section 7.1: *"The alias refers to the most recent preceding node having the same anchor."*
+before this offset. In the example, this is the mapping under `api`, so `use` gets `cpu: 4`. Section 7.1 of YAML
+1.2.2 defines this rule, which says *"The alias refers to the most recent preceding node having the same anchor."*
 
 The alias keeps the node it found. Later reads don't search again, and when you edit the anchored node, every alias
 shows the change. When you set `$alias->name`, the alias forgets the node, and the next read searches for the new
@@ -82,9 +94,9 @@ collection it reaches, the walk does two things in this order:
 2. It goes into the child only when the child implements `PossibleAnchorsInterface` and its `possibleAnchors`
    contain the name.
 
-A lazy proxy answers both questions without being parsed. `createLazyYamlNode()` sets `anchor` and `possibleAnchors`
-on the proxy in advance, and `instanceof` never parses a proxy. To go into a child, the walk iterates over it, and
-that parses it. A child that fails the second check stays a proxy.
+The walk makes both checks on a lazy proxy without parsing it. `createLazyYamlNode()` sets `anchor` and
+`possibleAnchors` on the proxy in advance, and `instanceof` never parses a proxy. To go into a child, the walk reads
+the entries in its `data`, and that parses it. A child that fails the second check stays a proxy.
 
 The walk only checks values, never key/value pairs or sequence items. From each pair or item, it takes the value,
 because the anchor belongs to the value. In the example, `&shared-limits` belongs to the value of `limits`. When the
@@ -93,15 +105,17 @@ walk takes the value, the pair or item is parsed, and its parser sets the anchor
 The document body has no possible names. The body is the whole document, so its list would contain every anchor in
 the file. The walk always goes into the body, but first it reads the anchor of the body itself. The body has one when
 its `&` sits behind the `---` marker, as in `--- &defaults`. No other anchor in the document starts before that one, so
-the body goes into the list first and every later hit goes in front of it.
+the body goes into the list first and every later match goes in front of it.
 
-The walk can't run into itself, so it needs no guard against that. It never meets a node that is half parsed, because
-the `parse()` method of a collection only creates lazy children and never reads one. It also can't start a second
-walk. It reads `$child->anchor` but never `$alias->data`, so it resolves no alias on its way.
+The walk needs no guard against a second walk or a half parsed node. It never meets a node that is half parsed,
+because the `parse()` method of a collection only creates lazy children and never reads one. It also never starts a
+second walk, because it resolves no alias on its way. It reads `$child->anchor` but never `$alias->data`. It reads the
+entries of a collection instead of iterating it, because iterating a mapping reads the aliases behind its merge keys.
 
 ## The Example Step by Step
 
-The example document has two `&shared-limits` anchors. For every alias after the second one, the second one wins:
+The example document has two `&shared-limits` anchors. Every alias behind the second anchor resolves to that second
+anchor.
 
 | Written | Line | Offset |
 | --- | --- | --- |
@@ -110,14 +124,14 @@ The example document has two `&shared-limits` anchors. For every alias after the
 | second `&shared-limits` | 8 | `104` |
 | `*shared-limits` | 11 | `158` |
 
-The trees below show every node by the key or path it sits under. `■` marks a node that was parsed before the lookup,
+The trees below name each node by the key or path it sits under. `■` marks a node that was parsed before the lookup,
 `●` a node the walk parses and `○` a proxy that stays unparsed. `pa` is the node's `possibleAnchors`.
 
 ### The First Lookup
 
 The first lookup searches for `&shared-limits`, the anchor of the alias `use: *shared-limits` at offset `158`.
-Reading `$documents[0]['use']` parses the body mapping, its pairs and the alias. All other values are still
-proxies when `$alias->data` starts the walk:
+Reading `$documents[0]['use']` parses the body mapping and its pairs. Reading `$alias->data` parses the alias and
+starts the walk. At that point all other values are still proxies:
 
 ```text
 YamlDocument ■                            anchors['shared-limits'] not set, walk
@@ -150,9 +164,9 @@ for possible names that can contain too many names.
 
 ### A Partly Parsed Document
 
-The walk treats a parsed node the same way as a proxy. Suppose you read `$data['x-defaults']['size']` and
-`$data['services']['web']['limits']` before the first alias lookup. These reads parsed `x-defaults`, `services` and
-`web`, and returned `web.limits` as a proxy:
+The walk treats a parsed node the same way as a proxy. Suppose you read `$documents[0]['x-defaults']['size']` and
+`$documents[0]['services']['web']['limits']` before the first alias lookup. These reads parsed `x-defaults`,
+`services` and `web`, and returned `web.limits` as a proxy:
 
 ```text
 YamlDocument ■
@@ -161,14 +175,16 @@ YamlDocument ■
    ├─ services ■      -                   pa [shared-limits]  descend
    │  ├─ web ■        -                   pa [shared-limits]  descend
    │  │  └─ limits ●  &shared-limits 57   pa [shared-limits]  add, descend
+   │  │     └─ cpu ○  -                   -                   skip
    │  └─ api ●        -                   pa [shared-limits]  descend
    │     ├─ limits ●  &shared-limits 104  pa [shared-limits]  add, descend
+   │     │  └─ cpu ○  -                   -                   skip
    │     └─ ports ○   -                   pa []               skip
    └─ use ■           -                   -                   skip
 ```
 
-The walk skips `x-defaults` although it is already parsed, because only the possible names decide. The walk iterates
-`services` and `web` without parsing them again. It parses only `web.limits`, `api` and `api.limits`.
+The walk skips `x-defaults` although it is already parsed, because only the possible names decide. The walk reads the
+entries of `services` and `web` without parsing them again. It parses only `web.limits`, `api` and `api.limits`.
 
 ### A Filled Index
 
@@ -203,23 +219,24 @@ $node->anchor = $node->anchor->withName('api-limits');
 ```
 
 The `YamlNode::$anchor` setter calls `YamlDocument::forgetAnchors()` with the old and the new name. The next lookup
-for either name walks the document again. The setter can't see the whole document, so it deletes both lists instead of
-updating them. Removing an anchor (`$node->anchor = null`) and replacing it use the same setter.
+for either name walks the document again. The setter doesn't know where the other anchors with these names sit, so it
+deletes both lists instead of updating them. Removing an anchor (`$node->anchor = null`) and replacing it use the same
+setter.
 
 ## Where the Parser Reads an Anchor
 
 `BlockParser` adds a possible name wherever an `&` could start an anchor. Only `AbstractNodeParser::stripAnchor()`
 creates a real `Anchor`. `createLazyYamlNode()` calls it for a YAML string when the parser that created the string
-passed `OPTION_CAN_CONTAIN_ANCHOR`. Five parsers pass this option, each for a value that it cuts out of a line it is
+passed `OPTION_CAN_CONTAIN_ANCHOR`. Five classes pass this option, each for a value that it cuts out of a line it is
 still reading:
 
-- `YamlMappingKeyValuePairParser`;
+- `AbstractMappingKeyValuePairParser`, for `YamlMappingKeyValuePairParser` and `YamlMappingMergeKeyParser`;
 - `YamlSequenceItemParser`;
-- `YamlFlowMappingKeyValuePairParser`;
+- `AbstractFlowMappingKeyValuePairParser`, for `YamlFlowMappingKeyValuePairParser` and `YamlFlowMappingMergeKeyParser`;
 - `YamlFlowSequenceItemParser`;
 - `YamlDocumentParser`, for a document body that starts on the line of its `---` marker.
 
-The option follows the rule of Symfony, measured against `symfony/yaml` v8.1.6. What matters is the line the `&` is
+The option follows Symfony's rule, measured against `symfony/yaml` v8.1.6. What matters is the line the `&` is
 on, not the line where the node starts:
 
 | Written | Read as | Why |
@@ -236,18 +253,24 @@ on, not the line where the node starts:
 | `a: [\n&x 1,\n*x]` | anchor `x` on `1` | In flow style, brackets define the structure, not lines. |
 
 The `---` row is the one place where the parser differs from Symfony. Symfony drops the whole marker line and reads
-`--- &x [1, 2]` as `null`, so the parser follows the spec there.
+`--- &x [1, 2]` as `null`. The parser follows the spec there.
 
 So the document body has an anchor only when its `&` is on the line of the `---` marker. Every other anchor sits on a
 value that a collection returns. This is why the walk checks the body and those values, and nothing else.
 
 ## Nodes That Contain Themselves
 
-`a: &x [*x]` is a flow sequence that contains itself. YAML allows this, because its data model is a graph and not a
-tree (section 3.2.2.2: *"a node may appear in more than one collection"*). `$alias->data` returns the flow sequence
-and goes no deeper, so resolving an alias needs no check for cycles.
+In `a: &x [*x]`, the value of `a` is a flow sequence that contains itself. YAML allows this, because its data model is
+a graph and not a tree (section 3.2.2.2: *"a node may appear in more than one collection"*). `$alias->data` returns
+the flow sequence and goes no deeper, so resolving an alias needs no check for cycles.
 
 `dataOnly` is the one property that can't show a cycle, because it builds plain PHP arrays. While
 `YamlAlias::$dataOnly` reads through an alias, it sets a flag on that alias. When it reaches the same alias again, it
 throws `Circular reference detected for alias "*x".` Every cycle goes through at least one alias, and following the
 cycle reaches that same alias object again. So one flag per alias finds every cycle.
+
+## Further Links
+
+- [How YAML Surgeon Works](architecture.md)
+- [Anchors, Aliases and Tags](../anchors-and-tags.md)
+- [Contributing](../contributing.md)
