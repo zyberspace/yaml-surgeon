@@ -280,3 +280,8 @@ or give the node a value that means the same without it.
 - [Reading YAML](01-reading.md)
 - [Writing YAML](03-writing.md)
 - [Anchor Discovery](internals/02-anchor-discovery.md)
+
+---
+
+<p><a href="04-comments.md">← Comments</a></p>
+<p align="right"><a href="06-formatting.md">Formatting →</a></p>

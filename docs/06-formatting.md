@@ -270,3 +270,8 @@ entry.
 - [Editing YAML](02-editing.md)
 - [Writing YAML](03-writing.md)
 - [Reading YAML](01-reading.md)
+
+---
+
+<p><a href="05-anchors-and-tags.md">← Anchors, Aliases and Tags</a></p>
+<p align="right"><a href="07-front-matter.md">How to Edit the Front Matter of a Markdown File →</a></p>

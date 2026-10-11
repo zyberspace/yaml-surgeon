@@ -90,3 +90,8 @@ which `DocumentCollectionFormat` records. A copied line keeps its own line break
 - [Anchor Discovery](02-anchor-discovery.md)
 - [Contributing](../09-contributing.md)
 - [Writing YAML](../03-writing.md)
+
+---
+
+<p><a href="../08-yaml-support.md">← Supported YAML</a></p>
+<p align="right"><a href="02-anchor-discovery.md">Anchor Discovery →</a></p>

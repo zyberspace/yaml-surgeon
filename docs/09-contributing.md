@@ -86,13 +86,17 @@ or `SKIP_YAML_EXTENSION` in `tests/Functional/ParserTest.php`, with a comment th
 
 The pages in `docs/` follow the style of the [Symfony documentation][symfony-docs-standards]: second person, present
 tense and an example before each explanation. Use simple English, because many readers don't speak English as their
-first language. Each page starts with a numbered table of contents and ends with a `## Further Links` section. Run every
-example before you add it to a page.
+first language. Each page starts with a numbered table of contents and ends with a `## Further Links` section, followed
+by links to the previous and the next page. Run every example before you add it to a page.
 
 ## Further Links
 
 - [How YAML Surgeon Works](internals/01-architecture.md)
 - [Anchor Discovery](internals/02-anchor-discovery.md)
 - [Supported YAML](08-yaml-support.md)
+
+---
+
+<p><a href="internals/02-anchor-discovery.md">← Anchor Discovery</a></p>
 
 [symfony-docs-standards]: https://symfony.com/doc/current/contributing/documentation/standards.html

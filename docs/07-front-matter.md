@@ -133,3 +133,8 @@ Run `git diff` on the file to see that only the lines you changed differ.
 - [Reading YAML](01-reading.md)
 - [Editing YAML](02-editing.md)
 - [Writing YAML](03-writing.md)
+
+---
+
+<p><a href="06-formatting.md">← Formatting</a></p>
+<p align="right"><a href="08-yaml-support.md">Supported YAML →</a></p>

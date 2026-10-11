@@ -73,3 +73,8 @@ YAML Surgeon also reads files with several documents. `symfony/yaml` refuses the
 - [Reading YAML](01-reading.md)
 - [Anchors, Aliases and Tags](05-anchors-and-tags.md)
 - [The YAML 1.2.2 specification](https://yaml.org/spec/1.2.2/)
+
+---
+
+<p><a href="07-front-matter.md">← How to Edit the Front Matter of a Markdown File</a></p>
+<p align="right"><a href="internals/01-architecture.md">How YAML Surgeon Works →</a></p>

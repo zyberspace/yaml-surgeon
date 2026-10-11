@@ -408,3 +408,8 @@ locales:
 - [Comments](04-comments.md)
 - [Anchors, Aliases and Tags](05-anchors-and-tags.md)
 - [How to Edit the Front Matter of a Markdown File](07-front-matter.md)
+
+---
+
+<p><a href="01-reading.md">← Reading YAML</a></p>
+<p align="right"><a href="03-writing.md">Writing YAML →</a></p>

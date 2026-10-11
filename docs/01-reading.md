@@ -265,3 +265,7 @@ a temporary file.
 - [Comments](04-comments.md)
 - [Anchors, Aliases and Tags](05-anchors-and-tags.md)
 - [Supported YAML](08-yaml-support.md)
+
+---
+
+<p align="right"><a href="02-editing.md">Editing YAML →</a></p>

@@ -137,3 +137,8 @@ need it to save your changes.
 - [Editing YAML](02-editing.md)
 - [Formatting](06-formatting.md)
 - [Reading YAML](01-reading.md)
+
+---
+
+<p><a href="02-editing.md">← Editing YAML</a></p>
+<p align="right"><a href="04-comments.md">Comments →</a></p>

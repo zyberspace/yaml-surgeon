@@ -274,3 +274,8 @@ cycle reaches that same alias object again. So one flag per alias finds every cy
 - [How YAML Surgeon Works](01-architecture.md)
 - [Anchors, Aliases and Tags](../05-anchors-and-tags.md)
 - [Contributing](../09-contributing.md)
+
+---
+
+<p><a href="01-architecture.md">← How YAML Surgeon Works</a></p>
+<p align="right"><a href="../09-contributing.md">Contributing →</a></p>

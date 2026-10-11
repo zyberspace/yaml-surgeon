@@ -197,3 +197,8 @@ they stand in front of, counted from `0`. For `# Acme`, a blank line and `# Shop
 - [Editing YAML](02-editing.md)
 - [Reading YAML](01-reading.md)
 - [Writing YAML](03-writing.md)
+
+---
+
+<p><a href="03-writing.md">← Writing YAML</a></p>
+<p align="right"><a href="05-anchors-and-tags.md">Anchors, Aliases and Tags →</a></p>
