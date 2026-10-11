@@ -19,6 +19,7 @@ use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlFlowSequenceParser;
+use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -251,7 +252,7 @@ final class YamlFlowSequenceParserTest extends TestCase
     {
         $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection());
 
-        $sequence = $parser->parse($this->createYaml("# in front\n[1] # behind\n", setLength: true));
+        $sequence = $parser->parse($this->createYaml("\n# in front\n[1] # behind\n", setLength: true));
 
         $this->assertInstanceOf(YamlFlowSequence::class, $sequence);
         $this->assertSame(
@@ -259,6 +260,7 @@ final class YamlFlowSequenceParserTest extends TestCase
             $sequence->lineComment?->comment,
             'The comment lines in front of the collection should be kept on it.',
         );
+        $this->assertSame([0 => "\n"], $sequence->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame(
             'behind',
             $sequence->trailingComment?->comment,
@@ -349,11 +351,12 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat('', ''),
-                new YamlFlowSequence(new FlowCollectionFormat(true, false, '', ''), [], null),
+                new FlowSequenceItemFormat(),
+                new YamlFlowSequence(new FlowCollectionFormat(), [], null),
                 null,
             ))
         ;
@@ -381,11 +384,12 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat('', ''),
-                new YamlFlowSequence(new FlowCollectionFormat(true, false, '', ''), [], null),
+                new FlowSequenceItemFormat(),
+                new YamlFlowSequence(new FlowCollectionFormat(), [], null),
                 null,
             ))
         ;
@@ -400,6 +404,166 @@ final class YamlFlowSequenceParserTest extends TestCase
         new \ReflectionClass($sequence->data[0])->initializeLazyObject($sequence->data[0]);
     }
 
+    public function testParseRelaysTheParentIndentToEveryItem(): void
+    {
+        $itemParser = $this->createMock(NodeParserInterface::class);
+        $itemParser->method('willReturn')->willReturn(YamlFlowSequenceItem::class);
+        $itemParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
+                    YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 4,
+                ],
+            )
+            ->willReturn(new YamlFlowSequenceItem(
+                new FlowSequenceItemFormat(),
+                new YamlFlowSequence(new FlowCollectionFormat(), [], null),
+                null,
+            ))
+        ;
+
+        $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection($itemParser));
+
+        $sequence = $parser->parse($this->createYaml('[1]', setLength: true), options: [
+            YamlStringParser::OPTION_PARENT_INDENT => 4,
+        ]);
+
+        $this->assertInstanceOf(YamlFlowSequence::class, $sequence);
+        new \ReflectionClass($sequence->data[0])->initializeLazyObject($sequence->data[0]);
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('provideParseRecordsTheIndentationOfTheFirstItemOnALineOfItsOwnCases')]
+    public function testParseRecordsTheIndentationOfTheFirstItemOnALineOfItsOwn(
+        string $yaml,
+        array $options,
+        int $expectedIndentation,
+    ): void {
+        $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $sequence = $parser->parse($this->createYaml($yaml, setLength: true), options: $options);
+
+        $this->assertInstanceOf(YamlFlowSequence::class, $sequence);
+        $this->assertSame(
+            $expectedIndentation,
+            $sequence->format->indentation,
+            'The format should record how far the first entry on a line of its own sits to the right of the key.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, options: array<string, mixed>, expectedIndentation: int}>
+     */
+    public static function provideParseRecordsTheIndentationOfTheFirstItemOnALineOfItsOwnCases(): iterable
+    {
+        yield 'a collection on one line' => [
+            'yaml' => '[1, 2]',
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 2,
+        ];
+
+        yield 'entries on lines of their own' => [
+            'yaml' => <<<'YAML'
+                [
+                    1,
+                    2,
+                ]
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 4,
+        ];
+
+        yield 'entries below an indented key' => [
+            'yaml' => <<<'YAML'
+                [
+                      1,
+                ]
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 2],
+            'expectedIndentation' => 4,
+        ];
+
+        yield 'a root collection' => [
+            'yaml' => <<<'YAML'
+                [
+                   1,
+                ]
+                YAML,
+            'options' => [],
+            'expectedIndentation' => 3,
+        ];
+
+        yield 'the first entry on the line of the bracket' => [
+            'yaml' => <<<'YAML'
+                [1,
+                   2]
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 3,
+        ];
+
+        yield 'a first entry on the line of the bracket that spans lines' => [
+            'yaml' => <<<'YAML'
+                [x
+                    y]
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 2,
+        ];
+
+        yield 'entries in different columns' => [
+            'yaml' => <<<'YAML'
+                [
+                    1,
+                  2,
+                ]
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 4,
+        ];
+
+        yield 'an entry behind a comment line' => [
+            'yaml' => <<<'YAML'
+                [
+                   # c
+                   1,
+                ]
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 3,
+        ];
+
+        yield 'entries left of the key' => [
+            'yaml' => <<<'YAML'
+                [
+                  1,
+                ]
+                YAML,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 4],
+            'expectedIndentation' => 0,
+        ];
+    }
+
+    public function testParseThrowsOnAParentIndentOptionOfTheWrongType(): void
+    {
+        $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Option "parentIndent" of the YamlFlowSequenceParser has to be an integer, string given.',
+        );
+
+        $parser->parse($this->createYaml('[1]', setLength: true), options: [
+            YamlStringParser::OPTION_PARENT_INDENT => '2',
+        ]);
+    }
+
     public function testParseTellsEveryItemWhereItsLineBegins(): void
     {
         $itemParser = $this->createMock(NodeParserInterface::class);
@@ -412,11 +576,12 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 5,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat('', ''),
-                new YamlFlowSequence(new FlowCollectionFormat(true, false, '', ''), [], null),
+                new FlowSequenceItemFormat(),
+                new YamlFlowSequence(new FlowCollectionFormat(), [], null),
                 null,
             ))
         ;
@@ -456,8 +621,8 @@ final class YamlFlowSequenceParserTest extends TestCase
                 ];
 
                 return new YamlFlowSequenceItem(
-                    new FlowSequenceItemFormat('', ''),
-                    new YamlFlowSequence(new FlowCollectionFormat(true, false, '', ''), [], null),
+                    new FlowSequenceItemFormat(),
+                    new YamlFlowSequence(new FlowCollectionFormat(), [], null),
                     null,
                 );
             },
@@ -503,8 +668,8 @@ final class YamlFlowSequenceParserTest extends TestCase
                 $itemCalls[] = [(string) $yaml, $options[YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA]];
 
                 return new YamlFlowSequenceItem(
-                    new FlowSequenceItemFormat('', ''),
-                    new YamlFlowSequence(new FlowCollectionFormat(true, false, '', ''), [], null),
+                    new FlowSequenceItemFormat(),
+                    new YamlFlowSequence(new FlowCollectionFormat(), [], null),
                     null,
                 );
             },

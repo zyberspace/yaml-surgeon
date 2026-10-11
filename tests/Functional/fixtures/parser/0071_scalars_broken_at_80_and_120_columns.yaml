@@ -1,0 +1,18 @@
+# Scalars whose lines were broken at 80 or at 120 columns
+description: >
+  A folded scalar is how most people write a long description in a config file.
+  The author types until the line reaches the ruler of the editor, then breaks
+  the line and goes on below it.
+
+  A second paragraph follows a blank line, which folds to a line break of its
+  own and so keeps the two paragraphs apart.
+nested:
+  description: >-
+    Some teams set the ruler to 120 columns instead, which leaves room for more words on each line of a nested value and
+    still keeps the file easy to read on a wide screen.
+plain: A plain scalar can span lines just as well, as long as it holds no colon
+  followed by a space and no `#` sign behind a space.
+list:
+  - "A double-quoted scalar in a sequence folds the same way. Its first line starts behind the dash, and every line
+    below it starts at the indentation of its first continuation line, so the first line and the lines below it get a
+    different amount of room."

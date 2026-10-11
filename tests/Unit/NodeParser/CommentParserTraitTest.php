@@ -27,7 +27,12 @@ final class CommentParserTraitTest extends TestCase
     use CreateYamlTrait;
 
     /**
-     * @param array{comment: string, spacesBefore: int, leadingSpaces: int} $expectedComment
+     * @param array{
+     *     comment: string,
+     *     spacesBefore: int,
+     *     leadingSpaces: int,
+     *     blankLines: array<int, string>,
+     * } $expectedComment
      */
     #[DataProvider('provideStripLineCommentsCases')]
     public function testStripLineComments(string $yaml, string $expectedContent, ?array $expectedComment): void
@@ -66,6 +71,11 @@ final class CommentParserTraitTest extends TestCase
             $comment->leadingSpaces,
             'The spaces behind the number sign should be read.',
         );
+        $this->assertSame(
+            $expectedComment['blankLines'],
+            $comment->blankLines,
+            'The blank lines between and behind the comment lines should be read.',
+        );
     }
 
     /**
@@ -93,7 +103,12 @@ final class CommentParserTraitTest extends TestCase
 
                 YAML,
             'expectedContent' => "foo: bar\n",
-            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 1],
+            'expectedComment' => [
+                'comment' => 'A comment',
+                'spacesBefore' => 0,
+                'leadingSpaces' => 1,
+                'blankLines' => [],
+            ],
         ];
 
         yield 'several comment lines are joined' => [
@@ -104,10 +119,15 @@ final class CommentParserTraitTest extends TestCase
 
                 YAML,
             'expectedContent' => "foo: bar\n",
-            'expectedComment' => ['comment' => "First\nSecond", 'spacesBefore' => 0, 'leadingSpaces' => 1],
+            'expectedComment' => [
+                'comment' => "First\nSecond",
+                'spacesBefore' => 0,
+                'leadingSpaces' => 1,
+                'blankLines' => [],
+            ],
         ];
 
-        yield 'the spacing is read from the first comment line, not from the last' => [
+        yield 'the spaces in front of the first \'#\' sign count, and each line keeps its extra leading spaces' => [
             'yaml' => <<<'YAML'
                 #First
                   #   Second
@@ -115,7 +135,39 @@ final class CommentParserTraitTest extends TestCase
 
                 YAML,
             'expectedContent' => "foo: bar\n",
-            'expectedComment' => ['comment' => "First\nSecond", 'spacesBefore' => 0, 'leadingSpaces' => 0],
+            'expectedComment' => [
+                'comment' => "First\n   Second",
+                'spacesBefore' => 0,
+                'leadingSpaces' => 0,
+                'blankLines' => [],
+            ],
+        ];
+
+        yield 'the leading spaces are counted on the line with the fewest' => [
+            'yaml' => <<<'YAML'
+                # defaults:
+                #   pool: 5
+                foo: bar
+
+                YAML,
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => [
+                'comment' => "defaults:\n  pool: 5",
+                'spacesBefore' => 0,
+                'leadingSpaces' => 1,
+                'blankLines' => [],
+            ],
+        ];
+
+        yield 'a comment line without text does not count towards the leading spaces' => [
+            'yaml' => "#   a\n#\n#  \n#  b\nfoo: bar\n",
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => [
+                'comment' => " a\n\n\nb",
+                'spacesBefore' => 0,
+                'leadingSpaces' => 2,
+                'blankLines' => [],
+            ],
         ];
 
         yield 'the indentation of the first comment line is the spaces before' => [
@@ -125,7 +177,12 @@ final class CommentParserTraitTest extends TestCase
 
                 YAML,
             'expectedContent' => "  foo: bar\n",
-            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 2, 'leadingSpaces' => 1],
+            'expectedComment' => [
+                'comment' => 'A comment',
+                'spacesBefore' => 2,
+                'leadingSpaces' => 1,
+                'blankLines' => [],
+            ],
         ];
 
         yield 'a comment needs no space behind the number sign' => [
@@ -135,7 +192,12 @@ final class CommentParserTraitTest extends TestCase
 
                 YAML,
             'expectedContent' => "foo: bar\n",
-            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 0],
+            'expectedComment' => [
+                'comment' => 'A comment',
+                'spacesBefore' => 0,
+                'leadingSpaces' => 0,
+                'blankLines' => [],
+            ],
         ];
 
         yield 'the spaces behind the number sign are counted' => [
@@ -145,7 +207,12 @@ final class CommentParserTraitTest extends TestCase
 
                 YAML,
             'expectedContent' => "foo: bar\n",
-            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 3],
+            'expectedComment' => [
+                'comment' => 'A comment',
+                'spacesBefore' => 0,
+                'leadingSpaces' => 3,
+                'blankLines' => [],
+            ],
         ];
 
         yield 'a comment without content' => [
@@ -155,7 +222,12 @@ final class CommentParserTraitTest extends TestCase
 
                 YAML,
             'expectedContent' => "foo: bar\n",
-            'expectedComment' => ['comment' => '', 'spacesBefore' => 0, 'leadingSpaces' => 0],
+            'expectedComment' => [
+                'comment' => '',
+                'spacesBefore' => 0,
+                'leadingSpaces' => 0,
+                'blankLines' => [],
+            ],
         ];
 
         yield 'blank lines are skipped but not read as a comment' => [
@@ -169,7 +241,7 @@ final class CommentParserTraitTest extends TestCase
             'expectedComment' => null,
         ];
 
-        yield 'blank lines around the comment lines are skipped' => [
+        yield 'the blank lines behind the comment lines are kept, the ones in front are not' => [
             'yaml' => <<<'YAML'
 
                 # A comment
@@ -178,7 +250,23 @@ final class CommentParserTraitTest extends TestCase
 
                 YAML,
             'expectedContent' => "foo: bar\n",
-            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 1],
+            'expectedComment' => [
+                'comment' => 'A comment',
+                'spacesBefore' => 0,
+                'leadingSpaces' => 1,
+                'blankLines' => [1 => "\n"],
+            ],
+        ];
+
+        yield 'the blank lines between the comment lines are kept' => [
+            'yaml' => "# a\n\n# b\n  \n\n# c\nfoo: bar\n",
+            'expectedContent' => "foo: bar\n",
+            'expectedComment' => [
+                'comment' => "a\nb\nc",
+                'spacesBefore' => 0,
+                'leadingSpaces' => 1,
+                'blankLines' => [1 => "\n", 2 => "  \n\n"],
+            ],
         ];
 
         yield 'a line of only whitespace is a blank line' => [
@@ -190,7 +278,12 @@ final class CommentParserTraitTest extends TestCase
         yield 'a region of only comments leaves no content' => [
             'yaml' => "# A comment\n",
             'expectedContent' => '',
-            'expectedComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 1],
+            'expectedComment' => [
+                'comment' => 'A comment',
+                'spacesBefore' => 0,
+                'leadingSpaces' => 1,
+                'blankLines' => [],
+            ],
         ];
 
         yield 'an empty region' => [
@@ -215,6 +308,94 @@ final class CommentParserTraitTest extends TestCase
             'expectedContent' => "foo:\n# A comment\n  bar: 1\n",
             'expectedComment' => null,
         ];
+    }
+
+    /**
+     * @param array<int, string> $expectedBlankLines
+     */
+    #[DataProvider('provideStripLineCommentsKeepsTheBlankLinesInFrontOnlyWhenAskedCases')]
+    public function testStripLineCommentsKeepsTheBlankLinesInFrontOnlyWhenAsked(
+        bool $keepBlankLinesInFront,
+        array $expectedBlankLines,
+    ): void {
+        $parser = new class {
+            use CommentParserTrait;
+
+            /**
+             * @return array{0: YamlReference, 1: null|Comment}
+             */
+            public function strip(YamlReference $yaml, bool $keepBlankLinesInFront): array
+            {
+                return $this->stripLineComments($yaml, $keepBlankLinesInFront);
+            }
+        };
+
+        [$content, $comment] = $parser->strip(
+            $this->createYaml("\n  \n# c\n\nfoo\n", setLength: true),
+            $keepBlankLinesInFront,
+        );
+
+        $this->assertSame("foo\n", (string) $content, 'The blank lines should be cut off with the comment lines.');
+        $this->assertInstanceOf(Comment::class, $comment, 'The comment lines should be read into a comment.');
+        $this->assertSame(
+            $expectedBlankLines,
+            $comment->blankLines,
+            'The comment should hold the blank lines in front of its first line only when asked to.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{keepBlankLinesInFront: bool, expectedBlankLines: array<int, string>}>
+     */
+    public static function provideStripLineCommentsKeepsTheBlankLinesInFrontOnlyWhenAskedCases(): iterable
+    {
+        yield 'blank lines kept by the comment' => [
+            'keepBlankLinesInFront' => true,
+            'expectedBlankLines' => [0 => "\n  \n", 1 => "\n"],
+        ];
+
+        yield 'blank lines read by the entry' => [
+            'keepBlankLinesInFront' => false,
+            'expectedBlankLines' => [1 => "\n"],
+        ];
+    }
+
+    #[DataProvider('provideReadBlankLinesInFrontCases')]
+    public function testReadBlankLinesInFront(string $yaml, string $expectedBlankLines): void
+    {
+        $parser = new class {
+            use CommentParserTrait;
+
+            public function read(YamlReference $yaml): string
+            {
+                return $this->readBlankLinesInFront($yaml);
+            }
+        };
+
+        $this->assertSame(
+            $expectedBlankLines,
+            $parser->read($this->createYaml($yaml, setLength: true)),
+            'The blank lines in front of the first line that is not blank should be returned.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedBlankLines: string}>
+     */
+    public static function provideReadBlankLinesInFrontCases(): iterable
+    {
+        yield 'no blank line' => ['yaml' => "a: 1\n", 'expectedBlankLines' => ''];
+
+        yield 'blank lines in front of a comment' => [
+            'yaml' => "\n  \n# c\n\na: 1\n",
+            'expectedBlankLines' => "\n  \n",
+        ];
+
+        yield 'carriage returns' => ['yaml' => "\r\n\r\na: 1\r\n", 'expectedBlankLines' => "\r\n\r\n"];
+
+        yield 'spaces without a line break' => ['yaml' => "\n  ", 'expectedBlankLines' => "\n"];
+
+        yield 'an empty YAML string' => ['yaml' => '', 'expectedBlankLines' => ''];
     }
 
     public function testStripLineCommentKeepsAnUnboundedRegionUnbounded(): void
@@ -512,8 +693,9 @@ final class CommentParserTraitTest extends TestCase
 
         $this->assertSame('bar', (string) $content, 'The content ends in front of the first comment line.');
         $this->assertInstanceOf(Comment::class, $comment);
-        $this->assertSame("First\nSecond\nThird", $comment->comment, 'Aligned comment lines below continue it.');
+        $this->assertSame(" First\nSecond\n   Third", $comment->comment, 'Aligned comment lines below should continue the trailing comment.');
         $this->assertSame(1, $comment->spacesBefore, 'The spacing comes from the first comment line.');
+        $this->assertSame(0, $comment->leadingSpaces, 'The leading spaces should come from the line with the fewest.');
     }
 
     public function testStripTrailingCommentMeasuresTheAlignmentFromTheFirstLineColumn(): void

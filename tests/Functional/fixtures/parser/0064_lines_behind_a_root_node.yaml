@@ -1,0 +1,37 @@
+plain
+
+# after plain
+---
+'quoted'
+# after quoted
+--- "double quoted"
+
+
+--- |
+  literal
+
+# after literal
+--- |+
+  kept
+
+# after kept
+--- >-
+  folded
+# after folded
+---
+~
+# after null
+---
+1 # own
+  # not its own
+--- true
+
+---
+[1, 2]
+
+
+--- {a: 1}
+
+# after map
+...
+# behind the footer

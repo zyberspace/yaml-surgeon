@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\NodeDumper;
+
+use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlString;
+
+/**
+ * @template-extends AbstractFlowMappingKeyValuePairDumper<YamlFlowMappingKeyValuePair>
+ */
+class YamlFlowMappingKeyValuePairDumper extends AbstractFlowMappingKeyValuePairDumper
+{
+    public function willDump(): string
+    {
+        return YamlFlowMappingKeyValuePair::class;
+    }
+
+    /**
+     * @param YamlFlowMappingKeyValuePair $node
+     */
+    protected function writeKey(YamlNode $node, NodeDumperCollection $nodeDumpers): array
+    {
+        $key = $node->key;
+        $keyType = $node->format->keyType;
+        if (\is_string($key)) {
+            $keyNode = new YamlString(new StringFormat(type: $keyType), $key, null);
+            $key = implode('', [...$nodeDumpers->getDumper(YamlString::class)->dump($keyNode, true)]);
+        }
+
+        return [
+            ($node->keyTag === null ? '' : $node->keyTag->name.$node->keyTag->whitespaceAfter).$key,
+            $keyType === StringType::PLAIN,
+        ];
+    }
+}

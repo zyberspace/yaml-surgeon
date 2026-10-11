@@ -53,6 +53,32 @@ final class ParserTest extends TestCase
         // YAML extension only a plain `<<` is a merge key, and the other spellings stay the ordinary key "<<", as
         // here. Otherwise a file could not hold the key "<<" at all.
         '0049_quoted_merge_keys_stay_plain_keys.yaml',
+        // Symfony throws `ParseException: Multiple documents are not supported`
+        '0058_documents_with_scalar_roots.yaml',
+        // Symfony throws `ParseException: Multiple documents are not supported`
+        '0059_documents_with_crlf_line_breaks.yaml',
+        // Symfony drops the spaces of a line of spaces in front of the first content line of a block scalar, puts a
+        // line break in front of a folded body that starts with a line indented deeper, and drops the line break
+        // behind a line indented deeper when a blank line follows it. The PHP YAML extension and the spec keep all
+        // three, as we do.
+        '0060_block_scalar_lines_indented_deeper.yaml',
+        // Symfony throws `ParseException: Unable to parse … near "plain"`, because the file holds several documents
+        '0064_lines_behind_a_root_node.yaml',
+        // Symfony throws `ParseException: The built-in tag "!!str" is not implemented` for a `!!str` with no value
+        // behind it on its line, and `Unable to parse` for a blank line between a key and the value below it. The PHP
+        // YAML extension reads both, as we do.
+        '0065_comments_between_a_key_and_its_value.yaml',
+        // Symfony throws `ParseException: Multiple documents are not supported`
+        '0066_comments_next_to_the_document_marker.yaml',
+        // Symfony throws `ParseException: The built-in tag "!!map" is not implemented`. The PHP YAML extension reads
+        // the tag below the comment line, as we do.
+        '0067_comment_lines_above_a_root_tag.yaml',
+        // Symfony throws `ParseException: The built-in tag "!!map" is not implemented`. The PHP YAML extension reads
+        // the tag in front of the comment, as we do.
+        '0068_comments_behind_a_tag_below_its_key.yaml',
+        // Symfony throws `ParseException: The built-in tag "!!map" is not implemented`. The PHP YAML extension reads
+        // the tag in front of the comment, as we do.
+        '0069_comments_behind_a_root_tag.yaml',
     ];
 
     /**
@@ -146,6 +172,10 @@ final class ParserTest extends TestCase
         sort($yamlFiles);
 
         foreach ($yamlFiles as $yamlFile) {
+            if (str_ends_with($yamlFile, '.recreated.yaml')) {
+                continue;
+            }
+
             yield [
                 $yamlFile,
             ];

@@ -1,0 +1,38 @@
+defaults: &defaults
+  adapter: postgres
+  encoding: unicode
+  pool: 5
+
+development:
+  <<-not-a-merge-key: ignored
+  database: dev
+  connection: *defaults
+
+test:
+  database: test
+  connection: *defaults
+
+empty_value: &placeholder
+scalar: &level debug
+level_again: *level
+overridden: &level info
+level_after_override: *level
+
+steps:
+  - &first echo one
+  - echo two
+  - *first
+
+script: &script |
+  set -e
+  make build
+script_again: *script
+
+folded: &summary >
+  one line and another
+summary_again: *summary
+
+zero_indent: &shared
+- web
+- api
+zero_indent_again: *shared

@@ -7,7 +7,9 @@ namespace YamlSurgeon\Tests\Unit\Node;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Format\BooleanFormat;
 use YamlSurgeon\Node\YamlBoolean;
+use YamlSurgeon\Node\YamlNode;
 
 /**
  * @internal
@@ -17,14 +19,14 @@ final class YamlBooleanTest extends TestCase
 {
     public function testDataCanBeTrue(): void
     {
-        $yamlBoolean = new YamlBoolean(true, null);
+        $yamlBoolean = new YamlBoolean($this->createStub(BooleanFormat::class), true, null);
 
         $this->assertTrue($yamlBoolean->data, 'A YamlBoolean holds true.');
     }
 
     public function testDataCanBeFalse(): void
     {
-        $yamlBoolean = new YamlBoolean(false, null);
+        $yamlBoolean = new YamlBoolean($this->createStub(BooleanFormat::class), false, null);
 
         $this->assertFalse($yamlBoolean->data, 'A YamlBoolean holds false.');
     }
@@ -32,11 +34,12 @@ final class YamlBooleanTest extends TestCase
     #[DataProvider('provideNonBooleanDataThrowsErrorCases')]
     public function testNonBooleanDataThrowsError(mixed $nonBooleanValue): void
     {
+        $yamlBoolean = new YamlBoolean($this->createStub(BooleanFormat::class), true, null);
+
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlBoolean data must be a boolean.');
 
-        // @phpstan-ignore argument.type
-        new YamlBoolean($nonBooleanValue, null);
+        $yamlBoolean->data = $nonBooleanValue;
     }
 
     /**
@@ -65,10 +68,30 @@ final class YamlBooleanTest extends TestCase
         ];
     }
 
+    public function testChangingTheFormatMarksTheBooleanAsChanged(): void
+    {
+        $format = $this->createStub(BooleanFormat::class);
+        $newFormat = $this->createStub(BooleanFormat::class);
+        $parent = $this->createStub(YamlNode::class);
+        // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
+        new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
+
+        $booleanNode = new YamlBoolean($format, true, $parent);
+
+        $this->assertSame($format, $booleanNode->format, 'The boolean should keep the format it was parsed with.');
+        $this->assertFalse($booleanNode->wasChanged, 'A freshly parsed boolean is not changed.');
+
+        $booleanNode->format = $newFormat;
+
+        $this->assertSame($newFormat, $booleanNode->format, 'Writing the format should store the new format.');
+        $this->assertTrue($booleanNode->wasChanged, 'Writing the format should mark the boolean as changed.');
+        $this->assertTrue($parent->wasChanged, 'Writing the format should mark the parent as changed.');
+    }
+
     public function testDataOnlyIsTheBoolean(): void
     {
-        $yamlBooleanTrue = new YamlBoolean(true, null);
-        $yamlBooleanFalse = new YamlBoolean(false, null);
+        $yamlBooleanTrue = new YamlBoolean($this->createStub(BooleanFormat::class), true, null);
+        $yamlBooleanFalse = new YamlBoolean($this->createStub(BooleanFormat::class), false, null);
 
         $this->assertTrue($yamlBooleanTrue->dataOnly, 'A true YamlBoolean is true as plain PHP data.');
         $this->assertFalse($yamlBooleanFalse->dataOnly, 'A false YamlBoolean is false as plain PHP data.');

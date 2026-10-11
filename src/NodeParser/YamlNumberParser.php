@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Exception\ParserException;
@@ -28,6 +29,23 @@ class YamlNumberParser implements NodeParserInterface
     use CommentParserTrait;
 
     /**
+     * Matches: 0o14 | 0o1_4 | 0o_14. The prefix is lowercase only and takes no sign, so "0O14" and "+0o14" are
+     * strings.
+     */
+    public const string OCTAL_PATTERN = '/^0o[0-7_]+$/';
+
+    /**
+     * Matches: 0x1A | 0x1_A | 0x_1A. The prefix is lowercase only and takes no sign, so "0X1A" and "-0x1A" are
+     * strings.
+     */
+    public const string HEXADECIMAL_PATTERN = '/^0x[0-9a-fA-F_]+$/';
+
+    /**
+     * Matches: 1.5 | .5 | 1. | 1e3 | 1E+3 | 1.5e-3 | 1_0e3 | 1e1_0 | .5_.
+     */
+    public const string FLOAT_PATTERN = '/^[-+]?(?:\.[0-9][0-9_]*|[0-9][0-9_]*(?:\.[0-9_]*)?)(?:[eE][-+]?[0-9][0-9_]*)?$/';
+
+    /**
      * Lists the characters an unsigned number can begin with, a digit or the dot of ".5", ".inf" and ".nan". Every
      * number the core schema spells begins with one of them. So this single character rejects most scalars
      * {@see self::supports()} is handed, before any pattern runs.
@@ -45,23 +63,6 @@ class YamlNumberParser implements NodeParserInterface
      * Matches: 1 | -1 | +1 | 0 | 1_000 | 1__2 | 1_ | 0_ (digit first, underscores anywhere after it).
      */
     private const string INTEGER_PATTERN = '/^[-+]?[0-9][0-9_]*$/';
-
-    /**
-     * Matches: 0o14 | 0o1_4 | 0o_14. The prefix is lowercase only and takes no sign, so "0O14" and "+0o14" are
-     * strings.
-     */
-    private const string OCTAL_PATTERN = '/^0o[0-7_]+$/';
-
-    /**
-     * Matches: 0x1A | 0x1_A | 0x_1A. The prefix is lowercase only and takes no sign, so "0X1A" and "-0x1A" are
-     * strings.
-     */
-    private const string HEXADECIMAL_PATTERN = '/^0x[0-9a-fA-F_]+$/';
-
-    /**
-     * Matches: 1.5 | .5 | 1. | 1e3 | 1E+3 | 1.5e-3 | 1_0e3 | 1e1_0 | .5_.
-     */
-    private const string FLOAT_PATTERN = '/^[-+]?(?:\.[0-9][0-9_]*|[0-9][0-9_]*(?:\.[0-9_]*)?)(?:[eE][-+]?[0-9][0-9_]*)?$/';
 
     /**
      * Tells whether a number that matches {@see self::FLOAT_PATTERN} above has the type "float" or "exponential". It
@@ -111,7 +112,7 @@ class YamlNumberParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
         [$sourceYaml, $trailingComment] = $this->stripScalarComment(
             $contentYaml,
             $this->readFirstLineColumnOption($options),
@@ -123,13 +124,6 @@ class YamlNumberParser implements NodeParserInterface
             throw new ParserException(\sprintf('Can not parse "%s" as a number.', addslashes($source)), $yaml);
         }
 
-        // `!!float 3` is the float 3.0 in both benchmarks. The tag changes only a plain integer, because every other
-        // spelling is a float already or carries a format that NumberFormat would not let a float hold.
-        $tag = $options[AbstractNodeParser::OPTION_TAG] ?? null;
-        if ($type === NumberType::INTEGER && $tag instanceof Tag && $tag->resolvedName() === '!!float') {
-            $type = NumberType::FLOAT;
-        }
-
         // The sign is "+", "-" or none
         $sign = $this->readSign(substr($source, 0, 1));
 
@@ -137,21 +131,36 @@ class YamlNumberParser implements NodeParserInterface
             type: $type,
             sign: $sign,
             splitByUnderscore: str_contains($source, '_'),
-            lettersUseUppercase: match ($type) {
+            letterCase: match ($type) {
                 NumberType::INTEGER, NumberType::FLOAT, NumberType::OCTAL => null,
-                // The `x` has to be lowercase, so the first hex digit that is a letter sets the casing. It is false
-                // when there is no such digit, as in "0x123".
-                NumberType::HEXADECIMAL => $this->firstLetterIsUppercase(substr($source, 2)),
-                NumberType::EXPONENTIAL,
-                NumberType::INFINITY,
-                NumberType::NOT_A_NUMBER => $this->firstLetterIsUppercase($source),
+                // The `x` has to be lowercase, so the first hex digit that is a letter sets the casing. It is
+                // lowercase when there is no such digit, as in "0x123".
+                NumberType::HEXADECIMAL => $this->firstLetterIsUppercase(substr($source, 2))
+                    ? LetterCase::UPPERCASE
+                    : LetterCase::LOWERCASE,
+                NumberType::EXPONENTIAL => $this->firstLetterIsUppercase($source)
+                    ? LetterCase::UPPERCASE
+                    : LetterCase::LOWERCASE,
+                NumberType::INFINITY, NumberType::NOT_A_NUMBER => match (ltrim($source, '+-')) {
+                    '.inf', '.nan' => LetterCase::LOWERCASE,
+                    '.INF', '.NAN' => LetterCase::UPPERCASE,
+                    default => LetterCase::CAPITALIZED,
+                },
             },
             exponentSign: $type === NumberType::EXPONENTIAL ? $this->readExponentSign($source) : null,
         );
 
+        // `!!float 3` is the float 3.0 in both benchmarks. The tag changes only the data of a plain integer, so the
+        // format still writes it without a decimal point.
+        $data = $this->readData($source, $type, $sign);
+        $tag = $options[AbstractNodeParser::OPTION_TAG] ?? null;
+        if ($type === NumberType::INTEGER && $tag instanceof Tag && $tag->resolvedName() === '!!float') {
+            $data = (float) $data;
+        }
+
         return new YamlNumber(
             $format,
-            $this->readData($source, $type, $sign),
+            $data,
             $parent,
             $yaml,
             $lineComment,

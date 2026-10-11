@@ -55,16 +55,17 @@ final class AnchorTest extends TestCase
         ];
     }
 
-    public function testConstructorDefaultsTheStartToZero(): void
+    public function testDefaultValues(): void
     {
-        $anchor = new Anchor('base', ' ');
+        $anchor = new Anchor(name: 'base');
 
+        $this->assertSame(' ', $anchor->whitespaceAfter, 'A new anchor should have one space behind it.');
         $this->assertSame(0, $anchor->start, 'An anchor that was not read out of a document starts at zero.');
     }
 
     public function testWithNameKeepsEverythingElse(): void
     {
-        $anchor = new Anchor('base', ' ', 10);
+        $anchor = new Anchor(name: 'base', start: 10);
 
         $renamed = $anchor->withName('other');
 
@@ -76,7 +77,7 @@ final class AnchorTest extends TestCase
 
     public function testWithWhitespaceAfterKeepsEverythingElse(): void
     {
-        $anchor = new Anchor('base', ' ', 10);
+        $anchor = new Anchor(name: 'base', start: 10);
 
         $respaced = $anchor->withWhitespaceAfter("\n  ");
 
@@ -163,7 +164,7 @@ final class AnchorTest extends TestCase
 
     public function testWithNameGuardsTheNewName(): void
     {
-        $anchor = new Anchor('base', ' ', 10);
+        $anchor = new Anchor(name: 'base', start: 10);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Anchor $name must not contain whitespace or any of "[]{},".');
@@ -173,7 +174,7 @@ final class AnchorTest extends TestCase
 
     public function testWithWhitespaceAfterGuardsTheNewWhitespace(): void
     {
-        $anchor = new Anchor('base', ' ', 10);
+        $anchor = new Anchor(name: 'base', start: 10);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Anchor $whitespaceAfter must be whitespace only.');

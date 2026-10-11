@@ -1,0 +1,10 @@
+Integer: 123
+Integer with underscores: 123_456
+Float: 12.3
+Float with underscores: 12.34
+Float with a trailing dot: 1.0
+Negative integer: -123
+Positive integer: +123
+Negative float: -12.3
+Positive float: +12.3
+Positive integer with underscores: +1_000

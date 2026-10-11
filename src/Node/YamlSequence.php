@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
+use YamlSurgeon\Format\BlockCollectionFormat;
+use YamlSurgeon\Format\SequenceItemFormat;
+use YamlSurgeon\YamlReference;
+
 /**
  * @template-extends YamlNode<YamlSequenceItem[]>
  *
@@ -17,6 +21,30 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
      */
     public array $possibleAnchors = [];
 
+    public BlockCollectionFormat $format {
+        set {
+            $this->format = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    /**
+     * Holds the comment lines behind the last entry, which no entry reads. They only occur at the end of a document,
+     * because anywhere else they belong to the entry that follows them.
+     */
+    public ?Comment $closingComment {
+        set {
+            if ($value !== null) {
+                $value->parent = $this;
+            }
+
+            $this->closingComment = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
     /**
      * @var list<mixed>
      */
@@ -28,6 +56,31 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
             }
 
             return $data;
+        }
+    }
+
+    /**
+     * @param list<YamlSequenceItem> $data
+     * @param null|YamlNode<mixed>   $parent
+     */
+    public function __construct(
+        BlockCollectionFormat $format,
+        mixed $data,
+        ?YamlNode $parent,
+        ?YamlReference $yaml = null,
+        ?Comment $lineComment = null,
+        ?Comment $trailingComment = null,
+        ?Comment $closingComment = null,
+    ) {
+        parent::__construct($data, $parent, $yaml, $lineComment, $trailingComment);
+
+        // Set the initial format and closing comment without marking the node as changed
+        $reflection = new \ReflectionClass($this);
+        $reflection->getProperty('format')->setRawValue($this, $format);
+        $reflection->getProperty('closingComment')->setRawValue($this, $closingComment);
+
+        if ($closingComment !== null) {
+            $closingComment->parent = $this;
         }
     }
 
@@ -61,7 +114,9 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
 
         if ($offset === null) {
             $data = $this->data;
-            $data[] = new YamlSequenceItem($value, $this);
+            $item = new YamlSequenceItem(new SequenceItemFormat(), $value, $this);
+            $item->adoptChild($value);
+            $data[] = $item;
             $this->data = $data;
 
             return;
@@ -108,6 +163,17 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
             throw new \InvalidArgumentException(
                 'YamlSequence data must be a non-associative array of YamlSequenceItem elements.',
             );
+        }
+    }
+
+    /**
+     * @param list<YamlSequenceItem> $oldData
+     * @param list<YamlSequenceItem> $newData
+     */
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        foreach ($newData as $item) {
+            $this->adoptChild($item);
         }
     }
 

@@ -49,8 +49,8 @@ readonly class YamlDataHolder
      *                             directly from the filesystem, the file is locked with flock() for the duration of
      *                             the PHP process (or until all objects referencing this this object are destroyed).
      *                             Shared lock, so multiple processes are allowed to read at the same time. Dumping
-     *                             will aquire an exclusive lock (aka write lock), forcing all readers to wait for the
-     *                             file to update first.
+     *                             takes no lock. It replaces the file with an atomic write, see
+     *                             {@see Dumper::writeFile()}.
      *
      *                             When providing a YAML string, and it is larger than the threshold, its contents
      *                             will be written into a temporary file, freeing up memory.

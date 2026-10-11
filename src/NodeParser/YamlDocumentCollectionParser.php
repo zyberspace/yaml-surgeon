@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\DocumentCollectionFormat;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlNode;
@@ -95,10 +97,16 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
         $directiveStart = null;
         $directiveText = '';
         $endedDocument = null;
+        $lineBreak = LineBreak::LF;
 
         foreach ($yaml->lines() as $line) {
             $lineStart = $position;
             $position += \strlen($line);
+
+            // The first line decides the line break of the whole file
+            if ($lineStart === $yaml->start && str_ends_with($line, "\r\n")) {
+                $lineBreak = LineBreak::CRLF;
+            }
 
             // Directives, comments and blank lines are held back, because they may introduce the document that
             // follows them. Directives are scoped to that single document, and later documents never inherit them.
@@ -191,7 +199,11 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
             );
         }
 
-        $collection = new YamlDocumentCollection($documents, $yaml);
+        $collection = new YamlDocumentCollection(
+            new DocumentCollectionFormat(lineBreak: $lineBreak),
+            $documents,
+            $yaml,
+        );
         foreach ($setParentCallbacks as $setParent) {
             $setParent($collection);
         }

@@ -317,7 +317,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 1, 1);
+        $closingComment = new Comment(comment: 'done');
 
         $node = new YamlFlowSequence(
             $this->createStub(FlowCollectionFormat::class),
@@ -340,7 +340,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testSettingAClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 1, 1);
+        $closingComment = new Comment(comment: 'done');
 
         $node = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
         $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
@@ -354,7 +354,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testAClosingCommentCanBeRemoved(): void
     {
-        $closingComment = new Comment('done', 1, 1);
+        $closingComment = new Comment(comment: 'done');
 
         $node = new YamlFlowSequence(
             $this->createStub(FlowCollectionFormat::class),
@@ -374,7 +374,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testEditingTheClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 1, 1);
+        $closingComment = new Comment(comment: 'done');
 
         $node = new YamlFlowSequence(
             $this->createStub(FlowCollectionFormat::class),
@@ -411,5 +411,66 @@ final class YamlFlowSequenceTest extends TestCase
             $yamlFlowSequence->dataOnly,
             'The values should come out as a list, in order, with a nested value resolved all the way down.',
         );
+    }
+
+    public function testEmptyingTheSequenceDropsItsTrailingComma(): void
+    {
+        $formatWithoutComma = $this->createStub(FlowCollectionFormat::class);
+        $format = $this->createMock(FlowCollectionFormat::class);
+        new \ReflectionProperty(FlowCollectionFormat::class, 'hasTrailingComma')->setValue($format, true);
+        $format->expects($this->once())->method('withHasTrailingComma')->with(false)->willReturn($formatWithoutComma);
+
+        $yamlFlowSequence = new YamlFlowSequence($format, [$this->createStub(YamlFlowSequenceItem::class)], null);
+        $yamlFlowSequence->data = [];
+
+        $this->assertSame(
+            $formatWithoutComma,
+            $yamlFlowSequence->format,
+            'A comma without an item in front of it reads back as an item, so it should be dropped.',
+        );
+    }
+
+    #[DataProvider('provideTheTrailingCommaIsKeptWhereItFollowsAnItemCases')]
+    public function testTheTrailingCommaIsKeptWhereItFollowsAnItem(bool $hasTrailingComma, int $itemCount): void
+    {
+        $format = $this->createMock(FlowCollectionFormat::class);
+        new \ReflectionProperty(FlowCollectionFormat::class, 'hasTrailingComma')->setValue($format, $hasTrailingComma);
+        $format->expects($this->never())->method('withHasTrailingComma');
+
+        $yamlFlowSequence = new YamlFlowSequence($format, [], null);
+        $yamlFlowSequence->data = array_fill(0, $itemCount, $this->createStub(YamlFlowSequenceItem::class));
+
+        $this->assertSame($format, $yamlFlowSequence->format, 'The format should be kept as it is.');
+    }
+
+    /**
+     * @return iterable<string, array{hasTrailingComma: bool, itemCount: int}>
+     */
+    public static function provideTheTrailingCommaIsKeptWhereItFollowsAnItemCases(): iterable
+    {
+        yield 'comma behind an item' => ['hasTrailingComma' => true, 'itemCount' => 1];
+
+        yield 'empty sequence without a comma' => ['hasTrailingComma' => false, 'itemCount' => 0];
+    }
+
+    public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void
+    {
+        $node = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $entry = $this->createStub(YamlFlowSequenceItem::class);
+
+        $node->data = [$entry];
+
+        $this->assertSame($node, $entry->parent, 'The node should become the parent of every new entry.');
+    }
+
+    public function testAnAppendedValueGetsItsNewEntryAsParent(): void
+    {
+        $node = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
+        $value = $this->createStub(YamlNode::class);
+
+        $node[] = $value; // @phpstan-ignore offsetAssign.valueType
+
+        $this->assertSame($node->data[0], $value->parent, 'The value should get the new entry as its parent.');
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $value->parent);
     }
 }

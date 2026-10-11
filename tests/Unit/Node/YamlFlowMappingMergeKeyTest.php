@@ -21,6 +21,7 @@ use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -32,7 +33,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
 {
     public function testValidDataGetsAccepted(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', '');
+        $format = new FlowMappingKeyValuePairFormat();
         $value = $this->createStub(YamlNode::class);
 
         $mergeKey = new YamlFlowMappingMergeKey($format, $value, null);
@@ -46,7 +47,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     public function testSettingDataWithInvalidDataThrowsError(mixed $data): void
     {
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -73,7 +74,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     {
         $value = $this->createStub(YamlNode::class);
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -87,9 +88,9 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
 
     public function testChangingTheFormatMarksTheNodeAsChanged(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, ' ', '', '', '');
+        $format = new FlowMappingKeyValuePairFormat(whitespaceBefore: ' ', whitespaceAfterColon: '');
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -110,7 +111,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         ));
 
         new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat($keyType, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(keyType: $keyType),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -120,7 +121,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     public function testAQuotedKeyTypeThrowsErrorInTheSetter(StringType $keyType): void
     {
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -131,7 +132,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
             $keyType->name,
         ));
 
-        $mergeKey->format = new FlowMappingKeyValuePairFormat($keyType, '', '', ' ', '');
+        $mergeKey->format = new FlowMappingKeyValuePairFormat(keyType: $keyType);
     }
 
     /**
@@ -144,31 +145,17 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         yield 'double-quoted' => ['keyType' => StringType::DOUBLE_QUOTED];
     }
 
-    /**
-     * @param class-string<YamlFlowMapping|YamlMapping> $class
-     */
-    #[DataProvider('provideACollectionIsMergedItselfCases')]
-    public function testACollectionIsMergedItself(string $class): void
+    public function testACollectionIsMergedItself(): void
     {
-        $collection = $this->createStub($class);
+        $collection = $this->createStub(YamlFlowMapping::class);
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $collection,
             null,
         );
 
         $this->assertSame([$collection], $mergeKey->mergedCollections, 'A mapping as the value is the one to merge.');
-    }
-
-    /**
-     * @return iterable<string, array{class: class-string<YamlFlowMapping|YamlMapping>}>
-     */
-    public static function provideACollectionIsMergedItselfCases(): iterable
-    {
-        yield 'block mapping' => ['class' => YamlMapping::class];
-
-        yield 'flow mapping' => ['class' => YamlFlowMapping::class];
     }
 
     /**
@@ -182,7 +169,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $alias->method(PropertyHook::get('data'))->willReturn($collection);
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $alias,
             null,
         );
@@ -208,11 +195,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         yield 'flow sequence' => ['class' => YamlFlowSequence::class];
     }
 
-    /**
-     * @param class-string<YamlFlowSequence|YamlSequence> $class
-     */
-    #[DataProvider('provideAWrittenSequenceListsTheCollectionsToMergeCases')]
-    public function testAWrittenSequenceListsTheCollectionsToMerge(string $class): void
+    public function testAWrittenSequenceListsTheCollectionsToMerge(): void
     {
         $mapping = $this->createStub(YamlMapping::class);
         $flowMapping = $this->createStub(YamlFlowMapping::class);
@@ -221,7 +204,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $alias = $this->createStub(YamlAlias::class);
         $alias->method(PropertyHook::get('data'))->willReturn($mapping);
 
-        $value = $this->createStub($class);
+        $value = $this->createStub(YamlFlowSequence::class);
         $value->method('getIterator')->willReturn(new \ArrayIterator([
             $alias,
             $flowMapping,
@@ -230,7 +213,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         ]));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -242,23 +225,13 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         );
     }
 
-    /**
-     * @return iterable<string, array{class: class-string<YamlFlowSequence|YamlSequence>}>
-     */
-    public static function provideAWrittenSequenceListsTheCollectionsToMergeCases(): iterable
-    {
-        yield 'block sequence' => ['class' => YamlSequence::class];
-
-        yield 'flow sequence' => ['class' => YamlFlowSequence::class];
-    }
-
     public function testAnEmptyWrittenSequenceMergesNothing(): void
     {
         $value = $this->createStub(YamlFlowSequence::class);
         $value->method('getIterator')->willReturn(new \ArrayIterator([]));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -272,14 +245,14 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     #[DataProvider('provideAnItemThatIsNoCollectionThrowsErrorCases')]
     public function testAnItemThatIsNoCollectionThrowsError(string $class): void
     {
-        $value = $this->createStub(YamlSequence::class);
+        $value = $this->createStub(YamlFlowSequence::class);
         $value->method('getIterator')->willReturn(new \ArrayIterator([
             $this->createStub(YamlMapping::class),
             $this->createStub($class),
         ]));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -309,7 +282,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $value->method('getIterator')->willReturn(new \ArrayIterator([$alias]));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -327,7 +300,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     public function testAValueThatIsNoCollectionThrowsError(string $class): void
     {
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub($class),
             null,
         );
@@ -354,7 +327,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $alias->method(PropertyHook::get('data'))->willReturn($this->createStub(YamlString::class));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $alias,
             null,
         );
@@ -374,11 +347,11 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $third = $this->createMock(YamlFlowMapping::class);
         $third->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['b' => 2, 'c' => 2]);
 
-        $value = $this->createStub(YamlSequence::class);
+        $value = $this->createStub(YamlFlowSequence::class);
         $value->method('getIterator')->willReturn(new \ArrayIterator([$first, $second, $third]));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -388,5 +361,138 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
             $mergeKey->dataOnly,
             'The plain data should hold every merged key once, with the value of the first collection holding it.',
         );
+    }
+
+    public function testSettingTheValueMakesTheNodeItsParent(): void
+    {
+        $format = new FlowMappingKeyValuePairFormat();
+        $node = new YamlFlowMappingMergeKey($format, $this->createStub(YamlNode::class), null);
+        $value = $this->createStub(YamlNode::class);
+
+        $node->data = $value;
+
+        $this->assertSame($node, $value->parent, 'The node should become the parent of its new value.');
+    }
+
+    /**
+     * @param class-string<YamlMapping|YamlSequence> $class
+     */
+    #[DataProvider('provideABlockCollectionWithSourceThrowsErrorCases')]
+    public function testABlockCollectionWithSourceThrowsError(
+        string $class,
+        ?int $length,
+        string $expectedMessage,
+    ): void {
+        $yaml = $this->createStub(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'length')->setValue($yaml, $length);
+        $collection = $this->createStub($class);
+        new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, $yaml);
+        $node = new YamlFlowMappingMergeKey(
+            new FlowMappingKeyValuePairFormat(),
+            $this->createStub(YamlNode::class),
+            null,
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $node->value = $collection;
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     class: class-string<YamlMapping|YamlSequence>,
+     *     length: ?int,
+     *     expectedMessage: string,
+     * }>
+     */
+    public static function provideABlockCollectionWithSourceThrowsErrorCases(): iterable
+    {
+        yield 'block mapping' => [
+            'class' => YamlMapping::class,
+            'length' => 1,
+            'expectedMessage' => 'YamlFlowMappingMergeKey can not hold a YamlMapping. '
+                .'Convert it with NodeConverter::blockMappingToFlowMapping() first.',
+        ];
+
+        yield 'block sequence reaching the end of the file' => [
+            'class' => YamlSequence::class,
+            'length' => null,
+            'expectedMessage' => 'YamlFlowMappingMergeKey can not hold a YamlSequence. '
+                .'Convert it with NodeConverter::blockSequenceToFlowSequence() first.',
+        ];
+    }
+
+    /**
+     * @param class-string<YamlMapping|YamlSequence> $class
+     */
+    #[DataProvider('provideANewBlockCollectionThrowsErrorCases')]
+    public function testANewBlockCollectionThrowsError(string $class, string $expectedMessage): void
+    {
+        $collection = $this->createStub($class);
+        new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, null);
+        $node = new YamlFlowMappingMergeKey(
+            new FlowMappingKeyValuePairFormat(),
+            $this->createStub(YamlNode::class),
+            null,
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $node->value = $collection;
+    }
+
+    /**
+     * @return iterable<string, array{class: class-string<YamlMapping|YamlSequence>, expectedMessage: string}>
+     */
+    public static function provideANewBlockCollectionThrowsErrorCases(): iterable
+    {
+        yield 'block mapping' => [
+            'class' => YamlMapping::class,
+            'expectedMessage' => 'YamlFlowMappingMergeKey can not hold a YamlMapping. '
+                .'Convert it with NodeConverter::blockMappingToFlowMapping() first.',
+        ];
+
+        yield 'block sequence' => [
+            'class' => YamlSequence::class,
+            'expectedMessage' => 'YamlFlowMappingMergeKey can not hold a YamlSequence. '
+                .'Convert it with NodeConverter::blockSequenceToFlowSequence() first.',
+        ];
+    }
+
+    /**
+     * @param class-string<YamlMapping|YamlSequence> $class
+     */
+    #[DataProvider('provideABlockCollectionWithAnEmptySourceIsAcceptedCases')]
+    public function testABlockCollectionWithAnEmptySourceIsAccepted(string $class): void
+    {
+        $yaml = $this->createStub(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'length')->setValue($yaml, 0);
+        $collection = $this->createStub($class);
+        new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, $yaml);
+        $node = new YamlFlowMappingMergeKey(
+            new FlowMappingKeyValuePairFormat(),
+            $this->createStub(YamlNode::class),
+            null,
+        );
+
+        $node->value = $collection;
+
+        $this->assertSame(
+            $collection,
+            $node->value,
+            'A tag without content, as in `[!!seq ]`, is parsed as a block collection with an empty source.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{class: class-string<YamlMapping|YamlSequence>}>
+     */
+    public static function provideABlockCollectionWithAnEmptySourceIsAcceptedCases(): iterable
+    {
+        yield 'block mapping' => ['class' => YamlMapping::class];
+
+        yield 'block sequence' => ['class' => YamlSequence::class];
     }
 }

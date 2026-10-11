@@ -1,0 +1,48 @@
+literal: |
+  first line
+  second line
+folded: >
+  first line second line
+literal_strip: |-
+  no trailing line break
+literal_keep: |+
+  one blank line below
+
+folded_strip: >-
+  folded and stripped
+folded_keep: >+
+  folded and kept
+
+indentation_indicator: |2
+   one leading space
+indicator_then_chomping: |2-
+   one leading space, no trailing line break
+chomping_then_indicator: |-2
+   one leading space, no trailing line break
+header_comment: | # a comment behind the header
+  the comment belongs to the header
+comment_looking_body: |
+  # this is body text, not a comment
+  and so is this
+blank_line_inside: |
+  above the blank line
+
+  below the blank line
+deeper_indented_body: |
+  flush
+    indented further
+folded_deeper_indented: >
+  folded
+   kept on its own line
+  folded again
+nested:
+  inner: |
+    a block scalar two levels deep
+  after: 2
+sequence:
+  - |
+    an entry holding a block scalar
+  - plain entry
+  - name: entry
+    script: |
+      a block scalar under a key of a sequence entry

@@ -11,6 +11,7 @@ use YamlSurgeon\Node\PossibleAnchorsInterface;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\YamlReference;
 
 abstract class AbstractNodeParser
@@ -103,6 +104,7 @@ abstract class AbstractNodeParser
     ): array {
         $anchor = null;
         $tag = null;
+        $propertiesComment = null;
         $canContainAnchor = ($parserOptions[self::OPTION_CAN_CONTAIN_ANCHOR] ?? false) === true;
         $canContainTag = ($parserOptions[self::OPTION_CAN_CONTAIN_TAG] ?? false) === true;
         $lineComment = $parserOptions[self::OPTION_LINE_COMMENT] ?? null;
@@ -111,7 +113,12 @@ abstract class AbstractNodeParser
         unset($parserOptions[self::OPTION_TRAILING_COMMENT]);
         if ($canContainAnchor || $canContainTag) {
             $regionStart = $yaml->start;
-            [$yaml, $anchor, $tag] = $this->stripNodeProperties($yaml, $canContainAnchor, $canContainTag);
+            [$yaml, $anchor, $tag, $propertiesComment] = $this->stripNodeProperties(
+                $yaml,
+                $canContainAnchor,
+                $canContainTag,
+            );
+            $lineComment ??= $propertiesComment;
 
             if ($anchor !== null || $tag !== null) {
                 // The node starts further right on its line, or on the next line. A trailing comment spanning lines
@@ -128,6 +135,63 @@ abstract class AbstractNodeParser
         }
 
         $parser ??= $this->findParserForYaml($yaml, $canContainAnchor, $canContainTag, $tag);
+
+        // A comment behind the properties ends their line. A block collection or an empty value reads no trailing
+        // comment of its own, so it takes this one and starts on the next line, as it does behind a key.
+        $lastProperty = $tag !== null && ($anchor === null || $tag->start > $anchor->start) ? $tag : $anchor;
+        if (
+            $lastProperty !== null
+            && $trailingComment === null
+            && !str_contains($lastProperty->whitespaceAfter, "\n")
+            && str_starts_with($yaml->firstLine ?? '', '#')
+        ) {
+            $whitespaceLength = \strlen($lastProperty->whitespaceAfter);
+            [$behindComment, $comment] = $this->stripCommentBehindSeparator(
+                $yaml->newFromSelf(
+                    $yaml->start - $whitespaceLength,
+                    $yaml->length === null ? null : $yaml->length + $whitespaceLength,
+                ),
+                $this->readFirstLineColumnOption($parserOptions) - $whitespaceLength,
+            );
+            $lineBreak = $behindComment->firstLine ?? '';
+            $nodeYaml = $behindComment->newFromSelf(
+                $behindComment->start + \strlen($lineBreak),
+                $behindComment->length === null ? null : $behindComment->length - \strlen($lineBreak),
+            );
+
+            if (
+                \in_array($parser->willReturn(), [YamlMapping::class, YamlSequence::class], true)
+                || trim((string) $nodeYaml) === ''
+            ) {
+                $yaml = $nodeYaml;
+                $trailingComment = $comment;
+                $parserOptions[self::OPTION_FIRST_LINE_COLUMN] = 0;
+                unset(
+                    $parserOptions[YamlMappingParser::OPTION_FIRST_LINE_INDENT],
+                    $parserOptions[YamlSequenceParser::OPTION_FIRST_LINE_INDENT],
+                );
+                if ($lastProperty instanceof Tag) {
+                    $tag = $lastProperty->withWhitespaceAfter($lineBreak);
+                    $parserOptions[self::OPTION_TAG] = $tag;
+                } else {
+                    $anchor = $lastProperty->withWhitespaceAfter($lineBreak);
+                }
+            }
+        }
+
+        // A block collection hands the comment lines behind its properties to its first entry. Any other node has
+        // only one place for comment lines.
+        if (
+            $propertiesComment !== null
+            && !\in_array($parser->willReturn(), [YamlMapping::class, YamlSequence::class], true)
+            && $this->stripLineComments($yaml)[1] !== null
+        ) {
+            throw new ParserException(
+                'Can not parse node. Comment lines can not stand both in front of its properties and behind them.',
+                $yaml,
+            );
+        }
+
         $reflection = new \ReflectionClass($parser->willReturn());
         $possibleAnchors = $this->readResolvedPossibleAnchorsOption($parserOptions);
 
@@ -137,21 +201,23 @@ abstract class AbstractNodeParser
             $yaml,
             $parserOptions,
             $reflection,
-            $anchor,
-            $tag,
             $possibleAnchors,
             $lineComment,
             $trailingComment,
         ): YamlNode {
-            $node = $parser->parse($yaml, $lazy->parent, $parserOptions);
+            $node = $parser->parse($yaml, $lazy->originalParent, $parserOptions);
 
-            $reflection->getProperty('anchor')->setRawValue($node, $anchor);
-            $reflection->getProperty('tag')->setRawValue($node, $tag);
+            // The node may have been moved or edited before it was read. An edit to a property preset below changes
+            // only the proxy, so copy the edited value to the node.
+            $reflection->getProperty('parent')->setRawValue($node, $lazy->parent);
+            $reflection->getProperty('wasChanged')->setRawValue($node, $lazy->wasChanged);
+            $reflection->getProperty('anchor')->setRawValue($node, $lazy->anchor);
+            $reflection->getProperty('tag')->setRawValue($node, $lazy->tag);
             if ($lineComment instanceof Comment) {
-                $reflection->getProperty('lineComment')->setRawValue($node, $lineComment);
+                $reflection->getProperty('lineComment')->setRawValue($node, $lazy->lineComment);
             }
             if ($trailingComment instanceof Comment) {
-                $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
+                $reflection->getProperty('trailingComment')->setRawValue($node, $lazy->trailingComment);
             }
             if ($node instanceof PossibleAnchorsInterface) {
                 $node->possibleAnchors = $possibleAnchors;
@@ -177,6 +243,7 @@ abstract class AbstractNodeParser
 
         $setParent = static function (YamlNode $parent) use ($reflection, $lazy): void {
             $reflection->getProperty('parent')->setRawValueWithoutLazyInitialization($lazy, $parent);
+            $reflection->getProperty('originalParent')->setRawValueWithoutLazyInitialization($lazy, $parent);
         };
 
         return [$lazy, $setParent];
@@ -233,7 +300,11 @@ abstract class AbstractNodeParser
     /**
      * Removes the node properties written in front of a node, its anchor and its tag, from the selected YAML.
      *
-     * @return array{0: YamlReference, 1: null|Anchor, 2: null|Tag}
+     * @return array{0: YamlReference, 1: null|Anchor, 2: null|Tag, 3: null|Comment} The YAML behind the properties,
+     *                                                                               the properties, and the comment
+     *                                                                               lines in front of them, if any.
+     *
+     * @throws ParserException When comment lines stand between the two properties.
      */
     protected function stripNodeProperties(
         YamlReference $yaml,
@@ -242,28 +313,57 @@ abstract class AbstractNodeParser
     ): array {
         $anchor = null;
         $tag = null;
+        $comment = null;
 
+        // A property may stand below blank lines and comment lines. When it stands below the first property, the
+        // whitespace behind the first one ends in those blank lines and in the indentation of its line.
         do {
             $cut = false;
 
             if ($canContainAnchor && $anchor === null) {
-                [$yaml, $anchor] = $this->stripAnchor($yaml);
+                [$propertyYaml, $whitespace, $linesComment] = $this->skipLinesInFront($yaml);
+                [$shortenedYaml, $anchor] = $this->stripAnchor($propertyYaml);
                 $cut = $anchor !== null;
+
+                if ($cut) {
+                    if ($linesComment !== null && $tag !== null) {
+                        throw new ParserException(
+                            'Can not parse node properties. A comment line can not stand between the tag and the '
+                            .'anchor.',
+                            $propertyYaml,
+                        );
+                    }
+
+                    $yaml = $shortenedYaml;
+                    $comment ??= $linesComment;
+                    $tag = $tag?->withWhitespaceAfter($tag->whitespaceAfter.$whitespace);
+                }
             }
 
             if ($canContainTag && $tag === null) {
-                [$shortenedYaml, $tag] = $this->stripTag($yaml);
+                [$propertyYaml, $whitespace, $linesComment] = $this->skipLinesInFront($yaml);
+                [$shortenedYaml, $tag] = $this->stripTag($propertyYaml);
 
                 if ($tag !== null && $this->belongsToMappingKey($tag, $shortenedYaml)) {
                     $tag = null;
                 } elseif ($tag !== null) {
+                    if ($linesComment !== null && $anchor !== null) {
+                        throw new ParserException(
+                            'Can not parse node properties. A comment line can not stand between the anchor and the '
+                            .'tag.',
+                            $propertyYaml,
+                        );
+                    }
+
                     $yaml = $shortenedYaml;
                     $cut = true;
+                    $comment ??= $linesComment;
+                    $anchor = $anchor?->withWhitespaceAfter($anchor->whitespaceAfter.$whitespace);
                 }
             }
         } while ($cut);
 
-        return [$yaml, $anchor, $tag];
+        return [$yaml, $anchor, $tag, $comment];
     }
 
     /**
@@ -302,9 +402,9 @@ abstract class AbstractNodeParser
 
         try {
             $tag = new Tag(
-                $name,
-                substr($firstLine, $nodeStart, $whitespaceLength),
-                $yaml->start + $indicator,
+                name: $name,
+                whitespaceAfter: substr($firstLine, $nodeStart, $whitespaceLength),
+                start: $yaml->start + $indicator,
             );
         } catch (\InvalidArgumentException $exception) {
             throw new ParserException(
@@ -349,9 +449,9 @@ abstract class AbstractNodeParser
                 length: $yaml->length === null ? null : $yaml->length - $nodeStart - $whitespaceLength,
             ),
             new Anchor(
-                substr($firstLine, $indicator + 1, $nameLength),
-                substr($firstLine, $nodeStart, $whitespaceLength),
-                $yaml->start + $indicator,
+                name: substr($firstLine, $indicator + 1, $nameLength),
+                whitespaceAfter: substr($firstLine, $nodeStart, $whitespaceLength),
+                start: $yaml->start + $indicator,
             ),
         ];
     }
@@ -403,6 +503,24 @@ abstract class AbstractNodeParser
         }
 
         return $possibleAnchors;
+    }
+
+    /**
+     * @return array{0: YamlReference, 1: string, 2: null|Comment} The YAML from its first content line on, the
+     *                                                             whitespace in front of that line, and the comment
+     *                                                             lines in front of it. The whitespace holds the blank
+     *                                                             lines only when there is no comment, because a
+     *                                                             comment keeps the blank lines around it.
+     */
+    private function skipLinesInFront(YamlReference $yaml): array
+    {
+        [$contentYaml, $comment] = $this->stripLineComments($yaml, true);
+        $blankLines = $comment === null
+            ? $yaml->newFromSelf($yaml->start, $contentYaml->start - $yaml->start)->read()
+            : '';
+        $firstLine = $contentYaml->firstLine ?? '';
+
+        return [$contentYaml, $blankLines.substr($firstLine, 0, strspn($firstLine, ' ')), $comment];
     }
 
     private function belongsToMappingKey(Tag $tag, YamlReference $remainingYaml): bool

@@ -1,0 +1,34 @@
+# Blank lines and comment lines between the colon or the properties of a flow entry and its value
+mapping: {
+  tag: !!str
+
+    a,
+  anchor: &x
+
+    b,
+  comment_behind_the_colon: # behind the colon
+    # above the value
+
+    c,
+  comment_line:
+
+    # above the value
+    d,
+  tag_below_a_comment_line:
+    # above the tag
+    !!str e,
+  comment_line_below_the_tag: !!str
+    # below the tag
+
+    f,
+}
+sequence: [
+  !!str
+
+    g,
+  !!str
+    # below the tag
+    h,
+  &y !!str # behind the tag
+    i,
+]

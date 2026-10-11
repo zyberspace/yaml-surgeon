@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlAlias;
@@ -40,6 +41,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(AbstractMappingKeyValuePairParser::class)]
 #[UsesClass(YamlMappingMergeKey::class)]
 #[UsesClass(YamlReference::class)]
+#[UsesClass(MappingKeyValuePairFormat::class)]
 final class YamlMappingMergeKeyParserTest extends TestCase
 {
     use CreateYamlTrait;

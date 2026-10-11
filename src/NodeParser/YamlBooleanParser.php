@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\BooleanFormat;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\YamlReference;
@@ -51,7 +53,7 @@ class YamlBooleanParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
         [$sourceYaml, $trailingComment] = $this->stripScalarComment(
             $contentYaml,
             $this->readFirstLineColumnOption($options),
@@ -62,7 +64,15 @@ class YamlBooleanParser implements NodeParserInterface
             throw new ParserException(\sprintf('Can not parse "%s" as a boolean.', addslashes($source)), $yaml);
         }
 
+        // A casing beyond the three the core schema lists, as in `tRuE`, is not kept
+        $format = new BooleanFormat(letterCase: match (true) {
+            $source === 'TRUE', $source === 'FALSE' => LetterCase::UPPERCASE,
+            ctype_upper($source[0]) => LetterCase::CAPITALIZED,
+            default => LetterCase::LOWERCASE,
+        });
+
         return new YamlBoolean(
+            $format,
             strtolower($source) === 'true',
             $parent,
             $yaml,

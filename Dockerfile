@@ -13,7 +13,7 @@ RUN install-php-extensions \
 RUN cp /usr/local/etc/php/php.ini-development /usr/local/etc/php/php.ini
 
 # Increase memory limit
-RUN echo "memory_limit = 512M" > ${PHP_INI_DIR}/conf.d/memory-limit.ini
+RUN echo "memory_limit = 1G" > ${PHP_INI_DIR}/conf.d/memory-limit.ini
 
 # Disable XDEBUG by default (only used for code coverage reports)
 ENV XDEBUG_MODE=off

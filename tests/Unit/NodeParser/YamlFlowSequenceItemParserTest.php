@@ -25,6 +25,7 @@ use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlFlowMappingParser;
 use YamlSurgeon\NodeParser\YamlFlowSequenceItemParser;
+use YamlSurgeon\NodeParser\YamlStringParser;
 use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
@@ -216,6 +217,135 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         );
     }
 
+    #[DataProvider('provideParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfTheItemCases')]
+    public function testParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfTheItem(
+        string $yaml,
+        string $expectedWhitespaceBeforeLineComment,
+        string $expectedWhitespaceBefore,
+    ): void {
+        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $item = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowSequence::class));
+
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
+        $this->assertSame(
+            $expectedWhitespaceBeforeLineComment,
+            $item->format->whitespaceBeforeLineComment,
+            'The whitespace in front of the comment lines should be recorded, so a dump writes it back.',
+        );
+        $this->assertSame(
+            $expectedWhitespaceBefore,
+            $item->format->whitespaceBefore,
+            'The indentation in front of the item should be recorded.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedWhitespaceBeforeLineComment: string,
+     *     expectedWhitespaceBefore: string,
+     * }>
+     */
+    public static function provideParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfTheItemCases(): iterable
+    {
+        yield 'comment lines on a line of their own' => [
+            'yaml' => "\n  # c\n  1",
+            'expectedWhitespaceBeforeLineComment' => "\n",
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'blank lines around the comment lines' => [
+            'yaml' => "\n \n  # c\n  # d\n\n  1",
+            'expectedWhitespaceBeforeLineComment' => "\n \n",
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'comment lines behind the opener' => [
+            'yaml' => " # c\n  1",
+            'expectedWhitespaceBeforeLineComment' => '',
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'comment lines in a CRLF file' => [
+            'yaml' => "\r\n  # c\r\n\r\n  1",
+            'expectedWhitespaceBeforeLineComment' => "\r\n",
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'blank lines without comment lines' => [
+            'yaml' => "\n\n  1",
+            'expectedWhitespaceBeforeLineComment' => '',
+            'expectedWhitespaceBefore' => "\n\n  ",
+        ];
+    }
+
+    #[DataProvider('provideParseRecordsWhatStandsBetweenThePropertiesAndTheValueCases')]
+    public function testParseRecordsWhatStandsBetweenThePropertiesAndTheValue(
+        string $yaml,
+        FlowSequenceItemFormat $expectedFormat,
+    ): void {
+        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $item = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowSequence::class));
+
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
+        $this->assertEquals(
+            $expectedFormat,
+            $item->format,
+            'The comment lines and the whitespace between the properties and the value should be recorded.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedFormat: FlowSequenceItemFormat}>
+     */
+    public static function provideParseRecordsWhatStandsBetweenThePropertiesAndTheValueCases(): iterable
+    {
+        yield 'comment lines behind the tag' => [
+            'yaml' => <<<'YAML'
+
+                  !!str
+
+                  # c
+                  1
+                YAML,
+            'expectedFormat' => new FlowSequenceItemFormat(
+                whitespaceBefore: "\n  ",
+                isValueCommentBehindProperties: true,
+                whitespaceBeforeValue: '  ',
+            ),
+        ];
+
+        yield 'value below its tag and a blank line' => [
+            'yaml' => <<<'YAML'
+
+                  !!str
+
+                  1
+                YAML,
+            'expectedFormat' => new FlowSequenceItemFormat(whitespaceBefore: "\n  ", whitespaceBeforeValue: "\n  "),
+        ];
+
+        yield 'value on the line of its anchor below its tag' => [
+            'yaml' => <<<'YAML'
+
+                  !!str
+                  &x 1
+                YAML,
+            'expectedFormat' => new FlowSequenceItemFormat(whitespaceBefore: "\n  "),
+        ];
+
+        yield 'comment lines in front of the entry' => [
+            'yaml' => <<<'YAML'
+
+                  # c
+                  &x 1
+                YAML,
+            'expectedFormat' => new FlowSequenceItemFormat(whitespaceBeforeLineComment: "\n", whitespaceBefore: '  '),
+        ];
+    }
+
     #[DataProvider('provideParseKeepsACommentInFrontOfTheEntryWhenTheValueOpensWithItsOwnCases')]
     public function testParseKeepsACommentInFrontOfTheEntryWhenTheValueOpensWithItsOwn(string $yaml): void
     {
@@ -270,7 +400,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
      */
     public function testParseHandsTheCommentBehindTheCommaToTheValue(): void
     {
-        $comment = new Comment('HTTP', 1, 1);
+        $comment = new Comment(comment: 'HTTP');
         $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
 
         $item = $parser->parse(
@@ -365,7 +495,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                 $this->callback(static fn (array $options): bool => ($options[YamlFlowMappingParser::OPTION_BRACELESS]
                     ?? false) === true),
             )
-            ->willReturn(new YamlFlowMapping(new FlowCollectionFormat(true, false, '', ''), [], null))
+            ->willReturn(new YamlFlowMapping(new FlowCollectionFormat(), [], null))
         ;
 
         $picked = null;
@@ -396,6 +526,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                     YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                     YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
@@ -411,6 +542,42 @@ final class YamlFlowSequenceItemParserTest extends TestCase
             $this->createYaml('1', setLength: true),
             $this->createStub(YamlFlowSequence::class),
             [YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base']],
+        );
+
+        $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
+        new \ReflectionClass($item->data)->initializeLazyObject($item->data);
+    }
+
+    public function testParseRelaysTheParentIndentToTheValue(): void
+    {
+        $valueParser = $this->createMock(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlFlowSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 0,
+                    YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 4,
+                ],
+            )
+            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+        ;
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$valueParser]),
+        );
+
+        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml('1', setLength: true),
+            $this->createStub(YamlFlowSequence::class),
+            [YamlStringParser::OPTION_PARENT_INDENT => 4],
         );
 
         $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
@@ -435,6 +602,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                     YamlFlowSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                     YamlFlowSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))

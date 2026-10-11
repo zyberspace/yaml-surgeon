@@ -61,5 +61,30 @@ class YamlFlowSequenceItem extends YamlNode
         if (!$data instanceof YamlNode) {
             throw new \InvalidArgumentException('YamlFlowSequenceItem data must be a YamlNode.');
         }
+
+        // A block mapping without source is what the parser builds for a tag without content, as in `[!!map ]`
+        if ($data instanceof YamlMapping && $data->yaml?->length !== 0) {
+            throw new \InvalidArgumentException(
+                'YamlFlowSequenceItem can not hold a YamlMapping. '
+                .'Convert it with NodeConverter::blockMappingToFlowMapping() first.',
+            );
+        }
+
+        // A block sequence without source is what the parser builds for a tag without content, as in `[!!seq ]`
+        if ($data instanceof YamlSequence && $data->yaml?->length !== 0) {
+            throw new \InvalidArgumentException(
+                'YamlFlowSequenceItem can not hold a YamlSequence. '
+                .'Convert it with NodeConverter::blockSequenceToFlowSequence() first.',
+            );
+        }
+    }
+
+    /**
+     * @param YamlNode<mixed> $oldData
+     * @param YamlNode<mixed> $newData
+     */
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        $this->adoptChild($newData);
     }
 }

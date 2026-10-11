@@ -10,6 +10,10 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\BlockCollectionFormat;
+use YamlSurgeon\Format\MappingKeyValuePairFormat;
+use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlMapping;
@@ -23,8 +27,12 @@ use YamlSurgeon\Node\YamlString;
  * @internal
  */
 #[CoversClass(YamlMapping::class)]
+#[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlMappingKeyValuePair::class)]
+#[UsesClass(MappingKeyValuePairFormat::class)]
+#[UsesClass(StringFormat::class)]
+#[UsesClass(YamlString::class)]
 final class YamlMappingTest extends TestCase
 {
     public function testValidDataGetsAccepted(): void
@@ -35,10 +43,10 @@ final class YamlMappingTest extends TestCase
             $this->createStub(YamlMappingKeyValuePair::class),
         ];
 
-        $yamlMapping1 = new YamlMapping($keyValuePairs, null);
+        $yamlMapping1 = new YamlMapping($this->createStub(BlockCollectionFormat::class), $keyValuePairs, null);
         $this->assertSame($keyValuePairs, $yamlMapping1->data);
 
-        $yamlMapping2 = new YamlMapping([], null);
+        $yamlMapping2 = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
         $this->assertSame([], $yamlMapping2->data);
     }
 
@@ -55,7 +63,7 @@ final class YamlMappingTest extends TestCase
         );
 
         // @phpstan-ignore argument.type
-        new YamlMapping($data, null);
+        new YamlMapping($this->createStub(BlockCollectionFormat::class), $data, null);
     }
 
     /**
@@ -94,7 +102,7 @@ final class YamlMappingTest extends TestCase
         );
 
         // @phpstan-ignore argument.type
-        new YamlMapping([
+        new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             $this->createStub(YamlMappingKeyValuePair::class),
             $this->createStub(YamlMappingKeyValuePair::class),
             $this->createStub(YamlMappingKeyValuePair::class),
@@ -110,14 +118,14 @@ final class YamlMappingTest extends TestCase
             $this->createStub(YamlMappingKeyValuePair::class),
         ];
 
-        $yamlMapping1 = new YamlMapping([], null);
+        $yamlMapping1 = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
         $this->assertSame([], $yamlMapping1->data);
         $this->assertFalse($yamlMapping1->wasChanged, 'Data should not be marked as changed after node initiation.');
         $yamlMapping1->data = $keyValuePairs;
         $this->assertSame($keyValuePairs, $yamlMapping1->data);
         $this->assertTrue($yamlMapping1->wasChanged, 'Data should be marked as changed after node initiation.');
 
-        $yamlMapping2 = new YamlMapping($keyValuePairs, null);
+        $yamlMapping2 = new YamlMapping($this->createStub(BlockCollectionFormat::class), $keyValuePairs, null);
         $this->assertSame($keyValuePairs, $yamlMapping2->data);
         $this->assertFalse($yamlMapping2->wasChanged, 'Data should not be marked as changed after node initiation.');
         $yamlMapping2->data = [];
@@ -131,7 +139,7 @@ final class YamlMappingTest extends TestCase
     #[DataProvider('provideInvalidDataThrowsErrorCases')]
     public function testUpdatingDataWithInvalidDataThrowsError(mixed $data): void
     {
-        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -152,7 +160,7 @@ final class YamlMappingTest extends TestCase
         $yamlMappingReflection = new \ReflectionClass(YamlMapping::class);
         $keyToIndexMapReflection = $yamlMappingReflection->getProperty('keyToIndexMap');
 
-        $yamlMapping = new YamlMapping([
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             $fooKeyValuePair,
             $barKeyValuePair,
         ], null);
@@ -173,7 +181,7 @@ final class YamlMappingTest extends TestCase
         $yamlMappingReflection = new \ReflectionClass(YamlMapping::class);
         $keyToIndexMapReflection = $yamlMappingReflection->getProperty('keyToIndexMap');
 
-        $yamlMapping = new YamlMapping([
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             $fooKeyValuePair,
             $barKeyValuePair,
         ], null);
@@ -197,7 +205,7 @@ final class YamlMappingTest extends TestCase
         $yamlMappingReflection = new \ReflectionClass(YamlMapping::class);
         $keyToIndexMapReflection = $yamlMappingReflection->getProperty('keyToIndexMap');
 
-        $yamlMapping = new YamlMapping([
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             $fooKeyValuePair,
             $barKeyValuePair,
         ], null);
@@ -217,7 +225,11 @@ final class YamlMappingTest extends TestCase
         $secondKeyValuePair = $this->createStub(YamlMappingKeyValuePair::class);
         $secondKeyValuePair->method(PropertyHook::get('key'))->willReturn('foo');
 
-        $yamlMapping = new YamlMapping([$firstKeyValuePair, $secondKeyValuePair], null);
+        $yamlMapping = new YamlMapping(
+            $this->createStub(BlockCollectionFormat::class),
+            [$firstKeyValuePair, $secondKeyValuePair],
+            null,
+        );
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Duplicate key "foo" detected.');
@@ -230,7 +242,7 @@ final class YamlMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlMapping keys have to be either integers or strings.');
 
-        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
         $yamlMapping[56.3]; // @phpstan-ignore expr.resultUnused,  offsetAccess.notFound
     }
 
@@ -239,7 +251,7 @@ final class YamlMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlMapping keys have to be either integers or strings.');
 
-        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
         isset($yamlMapping[56.3]); // @phpstan-ignore expr.resultUnused, isset.offset
     }
 
@@ -248,7 +260,7 @@ final class YamlMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlMapping keys have to be either integers or strings.');
 
-        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
         // @phpstan-ignore offsetAssign.dimType, offsetAssign.valueType
         $yamlMapping[56.3] = $this->createStub(YamlNode::class);
     }
@@ -258,7 +270,7 @@ final class YamlMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlMapping keys have to be either integers or strings.');
 
-        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
         unset($yamlMapping[56.3]); // @phpstan-ignore unset.offset
     }
 
@@ -272,7 +284,7 @@ final class YamlMappingTest extends TestCase
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
         $barKeyValuePair->expects($this->exactly(3))->method(PropertyHook::get('key'))->willReturn('bar');
 
-        $yamlMapping = new YamlMapping([
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             $fooKeyValuePair,
             $barKeyValuePair,
         ], null);
@@ -292,7 +304,7 @@ final class YamlMappingTest extends TestCase
         $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('bar');
         $barKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($barValue);
 
-        $yamlMapping = new YamlMapping([
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             $fooKeyValuePair,
             $barKeyValuePair,
         ], null);
@@ -306,7 +318,7 @@ final class YamlMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlMapping requires setting a key when adding new key value pairs.');
 
-        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
         $yamlMapping[] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
     }
 
@@ -315,7 +327,7 @@ final class YamlMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlMapping only allows YamlNodes as value.');
 
-        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
         $yamlMapping['foo'] = 'bar'; // @phpstan-ignore offsetAssign.valueType
     }
 
@@ -339,7 +351,7 @@ final class YamlMappingTest extends TestCase
         );
         $barKeyValuePair->expects($this->once())->method(PropertyHook::set('value'))->with($barValue2);
 
-        $yamlMapping = new YamlMapping([
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             $fooKeyValuePair,
             $barKeyValuePair,
         ], null);
@@ -371,7 +383,7 @@ final class YamlMappingTest extends TestCase
 
         $newValue = $this->createStub(YamlNode::class);
 
-        $yamlMapping = new YamlMapping([
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             $fooKeyValuePair,
             $barKeyValuePair,
         ], null);
@@ -401,7 +413,7 @@ final class YamlMappingTest extends TestCase
         $barKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
         $barKeyValuePair->expects($this->exactly(3))->method(PropertyHook::get('key'))->willReturn('bar');
 
-        $yamlMapping = new YamlMapping([
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             $fooKeyValuePair,
             $barKeyValuePair,
         ], null);
@@ -418,7 +430,7 @@ final class YamlMappingTest extends TestCase
         $anotherKeyValuePair = $this->createMock(YamlMappingKeyValuePair::class);
         $anotherKeyValuePair->expects($this->exactly(4))->method(PropertyHook::get('key'))->willReturn('another');
 
-        $yamlMapping = new YamlMapping([
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             $fooKeyValuePair,
             $barKeyValuePair,
             $anotherKeyValuePair,
@@ -439,7 +451,7 @@ final class YamlMappingTest extends TestCase
 
     public function testCount(): void
     {
-        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
 
         $this->assertCount(0, $yamlMapping);
         $this->assertCount(0, $yamlMapping->data);
@@ -453,7 +465,7 @@ final class YamlMappingTest extends TestCase
 
     public function testIterator(): void
     {
-        $yamlMapping = new YamlMapping([], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
         $this->assertCount(0, iterator_to_array($yamlMapping));
 
         $node1 = $this->createStub(YamlNode::class);
@@ -484,7 +496,11 @@ final class YamlMappingTest extends TestCase
         $nestedKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn(39);
         $nestedKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($nestedValue);
 
-        $yamlMapping = new YamlMapping([$fooKeyValuePair, $nestedKeyValuePair], null);
+        $yamlMapping = new YamlMapping(
+            $this->createStub(BlockCollectionFormat::class),
+            [$fooKeyValuePair, $nestedKeyValuePair],
+            null,
+        );
 
         $this->assertSame(
             ['foo' => 'bar', 39 => ['deep' => true]],
@@ -506,7 +522,7 @@ final class YamlMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlMapping = new YamlMapping([$ownPair, $mergeKey], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$ownPair, $mergeKey], null);
 
         $this->assertTrue(isset($yamlMapping['merged']), 'A merged key should exist in the mapping.');
         $this->assertSame($mergedValue, $yamlMapping['merged'], 'A merged key should hand out the merged value.');
@@ -545,7 +561,11 @@ final class YamlMappingTest extends TestCase
         $ownPair->method(PropertyHook::get('key'))->willReturn('overridden');
         $ownPair->method(PropertyHook::get('value'))->willReturn($ownValue);
 
-        $yamlMapping = new YamlMapping([$firstPair, $mergeKey, $ownPair], null);
+        $yamlMapping = new YamlMapping(
+            $this->createStub(BlockCollectionFormat::class),
+            [$firstPair, $mergeKey, $ownPair],
+            null,
+        );
 
         $this->assertSame($ownValue, $yamlMapping['overridden'], 'An own key should win over a merged key.');
         $this->assertSame(
@@ -568,7 +588,7 @@ final class YamlMappingTest extends TestCase
         $ownPair->method(PropertyHook::get('key'))->willReturn('own');
         $ownPair->method(PropertyHook::get('value'))->willReturn($ownValue);
 
-        $yamlMapping = new YamlMapping([$mergeKey, $ownPair], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$mergeKey, $ownPair], null);
 
         $this->assertSame(
             ['merged' => $mergedValue, 'own' => $ownValue],
@@ -593,7 +613,7 @@ final class YamlMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlMapping = new YamlMapping([$ownPair, $mergeKey], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$ownPair, $mergeKey], null);
 
         $this->assertSame(
             ['overridden' => $ownValue, 'merged' => $mergedValue],
@@ -614,7 +634,7 @@ final class YamlMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$firstCollection, $secondCollection]);
 
-        $yamlMapping = new YamlMapping([$mergeKey], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$mergeKey], null);
 
         $this->assertSame(
             ['x' => $firstValue],
@@ -648,7 +668,7 @@ final class YamlMappingTest extends TestCase
             $thirdCollection,
         ]);
 
-        $yamlMapping = new YamlMapping([$ownPair, $mergeKey], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$ownPair, $mergeKey], null);
         $yamlMapping['merged'] = $newValue; // @phpstan-ignore offsetAssign.valueType
 
         $this->assertSame([$ownPair, $mergeKey], $yamlMapping->data, 'Setting a merged key should not add a pair.');
@@ -664,7 +684,7 @@ final class YamlMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$sequence]);
 
-        $yamlMapping = new YamlMapping([$mergeKey], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$mergeKey], null);
         $yamlMapping[1] = $newValue; // @phpstan-ignore offsetAssign.valueType
 
         $this->assertSame([$mergeKey], $yamlMapping->data, 'Setting a merged index should not add a pair.');
@@ -682,7 +702,7 @@ final class YamlMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$sequence]);
 
-        $yamlMapping = new YamlMapping([$mergeKey], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$mergeKey], null);
         $yamlMapping['new'] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
 
         $this->assertCount(2, $yamlMapping->data, 'A string key no sequence can hold should be added as a pair.');
@@ -707,7 +727,7 @@ final class YamlMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlMapping = new YamlMapping([$mergeKey], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$mergeKey], null);
         unset($yamlMapping['merged']);
 
         $this->assertSame([$mergeKey], $yamlMapping->data, 'Unsetting a merged key should keep the merge key.');
@@ -720,7 +740,7 @@ final class YamlMappingTest extends TestCase
         $ownPair = $this->createStub(YamlMappingKeyValuePair::class);
         $ownPair->method(PropertyHook::get('key'))->willReturn('own');
 
-        $yamlMapping = new YamlMapping([$mergeKey, $ownPair], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$mergeKey, $ownPair], null);
         unset($yamlMapping['own']);
 
         $this->assertSame(
@@ -739,7 +759,7 @@ final class YamlMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlMapping = new YamlMapping([$mergeKey], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$mergeKey], null);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlMapping with keys merged.');
@@ -756,7 +776,7 @@ final class YamlMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlMapping = new YamlMapping([$mergeKey], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$mergeKey], null);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlMapping with keys merged.');
@@ -772,7 +792,11 @@ final class YamlMappingTest extends TestCase
         $lastPair = $this->createStub(YamlMappingKeyValuePair::class);
         $lastPair->method(PropertyHook::get('key'))->willReturn('z');
 
-        $yamlMapping = new YamlMapping([$firstPair, $mergeKey, $lastPair], null);
+        $yamlMapping = new YamlMapping(
+            $this->createStub(BlockCollectionFormat::class),
+            [$firstPair, $mergeKey, $lastPair],
+            null,
+        );
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Duplicate key "z" detected.');
@@ -787,7 +811,7 @@ final class YamlMappingTest extends TestCase
         $secondPair = $this->createStub(YamlMappingKeyValuePair::class);
         $secondPair->method(PropertyHook::get('key'))->willReturn('z');
 
-        $yamlMapping = new YamlMapping([
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [
             $firstPair,
             $secondPair,
             $this->createStub(YamlMappingMergeKey::class),
@@ -804,7 +828,11 @@ final class YamlMappingTest extends TestCase
         $firstMergeKey = $this->createStub(YamlMappingMergeKey::class);
         $secondMergeKey = $this->createStub(YamlMappingMergeKey::class);
 
-        $yamlMapping = new YamlMapping([$firstMergeKey, $secondMergeKey], null);
+        $yamlMapping = new YamlMapping(
+            $this->createStub(BlockCollectionFormat::class),
+            [$firstMergeKey, $secondMergeKey],
+            null,
+        );
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage(
@@ -822,7 +850,11 @@ final class YamlMappingTest extends TestCase
         $secondPair = $this->createStub(YamlMappingKeyValuePair::class);
         $secondPair->method(PropertyHook::get('key'))->willReturn('z');
 
-        $yamlMapping = new YamlMapping([$firstPair, $secondPair], null);
+        $yamlMapping = new YamlMapping(
+            $this->createStub(BlockCollectionFormat::class),
+            [$firstPair, $secondPair],
+            null,
+        );
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Duplicate key "z" detected.');
@@ -837,7 +869,11 @@ final class YamlMappingTest extends TestCase
         $secondPair = $this->createStub(YamlMappingKeyValuePair::class);
         $secondPair->method(PropertyHook::get('key'))->willReturn('z');
 
-        $yamlMapping = new YamlMapping([$firstPair, $secondPair], null);
+        $yamlMapping = new YamlMapping(
+            $this->createStub(BlockCollectionFormat::class),
+            [$firstPair, $secondPair],
+            null,
+        );
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Duplicate key "z" detected.');
@@ -848,7 +884,7 @@ final class YamlMappingTest extends TestCase
     public function testAMappingThatMergesItselfThrowsError(): void
     {
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
-        $yamlMapping = new YamlMapping([$mergeKey], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$mergeKey], null);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$yamlMapping]);
 
         $this->expectException(ParserException::class);
@@ -865,7 +901,7 @@ final class YamlMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlMapping = new YamlMapping([$mergeKey], null);
+        $yamlMapping = new YamlMapping($this->createStub(BlockCollectionFormat::class), [$mergeKey], null);
 
         $pairs = [];
         foreach ($yamlMapping as $outerKey => $outerValue) {
@@ -879,5 +915,119 @@ final class YamlMappingTest extends TestCase
             $pairs,
             'A nested loop over the same mapping is no circular reference.',
         );
+    }
+
+    public function testChangingTheFormatMarksTheNodeAsChanged(): void
+    {
+        $format = $this->createStub(BlockCollectionFormat::class);
+        $newFormat = $this->createStub(BlockCollectionFormat::class);
+        $parent = $this->createStub(YamlNode::class);
+        new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
+
+        $node = new YamlMapping($format, [], $parent);
+
+        $this->assertSame($format, $node->format, 'The node should keep the format it was parsed with.');
+        $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
+
+        $node->format = $newFormat;
+
+        $this->assertSame($newFormat, $node->format, 'The node should carry the format it was given.');
+        $this->assertTrue($node->wasChanged, 'Changing the format marks the node as changed.');
+        $this->assertTrue($parent->wasChanged, 'Changing the format marks the parent as changed too.');
+    }
+
+    public function testAClosingCommentIsKeptWithoutMarkingTheNodeAsChanged(): void
+    {
+        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
+
+        $node = new YamlMapping(
+            $this->createStub(BlockCollectionFormat::class),
+            [],
+            null,
+            null,
+            null,
+            null,
+            $closingComment,
+        );
+
+        $this->assertSame(
+            $closingComment,
+            $node->closingComment,
+            'The node should keep the closing comment it was parsed with.',
+        );
+        $this->assertSame($node, $closingComment->parent, 'The closing comment should know the node holding it.');
+        $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
+    }
+
+    public function testSettingAClosingCommentMarksTheNodeAsChanged(): void
+    {
+        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
+
+        $node = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
+        $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
+
+        $node->closingComment = $closingComment;
+
+        $this->assertSame($closingComment, $node->closingComment, 'The node should carry the comment it was given.');
+        $this->assertSame($node, $closingComment->parent, 'The closing comment should know the node holding it.');
+        $this->assertTrue($node->wasChanged, 'Setting a closing comment marks the node as changed.');
+    }
+
+    public function testAClosingCommentCanBeRemoved(): void
+    {
+        $node = new YamlMapping(
+            $this->createStub(BlockCollectionFormat::class),
+            [],
+            null,
+            null,
+            null,
+            null,
+            new Comment(comment: 'done', spacesBefore: 0),
+        );
+
+        $node->closingComment = null;
+
+        $this->assertNull($node->closingComment, 'The closing comment should be gone.');
+        $this->assertTrue($node->wasChanged, 'Removing the closing comment marks the node as changed.');
+    }
+
+    public function testEditingTheClosingCommentMarksTheNodeAsChanged(): void
+    {
+        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
+
+        $node = new YamlMapping(
+            $this->createStub(BlockCollectionFormat::class),
+            [],
+            null,
+            null,
+            null,
+            null,
+            $closingComment,
+        );
+
+        $closingComment->comment = 'not done after all';
+
+        $this->assertTrue($node->wasChanged, 'Editing the closing comment bubbles up into the node holding it.');
+    }
+
+    public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void
+    {
+        $node = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
+        $entry = $this->createStub(YamlMappingKeyValuePair::class);
+
+        $node->data = [$entry];
+
+        $this->assertSame($node, $entry->parent, 'The node should become the parent of every new entry.');
+    }
+
+    public function testAnAppendedValueGetsItsNewEntryAsParent(): void
+    {
+        $node = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
+        $value = $this->createStub(YamlNode::class);
+
+        $node['a'] = $value; // @phpstan-ignore offsetAssign.valueType
+
+        $this->assertSame($node->data[0], $value->parent, 'The value should get the new entry as its parent.');
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $value->parent);
     }
 }

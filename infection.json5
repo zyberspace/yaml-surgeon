@@ -25,7 +25,31 @@
                 // The indentation of the enclosing block scalar header is only ever read behind a
                 // `$blockScalarBlock !== null` check. The same line that assigns this indentation also assigns that
                 // block, so nothing can observe the initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::113"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::124",
+                // A document and a document collection always start a line at column zero, so their dumpers never
+                // read the indentation or the column. Their defaults make no difference, and no test can kill these
+                // mutants.
+                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::30",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::37",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::38",
+                // A comment behind the header of a block scalar can not continue on the next line, because that line
+                // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
+                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::97"
+            ],
+        },
+        "IncrementInteger": {
+            ignore: [
+                // A document and a document collection always start a line at column zero, so their dumpers never
+                // read the indentation or the column. Their defaults make no difference, and no test can kill these
+                // mutants.
+                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::30",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::37",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::38",
+                // A comment behind the header of a block scalar can not continue on the next line, because that line
+                // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
+                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::97"
             ],
         },
         "Break_": {
@@ -35,7 +59,14 @@
                 "YamlSurgeon\\NodeParser\\FlowCollectionParserTrait::splitEntries::143",
                 // The loop only ever sets $isCommentOnlyLine to false and never back to true. A continue merely walks
                 // the rest of the line and ends with the same result.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::173"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::186"
+            ],
+        },
+        "GreaterThan": {
+            ignore: [
+                // The anchor and the tag of a node never start at the same offset, so ">" and ">=" choose the same
+                // last property, and no test can kill this mutant.
+                "YamlSurgeon\\NodeParser\\AbstractNodeParser::createLazyYamlNode::141"
             ],
         },
         "GreaterThanOrEqualTo": {
@@ -43,15 +74,15 @@
                 // This check skips the lines in front of the closing quote of a scalar spanning lines. The two sides
                 // are only equal when the quote ends exactly at a line end. That leaves nothing on the line to search
                 // for a comment either way, so no test can tell the two comparisons apart.
-                "YamlSurgeon\\NodeParser\\CommentParserTrait::stripScalarComment::121"
+                "YamlSurgeon\\NodeParser\\CommentParserTrait::stripScalarComment::145"
             ],
         },
         "TrueValue": {
             ignore: [
                 // The set of seen keys is only read with isset(), which is true for false as well. So the value
                 // stored for a key makes no difference and no test can kill this mutant.
-                "YamlSurgeon\\Node\\YamlMapping::guardUniqueKeys::301",
-                "YamlSurgeon\\Node\\YamlFlowMapping::guardUniqueKeys::371"
+                "YamlSurgeon\\Node\\YamlMapping::guardUniqueKeys::364",
+                "YamlSurgeon\\Node\\YamlFlowMapping::guardUniqueKeys::389"
             ],
         },
         "FalseValue": {
@@ -59,7 +90,11 @@
                 // The flag remembers whether a block sequence entry started the current block. It is only ever read
                 // behind a `$currentBlock !== null` check, and creating a block always assigns it first. So nothing
                 // can observe the initial value and no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::111"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::122",
+                // Whether a block scalar keeps its blank lines is only read behind a `$blockScalarBlock !== null`
+                // check. The same line that assigns that block also assigns this flag, so nothing can observe the
+                // initial value and no test can kill this mutant.
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::125"
             ],
         },
         "LessThan": {
@@ -68,7 +103,15 @@
                 // past the last character of a line that holds nothing but spaces behind its indentation. Such a line
                 // is empty, and empty lines never reach this loop. Reading one character too far is unreachable, and
                 // no test can kill this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::169"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::182"
+            ],
+        },
+        "CastInt": {
+            ignore: [
+                // The body indentation is only compared with ">" and ">=" against an int. PHP compares a numeric
+                // string with an int as a number, so the string of digits works the same way, and no test can kill
+                // this mutant.
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::275"
             ],
         },
         "ReturnRemoval": {
@@ -76,7 +119,7 @@
                 // supports() runs for every node of the tree. It checks the first character early, so it rejects the
                 // scalars that are clearly no numbers without running every pattern. The check only saves time, so
                 // dropping its return does not change what supports() returns, and no test can kill this mutant.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::supports::92"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::supports::93"
             ],
         },
         "UnwrapSubstr": {
@@ -84,8 +127,8 @@
                 // substr() strips the "0o" or "0x" prefix before the conversion. Without it, hexdec() and octdec()
                 // return the same value, because they skip the "x" or "o" and read the zero as a leading zero. The
                 // only difference is a deprecation notice, and testing for that notice would be overkill.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::249",
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::250"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::258",
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::259"
             ],
         },
     },

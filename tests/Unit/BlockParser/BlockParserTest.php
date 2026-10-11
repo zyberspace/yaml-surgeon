@@ -850,6 +850,44 @@ final class BlockParserTest extends TestCase
             ],
         ];
 
+        yield 'A comment line at the block scalar header indent ends a body without content' => [
+            'blocksContent' => [
+                "a: |\n",
+                "# c\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n' => ['start' => 0, 'length' => 5, 'indent' => 0]],
+                ['# c\nb: 2\n' => ['start' => 5, 'length' => 9, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A comment line indented less than the block scalar body ends it' => [
+            'blocksContent' => [
+                "a: |\n",
+                "    x\n",
+                "  # c\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n    x\n' => ['start' => 0, 'length' => 11, 'indent' => 0]],
+                ['  # c\nb: 2\n' => ['start' => 11, 'length' => 11, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A comment line at the indentation of the block scalar body stays in it' => [
+            'blocksContent' => [
+                "a: |\n",
+                "    x\n",
+                "    # c\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n    x\n    # c\n' => ['start' => 0, 'length' => 19, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 19, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
         yield 'A blank line below the comment line that ends a block scalar body joins the next block' => [
             'blocksContent' => [
                 "a: |\n",
@@ -890,29 +928,191 @@ final class BlockParserTest extends TestCase
 
         yield 'A block scalar body ends at the next line of the header own indentation' => [
             'blocksContent' => [
-                "a: |\n",
+                "a: |+\n",
                 "  x\n",
                 "b: 2\n",
                 "\n",
                 "c: 3\n",
             ],
             'expectedBlocks' => [
-                ['a: |\n  x\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
-                ['b: 2\n' => ['start' => 9, 'length' => 5, 'indent' => 0]],
-                ['\nc: 3\n' => ['start' => 14, 'length' => 6, 'indent' => 0]],
+                ['a: |+\n  x\n' => ['start' => 0, 'length' => 10, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 10, 'length' => 5, 'indent' => 0]],
+                ['\nc: 3\n' => ['start' => 15, 'length' => 6, 'indent' => 0]],
             ],
         ];
 
         yield 'A block sequence entry opens a block scalar body as well' => [
             'blocksContent' => [
-                "- |\n",
+                "- |+\n",
                 "  x\n",
                 "\n",
                 "- y\n",
             ],
             'expectedBlocks' => [
-                ['- |\n  x\n\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
-                ['- y\n' => ['start' => 9, 'length' => 4, 'indent' => 0]],
+                ['- |+\n  x\n\n' => ['start' => 0, 'length' => 10, 'indent' => 0]],
+                ['- y\n' => ['start' => 10, 'length' => 4, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'Blank lines behind a clipped block scalar body join the next block' => [
+            'blocksContent' => [
+                "a: |\n",
+                "  x\n",
+                "\n",
+                "\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n  x\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ['\n\nb: 2\n' => ['start' => 9, 'length' => 7, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A blank line behind a stripped block scalar body nested in a block joins the next block' => [
+            'blocksContent' => [
+                "a:\n",
+                "  b: >-\n",
+                "    x\n",
+                "\n",
+                "c: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a:\n  b: >-\n    x\n' => ['start' => 0, 'length' => 17, 'indent' => 0]],
+                ['\nc: 2\n' => ['start' => 17, 'length' => 6, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A blank line between two body lines stays in the body' => [
+            'blocksContent' => [
+                "a: |\n",
+                "  x\n",
+                "\n",
+                "  y\n",
+                "\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n  x\n\n  y\n' => ['start' => 0, 'length' => 14, 'indent' => 0]],
+                ['\nb: 2\n' => ['start' => 14, 'length' => 6, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A blank line in front of a comment-only body line stays in the body' => [
+            'blocksContent' => [
+                "a: |\n",
+                "  x\n",
+                "\n",
+                "  # y\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n  x\n\n  # y\n' => ['start' => 0, 'length' => 16, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 16, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A blank line in front of a comment line that ends the body joins the next block' => [
+            'blocksContent' => [
+                "a: |\n",
+                "  x\n",
+                "\n",
+                "# c\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n  x\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ['\n# c\nb: 2\n' => ['start' => 9, 'length' => 10, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A blank line in front of the first body line stays in the body' => [
+            'blocksContent' => [
+                "a: |\n",
+                "\n",
+                "  x\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n\n  x\n' => ['start' => 0, 'length' => 10, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 10, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A body of blank lines only joins the next block' => [
+            'blocksContent' => [
+                "a: |\n",
+                "\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n' => ['start' => 0, 'length' => 5, 'indent' => 0]],
+                ['\nb: 2\n' => ['start' => 5, 'length' => 6, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A line of spaces past the body indentation is content and stays in the body' => [
+            'blocksContent' => [
+                "a: |\n",
+                "  x\n",
+                "   \n",
+                "\n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n  x\n   \n' => ['start' => 0, 'length' => 13, 'indent' => 0]],
+                ['\nb: 2\n' => ['start' => 13, 'length' => 6, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A line of spaces at the body indentation is a blank line and joins the next block' => [
+            'blocksContent' => [
+                "a: |\n",
+                "  x\n",
+                "  \n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |\n  x\n' => ['start' => 0, 'length' => 9, 'indent' => 0]],
+                ['  \nb: 2\n' => ['start' => 9, 'length' => 8, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A line of spaces past the indentation indicator is content and stays in the body' => [
+            'blocksContent' => [
+                "a: |2\n",
+                "    x\n",
+                "   \n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |2\n    x\n   \n' => ['start' => 0, 'length' => 16, 'indent' => 0]],
+                ['b: 2\n' => ['start' => 16, 'length' => 5, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'A line of spaces at the indentation indicator is a blank line and joins the next block' => [
+            'blocksContent' => [
+                "a: |-2\n",
+                "    x\n",
+                "  \n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |-2\n    x\n' => ['start' => 0, 'length' => 13, 'indent' => 0]],
+                ['  \nb: 2\n' => ['start' => 13, 'length' => 8, 'indent' => 0]],
+            ],
+        ];
+
+        yield 'An indentation indicator of zero takes the indentation from the first body line' => [
+            'blocksContent' => [
+                "a: |0\n",
+                "    x\n",
+                "   \n",
+                "b: 2\n",
+            ],
+            'expectedBlocks' => [
+                ['a: |0\n    x\n' => ['start' => 0, 'length' => 12, 'indent' => 0]],
+                ['   \nb: 2\n' => ['start' => 12, 'length' => 9, 'indent' => 0]],
             ],
         ];
 
@@ -1450,15 +1650,40 @@ final class BlockParserTest extends TestCase
 
         yield 'A block scalar header with a comment on the first line still opens a body' => [
             'blocksContent' => [
-                "k: | # c\n",
+                "k: |+ # c\n",
                 "    body\n",
                 "\n",
                 "  l: w\n",
             ],
             'firstLineIndent' => 2,
             'expectedBlocks' => [
-                ['start' => 0, 'length' => 19, 'indent' => 2],
-                ['start' => 19, 'length' => 7, 'indent' => 2],
+                ['start' => 0, 'length' => 20, 'indent' => 2],
+                ['start' => 20, 'length' => 7, 'indent' => 2],
+            ],
+        ];
+
+        yield 'A block scalar header in column -1 keeps a comment line in column 0 in its body' => [
+            'blocksContent' => [
+                "|\n",
+                "# c\n",
+                "x\n",
+            ],
+            'firstLineIndent' => -1,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 8, 'indent' => -1],
+            ],
+        ];
+
+        yield 'A block scalar header in column -1 ends its body at a comment line indented less than the body' => [
+            'blocksContent' => [
+                "|\n",
+                "  x\n",
+                "\n",
+                "# c\n",
+            ],
+            'firstLineIndent' => -1,
+            'expectedBlocks' => [
+                ['start' => 0, 'length' => 6, 'indent' => -1],
             ],
         ];
 

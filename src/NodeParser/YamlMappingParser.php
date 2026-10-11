@@ -7,6 +7,7 @@ namespace YamlSurgeon\NodeParser;
 use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlMappingMergeKey;
@@ -81,7 +82,8 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
     }
 
     /**
-     * @param array<string, mixed> $options {@see self::OPTION_FIRST_LINE_INDENT}
+     * @param array<string, mixed> $options {@see self::OPTION_FIRST_LINE_INDENT},
+     *                                      {@see YamlStringParser::OPTION_PARENT_INDENT}
      *
      * @throws ParserException If the node parsers are not set, a block is a complex mapping, or an option has the
      *                         wrong type.
@@ -93,10 +95,16 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
         }
 
         $firstLineIndentOption = $this->readFirstLineIndentOption($options);
+        $parentIndent = $this->readParentIndentOption($options);
 
         $entries = [];
         $setParentCallbacks = [];
+        $blocksEnd = $yaml->start;
+        $firstBlockIndent = null;
         foreach ($this->blockParser->parseBlocks($yaml, $firstLineIndentOption) as $block) {
+            $blocksEnd = $block->start + $block->length;
+            $firstBlockIndent ??= $block->indent;
+
             $blockYaml = $yaml->newFromSelf(start: $block->start, length: $block->length);
 
             // Explicit keys (`? ...`) are not supported, as in Symfony
@@ -126,7 +134,26 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
             $setParentCallbacks[] = $setParent;
         }
 
-        $mapping = new YamlMapping($entries, $parent, $yaml);
+        // The blank and comment lines behind the last entry are in no block, because no entry follows them
+        $closingYaml = $yaml->newFromSelf(
+            $blocksEnd,
+            $yaml->length === null ? null : $yaml->start + $yaml->length - $blocksEnd,
+        );
+        [, $closingComment] = $this->stripLineComments($closingYaml);
+
+        // A root collection and a collection without entries have no key or "-" to count from
+        $format = new BlockCollectionFormat(blankLinesBehindLastEntry: $this->readBlankLinesInFront($closingYaml));
+        if ($parentIndent !== null && $firstBlockIndent !== null) {
+            $format = $format->withIndentation($firstBlockIndent - $parentIndent);
+        }
+
+        $mapping = new YamlMapping(
+            $format,
+            $entries,
+            $parent,
+            $yaml,
+            closingComment: $closingComment,
+        );
         foreach ($setParentCallbacks as $setParent) {
             $setParent($mapping);
         }
@@ -153,5 +180,25 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
         }
 
         return $firstLineIndent;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @throws ParserException If the option is set but not an integer.
+     */
+    private function readParentIndentOption(array $options): ?int
+    {
+        $parentIndent = $options[YamlStringParser::OPTION_PARENT_INDENT] ?? null;
+
+        if ($parentIndent !== null && !\is_int($parentIndent)) {
+            throw new ParserException(\sprintf(
+                'Option "%s" of the YamlMappingParser has to be an integer, %s given.',
+                YamlStringParser::OPTION_PARENT_INDENT,
+                get_debug_type($parentIndent),
+            ));
+        }
+
+        return $parentIndent;
     }
 }

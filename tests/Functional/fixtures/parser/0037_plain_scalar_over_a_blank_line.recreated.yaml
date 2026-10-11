@@ -1,0 +1,11 @@
+paragraph: This sentence keeps going
+
+  below a blank line
+
+spaced: one
+
+  two
+
+  three
+
+quoted_equivalent: "this one folds\nthe very same way"

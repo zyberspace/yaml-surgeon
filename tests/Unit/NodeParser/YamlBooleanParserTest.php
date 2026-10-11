@@ -8,7 +8,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\BooleanFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\NodeParser\DefaultPriority;
@@ -21,6 +23,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlBooleanParser::class)]
+#[UsesClass(BooleanFormat::class)]
 #[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -272,9 +275,53 @@ final class YamlBooleanParserTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideParseFillsTheFormatCases')]
+    public function testParseFillsTheFormat(string $yaml, LetterCase $expectedLetterCase): void
+    {
+        $booleanNode = new YamlBooleanParser()->parse($this->createYaml($yaml));
+
+        $this->assertInstanceOf(YamlBoolean::class, $booleanNode);
+        $this->assertSame(
+            $expectedLetterCase,
+            $booleanNode->format->letterCase,
+            'The format should record the letter casing of the source.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedLetterCase: LetterCase}>
+     */
+    public static function provideParseFillsTheFormatCases(): iterable
+    {
+        yield 'lowercase true' => ['yaml' => 'true', 'expectedLetterCase' => LetterCase::LOWERCASE];
+
+        yield 'capitalized true' => ['yaml' => 'True', 'expectedLetterCase' => LetterCase::CAPITALIZED];
+
+        yield 'uppercase true' => ['yaml' => 'TRUE', 'expectedLetterCase' => LetterCase::UPPERCASE];
+
+        yield 'lowercase false' => ['yaml' => 'false', 'expectedLetterCase' => LetterCase::LOWERCASE];
+
+        yield 'capitalized false' => ['yaml' => 'False', 'expectedLetterCase' => LetterCase::CAPITALIZED];
+
+        yield 'uppercase false' => ['yaml' => 'FALSE', 'expectedLetterCase' => LetterCase::UPPERCASE];
+
+        yield 'mixed case true is lowercase' => ['yaml' => 'tRuE', 'expectedLetterCase' => LetterCase::LOWERCASE];
+
+        yield 'mixed case false with an uppercase first letter is capitalized' => [
+            'yaml' => 'FaLsE',
+            'expectedLetterCase' => LetterCase::CAPITALIZED,
+        ];
+
+        yield 'true with surrounding whitespace' => [
+            'yaml' => "  True \n",
+            'expectedLetterCase' => LetterCase::CAPITALIZED,
+        ];
+    }
+
     public function testParseReadsTheComments(): void
     {
         $booleanNode = new YamlBooleanParser()->parse($this->createYaml(<<<'YAML'
+
             # Above
             true  # Behind
 
@@ -283,6 +330,11 @@ final class YamlBooleanParserTest extends TestCase
         $this->assertInstanceOf(YamlBoolean::class, $booleanNode);
         $this->assertTrue($booleanNode->data, 'The comments should not end up in the boolean.');
         $this->assertSame('Above', $booleanNode->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertSame(
+            [0 => "\n"],
+            $booleanNode->lineComment->blankLines,
+            'The blank line in front should be kept.',
+        );
         $this->assertSame(2, $booleanNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
         $this->assertSame('Behind', $booleanNode->trailingComment->comment, 'The comment behind should be read.');
     }

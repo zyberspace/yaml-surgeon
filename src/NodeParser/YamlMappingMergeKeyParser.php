@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlMapping;
@@ -39,6 +40,7 @@ class YamlMappingMergeKeyParser extends AbstractMappingKeyValuePairParser
      * @param YamlNode<mixed> $value
      */
     protected function createEntry(
+        MappingKeyValuePairFormat $format,
         int|string $key,
         YamlNode $value,
         YamlMapping $parent,
@@ -47,6 +49,6 @@ class YamlMappingMergeKeyParser extends AbstractMappingKeyValuePairParser
         ?Comment $trailingComment,
         ?Tag $keyTag,
     ): YamlMappingMergeKey {
-        return new YamlMappingMergeKey($value, $parent, $yaml, $lineComment, $trailingComment);
+        return new YamlMappingMergeKey($format, $value, $parent, $yaml, $lineComment, $trailingComment);
     }
 }

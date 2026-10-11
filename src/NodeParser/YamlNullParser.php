@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Enum\LetterCase;
+use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\YamlReference;
@@ -57,7 +60,7 @@ class YamlNullParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
         [$sourceYaml, $trailingComment] = $this->stripScalarComment(
             $contentYaml,
             $this->readFirstLineColumnOption($options),
@@ -68,6 +71,15 @@ class YamlNullParser implements NodeParserInterface
             throw new ParserException(\sprintf('Can not parse "%s" as null.', addslashes($source)), $yaml);
         }
 
-        return new YamlNull(null, $parent, $yaml, $lineComment, $trailingComment);
+        // A casing beyond the three the core schema lists, as in `nUlL`, is not kept
+        $format = match (true) {
+            $source === '' => new NullFormat(type: NullType::EMPTY, letterCase: null),
+            $source === '~' => new NullFormat(type: NullType::TILDE, letterCase: null),
+            $source === 'NULL' => new NullFormat(letterCase: LetterCase::UPPERCASE),
+            ctype_upper($source[0]) => new NullFormat(letterCase: LetterCase::CAPITALIZED),
+            default => new NullFormat(),
+        };
+
+        return new YamlNull($format, null, $parent, $yaml, $lineComment, $trailingComment);
     }
 }

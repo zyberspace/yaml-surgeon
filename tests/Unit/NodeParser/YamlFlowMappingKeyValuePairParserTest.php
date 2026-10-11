@@ -307,6 +307,69 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $this->assertNull($pair->lineComment, 'The pair should give the comment lines in front of it to its value.');
     }
 
+    #[DataProvider('provideParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfThePairCases')]
+    public function testParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfThePair(
+        string $yaml,
+        string $expectedWhitespaceBeforeLineComment,
+        string $expectedWhitespaceBefore,
+    ): void {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowMapping::class));
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            $expectedWhitespaceBeforeLineComment,
+            $pair->format->whitespaceBeforeLineComment,
+            'The whitespace in front of the comment lines should be recorded, so a dump writes it back.',
+        );
+        $this->assertSame(
+            $expectedWhitespaceBefore,
+            $pair->format->whitespaceBefore,
+            'The indentation in front of the pair should be recorded.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedWhitespaceBeforeLineComment: string,
+     *     expectedWhitespaceBefore: string,
+     * }>
+     */
+    public static function provideParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfThePairCases(): iterable
+    {
+        yield 'comment lines on a line of their own' => [
+            'yaml' => "\n  # c\n  a: 1",
+            'expectedWhitespaceBeforeLineComment' => "\n",
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'blank lines around the comment lines' => [
+            'yaml' => "\n \n  # c\n  # d\n\n  a: 1",
+            'expectedWhitespaceBeforeLineComment' => "\n \n",
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'comment lines behind the opener' => [
+            'yaml' => " # c\n  a: 1",
+            'expectedWhitespaceBeforeLineComment' => '',
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'comment lines in a CRLF file' => [
+            'yaml' => "\r\n  # c\r\n\r\n  a: 1",
+            'expectedWhitespaceBeforeLineComment' => "\r\n",
+            'expectedWhitespaceBefore' => '  ',
+        ];
+
+        yield 'blank lines without comment lines' => [
+            'yaml' => "\n\n  a: 1",
+            'expectedWhitespaceBeforeLineComment' => '',
+            'expectedWhitespaceBefore' => "\n\n  ",
+        ];
+    }
+
     /**
      * A flow collection spanning lines is written like JSON, with the comment for a pair behind its comma:
      *
@@ -320,7 +383,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
      */
     public function testParseHandsTheCommentBehindTheCommaToTheValue(): void
     {
-        $comment = new Comment('HTTP', 1, 1);
+        $comment = new Comment(comment: 'HTTP');
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $pair = $parser->parse(
@@ -347,7 +410,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
      */
     public function testParseKeepsTheCommentBehindTheColonOnThePair(): void
     {
-        $commentBehindComma = new Comment('Port', 1, 1);
+        $commentBehindComma = new Comment(comment: 'Port');
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $pair = $parser->parse(
@@ -419,14 +482,14 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
 
         yield 'the comment behind the comma' => [
             'yaml' => "\n  http:",
-            'commentBehindComma' => new Comment('HTTP', 1, 1),
+            'commentBehindComma' => new Comment(comment: 'HTTP'),
             'expectedComment' => 'HTTP',
         ];
     }
 
     public function testParseKeepsTheCommentBehindTheColonWhenTheEmptyValueHoldsTheOneBehindTheComma(): void
     {
-        $commentBehindComma = new Comment('Port', 1, 1);
+        $commentBehindComma = new Comment(comment: 'Port');
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $pair = $parser->parse(
@@ -445,6 +508,186 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             'HTTP',
             $pair->trailingComment?->comment,
             'The pair should keep the comment behind the colon.',
+        );
+    }
+
+    #[DataProvider('provideParseRecordsWhatStandsBetweenTheColonAndTheValueCases')]
+    public function testParseRecordsWhatStandsBetweenTheColonAndTheValue(
+        string $yaml,
+        FlowMappingKeyValuePairFormat $expectedFormat,
+    ): void {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowMapping::class));
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertEquals(
+            $expectedFormat,
+            $pair->format,
+            'The comment lines and the whitespace between the colon and the value should be recorded.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedFormat: FlowMappingKeyValuePairFormat}>
+     */
+    public static function provideParseRecordsWhatStandsBetweenTheColonAndTheValueCases(): iterable
+    {
+        yield 'comment lines below the colon' => [
+            'yaml' => <<<'YAML'
+
+                  a:
+
+                    # c
+                    1
+                YAML,
+            'expectedFormat' => new FlowMappingKeyValuePairFormat(
+                whitespaceBefore: "\n  ",
+                whitespaceAfterColon: "\n",
+                isValueCommentBehindColon: true,
+                whitespaceBeforeValue: '    ',
+            ),
+        ];
+
+        yield 'comment lines below a comment behind the colon' => [
+            'yaml' => <<<'YAML'
+
+                  a: # t
+                    # c
+                    1
+                YAML,
+            'expectedFormat' => new FlowMappingKeyValuePairFormat(
+                whitespaceBefore: "\n  ",
+                whitespaceAfterColon: "\n",
+                isValueCommentBehindColon: true,
+                whitespaceBeforeValue: '    ',
+            ),
+        ];
+
+        yield 'spaces behind the colon in front of comment lines' => [
+            'yaml' => "\n  a:   \n    # c\n    1",
+            'expectedFormat' => new FlowMappingKeyValuePairFormat(
+                whitespaceBefore: "\n  ",
+                whitespaceAfterColon: "   \n",
+                isValueCommentBehindColon: true,
+                whitespaceBeforeValue: '    ',
+            ),
+        ];
+
+        yield 'comment lines and blank lines in front of an anchor in another column' => [
+            'yaml' => <<<'YAML'
+
+                  a:
+
+                   # c
+
+                    &x 1
+                YAML,
+            'expectedFormat' => new FlowMappingKeyValuePairFormat(
+                whitespaceBefore: "\n  ",
+                whitespaceAfterColon: "\n    ",
+                isValueCommentBehindColon: true,
+                isValueCommentInFrontOfProperties: true,
+            ),
+        ];
+
+        yield 'comment lines in front of the anchor' => [
+            'yaml' => <<<'YAML'
+
+                  a:
+                    # c
+                    &x 1
+                YAML,
+            'expectedFormat' => new FlowMappingKeyValuePairFormat(
+                whitespaceBefore: "\n  ",
+                whitespaceAfterColon: "\n    ",
+                isValueCommentBehindColon: true,
+                isValueCommentInFrontOfProperties: true,
+            ),
+        ];
+
+        yield 'comment lines in front of the tag of a value below it' => [
+            'yaml' => <<<'YAML'
+
+                  a:
+                    # c
+                    !!str
+                      1
+                YAML,
+            'expectedFormat' => new FlowMappingKeyValuePairFormat(
+                whitespaceBefore: "\n  ",
+                whitespaceAfterColon: "\n    ",
+                isValueCommentBehindColon: true,
+                isValueCommentInFrontOfProperties: true,
+                whitespaceBeforeValue: '      ',
+            ),
+        ];
+
+        yield 'comment lines behind the tag' => [
+            'yaml' => <<<'YAML'
+
+                  a: !!str
+                    # c
+                    1
+                YAML,
+            'expectedFormat' => new FlowMappingKeyValuePairFormat(
+                whitespaceBefore: "\n  ",
+                isValueCommentBehindColon: true,
+                whitespaceBeforeValue: '    ',
+            ),
+        ];
+
+        yield 'value below its tag and a blank line' => [
+            'yaml' => <<<'YAML'
+
+                  a: !!str
+
+                    1
+                YAML,
+            'expectedFormat' => new FlowMappingKeyValuePairFormat(
+                whitespaceBefore: "\n  ",
+                whitespaceBeforeValue: "\n    ",
+            ),
+        ];
+
+        yield 'value on the line of its anchor below its tag' => [
+            'yaml' => <<<'YAML'
+
+                  a: !!str
+                    &x 1
+                YAML,
+            'expectedFormat' => new FlowMappingKeyValuePairFormat(whitespaceBefore: "\n  "),
+        ];
+    }
+
+    public function testParseKeepsTheCommentInFrontOfThePairWhenCommentLinesStandInFrontOfTheAnchor(): void
+    {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse(
+            $this->createYaml(
+                <<<'YAML'
+
+                      # in front of the pair
+                      a:
+                        # in front of the anchor
+                        &x 1
+                    YAML,
+                setLength: true,
+            ),
+            $this->createStub(YamlFlowMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(
+            'in front of the pair',
+            $pair->lineComment?->comment,
+            'The pair should keep the comment lines in front of it.',
+        );
+        $this->assertSame(
+            'in front of the anchor',
+            $pair->value->lineComment?->comment,
+            'The value should hold the comment lines in front of its anchor.',
         );
     }
 
@@ -658,6 +901,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                     YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
@@ -670,6 +914,39 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             $this->createYaml('a: 1', setLength: true),
             $this->createStub(YamlFlowMapping::class),
             [YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base']],
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        new \ReflectionClass($pair->value)->initializeLazyObject($pair->value);
+    }
+
+    public function testParseRelaysTheParentIndentToTheValue(): void
+    {
+        $valueParser = $this->createMock(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $valueParser->expects($this->once())->method('parse')
+            ->with(
+                $this->anything(),
+                $this->anything(),
+                [
+                    YamlFlowMappingKeyValuePairParser::OPTION_FIRST_LINE_COLUMN => 3,
+                    YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
+                    YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                    YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 4,
+                ],
+            )
+            ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))
+        ;
+
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers(
+            $this->createNodeParserCollection(detectedParser: $valueParser),
+        );
+        $pair = $parser->parse(
+            $this->createYaml('a: 1', setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+            [YamlStringParser::OPTION_PARENT_INDENT => 4],
         );
 
         $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
@@ -694,6 +971,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     YamlFlowMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                     YamlFlowMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
+                    YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
             ->willReturn(new YamlString($this->createStub(StringFormat::class), '1', null))

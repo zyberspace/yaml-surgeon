@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace YamlSurgeon\Tests\Unit\NodeParser;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\BlockCollectionInterface;
 use YamlSurgeon\BlockParser\BlockInterface;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\BlockCollectionFormat;
+use YamlSurgeon\Format\SequenceItemFormat;
+use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
@@ -29,6 +34,8 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(YamlSequenceParser::class)]
 #[UsesClass(YamlSequence::class)]
 #[UsesClass(YamlSequenceItem::class)]
+#[UsesClass(BlockCollectionFormat::class)]
+#[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
@@ -263,7 +270,11 @@ final class YamlSequenceParserTest extends TestCase
         $blockParser = $this->createMock(BlockParserInterface::class);
         $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
 
-        $item = new YamlSequenceItem($this->createStub(YamlNode::class), null);
+        $item = new YamlSequenceItem(
+            $this->createStub(SequenceItemFormat::class),
+            $this->createStub(YamlNode::class),
+            null,
+        );
         $itemParser = $this->createMock(YamlSequenceItemParser::class);
         $itemParser->method('willReturn')->willReturn(YamlSequenceItem::class);
         $itemParser->expects($this->once())->method('parse')
@@ -393,7 +404,11 @@ final class YamlSequenceParserTest extends TestCase
             function (YamlReference $yaml, ?YamlNode $parent, array $options) use (&$columns): YamlSequenceItem {
                 $columns[] = $options[YamlSequenceParser::OPTION_FIRST_LINE_COLUMN];
 
-                return new YamlSequenceItem($this->createStub(YamlNode::class), null);
+                return new YamlSequenceItem(
+                    $this->createStub(SequenceItemFormat::class),
+                    $this->createStub(YamlNode::class),
+                    null,
+                );
             },
         );
         $nodeParsers = $this->createMock(NodeParserCollection::class);
@@ -440,5 +455,244 @@ final class YamlSequenceParserTest extends TestCase
             'A "!!seq" routes an empty YAML string here, and a collection tag over no content is the empty '
                 .'collection.',
         );
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('provideParseRecordsTheIndentationOfTheFirstEntryCases')]
+    public function testParseRecordsTheIndentationOfTheFirstEntry(
+        int $firstIndent,
+        array $options,
+        int $expectedIndentation,
+    ): void {
+        $firstBlock = $this->createStub(BlockInterface::class);
+        $firstBlock->method(PropertyHook::get('indent'))->willReturn($firstIndent);
+        $firstBlock->method(PropertyHook::get('start'))->willReturn(0);
+        $firstBlock->method(PropertyHook::get('length'))->willReturn(4);
+        $firstBlock->method(PropertyHook::get('possibleAnchors'))->willReturn([]);
+        $secondBlock = $this->createStub(BlockInterface::class);
+        $secondBlock->method(PropertyHook::get('indent'))->willReturn(9);
+        $secondBlock->method(PropertyHook::get('start'))->willReturn(4);
+        $secondBlock->method(PropertyHook::get('length'))->willReturn(4);
+        $secondBlock->method(PropertyHook::get('possibleAnchors'))->willReturn([]);
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->exactly(3))->method('valid')->willReturnOnConsecutiveCalls(true, true, false);
+        $blockCollection->expects($this->exactly(2))
+            ->method('current')
+            ->willReturnOnConsecutiveCalls($firstBlock, $secondBlock)
+        ;
+        $blockParser = $this->createStub(BlockParserInterface::class);
+        $blockParser->method('parseBlocks')->willReturn($blockCollection);
+
+        $entryParser = $this->createStub(YamlSequenceItemParser::class);
+        $entryParser->method('willReturn')->willReturn(YamlSequenceItem::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($entryParser);
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers($nodeParsers);
+        $sequence = $parser->parse($this->createYaml("- 1\n- 2\n", setLength: true), null, $options);
+
+        $this->assertInstanceOf(YamlSequence::class, $sequence);
+        $this->assertSame(
+            $expectedIndentation,
+            $sequence->format->indentation,
+            'The format should record how far the first entry sits to the right of the key or the "-".',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{firstIndent: int, options: array<string, mixed>, expectedIndentation: int}>
+     */
+    public static function provideParseRecordsTheIndentationOfTheFirstEntryCases(): iterable
+    {
+        yield 'below a key' => [
+            'firstIndent' => 4,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 0],
+            'expectedIndentation' => 4,
+        ];
+
+        yield 'below a key that is indented itself' => [
+            'firstIndent' => 6,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 2],
+            'expectedIndentation' => 4,
+        ];
+
+        yield 'a sequence in the column of its key' => [
+            'firstIndent' => 2,
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 2],
+            'expectedIndentation' => 0,
+        ];
+
+        yield 'a root collection' => ['firstIndent' => 0, 'options' => [], 'expectedIndentation' => 2];
+    }
+
+    public function testParseGivesACollectionWithoutEntriesTheDefaultIndentation(): void
+    {
+        $blockParser = $this->createStub(BlockParserInterface::class);
+        $blockParser->method('parseBlocks')->willReturn($this->createStub(BlockCollectionInterface::class));
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers($this->createStub(NodeParserCollection::class));
+
+        $sequence = $parser->parse(
+            $this->createYaml('', setLength: true),
+            null,
+            [YamlStringParser::OPTION_PARENT_INDENT => 4],
+        );
+
+        $this->assertInstanceOf(YamlSequence::class, $sequence);
+        $this->assertSame(
+            2,
+            $sequence->format->indentation,
+            'A collection without entries has nothing to count from, so it should keep the default.',
+        );
+    }
+
+    public function testParseThrowsErrorOnAParentIndentOptionOfTheWrongType(): void
+    {
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->never())->method('parseBlocks');
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers(
+            $this->createStub(NodeParserCollection::class),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Option "parentIndent" of the YamlSequenceParser has to be an integer, string given.',
+        );
+
+        $parser->parse($this->createYaml("- foo\n"), null, [YamlStringParser::OPTION_PARENT_INDENT => '2']);
+    }
+
+    #[DataProvider('provideParseReadsTheBlankAndCommentLinesBehindTheLastEntryCases')]
+    public function testParseReadsTheBlankAndCommentLinesBehindTheLastEntry(
+        string $yaml,
+        ?int $length,
+        string $expectedBlankLines,
+        ?string $expectedComment,
+    ): void {
+        $block = new class implements BlockInterface {
+            /**
+             * @var string[]
+             */
+            public array $possibleAnchors = [];
+
+            public bool $locked = true;
+
+            public int $indent = 0;
+
+            public int $start = 0;
+
+            public int $length = 5;
+
+            public function read(?int $limit = null): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+
+            public function lock(): never
+            {
+                throw new \BadMethodCallException('Not implemented');
+            }
+        };
+        $blockCollection = $this->createMock(BlockCollectionInterface::class);
+        $blockCollection->expects($this->exactly(2))->method('valid')->willReturnOnConsecutiveCalls(true, false);
+        $blockCollection->expects($this->once())->method('current')->willReturn($block);
+        $blockParser = $this->createStub(BlockParserInterface::class);
+        $blockParser->method('parseBlocks')->willReturn($blockCollection);
+
+        $entryParser = $this->createStub(YamlSequenceItemParser::class);
+        $entryParser->method('willReturn')->willReturn(YamlSequenceItem::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($entryParser);
+
+        $parser = new YamlSequenceParser($blockParser)->setNodeParsers($nodeParsers);
+        $sequence = $parser->parse(new YamlReference(new YamlDataHolder($yaml), length: $length));
+
+        $this->assertInstanceOf(YamlSequence::class, $sequence);
+        $this->assertSame(
+            $expectedBlankLines,
+            $sequence->format->blankLinesBehindLastEntry,
+            'The blank lines in front of the closing comment should be read into the format.',
+        );
+        if ($expectedComment === null) {
+            $this->assertNull($sequence->closingComment, 'Without comment lines behind the last entry there is none.');
+
+            return;
+        }
+
+        $this->assertInstanceOf(
+            Comment::class,
+            $sequence->closingComment,
+            'The comment lines behind the last entry should be read into the closing comment.',
+        );
+        $this->assertSame($expectedComment, $sequence->closingComment->comment, 'The comment content should be read.');
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     length: null|int,
+     *     expectedBlankLines: string,
+     *     expectedComment: null|string,
+     * }>
+     */
+    public static function provideParseReadsTheBlankAndCommentLinesBehindTheLastEntryCases(): iterable
+    {
+        yield 'nothing behind the last entry' => [
+            'yaml' => "- ab\n",
+            'length' => 5,
+            'expectedBlankLines' => '',
+            'expectedComment' => null,
+        ];
+
+        yield 'blank line behind the last entry' => [
+            'yaml' => "- ab\n\n",
+            'length' => 6,
+            'expectedBlankLines' => "\n",
+            'expectedComment' => null,
+        ];
+
+        yield 'comment lines behind the last entry' => [
+            'yaml' => <<<'YAML'
+                - ab
+                # last
+
+                # more
+
+                YAML,
+            'length' => 20,
+            'expectedBlankLines' => '',
+            'expectedComment' => "last\nmore",
+        ];
+
+        yield 'comment line in front of the end of the YAML string' => [
+            'yaml' => "- ab\n# last\n# outside\n",
+            'length' => 12,
+            'expectedBlankLines' => '',
+            'expectedComment' => 'last',
+        ];
+
+        yield 'comment line running to the end of the stream' => [
+            'yaml' => "- ab\n# last\n",
+            'length' => null,
+            'expectedBlankLines' => '',
+            'expectedComment' => 'last',
+        ];
+
+        yield 'blank lines in front of the comment lines' => [
+            'yaml' => "- ab\n\n  \n# last\n",
+            'length' => null,
+            'expectedBlankLines' => "\n  \n",
+            'expectedComment' => 'last',
+        ];
+
+        yield 'blank line beyond the end of the YAML string' => [
+            'yaml' => "- ab\n\n\n",
+            'length' => 6,
+            'expectedBlankLines' => "\n",
+            'expectedComment' => null,
+        ];
     }
 }

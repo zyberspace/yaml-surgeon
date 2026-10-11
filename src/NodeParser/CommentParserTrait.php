@@ -40,28 +40,38 @@ trait CommentParserTrait
     /**
      * Cuts the blank and comment-only lines off the front of the selected YAML.
      *
-     * Blank lines are cut off too, but they are not part of the resulting comment. The node the comment belongs to
-     * should track them.
+     * The comment keeps the blank lines between its lines and behind its last line. The blank lines in front of its
+     * first line are cut off too. By default they are no part of the comment, because an entry or a collection reads
+     * them with {@see readBlankLinesInFront()}.
+     *
+     * @param bool $keepBlankLinesInFront Whether the comment keeps the blank lines in front of its first line, as the
+     *                                    comment lines of a value below its key or of a root node do.
      *
      * @return array{0: YamlReference, 1: null|Comment} The YAML from its first content line on, and the comment lines
      *                                                  cut off in front of it, if any. Store the comment in the node
      *                                                  property `$lineComment`.
      */
-    protected function stripLineComments(YamlReference $yaml): array
+    protected function stripLineComments(YamlReference $yaml, bool $keepBlankLinesInFront = false): array
     {
         $contentStart = $yaml->start;
         $comments = [];
+        $blankLines = [];
         $firstCommentLine = null;
 
         foreach ($yaml->lines() as $line) {
-            if (trim($line) !== '') {
+            if (trim($line) === '') {
+                if ($firstCommentLine !== null || $keepBlankLinesInFront) {
+                    $index = \count($comments);
+                    $blankLines[$index] = ($blankLines[$index] ?? '').$line;
+                }
+            } else {
                 $indent = strspn($line, ' ');
                 if ($line[$indent] !== '#') {
                     break;
                 }
 
                 $firstCommentLine ??= $line;
-                $comments[] = trim(substr($line, $indent + 1));
+                $comments[] = substr($line, $indent + 1);
             }
 
             $contentStart += \strlen($line);
@@ -73,12 +83,7 @@ trait CommentParserTrait
 
         $comment = null;
         if ($firstCommentLine !== null) {
-            $spacesBefore = strspn($firstCommentLine, ' ');
-            $comment = new Comment(
-                implode("\n", $comments),
-                $spacesBefore,
-                strspn($firstCommentLine, ' ', $spacesBefore + 1),
-            );
+            $comment = $this->createComment($comments, strspn($firstCommentLine, ' '), $blankLines);
         }
 
         return [
@@ -88,6 +93,25 @@ trait CommentParserTrait
             ),
             $comment,
         ];
+    }
+
+    /**
+     * Returns the blank lines in front of the first line that is not blank, such as the "\n" of a blank line over
+     * `# c` over `a: 1`. {@see stripLineComments()} cuts them off with the comment, but they belong to the entry below
+     * them.
+     */
+    protected function readBlankLinesInFront(YamlReference $yaml): string
+    {
+        $blankLines = '';
+        foreach ($yaml->lines() as $line) {
+            if (trim($line) !== '' || !str_ends_with($line, "\n")) {
+                break;
+            }
+
+            $blankLines .= $line;
+        }
+
+        return $blankLines;
     }
 
     /**
@@ -181,10 +205,10 @@ trait CommentParserTrait
 
         return [
             $yaml->newFromSelf(start: $yaml->start, length: $commentStart),
-            new Comment(
-                implode("\n", $this->readTrailingCommentLines($yaml, $firstLine, $numberSign, $firstLineColumn)),
+            $this->createComment(
+                $this->readTrailingCommentLines($yaml, $firstLine, $numberSign, $firstLineColumn),
                 $numberSign - $commentStart,
-                strspn($firstLine, ' ', $numberSign + 1),
+                [],
             ),
         ];
     }
@@ -228,7 +252,7 @@ trait CommentParserTrait
                 start: $yaml->start + $commentLength,
                 length: $yaml->length === null ? null : $yaml->length - $commentLength,
             ),
-            new Comment(implode("\n", $comments), $numberSign, strspn($firstLine, ' ', $numberSign + 1)),
+            $this->createComment($comments, $numberSign, []),
         ];
     }
 
@@ -257,8 +281,9 @@ trait CommentParserTrait
      * Tells whether anything besides blank and comment-only lines follows the first line of the selected YAML.
      *
      * A scalar written as a single token, such as a number, a boolean or `null`, can never span lines. The parsers
-     * that read one therefore decline a YAML string with content below its first line. The comment run that trails
-     * the last value of a file stays inside that value's YAML string, so comment-only lines do not count as content.
+     * that read one therefore decline a YAML string with content below its first line. The further lines of a trailing
+     * comment and a comment line below the value of a flow entry stay inside the value's YAML string, so comment-only
+     * lines do not count as content.
      */
     protected function holdsContentBelowFirstLine(YamlReference $yaml): bool
     {
@@ -290,9 +315,9 @@ trait CommentParserTrait
      *   k: v # first
      *        # second
      *
-     * -> new Comment("first\nsecond");
+     * -> [' first', ' second']
      *
-     * @return string[]
+     * @return list<string>
      */
     private function readTrailingCommentLines(
         YamlReference $yaml,
@@ -300,7 +325,7 @@ trait CommentParserTrait
         int $numberSign,
         int $firstLineColumn,
     ): array {
-        $comments = [trim(substr($firstLine, $numberSign + 1))];
+        $comments = [substr($firstLine, $numberSign + 1)];
         $numberSignColumn = $numberSign + $firstLineColumn;
 
         $isFirstLine = true;
@@ -316,9 +341,40 @@ trait CommentParserTrait
                 break;
             }
 
-            $comments[] = trim(substr($line, $indent + 1));
+            $comments[] = substr($line, $indent + 1);
         }
 
         return $comments;
+    }
+
+    /**
+     * Builds a comment from the text behind the '#' sign of each of its lines. The spaces that every line with text
+     * has behind its '#' sign are cut off, and a line keeps the spaces it has beyond those, so a commented-out YAML
+     * string keeps its indentation.
+     *
+     * @param list<string>       $lines
+     * @param array<int, string> $blankLines
+     */
+    private function createComment(array $lines, int $spacesBefore, array $blankLines): Comment
+    {
+        $leadingSpaces = null;
+        foreach ($lines as $index => $line) {
+            $lines[$index] = rtrim($line);
+            if ($lines[$index] !== '') {
+                $leadingSpaces = min($leadingSpaces ?? PHP_INT_MAX, strspn($lines[$index], ' '));
+            }
+        }
+
+        $leadingSpaces ??= 0;
+
+        return new Comment(
+            comment: implode(
+                "\n",
+                array_map(static fn (string $line): string => substr($line, $leadingSpaces), $lines),
+            ),
+            spacesBefore: $spacesBefore,
+            leadingSpaces: $leadingSpaces,
+            blankLines: $blankLines,
+        );
     }
 }

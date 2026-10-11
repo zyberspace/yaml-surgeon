@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Node;
 
+use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -14,6 +15,30 @@ use YamlSurgeon\YamlReference;
 class YamlDocument extends YamlNode implements \ArrayAccess
 {
     use ForwardingArrayAccessTrait;
+
+    public DocumentFormat $format {
+        set {
+            $this->format = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    /**
+     * Holds the comment lines behind a root node that is no block collection, such as `# end` of `[1, 2]` over
+     * `# end`. A root block collection holds its own in its `$closingComment`.
+     */
+    public ?Comment $closingComment {
+        set {
+            if ($value !== null) {
+                $value->parent = $this;
+            }
+
+            $this->closingComment = $value;
+
+            $this->markAsChanged();
+        }
+    }
 
     public string $documentHeader {
         set {
@@ -52,18 +77,26 @@ class YamlDocument extends YamlNode implements \ArrayAccess
      * @param YamlNode<mixed> $data
      */
     public function __construct(
+        DocumentFormat $format,
         string $documentHeader,
         string $documentFooter,
         YamlNode $data,
         YamlDocumentCollection $parent,
         ?YamlReference $yaml = null,
+        ?Comment $closingComment = null,
     ) {
         parent::__construct($data, $parent, $yaml);
 
-        // Set initial document header and footer without marking the node as changed
+        // Set the initial values without marking the node as changed
         $reflection = new \ReflectionClass($this);
+        $reflection->getProperty('format')->setRawValue($this, $format);
         $reflection->getProperty('documentHeader')->setRawValue($this, $documentHeader);
         $reflection->getProperty('documentFooter')->setRawValue($this, $documentFooter);
+        $reflection->getProperty('closingComment')->setRawValue($this, $closingComment);
+
+        if ($closingComment !== null) {
+            $closingComment->parent = $this;
+        }
     }
 
     /**
@@ -103,6 +136,15 @@ class YamlDocument extends YamlNode implements \ArrayAccess
         if (!$data instanceof YamlNode) {
             throw new \InvalidArgumentException('YamlDocument data must be an a YamlNode.');
         }
+    }
+
+    /**
+     * @param YamlNode<mixed> $oldData
+     * @param YamlNode<mixed> $newData
+     */
+    protected function onDataChanged(mixed $oldData, mixed $newData): void
+    {
+        $this->adoptChild($newData);
     }
 
     /**

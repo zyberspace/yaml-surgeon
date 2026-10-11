@@ -6,7 +6,9 @@ namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Node\YamlNode;
@@ -16,6 +18,7 @@ use YamlSurgeon\Node\YamlNumber;
  * @internal
  */
 #[CoversClass(YamlNumber::class)]
+#[UsesClass(NumberFormat::class)]
 final class YamlNumberTest extends TestCase
 {
     public function testDataCanBeAnInteger(): void
@@ -88,6 +91,198 @@ final class YamlNumberTest extends TestCase
 
         $this->assertSame($format, $yamlNumber->format, 'A failed format change should keep the old format.');
         $this->assertFalse($yamlNumber->wasChanged, 'A failed format change should not mark the number as changed.');
+    }
+
+    #[DataProvider('provideChangingTheDataBringsTheFormatInLineCases')]
+    public function testChangingTheDataBringsTheFormatInLine(
+        NumberType $type,
+        NumberSign $sign,
+        float|int $data,
+        NumberType $expectedType,
+        NumberSign $expectedSign,
+    ): void {
+        $format = new NumberFormat()
+            ->withType($type)
+            ->withSign($sign)
+        ;
+        $yamlNumber = new YamlNumber($format, 1, null);
+
+        $yamlNumber->data = $data;
+
+        $this->assertSame($expectedType, $yamlNumber->format->type, 'The format should switch to a type that fits.');
+        $this->assertSame($expectedSign, $yamlNumber->format->sign, 'The format should switch to a sign that fits.');
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     type: NumberType,
+     *     sign: NumberSign,
+     *     data: float|int,
+     *     expectedType: NumberType,
+     *     expectedSign: NumberSign,
+     * }>
+     */
+    public static function provideChangingTheDataBringsTheFormatInLineCases(): iterable
+    {
+        yield 'an integer stays an integer' => [
+            'type' => NumberType::INTEGER,
+            'sign' => NumberSign::POSITIVE,
+            'data' => 5,
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::POSITIVE,
+        ];
+
+        yield 'a negative integer gets a minus sign' => [
+            'type' => NumberType::INTEGER,
+            'sign' => NumberSign::POSITIVE,
+            'data' => -5,
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NEGATIVE,
+        ];
+
+        yield 'a positive integer loses its minus sign' => [
+            'type' => NumberType::INTEGER,
+            'sign' => NumberSign::NEGATIVE,
+            'data' => 5,
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'zero keeps its minus sign' => [
+            'type' => NumberType::INTEGER,
+            'sign' => NumberSign::NEGATIVE,
+            'data' => 0,
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NEGATIVE,
+        ];
+
+        yield 'zero keeps having no sign' => [
+            'type' => NumberType::INTEGER,
+            'sign' => NumberSign::NONE,
+            'data' => 0,
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'an integer that becomes a float' => [
+            'type' => NumberType::INTEGER,
+            'sign' => NumberSign::NONE,
+            'data' => 3.5,
+            'expectedType' => NumberType::FLOAT,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'a hexadecimal stays a hexadecimal' => [
+            'type' => NumberType::HEXADECIMAL,
+            'sign' => NumberSign::NONE,
+            'data' => 26,
+            'expectedType' => NumberType::HEXADECIMAL,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'a hexadecimal can be zero' => [
+            'type' => NumberType::HEXADECIMAL,
+            'sign' => NumberSign::NONE,
+            'data' => 0,
+            'expectedType' => NumberType::HEXADECIMAL,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'a negative hexadecimal becomes an integer' => [
+            'type' => NumberType::HEXADECIMAL,
+            'sign' => NumberSign::NONE,
+            'data' => -26,
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NEGATIVE,
+        ];
+
+        yield 'a negative octal becomes an integer' => [
+            'type' => NumberType::OCTAL,
+            'sign' => NumberSign::NONE,
+            'data' => -12,
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NEGATIVE,
+        ];
+
+        yield 'a hexadecimal that becomes a float' => [
+            'type' => NumberType::HEXADECIMAL,
+            'sign' => NumberSign::NONE,
+            'data' => 2.5,
+            'expectedType' => NumberType::FLOAT,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'a float stays a float' => [
+            'type' => NumberType::FLOAT,
+            'sign' => NumberSign::NEGATIVE,
+            'data' => -1.5,
+            'expectedType' => NumberType::FLOAT,
+            'expectedSign' => NumberSign::NEGATIVE,
+        ];
+
+        yield 'an exponential stays an exponential' => [
+            'type' => NumberType::EXPONENTIAL,
+            'sign' => NumberSign::NONE,
+            'data' => 1.5,
+            'expectedType' => NumberType::EXPONENTIAL,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'a float that becomes an integer' => [
+            'type' => NumberType::FLOAT,
+            'sign' => NumberSign::NONE,
+            'data' => 2,
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'an exponential that becomes infinity' => [
+            'type' => NumberType::EXPONENTIAL,
+            'sign' => NumberSign::NONE,
+            'data' => -INF,
+            'expectedType' => NumberType::INFINITY,
+            'expectedSign' => NumberSign::NEGATIVE,
+        ];
+
+        yield 'a float that becomes not a number' => [
+            'type' => NumberType::FLOAT,
+            'sign' => NumberSign::NEGATIVE,
+            'data' => NAN,
+            'expectedType' => NumberType::NOT_A_NUMBER,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'infinity stays infinity' => [
+            'type' => NumberType::INFINITY,
+            'sign' => NumberSign::NEGATIVE,
+            'data' => INF,
+            'expectedType' => NumberType::INFINITY,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'infinity that becomes a float' => [
+            'type' => NumberType::INFINITY,
+            'sign' => NumberSign::NONE,
+            'data' => 1.5,
+            'expectedType' => NumberType::FLOAT,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'not a number stays not a number' => [
+            'type' => NumberType::NOT_A_NUMBER,
+            'sign' => NumberSign::NONE,
+            'data' => NAN,
+            'expectedType' => NumberType::NOT_A_NUMBER,
+            'expectedSign' => NumberSign::NONE,
+        ];
+
+        yield 'not a number that becomes an integer' => [
+            'type' => NumberType::NOT_A_NUMBER,
+            'sign' => NumberSign::NONE,
+            'data' => -3,
+            'expectedType' => NumberType::INTEGER,
+            'expectedSign' => NumberSign::NEGATIVE,
+        ];
     }
 
     public function testDataOnlyIsTheNumber(): void

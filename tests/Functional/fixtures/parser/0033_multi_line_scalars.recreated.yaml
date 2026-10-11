@@ -1,0 +1,26 @@
+plain: first line second line
+plain_three_lines: first second third
+plain_deeper_indent: first second
+plain_dash_inside: first - second
+double_quoted: "first line second line"
+double_quoted_unindented: "first second"
+double_quoted_colon_inside: "first second: still the scalar"
+double_quoted_number_sign_inside: "first # not a comment second"
+double_quoted_blank_line: "first\nsecond"
+double_quoted_two_blank_lines: "first\n\nsecond"
+double_quoted_line_continuation: "first second"
+double_quoted_line_continuation_glued: "firstsecond"
+double_quoted_escaped_backslash: "first\\ second"
+single_quoted: 'first line second line'
+single_quoted_blank_line: 'first
+
+  second'
+single_quoted_quote_inside: 'it''s a scalar'
+comment_behind_the_last_line: first second # A comment ends the scalar
+comment_behind_the_closing_quote: "first second" # And so does one behind the closing quote
+sequence:
+  - first entry second line
+  - "first entry second line"
+  - last
+nested:
+  key: first second

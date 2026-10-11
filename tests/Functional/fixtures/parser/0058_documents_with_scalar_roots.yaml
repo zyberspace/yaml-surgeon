@@ -1,0 +1,14 @@
+plain
+---
+'single quoted'
+--- "double quoted"
+---
+0x1A
+--- ~
+...
+%YAML 1.2
+---
+true
+...
+---
+-1.5e+3

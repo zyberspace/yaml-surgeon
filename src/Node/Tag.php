@@ -21,7 +21,9 @@ readonly class Tag
      * @param string $name            The tag as written, with its leading '!'. The number of '!' signs is part of the
      *                                tag's identity, so `!!str` and `!str` are two different tags.
      * @param string $whitespaceAfter The whitespace between the tag and the node it decorates. It is a line break
-     *                                when the node starts on the line below, and empty when no node follows.
+     *                                when the node starts on the line below, and empty when no node follows. When
+     *                                an anchor follows on the line below, the whitespace ends in the indentation of
+     *                                that line.
      * @param int    $start           The offset of the first '!' in the YAML. It orders the tag against an anchor
      *                                written next to it.
      *
@@ -29,7 +31,7 @@ readonly class Tag
      */
     public function __construct(
         public string $name,
-        public string $whitespaceAfter,
+        public string $whitespaceAfter = ' ',
         public int $start = 0,
     ) {
         $this->guard();

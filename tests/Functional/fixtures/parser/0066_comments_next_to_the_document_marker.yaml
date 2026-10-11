@@ -1,0 +1,32 @@
+--- # behind the marker of a mapping
+a: 1
+--- # behind the marker of a sequence
+- 1
+--- # behind the marker of an empty document
+--- # behind the marker of a scalar
+plain
+--- # behind the marker of a block scalar
+|
+  literal
+---   # spanning
+      # two lines
+  indented: mapping
+--- &scalar # behind the anchor
+anchored
+--- &below
+# below the anchor
+
+# with blank lines around
+
+below its comment lines
+---
+
+# behind a blank line
+  indented below its comment line
+---
+  indented scalar
+--- !!str
+  below its tag
+--- !!str
+
+below a blank line

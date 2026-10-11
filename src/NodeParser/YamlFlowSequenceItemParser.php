@@ -63,6 +63,8 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         // The cut comment lines ended with their line break, so the rest starts a line of its own
         $firstLineColumn = $entryYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
+        $whitespaceBeforeLineComment = $lineComment === null ? '' : $this->readBlankLinesInFront($yaml);
+
         // An entry has no indicator of its own, so only whitespace surrounds its value
         $text = (string) $entryYaml;
         $valueText = trim($text);
@@ -77,8 +79,19 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
 
         // The comment lines in front of the entry belong to the value. The value can also have its own comment lines,
         // behind its anchor or tag. In that case the item keeps the comment lines in front of the entry.
-        [, $ownLineComment] = $this->stripLineComments($nodeYaml);
+        [$valueContentYaml, $ownLineComment] = $this->stripLineComments($nodeYaml);
         $valueLineComment = $ownLineComment === null ? $lineComment : null;
+
+        // A value below its properties or its comment lines keeps the whitespace in front of it. The whitespace in
+        // front of any other value is part of $whitespaceBefore, so this whitespace is empty.
+        $valueLine = $valueContentYaml->firstLine ?? '';
+        $whitespaceBeforeValue = substr($valueLine, 0, strspn($valueLine, ' '));
+        if ($ownLineComment === null) {
+            $whitespaceBeforeValue = $nodeYaml->newFromSelf(
+                $nodeYaml->start,
+                $valueContentYaml->start - $nodeYaml->start,
+            )->read().$whitespaceBeforeValue;
+        }
 
         // The comment behind the comma describes this entry, but the YAML string of this entry ends at the comma
         // and does not hold it. So the sequence parser cuts it off the next entry and passes it in for the value.
@@ -92,6 +105,7 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
             self::OPTION_CAN_CONTAIN_TAG => true,
             self::OPTION_LINE_COMMENT => $valueLineComment,
             self::OPTION_TRAILING_COMMENT => $valueTrailingComment,
+            YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
         ];
         if ($valueParser?->willReturn() === YamlFlowMapping::class) {
             $valueOptions[YamlFlowMappingParser::OPTION_BRACELESS] = true;
@@ -100,7 +114,13 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, $valueOptions);
 
         $item = new YamlFlowSequenceItem(
-            new FlowSequenceItemFormat($whitespaceBefore, $whitespaceAfter),
+            new FlowSequenceItemFormat(
+                whitespaceBeforeLineComment: $whitespaceBeforeLineComment,
+                whitespaceBefore: $whitespaceBefore,
+                isValueCommentBehindProperties: $ownLineComment !== null,
+                whitespaceBeforeValue: $whitespaceBeforeValue,
+                whitespaceAfter: $whitespaceAfter,
+            ),
             $value,
             $parent,
             $yaml,

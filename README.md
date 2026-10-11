@@ -63,3 +63,12 @@ print_r($data);
 //     'tags' => ['markdown', 'yaml', 'tutorial'],
 // ]
 ```
+
+Update the front matter and write the file back. The Markdown part stays byte for byte as it was:
+
+```php
+$frontMatter['title']->data = 'Updated Blog Post Title';
+
+$dumper = new \YamlSurgeon\Dumper();
+$dumper->writeFile($documents, 'blog/posts/2026-03-14-test-blog-post.md');
+```

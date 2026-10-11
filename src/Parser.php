@@ -27,8 +27,8 @@ readonly class Parser
      *                             read directly from the filesystem instead. If read directly from the filesystem,
      *                             the file is locked with flock() for the duration of the PHP process (or until all
      *                             nodes reading from it are destroyed). Shared lock, so multiple processes are allowed
-     *                             to read at the same time. Dumping will aquire an exclusive lock (aka write lock),
-     *                             forcing all readers to wait for the file to update first.
+     *                             to read at the same time. Dumping takes no lock. It replaces the file with an
+     *                             atomic write, see {@see Dumper::writeFile()}.
      *
      *                             Set to -1 to always load the YAML into memory.
      *                             Set to 0 to always read from the filesystem.

@@ -1,0 +1,1373 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YamlSurgeon\Tests\Functional;
+
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Dumper;
+use YamlSurgeon\Format\BlockCollectionFormat;
+use YamlSurgeon\Format\NumberFormat;
+use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Anchor;
+use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\YamlAlias;
+use YamlSurgeon\Node\YamlDocumentCollection;
+use YamlSurgeon\Node\YamlFlowMapping;
+use YamlSurgeon\Node\YamlFlowSequence;
+use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
+use YamlSurgeon\Node\YamlMappingMergeKey;
+use YamlSurgeon\Node\YamlNumber;
+use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\Parser;
+
+/**
+ * @internal
+ */
+#[CoversNothing]
+final class DumperTest extends TestCase
+{
+    #[DataProvider('provideAnUnchangedFileIsDumpedByteForByteCases')]
+    public function testAnUnchangedFileIsDumpedByteForByte(string $fixture): void
+    {
+        $documents = new Parser()->parseFile($fixture);
+
+        $this->assertSame(
+            file_get_contents($fixture),
+            new Dumper()->asString($documents),
+            'An unchanged file should be dumped exactly as it was read.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{fixture: string}>
+     */
+    public static function provideAnUnchangedFileIsDumpedByteForByteCases(): iterable
+    {
+        $fixtures = glob(__DIR__.'/fixtures/*/*.{yaml,json,md}', GLOB_BRACE);
+        if ($fixtures === false || $fixtures === []) {
+            throw new \RuntimeException('No fixtures found.');
+        }
+
+        foreach ($fixtures as $fixture) {
+            if (str_ends_with($fixture, '.recreated.yaml')) {
+                continue;
+            }
+
+            yield basename($fixture) => [
+                'fixture' => $fixture,
+            ];
+        }
+    }
+
+    #[DataProvider('provideARecreatedFileIsDumpedByteForByteCases')]
+    public function testARecreatedFileIsDumpedByteForByte(string $fixture, string $expectedFixture): void
+    {
+        $documents = new Parser()->parseFile($fixture);
+
+        $this->assertSame(
+            file_get_contents($expectedFixture),
+            new Dumper()->asString($documents, forceRecreate: true),
+            'A file regenerated from its nodes should match its ".recreated.yaml" fixture, or else the file itself.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{fixture: string, expectedFixture: string}>
+     */
+    public static function provideARecreatedFileIsDumpedByteForByteCases(): iterable
+    {
+        $fixtures = glob(__DIR__.'/fixtures/parser/*.{yaml,json}', GLOB_BRACE);
+        if ($fixtures === false || $fixtures === []) {
+            throw new \RuntimeException('No fixtures found.');
+        }
+
+        foreach ($fixtures as $fixture) {
+            if (str_ends_with($fixture, '.recreated.yaml')) {
+                continue;
+            }
+
+            $recreatedFixture = \dirname($fixture).'/'.basename($fixture, '.yaml').'.recreated.yaml';
+
+            yield basename($fixture) => [
+                'fixture' => $fixture,
+                'expectedFixture' => is_file($recreatedFixture) ? $recreatedFixture : $fixture,
+            ];
+        }
+    }
+
+    /**
+     * @param \Closure(YamlDocumentCollection): void $edit
+     */
+    #[DataProvider('provideAnEditChangesOnlyWhatItTouchesCases')]
+    public function testAnEditChangesOnlyWhatItTouches(string $yaml, \Closure $edit, string $expectedYaml): void
+    {
+        $documents = new Parser()->parseString($yaml);
+        $edit($documents);
+
+        $this->assertSame(
+            $expectedYaml,
+            new Dumper()->asString($documents),
+            'Only the edited part of the file should change.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     edit: \Closure(YamlDocumentCollection): void,
+     *     expectedYaml: string,
+     * }>
+     */
+    public static function provideAnEditChangesOnlyWhatItTouchesCases(): iterable
+    {
+        yield 'value below two collections' => [
+            'yaml' => <<<'YAML'
+                a:
+                    b: 1 # kept
+                    c:
+                        - x
+                        -   y: 1
+                            z: 2
+                d:   2
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+
+                /** @var YamlSequence $c */
+                $c = $a['c'];
+
+                /** @var YamlMapping $item */
+                $item = $c[1];
+                $item['z']->data = 3;
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                    b: 1 # kept
+                    c:
+                        - x
+                        -   y: 1
+                            z: 3
+                d:   2
+
+                YAML,
+        ];
+
+        yield 'root node of another file below a new key that needs quotes' => [
+            'yaml' => <<<'YAML'
+                a:
+                    b: 1
+                c: 2
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+                $a['true'] = new Parser()->parseString('x')[0]->data;
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                    b: 1
+                    'true': x
+                c: 2
+
+                YAML,
+        ];
+
+        yield 'removed key' => [
+            'yaml' => <<<'YAML'
+                a: 1
+                b:
+                  - x
+                c: 3
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                unset($documents[0]['b']);
+            },
+            'expectedYaml' => <<<'YAML'
+                a: 1
+                c: 3
+
+                YAML,
+        ];
+
+        yield 'collection moved into a sequence' => [
+            'yaml' => <<<'YAML'
+                list:
+                - a
+                map:
+                    k: v
+                    l: w
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+                $list[] = $documents[0]['map'];
+            },
+            'expectedYaml' => <<<'YAML'
+                list:
+                - a
+                -
+                    k: v
+                    l: w
+                map:
+                    k: v
+                    l: w
+
+                YAML,
+        ];
+
+        yield 'mapping replacing a scalar behind the document marker' => [
+            'yaml' => "--- 1\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $format = new NumberFormat();
+                $mapping = new YamlMapping(new BlockCollectionFormat(), [], null);
+                $mapping['a'] = new YamlNumber($format, 1, null);
+                $documents[0]->data = $mapping;
+            },
+            'expectedYaml' => "---\na: 1\n",
+        ];
+
+        yield 'strings from block style moved into flow collections' => [
+            'yaml' => <<<'YAML'
+                a: x, y
+                b: |
+                  line
+                c: plain
+                d: other
+                s: [1]
+                m: {k: v}
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $s */
+                $s = $documents[0]['s'];
+                $s[] = $documents[0]['a'];
+                $s[] = $documents[0]['b'];
+                $s[] = $documents[0]['c'];
+
+                /** @var YamlFlowMapping $m */
+                $m = $documents[0]['m'];
+                $m['l'] = $documents[0]['d'];
+            },
+            'expectedYaml' => <<<'YAML'
+                a: x, y
+                b: |
+                  line
+                c: plain
+                d: other
+                s: [1, 'x, y', "line\n", plain]
+                m: {k: v, l: other}
+
+                YAML,
+        ];
+
+        yield 'mapping without braces moved out of its flow sequence' => [
+            'yaml' => <<<'YAML'
+                s: [a: b, c: d]
+                f: [1]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $s */
+                $s = $documents[0]['s'];
+
+                /** @var YamlFlowSequence $f */
+                $f = $documents[0]['f'];
+                $f[] = $s[1];
+
+                $documents[0]['x'] = $s[0];
+            },
+            'expectedYaml' => <<<'YAML'
+                s: [a: b, c: d]
+                f: [1, c: d]
+                x: {a: b}
+
+                YAML,
+        ];
+
+        yield 'item of a flow sequence spanning lines' => [
+            'yaml' => <<<'YAML'
+                ports: [
+                  80,
+                  443,
+                ]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $ports */
+                $ports = $documents[0]['ports'];
+                $ports[0]->data = 8080;
+            },
+            'expectedYaml' => <<<'YAML'
+                ports: [
+                  8080,
+                  443,
+                ]
+
+                YAML,
+        ];
+
+        yield 'mapping holding a flow sequence spanning lines copied two columns deeper' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b: 1
+                map:
+                    k: [
+                        1,
+                    ]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $map */
+                $map = $documents[0]['map'];
+
+                /** @var YamlFlowSequence $k */
+                $k = $map['k'];
+                $k[0]->data = 2;
+
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+                $a['c'] = $map;
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                  b: 1
+                  c:
+                      k: [
+                          2,
+                      ]
+                map:
+                    k: [
+                        2,
+                    ]
+
+                YAML,
+        ];
+
+        yield 'keys and values of a flow mapping that need another spelling' => [
+            'yaml' => "m: {a:[1, 2], 'b':3, c:}\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowMapping $m */
+                $m = $documents[0]['m'];
+                $format = new NumberFormat();
+                $m['a'] = new YamlNumber($format, 7, null);
+                $m['c'] = new YamlNumber($format, 8, null);
+                $m['d, e'] = new YamlNumber($format, 9, null);
+                $m['<<'] = new YamlNumber($format, 10, null);
+            },
+            'expectedYaml' => "m: {a: 7, 'b':3, c: 8, 'd, e': 9, '<<': 10}\n",
+        ];
+
+        yield 'new text of scalars broken at a line break column' => [
+            'yaml' => <<<'YAML'
+                a:
+                  text: >
+                    The old text was written by hand and broken where the line reached column
+                    eighty.
+                  plain: The old plain text was written by hand too and broken where its line
+                    reached column eighty.
+                b: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+                $a['text']->data = 'The new text is longer than the old one, so the dumper has to break it into more '
+                    ."lines than before, at the column the file was written with.\n";
+                $a['plain']->data = 'The new text is longer than the old one, so the dumper has to break it into '
+                    .'more lines than before, at the column the file was written with.';
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                  text: >
+                    The new text is longer than the old one, so the dumper has to break it into
+                    more lines than before, at the column the file was written with.
+                  plain: The new text is longer than the old one, so the dumper has to break it
+                    into more lines than before, at the column the file was written with.
+                b: 1
+
+                YAML,
+        ];
+
+        yield 'new text of a folded scalar moved two levels deeper' => [
+            'yaml' => <<<'YAML'
+                text: >-
+                  The old text was written by hand and broken where the line reached column
+                  eighty.
+                deep:
+                  deeper:
+                    key: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $deep */
+                $deep = $documents[0]['deep'];
+
+                /** @var YamlMapping $deeper */
+                $deeper = $deep['deeper'];
+                $deeper['text'] = $documents[0]['text'];
+                $deeper['text']->data = 'The new text is longer than the old one, so the dumper has to break it into '
+                    .'more lines than before, at the column the file was written with.';
+            },
+            'expectedYaml' => <<<'YAML'
+                text: >-
+                  The old text was written by hand and broken where the line reached column
+                  eighty.
+                deep:
+                  deeper:
+                    key: 1
+                    text: >-
+                      The new text is longer than the old one, so the dumper has to break it
+                      into more lines than before, at the column the file was written with.
+
+                YAML,
+        ];
+
+        yield 'pair added to a mapping without braces' => [
+            'yaml' => "s: [a: b, c]\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $s */
+                $s = $documents[0]['s'];
+
+                /** @var YamlFlowMapping $mapping */
+                $mapping = $s[0];
+                $format = new StringFormat();
+                $mapping['d'] = new YamlString($format, 'e', null);
+            },
+            'expectedYaml' => "s: [{a: b, d: e}, c]\n",
+        ];
+
+        yield 'empty null moved into a flow sequence' => [
+            'yaml' => <<<'YAML'
+                s: [x]
+                n:
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $s */
+                $s = $documents[0]['s'];
+                $s[] = $documents[0]['n'];
+            },
+            'expectedYaml' => <<<'YAML'
+                s: [x, null]
+                n:
+
+                YAML,
+        ];
+
+        yield 'folded block scalar edited to two lines' => [
+            'yaml' => <<<'YAML'
+                a:
+                    script: >
+                        composer install
+                    after: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+                $a['script']->data = "composer update\ncomposer test";
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                    script: >-
+                        composer update
+
+                        composer test
+                    after: 1
+
+                YAML,
+        ];
+
+        yield 'anchored value and merge key regenerated' => [
+            'yaml' => <<<'YAML'
+                base: &base
+                  a: 1
+                other: &other
+                  b: 2
+                use:
+                  <<: *base
+                  c: &c !!int 3
+                  d: *c
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $use */
+                $use = $documents[0]['use'];
+                $use['c']->data = 4;
+
+                /** @var YamlMappingMergeKey $mergeKey */
+                $mergeKey = $use->data[0];
+                $mergeKey->value = new YamlAlias('other', null);
+            },
+            'expectedYaml' => <<<'YAML'
+                base: &base
+                  a: 1
+                other: &other
+                  b: 2
+                use:
+                  <<: *other
+                  c: &c !!int 4
+                  d: *c
+
+                YAML,
+        ];
+
+        yield 'properties and comments set on values that were never read' => [
+            'yaml' => <<<'YAML'
+                a: foo
+                # About b
+                b:
+                  c: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]['a']->anchor = new Anchor(name: 'x');
+                $documents[0]['a']->tag = new Tag(name: '!!str');
+                $documents[0]['b']->lineComment = null;
+            },
+            'expectedYaml' => <<<'YAML'
+                a: &x !!str foo
+                b:
+                  c: 1
+
+                YAML,
+        ];
+
+        yield 'values below comment lines and their tag regenerated' => [
+            'yaml' => <<<'YAML'
+                services:
+                  # Loaded from the env file
+                  !!map
+                  db: postgres
+                list:
+                  -
+                    # The default
+                    !!str
+                    a
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $services */
+                $services = $documents[0]['services'];
+                $services['db']->data = 'mysql';
+                $services['cache'] = new Parser()->parseString('redis')[0]->data;
+
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+                $list[0]->data = 'b';
+            },
+            'expectedYaml' => <<<'YAML'
+                services:
+                  # Loaded from the env file
+                  !!map
+                  db: mysql
+                  cache: redis
+                list:
+                  -
+                    # The default
+                    !!str
+                    b
+
+                YAML,
+        ];
+
+        yield 'commented values regenerated' => [
+            'yaml' => <<<'YAML'
+                # Database
+                db: # Settings below
+                  host: localhost  # Overridden in production
+                                   # by an environment variable
+                  # Connections
+                  # per worker:
+                  #   pool: 10
+                  pool: 5
+                list:
+                  # First
+                  - a # The first entry
+                # Closing comment
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $db */
+                $db = $documents[0]['db'];
+                $db['host']->data = 'db.example.com';
+                $db['pool']->data = 6;
+
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+                $list[0]->data = 'b';
+            },
+            'expectedYaml' => <<<'YAML'
+                # Database
+                db: # Settings below
+                  host: db.example.com  # Overridden in production
+                                        # by an environment variable
+                  # Connections
+                  # per worker:
+                  #   pool: 10
+                  pool: 6
+                list:
+                  # First
+                  - b # The first entry
+                # Closing comment
+
+                YAML,
+        ];
+
+        yield 'commented flow collections edited' => [
+            'yaml' => <<<'YAML'
+                ports: [
+                  # Web
+                  80, # HTTP
+                      # plain
+                  443 # TLS
+                  , 8080,
+                  # nothing follows
+                ]
+                map: {a: # behind the colon
+                  1, b: 2}
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $ports */
+                $ports = $documents[0]['ports'];
+                $ports[2]->data = 8081;
+
+                /** @var YamlFlowMapping $map */
+                $map = $documents[0]['map'];
+                $map['b']->data = 3;
+            },
+            'expectedYaml' => <<<'YAML'
+                ports: [
+                  # Web
+                  80, # HTTP
+                      # plain
+                  443 # TLS
+                  , 8081,
+                  # nothing follows
+                ]
+                map: {a: # behind the colon
+                  1, b: 3}
+
+                YAML,
+        ];
+
+        yield 'comments added to a flow sequence' => [
+            'yaml' => <<<'YAML'
+                s: [1, 2]
+                t: [x, y]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $s */
+                $s = $documents[0]['s'];
+                $s[0]->trailingComment = new Comment(comment: 'one');
+
+                /** @var YamlFlowSequence $t */
+                $t = $documents[0]['t'];
+                $t[1]->lineComment = new Comment(comment: 'in front', spacesBefore: 0);
+                $t[1]->trailingComment = new Comment(comment: "two\nlines");
+            },
+            'expectedYaml' => <<<'YAML'
+                s: [1, # one
+                  2]
+                t: [x,
+                  # in front
+                 y # two
+                   # lines
+                ]
+
+                YAML,
+        ];
+
+        yield 'key renamed in front of values whose comments span lines' => [
+            'yaml' => <<<'YAML'
+                k: foo # a
+                       # b
+                l: [1, # c
+                       # d
+                  2]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $mapping */
+                $mapping = $documents[0]->data;
+
+                /** @var list<YamlMappingKeyValuePair> $pairs */
+                $pairs = $mapping->data;
+                $pairs[0]->key = 'key';
+                $pairs[1]->key = 'list';
+            },
+            'expectedYaml' => <<<'YAML'
+                key: foo # a
+                         # b
+                list: [1, # c
+                          # d
+                  2]
+
+                YAML,
+        ];
+
+        yield 'block entries regenerated with their spacing and quoting' => [
+            'yaml' => <<<'YAML'
+                # Section
+
+                # with a gap
+                a  :   1
+
+                "q": 2
+                list:
+                  -   x
+
+                  -
+                    y
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]['a']->data = 3;
+                $documents[0]['q']->data = 4;
+
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+                $list[0]->data = 'z';
+                $list[1]->data = 'w';
+
+                /** @var YamlMapping $mapping */
+                $mapping = $documents[0]->data;
+
+                /** @var list<YamlMappingKeyValuePair> $pairs */
+                $pairs = $mapping->data;
+                $pairs[1]->key = 'true';
+            },
+            'expectedYaml' => <<<'YAML'
+                # Section
+
+                # with a gap
+                a  :   3
+
+                "true": 4
+                list:
+                  -   z
+
+                  -
+                    w
+
+                YAML,
+        ];
+
+        yield 'comment lines and blank lines added to entries behind another indicator' => [
+            'yaml' => <<<'YAML'
+                list:
+                  - - a
+                    - b
+                  - k: 1
+                    l: 2
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+
+                /** @var YamlSequence $inner */
+                $inner = $list[0];
+                $inner[0]->lineComment = new Comment(comment: 'Inner', spacesBefore: 4);
+
+                /** @var YamlMapping $mapping */
+                $mapping = $list[1];
+
+                /** @var list<YamlMappingKeyValuePair> $pairs */
+                $pairs = $mapping->data;
+                $pairs[0]->format = $pairs[0]->format->withBlankLinesBefore("\n");
+                $pairs[0]->lineComment = new Comment(comment: 'Key', spacesBefore: 4);
+            },
+            'expectedYaml' => <<<'YAML'
+                list:
+                  -
+                    # Inner
+                    - a
+                    - b
+                  -
+
+                    # Key
+                    k: 1
+                    l: 2
+
+                YAML,
+        ];
+
+        yield 'key renamed to one that needs quotes' => [
+            'yaml' => "a: 1\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $mapping */
+                $mapping = $documents[0]->data;
+
+                /** @var list<YamlMappingKeyValuePair> $pairs */
+                $pairs = $mapping->data;
+                $pairs[0]->key = '12';
+            },
+            'expectedYaml' => "'12': 1\n",
+        ];
+
+        yield 'last item removed in front of a trailing comma' => [
+            'yaml' => "s: [1, ]\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $s */
+                $s = $documents[0]['s'];
+                unset($s[0]);
+            },
+            'expectedYaml' => "s: [ ]\n",
+        ];
+
+        yield 'root collections regenerated in front of their blank lines' => [
+            'yaml' => <<<'YAML'
+                a: 1
+
+                # End
+
+                ---
+                - x
+
+
+                ...
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]['a']->data = 2;
+                $documents[1][0]->data = 'y';
+
+                /** @var YamlSequence $sequence */
+                $sequence = $documents[1]->data;
+                $sequence->format = $sequence->format->withBlankLinesBehindLastEntry("\n");
+            },
+            'expectedYaml' => <<<'YAML'
+                a: 2
+
+                # End
+
+                ---
+                - y
+
+                ...
+
+                YAML,
+        ];
+
+        yield 'root scalar regenerated in front of a comment line' => [
+            'yaml' => <<<'YAML'
+                foo
+                # c
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->data->data = 'bar';
+            },
+            'expectedYaml' => <<<'YAML'
+                bar
+                # c
+
+                YAML,
+        ];
+
+        yield 'root nodes that are no block collection regenerated in front of blank lines and comment lines' => [
+            'yaml' => <<<'YAML'
+                plain
+
+                # after plain
+                ---
+                'quoted'
+                # after quoted
+                --- |
+                  literal
+
+                # after literal
+                ---
+                ~
+
+                ---
+                1
+                # one
+                # two
+
+                ...
+                --- true # own
+                  # not its own
+                ---
+                [1, 2]
+
+
+                --- {a: 1}
+
+                # after map
+                ...
+                # behind the footer
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->data->data = 'edited';
+                $documents[1]->data->data = 'edited';
+                $documents[2]->data->data = "edited\n";
+                $documents[3]->data = new YamlString(
+                    new StringFormat(),
+                    'replaced',
+                    null,
+                );
+                $documents[4]->data->data = 2;
+                $documents[5]->data->data = false;
+                $documents[7]['a']->data = 2;
+
+                /** @var YamlFlowSequence $sequence */
+                $sequence = $documents[6]->data;
+                $format = new NumberFormat();
+                $sequence[] = new YamlNumber($format, 3, null);
+                $documents[6]->format = $documents[6]->format->withBlankLinesBehindRootNode("\n");
+
+                /** @var Comment $comment */
+                $comment = $documents[0]->closingComment;
+                $comment->comment = 'edited comment';
+            },
+            'expectedYaml' => <<<'YAML'
+                edited
+
+                # edited comment
+                ---
+                'edited'
+                # after quoted
+                --- |
+                  edited
+
+                # after literal
+                ---
+                replaced
+
+                ---
+                2
+                # one
+                # two
+
+                ...
+                --- false # own
+                  # not its own
+                ---
+                [1, 2, 3]
+
+                --- {a: 2}
+
+                # after map
+                ...
+                # behind the footer
+
+                YAML,
+        ];
+
+        yield 'block scalars regenerated in front of blank lines' => [
+            'yaml' => <<<'YAML'
+                a:
+                    script: |
+                        composer install
+
+
+                    after: 1
+                list:
+                    - >-
+                        x
+
+                    - y
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+                $a['script']->data = "composer update\n";
+
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+                $list[0]->data = 'w';
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                    script: |
+                        composer update
+
+
+                    after: 1
+                list:
+                    - >-
+                        w
+
+                    - y
+
+                YAML,
+        ];
+    }
+
+    /**
+     * @param \Closure(YamlDocumentCollection): void $edit
+     */
+    #[DataProvider('provideAnEditKeepsTheStepOfEachCollectionCases')]
+    public function testAnEditKeepsTheStepOfEachCollection(string $yaml, \Closure $edit, string $expectedYaml): void
+    {
+        $documents = new Parser()->parseString($yaml);
+        $edit($documents);
+
+        $this->assertSame(
+            $expectedYaml,
+            new Dumper()->asString($documents),
+            'Each collection should keep the distance between its entries and the key or "-" above it.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     edit: \Closure(YamlDocumentCollection): void,
+     *     expectedYaml: string,
+     * }>
+     */
+    public static function provideAnEditKeepsTheStepOfEachCollectionCases(): iterable
+    {
+        yield 'value below collections with mixed steps' => [
+            'yaml' => <<<'YAML'
+                four:
+                    three:
+                       zero:
+                       - a
+                       one:
+                        -   b: 1
+                            c: 2
+                items:
+                  - &anchored # A comment behind the anchor
+                      name:
+                        first: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $four */
+                $four = $documents[0]['four'];
+
+                /** @var YamlMapping $three */
+                $three = $four['three'];
+
+                /** @var YamlSequence $one */
+                $one = $three['one'];
+
+                /** @var YamlMapping $entry */
+                $entry = $one[0];
+                $entry['c']->data = 3;
+
+                /** @var YamlSequence $items */
+                $items = $documents[0]['items'];
+
+                /** @var YamlMapping $item */
+                $item = $items[0];
+
+                /** @var YamlMapping $name */
+                $name = $item['name'];
+                $name['first']->data = 9;
+            },
+            'expectedYaml' => <<<'YAML'
+                four:
+                    three:
+                       zero:
+                       - a
+                       one:
+                        -   b: 1
+                            c: 3
+                items:
+                  - &anchored # A comment behind the anchor
+                      name:
+                        first: 9
+
+                YAML,
+        ];
+
+        foreach (['copied' => false, 'regenerated' => true] as $mode => $isEdited) {
+            yield $mode.' collection moved below a key with another step' => [
+                'yaml' => <<<'YAML'
+                    two:
+                      a: 1
+                    four:
+                        b: 2
+
+                    YAML,
+                'edit' => static function (YamlDocumentCollection $documents) use ($isEdited): void {
+                    /** @var YamlMapping $four */
+                    $four = $documents[0]['four'];
+                    if ($isEdited) {
+                        $four['b']->data = 3;
+                    }
+
+                    /** @var YamlMapping $two */
+                    $two = $documents[0]['two'];
+                    $two['c'] = $four;
+                },
+                'expectedYaml' => $isEdited
+                    ? <<<'YAML'
+                        two:
+                          a: 1
+                          c:
+                              b: 3
+                        four:
+                            b: 3
+
+                        YAML
+                    : <<<'YAML'
+                        two:
+                          a: 1
+                          c:
+                              b: 2
+                        four:
+                            b: 2
+
+                        YAML,
+            ];
+        }
+
+        yield 'mapping from behind an indicator moved below a key' => [
+            'yaml' => <<<'YAML'
+                list:
+                -   k: v
+                    l: w
+                map:
+                  a: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+
+                /** @var YamlMapping $map */
+                $map = $documents[0]['map'];
+                $map['b'] = $list[0];
+            },
+            'expectedYaml' => <<<'YAML'
+                list:
+                -   k: v
+                    l: w
+                map:
+                  a: 1
+                  b:
+                      k: v
+                      l: w
+
+                YAML,
+        ];
+
+        yield 'sequence in the column of its key moved below an indicator' => [
+            'yaml' => <<<'YAML'
+                zero:
+                - a
+                list:
+                  - b
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlSequence $list */
+                $list = $documents[0]['list'];
+                $list[] = $documents[0]['zero'];
+            },
+            'expectedYaml' => <<<'YAML'
+                zero:
+                - a
+                list:
+                  - b
+                  -
+                   - a
+
+                YAML,
+        ];
+
+        yield 'root collection of another file below a key' => [
+            'yaml' => <<<'YAML'
+                a:
+                    b: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+                $a['c'] = new Parser()->parseString("k: v\n")[0]->data;
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                    b: 1
+                    c:
+                      k: v
+
+                YAML,
+        ];
+
+        yield 'entries behind new comments in flow collections' => [
+            'yaml' => <<<'YAML'
+                a:
+                  ports: [
+                        80, 443,
+                      ]
+                  map: {
+                      x: 1, y: 2,
+                  }
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $a */
+                $a = $documents[0]['a'];
+
+                /** @var YamlFlowSequence $ports */
+                $ports = $a['ports'];
+                $ports[0]->trailingComment = new Comment(comment: 'HTTP');
+
+                /** @var YamlFlowMapping $map */
+                $map = $a['map'];
+                $map['x']->trailingComment = new Comment(comment: 'first');
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                  ports: [
+                        80, # HTTP
+                        443,
+                      ]
+                  map: {
+                      x: 1, # first
+                      y: 2,
+                  }
+
+                YAML,
+        ];
+
+        yield 'value behind a new comment behind the colon of a flow pair' => [
+            'yaml' => <<<'YAML'
+                map: {
+                    a: 1,
+                }
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowMapping $map */
+                $map = $documents[0]['map'];
+                $pairs = $map->data;
+                $pairs[0]->trailingComment = new Comment(comment: 'key');
+            },
+            'expectedYaml' => <<<'YAML'
+                map: {
+                    a: # key
+                    1,
+                }
+
+                YAML,
+        ];
+    }
+
+    public function testANodeFromInsideTheFileIsDumpedAsTheRootNode(): void
+    {
+        $documents = new Parser()->parseString(<<<'YAML'
+            a:
+                b:
+                    - x
+                    -   y: 1
+                        z: 2
+
+            YAML);
+
+        /** @var YamlMapping $a */
+        $a = $documents[0]['a'];
+
+        $this->assertSame(
+            <<<'YAML'
+                - x
+                -   y: 1
+                    z: 2
+
+                YAML,
+            new Dumper()->asString($a['b']),
+            'A node from inside the file should lose the indentation it had there.',
+        );
+    }
+
+    #[DataProvider('provideANodeFromInsideTheFileKeepsItsCommentsAndPropertiesAsTheRootNodeCases')]
+    public function testANodeFromInsideTheFileKeepsItsCommentsAndPropertiesAsTheRootNode(
+        string $yaml,
+        bool $forceRecreate,
+        string $expectedYaml,
+    ): void {
+        $documents = new Parser()->parseString($yaml);
+
+        /** @var YamlMapping $a */
+        $a = $documents[0]['a'];
+
+        $this->assertSame(
+            $expectedYaml,
+            new Dumper()->asString($a['b'], $forceRecreate),
+            'A node dumped on its own should keep the comments and properties its pair writes otherwise.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, forceRecreate: bool, expectedYaml: string}>
+     */
+    public static function provideANodeFromInsideTheFileKeepsItsCommentsAndPropertiesAsTheRootNodeCases(): iterable
+    {
+        foreach (['copied' => false, 'regenerated' => true] as $mode => $forceRecreate) {
+            yield $mode.' scalar with comments' => [
+                'yaml' => <<<'YAML'
+                    a:
+                        # c
+                        b: x # d
+
+                    YAML,
+                'forceRecreate' => $forceRecreate,
+                'expectedYaml' => "# c\nx # d\n",
+            ];
+
+            yield $mode.' scalar with a tag' => [
+                'yaml' => <<<'YAML'
+                    a:
+                        b: !!str 12
+
+                    YAML,
+                'forceRecreate' => $forceRecreate,
+                'expectedYaml' => "!!str 12\n",
+            ];
+
+            yield $mode.' anchored mapping with a comment behind the anchor' => [
+                'yaml' => <<<'YAML'
+                    a:
+                        b: &m # c
+                            k: 1
+
+                    YAML,
+                'forceRecreate' => $forceRecreate,
+                'expectedYaml' => "--- &m # c\nk: 1\n",
+            ];
+        }
+    }
+
+    public function testNodesReadFromTheFileSystemKeepTheirBytesWhenTheFileIsReplaced(): void
+    {
+        $filename = tempnam(sys_get_temp_dir(), 'DumperTest');
+        copy(__DIR__.'/fixtures/parser/0035_anchors_and_aliases.yaml', $filename);
+
+        $documents = new Parser()->parseFile($filename, memoryThreshold: 0);
+        new Dumper()->writeFile(
+            new YamlString(new StringFormat(), 'replaced', null),
+            $filename,
+        );
+
+        $this->assertStringEqualsFile(
+            __DIR__.'/fixtures/parser/0035_anchors_and_aliases.yaml',
+            new Dumper()->asString($documents),
+            'Nodes that read from the replaced file should still read the bytes they were parsed from.',
+        );
+
+        unlink($filename);
+    }
+}

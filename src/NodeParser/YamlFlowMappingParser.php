@@ -59,17 +59,17 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             );
         }
 
-        [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
+        [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
         // The cut comment lines ended with their line break, so the rest starts a line of its own
         $firstLineColumn = $contentYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
         if ($this->readBracelessOption($options)) {
             return $this->createMapping(
                 [$contentYaml],
-                new FlowCollectionFormat(false, false, '', ''),
+                new FlowCollectionFormat(hasBraces: false),
                 $contentYaml,
                 $firstLineColumn,
-                $this->readResolvedPossibleAnchorsOption($options),
+                $options,
                 $parent,
                 $yaml,
                 $lineComment,
@@ -136,12 +136,27 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
 
         [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
 
+        // The first pair on a line of its own shows how far the pairs sit to the right of the key or "-"
+        $format = new FlowCollectionFormat(
+            hasTrailingComma: $hasTrailingComma,
+            paddingBeforeClosingComment: $paddingBeforeClosingComment,
+            paddingBeforeCloser: $paddingBeforeCloser,
+        );
+        $parentIndent = $this->readParentIndentOption($options);
+        foreach ($entryYamls as $entryYaml) {
+            if (preg_match('/^\s*\n( *)\S/', (string) $entryYaml, $matches) === 1) {
+                $format = $format->withIndentation(max(0, \strlen($matches[1]) - $parentIndent));
+
+                break;
+            }
+        }
+
         return $this->createMapping(
             array_filter($entryYamls, $this->hasContent(...)),
-            new FlowCollectionFormat(true, $hasTrailingComma, $paddingBeforeClosingComment, $paddingBeforeCloser),
+            $format,
             $contentYaml,
             $firstLineColumn,
-            $this->readResolvedPossibleAnchorsOption($options),
+            $options,
             $parent,
             $yaml,
             $lineComment,
@@ -153,7 +168,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
 
     /**
      * @param array<int, YamlReference> $entryYamls
-     * @param string[]                  $possibleAnchors
+     * @param array<string, mixed>      $options
      * @param null|YamlNode<mixed>      $parent
      * @param array<int, null|Comment>  $commentsBehindCommas
      */
@@ -162,7 +177,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         FlowCollectionFormat $format,
         YamlReference $contentYaml,
         int $firstLineColumn,
-        array $possibleAnchors,
+        array $options,
         ?YamlNode $parent,
         YamlReference $yaml,
         ?Comment $lineComment,
@@ -174,6 +189,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             throw new ParserException('YamlFlowMappingParser requires the node parser collection to be set.');
         }
 
+        $possibleAnchors = $this->readResolvedPossibleAnchorsOption($options);
         $entries = [];
         $setParentCallbacks = [];
         foreach ($entryYamls as $index => $entryYaml) {
@@ -196,6 +212,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
                     ),
                     self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $possibleAnchors,
                     self::OPTION_COMMENT_BEHIND_COMMA => $commentsBehindCommas[$index] ?? null,
+                    YamlStringParser::OPTION_PARENT_INDENT => $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0,
                 ],
             );
 
@@ -236,5 +253,26 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         }
 
         return $braceless;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @throws ParserException If the option is set but not an integer.
+     */
+    private function readParentIndentOption(array $options): int
+    {
+        // A root collection counts from the start of the line
+        $parentIndent = $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0;
+
+        if (!\is_int($parentIndent)) {
+            throw new ParserException(\sprintf(
+                'Option "%s" of the YamlFlowMappingParser has to be an integer, %s given.',
+                YamlStringParser::OPTION_PARENT_INDENT,
+                get_debug_type($parentIndent),
+            ));
+        }
+
+        return $parentIndent;
     }
 }

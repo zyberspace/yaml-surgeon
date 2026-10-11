@@ -36,14 +36,21 @@ readonly class StringFormat
      *                                                          for a scalar written on one line, and for the two block
      *                                                          scalar styles, which record their body indentation
      *                                                          instead.
+     * @param null|int               $lineBreakColumn           The column a regenerated scalar breaks its lines at,
+     *                                                          such as 80 or 120, guessed from the longest line of the
+     *                                                          source. Null keeps each line of the data on one line,
+     *                                                          as for a plain or quoted scalar written on one line.
+     *                                                          Always null for the literal style, which keeps its own
+     *                                                          line breaks.
      */
     public function __construct(
-        public StringType $type,
-        public ?ChompingIndicator $chomping,
-        public ?int $indentationIndicator,
-        public ?bool $chompingBeforeIndentation,
-        public ?int $bodyIndentation,
-        public ?int $continuationIndent,
+        public StringType $type = StringType::PLAIN,
+        public ?ChompingIndicator $chomping = null,
+        public ?int $indentationIndicator = null,
+        public ?bool $chompingBeforeIndentation = null,
+        public ?int $bodyIndentation = null,
+        public ?int $continuationIndent = null,
+        public ?int $lineBreakColumn = null,
     ) {
         $this->guard();
     }
@@ -61,7 +68,16 @@ readonly class StringFormat
                 'chompingBeforeIndentation' => null,
                 'bodyIndentation' => null,
             ]),
-            StringType::LITERAL, StringType::FOLDED => clone ($this, [
+            StringType::LITERAL => clone ($this, [
+                'type' => $type,
+                'chomping' => $chomping,
+                'chompingBeforeIndentation' => $writesBothIndicators
+                    ? $this->chompingBeforeIndentation ?? false
+                    : null,
+                'continuationIndent' => null,
+                'lineBreakColumn' => null,
+            ]),
+            StringType::FOLDED => clone ($this, [
                 'type' => $type,
                 'chomping' => $chomping,
                 'chompingBeforeIndentation' => $writesBothIndicators
@@ -135,6 +151,18 @@ readonly class StringFormat
     }
 
     /**
+     * @throws \InvalidArgumentException When the type is literal, or when the column is not positive. Call
+     *                                   {@see withType()} first to switch the type, if needed.
+     */
+    public function withLineBreakColumn(?int $lineBreakColumn): self
+    {
+        $format = clone ($this, ['lineBreakColumn' => $lineBreakColumn]);
+        $format->guard();
+
+        return $format;
+    }
+
+    /**
      * @throws \InvalidArgumentException On an invalid combination. See the withX() methods above.
      */
     private function guard(): void
@@ -149,8 +177,8 @@ readonly class StringFormat
     }
 
     /**
-     * `foo` has no header and no body, so the four block scalar properties stay null. Only a scalar
-     * spanning lines records something, the indentation of its continuation lines.
+     * `foo` has no header and no body, so the four block scalar properties stay null. Only a scalar spanning lines
+     * records something, the indentation of its continuation lines and the column its lines break at.
      */
     private function guardPlain(): void
     {
@@ -158,8 +186,8 @@ readonly class StringFormat
     }
 
     /**
-     * `'foo'` has no header and no body, so the four block scalar properties stay null. Only a scalar
-     * spanning lines records something, the indentation of its continuation lines.
+     * `'foo'` has no header and no body, so the four block scalar properties stay null. Only a scalar spanning lines
+     * records something, the indentation of its continuation lines and the column its lines break at.
      */
     private function guardSingleQuoted(): void
     {
@@ -167,8 +195,8 @@ readonly class StringFormat
     }
 
     /**
-     * `"foo"` has no header and no body, so the four block scalar properties stay null. Only a scalar
-     * spanning lines records something, the indentation of its continuation lines.
+     * `"foo"` has no header and no body, so the four block scalar properties stay null. Only a scalar spanning lines
+     * records something, the indentation of its continuation lines and the column its lines break at.
      */
     private function guardDoubleQuoted(): void
     {
@@ -178,19 +206,27 @@ readonly class StringFormat
     /**
      * `|` and `|-2` always record a chomping behavior. They record an indentation indicator and an order only when
      * written, and the body's indentation whenever the body has one. A body is no continuation line, so
-     * `$continuationIndent` stays null.
+     * `$continuationIndent` stays null. The body keeps its line breaks, so there is no column to break it at.
      */
     private function guardLiteral(): void
     {
         $this->guardHasBlockScalarHeader();
+
+        if ($this->lineBreakColumn !== null) {
+            throw new \InvalidArgumentException(
+                'StringFormat $lineBreakColumn must be null when $type is LITERAL.',
+            );
+        }
     }
 
     /**
-     * `>` and `>2+` have the same header as the literal style.
+     * `>` and `>2+` have the same header as the literal style. Their body folds, so they can record the column its
+     * lines break at.
      */
     private function guardFolded(): void
     {
         $this->guardHasBlockScalarHeader();
+        $this->guardLineBreakColumnIsPositive();
     }
 
     private function guardHasNoBlockScalarHeader(): void
@@ -223,6 +259,7 @@ readonly class StringFormat
         }
 
         $this->guardChompingBeforeIndentationMatchesHeader();
+        $this->guardLineBreakColumnIsPositive();
     }
 
     private function guardHasBlockScalarHeader(): void
@@ -271,6 +308,15 @@ readonly class StringFormat
         if (!$writesBothIndicators && $this->chompingBeforeIndentation !== null) {
             throw new \InvalidArgumentException(
                 'StringFormat $chompingBeforeIndentation must be null unless the header writes both indicators.',
+            );
+        }
+    }
+
+    private function guardLineBreakColumnIsPositive(): void
+    {
+        if ($this->lineBreakColumn !== null && $this->lineBreakColumn < 1) {
+            throw new \InvalidArgumentException(
+                'StringFormat $lineBreakColumn must be positive.',
             );
         }
     }
