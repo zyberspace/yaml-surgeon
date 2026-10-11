@@ -10,7 +10,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineBreak;
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
@@ -383,7 +382,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $first = $this->createStub(YamlFlowMappingKeyValuePair::class);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'format')->setRawValue(
             $first,
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
         );
         $first->method(PropertyHook::get('value'))->willReturn($firstValue);
         $second = $this->createStub(YamlFlowMappingKeyValuePair::class);
@@ -467,7 +466,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'format')->setRawValue(
             $pair,
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
         );
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -549,7 +548,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $first = $this->createStub(YamlFlowMappingKeyValuePair::class);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'format')->setRawValue(
             $first,
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', $whitespaceAfter),
+            new FlowMappingKeyValuePairFormat(whitespaceAfter: $whitespaceAfter),
         );
         $first->method(PropertyHook::get('value'))->willReturn($firstValue);
         $second = $this->createStub(YamlFlowMappingKeyValuePair::class);

@@ -25,9 +25,9 @@ readonly class FlowSequenceItemFormat
      * @param string $whitespaceAfter             The whitespace between the entry and the comma or closer behind it.
      */
     public function __construct(
-        public string $whitespaceBeforeLineComment,
-        public string $whitespaceBefore,
-        public string $whitespaceAfter,
+        public string $whitespaceBeforeLineComment = '',
+        public string $whitespaceBefore = '',
+        public string $whitespaceAfter = '',
     ) {
         $this->guard();
     }

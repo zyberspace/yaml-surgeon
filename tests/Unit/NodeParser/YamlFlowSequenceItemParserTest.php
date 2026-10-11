@@ -334,7 +334,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
      */
     public function testParseHandsTheCommentBehindTheCommaToTheValue(): void
     {
-        $comment = new Comment('HTTP', 1, 1, []);
+        $comment = new Comment(comment: 'HTTP');
         $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
 
         $item = $parser->parse(

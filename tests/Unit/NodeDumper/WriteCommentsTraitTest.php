@@ -429,7 +429,7 @@ final class WriteCommentsTraitTest extends TestCase
         $item = $this->createStub(YamlFlowSequenceItem::class);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
             $item,
-            new FlowSequenceItemFormat('', '', $whitespaceAfter),
+            new FlowSequenceItemFormat(whitespaceAfter: $whitespaceAfter),
         );
         $item->method(PropertyHook::get('value'))->willReturn($value);
 

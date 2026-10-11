@@ -104,9 +104,9 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
 
         $item = new YamlFlowSequenceItem(
             new FlowSequenceItemFormat(
-                $whitespaceBeforeLineComment,
-                $whitespaceBefore,
-                $whitespaceAfter,
+                whitespaceBeforeLineComment: $whitespaceBeforeLineComment,
+                whitespaceBefore: $whitespaceBefore,
+                whitespaceAfter: $whitespaceAfter,
             ),
             $value,
             $parent,

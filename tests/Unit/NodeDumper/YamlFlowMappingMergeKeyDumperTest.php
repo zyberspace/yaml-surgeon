@@ -9,7 +9,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineBreak;
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Node\YamlAlias;
@@ -49,7 +48,7 @@ final class YamlFlowMappingMergeKeyDumperTest extends TestCase
         $reflection->getProperty('trailingComment')->setRawValue($mergeKey, null);
         $reflection->getProperty('format')->setRawValue(
             $mergeKey,
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', ' ', '', '', ''),
+            new FlowMappingKeyValuePairFormat(whitespaceBefore: ' ', whitespaceAfterColon: ''),
         );
         $mergeKey->method(PropertyHook::get('value'))->willReturn($value);
 

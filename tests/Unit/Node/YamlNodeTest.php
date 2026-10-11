@@ -204,7 +204,7 @@ final class YamlNodeTest extends TestCase
 
     public function testChangingAnAttachedCommentMarksTheNodeAsChanged(): void
     {
-        $comment = new Comment('A comment', 0, 1, []);
+        $comment = new Comment(comment: 'A comment', spacesBefore: 0);
         $node = new class('initial data', null, null, $comment) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
@@ -342,7 +342,7 @@ final class YamlNodeTest extends TestCase
             {
             }
         };
-        $anchor = new Anchor('base', ' ', 10);
+        $anchor = new Anchor(name: 'base', start: 10);
 
         $node->anchor = $anchor;
 
@@ -366,7 +366,7 @@ final class YamlNodeTest extends TestCase
             }
         };
 
-        $node->anchor = new Anchor('base', ' ', 10);
+        $node->anchor = new Anchor(name: 'base', start: 10);
     }
 
     public function testReplacingAnAnchorDropsBothNamesFromTheDocumentIndex(): void
@@ -384,9 +384,9 @@ final class YamlNodeTest extends TestCase
             {
             }
         };
-        new \ReflectionObject($node)->getProperty('anchor')->setRawValue($node, new Anchor('base', ' ', 10));
+        new \ReflectionObject($node)->getProperty('anchor')->setRawValue($node, new Anchor(name: 'base', start: 10));
 
-        $node->anchor = new Anchor('other', ' ', 10);
+        $node->anchor = new Anchor(name: 'other', start: 10);
     }
 
     public function testDroppingAnAnchorDropsItsNameFromTheDocumentIndex(): void
@@ -404,7 +404,7 @@ final class YamlNodeTest extends TestCase
             {
             }
         };
-        new \ReflectionObject($node)->getProperty('anchor')->setRawValue($node, new Anchor('base', ' ', 10));
+        new \ReflectionObject($node)->getProperty('anchor')->setRawValue($node, new Anchor(name: 'base', start: 10));
 
         $node->anchor = null;
     }
@@ -420,7 +420,7 @@ final class YamlNodeTest extends TestCase
             {
             }
         };
-        $anchor = new Anchor('base', ' ', 10);
+        $anchor = new Anchor(name: 'base', start: 10);
 
         $node->anchor = $anchor;
 
@@ -471,7 +471,7 @@ final class YamlNodeTest extends TestCase
             {
             }
         };
-        $tag = new Tag('!!str', ' ', 10);
+        $tag = new Tag(name: '!!str', start: 10);
 
         $node->tag = $tag;
 
@@ -490,9 +490,9 @@ final class YamlNodeTest extends TestCase
             {
             }
         };
-        new \ReflectionObject($node)->getProperty('tag')->setRawValue($node, new Tag('!!str', ' ', 10));
+        new \ReflectionObject($node)->getProperty('tag')->setRawValue($node, new Tag(name: '!!str', start: 10));
 
-        $node->tag = new Tag('!Foo', ' ', 10);
+        $node->tag = new Tag(name: '!Foo', start: 10);
 
         $this->assertSame('!Foo', $node->tag?->name, 'The node should hold the tag it was given last.');
         $this->assertTrue($node->wasChanged, 'Replacing a tag marks the node as changed.');
@@ -509,7 +509,7 @@ final class YamlNodeTest extends TestCase
             {
             }
         };
-        new \ReflectionObject($node)->getProperty('tag')->setRawValue($node, new Tag('!!str', ' ', 10));
+        new \ReflectionObject($node)->getProperty('tag')->setRawValue($node, new Tag(name: '!!str', start: 10));
 
         $node->tag = null;
 

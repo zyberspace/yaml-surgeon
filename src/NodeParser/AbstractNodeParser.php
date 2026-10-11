@@ -363,9 +363,9 @@ abstract class AbstractNodeParser
 
         try {
             $tag = new Tag(
-                $name,
-                substr($firstLine, $nodeStart, $whitespaceLength),
-                $yaml->start + $indicator,
+                name: $name,
+                whitespaceAfter: substr($firstLine, $nodeStart, $whitespaceLength),
+                start: $yaml->start + $indicator,
             );
         } catch (\InvalidArgumentException $exception) {
             throw new ParserException(
@@ -410,9 +410,9 @@ abstract class AbstractNodeParser
                 length: $yaml->length === null ? null : $yaml->length - $nodeStart - $whitespaceLength,
             ),
             new Anchor(
-                substr($firstLine, $indicator + 1, $nameLength),
-                substr($firstLine, $nodeStart, $whitespaceLength),
-                $yaml->start + $indicator,
+                name: substr($firstLine, $indicator + 1, $nameLength),
+                whitespaceAfter: substr($firstLine, $nodeStart, $whitespaceLength),
+                start: $yaml->start + $indicator,
             ),
         ];
     }

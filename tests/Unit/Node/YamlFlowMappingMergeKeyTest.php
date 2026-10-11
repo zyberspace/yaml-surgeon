@@ -33,7 +33,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
 {
     public function testValidDataGetsAccepted(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', '');
+        $format = new FlowMappingKeyValuePairFormat();
         $value = $this->createStub(YamlNode::class);
 
         $mergeKey = new YamlFlowMappingMergeKey($format, $value, null);
@@ -47,7 +47,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     public function testSettingDataWithInvalidDataThrowsError(mixed $data): void
     {
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -74,7 +74,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     {
         $value = $this->createStub(YamlNode::class);
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -88,9 +88,9 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
 
     public function testChangingTheFormatMarksTheNodeAsChanged(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', ' ', '', '', '');
+        $format = new FlowMappingKeyValuePairFormat(whitespaceBefore: ' ', whitespaceAfterColon: '');
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -111,7 +111,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         ));
 
         new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat($keyType, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(keyType: $keyType),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -121,7 +121,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     public function testAQuotedKeyTypeThrowsErrorInTheSetter(StringType $keyType): void
     {
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -132,7 +132,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
             $keyType->name,
         ));
 
-        $mergeKey->format = new FlowMappingKeyValuePairFormat($keyType, '', '', '', ' ', '');
+        $mergeKey->format = new FlowMappingKeyValuePairFormat(keyType: $keyType);
     }
 
     /**
@@ -150,7 +150,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $collection = $this->createStub(YamlFlowMapping::class);
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $collection,
             null,
         );
@@ -169,7 +169,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $alias->method(PropertyHook::get('data'))->willReturn($collection);
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $alias,
             null,
         );
@@ -213,7 +213,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         ]));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -231,7 +231,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $value->method('getIterator')->willReturn(new \ArrayIterator([]));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -252,7 +252,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         ]));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -282,7 +282,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $value->method('getIterator')->willReturn(new \ArrayIterator([$alias]));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -300,7 +300,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     public function testAValueThatIsNoCollectionThrowsError(string $class): void
     {
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub($class),
             null,
         );
@@ -327,7 +327,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $alias->method(PropertyHook::get('data'))->willReturn($this->createStub(YamlString::class));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $alias,
             null,
         );
@@ -351,7 +351,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $value->method('getIterator')->willReturn(new \ArrayIterator([$first, $second, $third]));
 
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $value,
             null,
         );
@@ -365,7 +365,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
 
     public function testSettingTheValueMakesTheNodeItsParent(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', '');
+        $format = new FlowMappingKeyValuePairFormat();
         $node = new YamlFlowMappingMergeKey($format, $this->createStub(YamlNode::class), null);
         $value = $this->createStub(YamlNode::class);
 
@@ -388,7 +388,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $collection = $this->createStub($class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, $yaml);
         $node = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -432,7 +432,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $collection = $this->createStub($class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, null);
         $node = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );
@@ -472,7 +472,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $collection = $this->createStub($class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, $yaml);
         $node = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+            new FlowMappingKeyValuePairFormat(),
             $this->createStub(YamlNode::class),
             null,
         );

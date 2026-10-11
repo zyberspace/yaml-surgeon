@@ -85,16 +85,17 @@ final class TagTest extends TestCase
         ];
     }
 
-    public function testConstructorDefaultsTheStartToZero(): void
+    public function testDefaultValues(): void
     {
-        $tag = new Tag('!!str', ' ');
+        $tag = new Tag(name: '!!str');
 
+        $this->assertSame(' ', $tag->whitespaceAfter, 'A new tag should have one space behind it.');
         $this->assertSame(0, $tag->start, 'A tag that was not read out of a document starts at zero.');
     }
 
     public function testWithNameKeepsEverythingElse(): void
     {
-        $tag = new Tag('!!str', ' ', 10);
+        $tag = new Tag(name: '!!str', start: 10);
 
         $renamed = $tag->withName('!Foo');
 
@@ -106,7 +107,7 @@ final class TagTest extends TestCase
 
     public function testWithWhitespaceAfterKeepsEverythingElse(): void
     {
-        $tag = new Tag('!!str', ' ', 10);
+        $tag = new Tag(name: '!!str', start: 10);
 
         $respaced = $tag->withWhitespaceAfter("\n  ");
 
@@ -253,7 +254,7 @@ final class TagTest extends TestCase
 
     public function testWithNameGuardsTheNewName(): void
     {
-        $tag = new Tag('!!str', ' ', 10);
+        $tag = new Tag(name: '!!str', start: 10);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Tag $name must not contain whitespace or any of "[]{},".');
@@ -263,7 +264,7 @@ final class TagTest extends TestCase
 
     public function testWithWhitespaceAfterGuardsTheNewWhitespace(): void
     {
-        $tag = new Tag('!!str', ' ', 10);
+        $tag = new Tag(name: '!!str', start: 10);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Tag $whitespaceAfter must be whitespace only.');
@@ -274,7 +275,7 @@ final class TagTest extends TestCase
     #[DataProvider('provideResolvedNameCases')]
     public function testResolvedName(string $name, string $expectedResolvedName): void
     {
-        $tag = new Tag($name, ' ', 10);
+        $tag = new Tag(name: $name, start: 10);
 
         $this->assertSame(
             $expectedResolvedName,

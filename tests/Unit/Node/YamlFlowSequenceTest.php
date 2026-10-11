@@ -317,7 +317,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 1, 1, []);
+        $closingComment = new Comment(comment: 'done');
 
         $node = new YamlFlowSequence(
             $this->createStub(FlowCollectionFormat::class),
@@ -340,7 +340,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testSettingAClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 1, 1, []);
+        $closingComment = new Comment(comment: 'done');
 
         $node = new YamlFlowSequence($this->createStub(FlowCollectionFormat::class), [], null);
         $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
@@ -354,7 +354,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testAClosingCommentCanBeRemoved(): void
     {
-        $closingComment = new Comment('done', 1, 1, []);
+        $closingComment = new Comment(comment: 'done');
 
         $node = new YamlFlowSequence(
             $this->createStub(FlowCollectionFormat::class),
@@ -374,7 +374,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testEditingTheClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 1, 1, []);
+        $closingComment = new Comment(comment: 'done');
 
         $node = new YamlFlowSequence(
             $this->createStub(FlowCollectionFormat::class),

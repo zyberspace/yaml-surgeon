@@ -112,7 +112,7 @@ final class YamlDocumentTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheDocumentAsChanged(): void
     {
-        $closingComment = new Comment('done', 0, 1, []);
+        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
 
         $document = new YamlDocument(
             $this->createStub(DocumentFormat::class),
@@ -142,7 +142,7 @@ final class YamlDocumentTest extends TestCase
         $collection = $this->createStub(YamlDocumentCollection::class);
         new \ReflectionObject($collection)->getProperty('parent')->setRawValue($collection, null);
 
-        $closingComment = new Comment('done', 0, 1, []);
+        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
 
         $document = new YamlDocument(
             $this->createStub(DocumentFormat::class),
@@ -180,7 +180,7 @@ final class YamlDocumentTest extends TestCase
             $this->createStub(YamlNode::class),
             $collection,
             null,
-            new Comment('done', 0, 1, []),
+            new Comment(comment: 'done', spacesBefore: 0),
         );
 
         $document->closingComment = null;
@@ -194,7 +194,7 @@ final class YamlDocumentTest extends TestCase
         $collection = $this->createStub(YamlDocumentCollection::class);
         new \ReflectionObject($collection)->getProperty('parent')->setRawValue($collection, null);
 
-        $closingComment = new Comment('done', 0, 1, []);
+        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
 
         $document = new YamlDocument(
             $this->createStub(DocumentFormat::class),
@@ -269,7 +269,7 @@ final class YamlDocumentTest extends TestCase
     {
         $anchoredNode = $this->createStub(YamlNode::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
+            ->setRawValue($anchoredNode, new Anchor(name: 'base', start: 10))
         ;
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
@@ -298,7 +298,7 @@ final class YamlDocumentTest extends TestCase
     {
         $anchoredNode = $this->createStub(YamlNode::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
+            ->setRawValue($anchoredNode, new Anchor(name: 'base', start: 10))
         ;
 
         $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
@@ -329,7 +329,7 @@ final class YamlDocumentTest extends TestCase
         $collection = $this->createStub(YamlDocumentCollection::class);
         $anchoredNode = $this->createStub(YamlNode::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
+            ->setRawValue($anchoredNode, new Anchor(name: 'base', start: 10))
         ;
 
         $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
@@ -360,7 +360,7 @@ final class YamlDocumentTest extends TestCase
     {
         $anchoredNode = $this->createStub(YamlNode::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor('base', ' ', 200))
+            ->setRawValue($anchoredNode, new Anchor(name: 'base', start: 200))
         ;
 
         $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
@@ -388,7 +388,7 @@ final class YamlDocumentTest extends TestCase
     {
         $anchoredNode = $this->createStub(YamlNode::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor('base', ' ', 100))
+            ->setRawValue($anchoredNode, new Anchor(name: 'base', start: 100))
         ;
 
         $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
@@ -416,9 +416,15 @@ final class YamlDocumentTest extends TestCase
     public function testFindAnchoredNodeTakesTheClosestDefinitionAboveTheAlias(): void
     {
         $shadowed = $this->createStub(YamlNode::class);
-        new \ReflectionObject($shadowed)->getProperty('anchor')->setRawValue($shadowed, new Anchor('base', ' ', 10));
+        new \ReflectionObject($shadowed)->getProperty('anchor')->setRawValue($shadowed, new Anchor(
+            name: 'base',
+            start: 10,
+        ));
         $winner = $this->createStub(YamlNode::class);
-        new \ReflectionObject($winner)->getProperty('anchor')->setRawValue($winner, new Anchor('base', ' ', 50));
+        new \ReflectionObject($winner)->getProperty('anchor')->setRawValue($winner, new Anchor(
+            name: 'base',
+            start: 50,
+        ));
 
         $shadowedPair = $this->createStub(YamlMappingKeyValuePair::class);
         $shadowedPair->method(PropertyHook::get('value'))->willReturn($shadowed);
@@ -454,7 +460,7 @@ final class YamlDocumentTest extends TestCase
     {
         $anchoredNode = $this->createStub(YamlNode::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor('base', ' ', 50))
+            ->setRawValue($anchoredNode, new Anchor(name: 'base', start: 50))
         ;
 
         $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
@@ -462,7 +468,11 @@ final class YamlDocumentTest extends TestCase
 
         $body = $this->createStub(YamlMapping::class);
         new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$anchoredNodePair]);
-        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, new Anchor('base', "\n", 4));
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, new Anchor(
+            name: 'base',
+            whitespaceAfter: "\n",
+            start: 4,
+        ));
 
         $document = new YamlDocument(
             $this->createStub(DocumentFormat::class),
@@ -519,7 +529,7 @@ final class YamlDocumentTest extends TestCase
     {
         $anchoredNode = $this->createStub(YamlNode::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor('base', ' ', 30))
+            ->setRawValue($anchoredNode, new Anchor(name: 'base', start: 30))
         ;
 
         $anchoredNodePair = $this->createStub(YamlMappingKeyValuePair::class);
@@ -556,7 +566,7 @@ final class YamlDocumentTest extends TestCase
     {
         $anchoredNode = $this->createStub(YamlMapping::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor('defaults', "\n", 10))
+            ->setRawValue($anchoredNode, new Anchor(name: 'defaults', whitespaceAfter: "\n", start: 10))
         ;
         new \ReflectionObject($anchoredNode)->getProperty('data')->setRawValue($anchoredNode, []);
         $anchoredNode->possibleAnchors = [];
@@ -588,7 +598,7 @@ final class YamlDocumentTest extends TestCase
     {
         $anchoredNode = $this->createStub(YamlNode::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
+            ->setRawValue($anchoredNode, new Anchor(name: 'base', start: 10))
         ;
 
         $pair = $this->createMock(YamlMappingKeyValuePair::class);
@@ -619,7 +629,7 @@ final class YamlDocumentTest extends TestCase
     {
         $anchoredNode = $this->createStub(YamlNode::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor('base', ' ', 10))
+            ->setRawValue($anchoredNode, new Anchor(name: 'base', start: 10))
         ;
 
         $pair = $this->createMock(YamlMappingKeyValuePair::class);

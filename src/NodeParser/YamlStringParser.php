@@ -202,7 +202,7 @@ class YamlStringParser implements NodeParserInterface
         }
 
         return new YamlString(
-            new StringFormat($type, null, null, null, null, $continuationIndent),
+            new StringFormat(type: $type, continuationIndent: $continuationIndent),
             $string,
             $parent,
             $yaml,
@@ -345,14 +345,12 @@ class YamlStringParser implements NodeParserInterface
 
         return new YamlString(
             new StringFormat(
-                $type,
-                $chomping,
-                $indentationIndicator,
-                $chompingBeforeIndentation,
+                type: $type,
+                chomping: $chomping,
+                indentationIndicator: $indentationIndicator,
+                chompingBeforeIndentation: $chompingBeforeIndentation,
                 // The indicator counts from the parent node, so the body's indentation is recorded the same way
-                $bodyIndentation === null ? null : $bodyIndentation - $parentIndent,
-                // A block scalar's body is no continuation of its header line
-                null,
+                bodyIndentation: $bodyIndentation === null ? null : $bodyIndentation - $parentIndent,
             ),
             $this->chomp($text, $chomping),
             $parent,

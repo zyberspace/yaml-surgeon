@@ -89,192 +89,194 @@ final class YamlNumberDumperTest extends TestCase
     public static function provideDumpRegeneratesTheNumberCases(): iterable
     {
         yield 'integer' => [
-            'format' => new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(),
             'data' => 123,
             'expectedYaml' => '123',
         ];
 
         yield 'negative integer' => [
-            'format' => new NumberFormat(NumberType::INTEGER, NumberSign::NEGATIVE, false, null, null),
+            'format' => new NumberFormat(sign: NumberSign::NEGATIVE),
             'data' => -123,
             'expectedYaml' => '-123',
         ];
 
         yield 'positive integer' => [
-            'format' => new NumberFormat(NumberType::INTEGER, NumberSign::POSITIVE, false, null, null),
+            'format' => new NumberFormat(sign: NumberSign::POSITIVE),
             'data' => 123,
             'expectedYaml' => '+123',
         ];
 
         yield 'negative zero' => [
-            'format' => new NumberFormat(NumberType::INTEGER, NumberSign::NEGATIVE, false, null, null),
+            'format' => new NumberFormat(sign: NumberSign::NEGATIVE),
             'data' => 0,
             'expectedYaml' => '-0',
         ];
 
         yield 'smallest integer' => [
-            'format' => new NumberFormat(NumberType::INTEGER, NumberSign::NEGATIVE, false, null, null),
+            'format' => new NumberFormat(sign: NumberSign::NEGATIVE),
             'data' => PHP_INT_MIN,
             'expectedYaml' => '-9223372036854775808',
         ];
 
         yield 'integer past PHP\'s range' => [
-            'format' => new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(),
             'data' => 1.0E+20,
             'expectedYaml' => '100000000000000000000',
         ];
 
         yield 'integer past PHP\'s range below zero' => [
-            'format' => new NumberFormat(NumberType::INTEGER, NumberSign::NEGATIVE, false, null, null),
+            'format' => new NumberFormat(sign: NumberSign::NEGATIVE),
             'data' => -1.0E+20,
             'expectedYaml' => '-100000000000000000000',
         ];
 
         yield 'integer split by underscores' => [
-            'format' => new NumberFormat(NumberType::INTEGER, NumberSign::NONE, true, null, null),
+            'format' => new NumberFormat(splitByUnderscore: true),
             'data' => 1234567,
             'expectedYaml' => '1_234_567',
         ];
 
         yield 'integer of three digits split by underscores' => [
-            'format' => new NumberFormat(NumberType::INTEGER, NumberSign::NONE, true, null, null),
+            'format' => new NumberFormat(splitByUnderscore: true),
             'data' => 123,
             'expectedYaml' => '123',
         ];
 
         yield 'octal' => [
-            'format' => new NumberFormat(NumberType::OCTAL, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::OCTAL),
             'data' => 12,
             'expectedYaml' => '0o14',
         ];
 
         yield 'octal split by underscores' => [
-            'format' => new NumberFormat(NumberType::OCTAL, NumberSign::NONE, true, null, null),
+            'format' => new NumberFormat(type: NumberType::OCTAL, splitByUnderscore: true),
             'data' => 4095,
             'expectedYaml' => '0o7_777',
         ];
 
         yield 'octal past PHP\'s range' => [
-            'format' => new NumberFormat(NumberType::OCTAL, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::OCTAL),
             'data' => 4.722366482869645E+21,
             'expectedYaml' => '0o1000000000000000000000000',
         ];
 
         yield 'lowercase hexadecimal' => [
-            'format' => new NumberFormat(NumberType::HEXADECIMAL, NumberSign::NONE, false, LetterCase::LOWERCASE, null),
+            'format' => new NumberFormat(type: NumberType::HEXADECIMAL, letterCase: LetterCase::LOWERCASE),
             'data' => 26,
             'expectedYaml' => '0x1a',
         ];
 
         yield 'uppercase hexadecimal' => [
-            'format' => new NumberFormat(NumberType::HEXADECIMAL, NumberSign::NONE, false, LetterCase::UPPERCASE, null),
+            'format' => new NumberFormat(type: NumberType::HEXADECIMAL, letterCase: LetterCase::UPPERCASE),
             'data' => 26,
             'expectedYaml' => '0x1A',
         ];
 
         yield 'hexadecimal split by underscores' => [
-            'format' => new NumberFormat(NumberType::HEXADECIMAL, NumberSign::NONE, true, LetterCase::UPPERCASE, null),
+            'format' => new NumberFormat(
+                type: NumberType::HEXADECIMAL,
+                splitByUnderscore: true,
+                letterCase: LetterCase::UPPERCASE,
+            ),
             'data' => 1048575,
             'expectedYaml' => '0xF_FFFF',
         ];
 
         yield 'hexadecimal past PHP\'s range' => [
-            'format' => new NumberFormat(NumberType::HEXADECIMAL, NumberSign::NONE, false, LetterCase::LOWERCASE, null),
+            'format' => new NumberFormat(type: NumberType::HEXADECIMAL, letterCase: LetterCase::LOWERCASE),
             'data' => 1.8446744073709552E+19,
             'expectedYaml' => '0x10000000000000000',
         ];
 
         yield 'hexadecimal past PHP\'s range with a letter digit' => [
-            'format' => new NumberFormat(NumberType::HEXADECIMAL, NumberSign::NONE, false, LetterCase::LOWERCASE, null),
+            'format' => new NumberFormat(type: NumberType::HEXADECIMAL, letterCase: LetterCase::LOWERCASE),
             'data' => 18446744073709613056.0,
             'expectedYaml' => '0x1000000000000f000',
         ];
 
         yield 'float' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT),
             'data' => 12.3,
             'expectedYaml' => '12.3',
         ];
 
         yield 'negative float' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NEGATIVE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT, sign: NumberSign::NEGATIVE),
             'data' => -12.3,
             'expectedYaml' => '-12.3',
         ];
 
         yield 'positive float' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::POSITIVE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT, sign: NumberSign::POSITIVE),
             'data' => 12.3,
             'expectedYaml' => '+12.3',
         ];
 
         yield 'float without a fraction' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT),
             'data' => 3.0,
             'expectedYaml' => '3.0',
         ];
 
         yield 'float below one' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT),
             'data' => 0.5,
             'expectedYaml' => '0.5',
         ];
 
         yield 'float below a tenth' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT),
             'data' => 0.001,
             'expectedYaml' => '0.001',
         ];
 
         yield 'float below a tenth with several digits' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT),
             'data' => 0.0015,
             'expectedYaml' => '0.0015',
         ];
 
         yield 'float with the fewest digits that read back as it' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT),
             'data' => 0.1 + 0.2,
             'expectedYaml' => '0.30000000000000004',
         ];
 
         yield 'float var_export() writes with a positive exponent' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT),
             'data' => 1.0E+20,
             'expectedYaml' => '100000000000000000000.0',
         ];
 
         yield 'float var_export() writes with a negative exponent' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT),
             'data' => 1.5E-7,
             'expectedYaml' => '0.00000015',
         ];
 
         yield 'float zero' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NONE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT),
             'data' => 0.0,
             'expectedYaml' => '0.0',
         ];
 
         yield 'negative float zero' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NEGATIVE, false, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT, sign: NumberSign::NEGATIVE),
             'data' => -0.0,
             'expectedYaml' => '-0.0',
         ];
 
         yield 'float split by underscores' => [
-            'format' => new NumberFormat(NumberType::FLOAT, NumberSign::NONE, true, null, null),
+            'format' => new NumberFormat(type: NumberType::FLOAT, splitByUnderscore: true),
             'data' => 1234567.891234,
             'expectedYaml' => '1_234_567.891_234',
         ];
 
         yield 'exponential' => [
             'format' => new NumberFormat(
-                NumberType::EXPONENTIAL,
-                NumberSign::NONE,
-                false,
-                LetterCase::LOWERCASE,
-                NumberSign::NONE,
+                type: NumberType::EXPONENTIAL,
+                letterCase: LetterCase::LOWERCASE,
+                exponentSign: NumberSign::NONE,
             ),
             'data' => 1000.0,
             'expectedYaml' => '1e3',
@@ -282,11 +284,9 @@ final class YamlNumberDumperTest extends TestCase
 
         yield 'uppercase exponential' => [
             'format' => new NumberFormat(
-                NumberType::EXPONENTIAL,
-                NumberSign::NONE,
-                false,
-                LetterCase::UPPERCASE,
-                NumberSign::NONE,
+                type: NumberType::EXPONENTIAL,
+                letterCase: LetterCase::UPPERCASE,
+                exponentSign: NumberSign::NONE,
             ),
             'data' => 1000.0,
             'expectedYaml' => '1E3',
@@ -294,11 +294,9 @@ final class YamlNumberDumperTest extends TestCase
 
         yield 'exponential with a positive exponent sign' => [
             'format' => new NumberFormat(
-                NumberType::EXPONENTIAL,
-                NumberSign::NONE,
-                false,
-                LetterCase::LOWERCASE,
-                NumberSign::POSITIVE,
+                type: NumberType::EXPONENTIAL,
+                letterCase: LetterCase::LOWERCASE,
+                exponentSign: NumberSign::POSITIVE,
             ),
             'data' => 1000.0,
             'expectedYaml' => '1e+3',
@@ -306,11 +304,9 @@ final class YamlNumberDumperTest extends TestCase
 
         yield 'exponential with a negative exponent' => [
             'format' => new NumberFormat(
-                NumberType::EXPONENTIAL,
-                NumberSign::NONE,
-                false,
-                LetterCase::LOWERCASE,
-                NumberSign::NONE,
+                type: NumberType::EXPONENTIAL,
+                letterCase: LetterCase::LOWERCASE,
+                exponentSign: NumberSign::NONE,
             ),
             'data' => 0.001,
             'expectedYaml' => '1e-3',
@@ -318,11 +314,9 @@ final class YamlNumberDumperTest extends TestCase
 
         yield 'exponential with a positive exponent sign and a negative exponent' => [
             'format' => new NumberFormat(
-                NumberType::EXPONENTIAL,
-                NumberSign::NONE,
-                false,
-                LetterCase::LOWERCASE,
-                NumberSign::POSITIVE,
+                type: NumberType::EXPONENTIAL,
+                letterCase: LetterCase::LOWERCASE,
+                exponentSign: NumberSign::POSITIVE,
             ),
             'data' => 0.001,
             'expectedYaml' => '1e-3',
@@ -330,11 +324,10 @@ final class YamlNumberDumperTest extends TestCase
 
         yield 'exponential with a fraction' => [
             'format' => new NumberFormat(
-                NumberType::EXPONENTIAL,
-                NumberSign::NEGATIVE,
-                false,
-                LetterCase::LOWERCASE,
-                NumberSign::NEGATIVE,
+                type: NumberType::EXPONENTIAL,
+                sign: NumberSign::NEGATIVE,
+                letterCase: LetterCase::LOWERCASE,
+                exponentSign: NumberSign::NEGATIVE,
             ),
             'data' => -0.0015,
             'expectedYaml' => '-1.5e-3',
@@ -342,11 +335,9 @@ final class YamlNumberDumperTest extends TestCase
 
         yield 'exponential of a number from one to ten' => [
             'format' => new NumberFormat(
-                NumberType::EXPONENTIAL,
-                NumberSign::NONE,
-                false,
-                LetterCase::LOWERCASE,
-                NumberSign::NEGATIVE,
+                type: NumberType::EXPONENTIAL,
+                letterCase: LetterCase::LOWERCASE,
+                exponentSign: NumberSign::NEGATIVE,
             ),
             'data' => 1.5,
             'expectedYaml' => '1.5e0',
@@ -354,11 +345,9 @@ final class YamlNumberDumperTest extends TestCase
 
         yield 'exponential zero' => [
             'format' => new NumberFormat(
-                NumberType::EXPONENTIAL,
-                NumberSign::NONE,
-                false,
-                LetterCase::LOWERCASE,
-                NumberSign::NONE,
+                type: NumberType::EXPONENTIAL,
+                letterCase: LetterCase::LOWERCASE,
+                exponentSign: NumberSign::NONE,
             ),
             'data' => 0.0,
             'expectedYaml' => '0e0',
@@ -366,11 +355,9 @@ final class YamlNumberDumperTest extends TestCase
 
         yield 'exponential var_export() writes with an exponent' => [
             'format' => new NumberFormat(
-                NumberType::EXPONENTIAL,
-                NumberSign::NONE,
-                false,
-                LetterCase::LOWERCASE,
-                NumberSign::NONE,
+                type: NumberType::EXPONENTIAL,
+                letterCase: LetterCase::LOWERCASE,
+                exponentSign: NumberSign::NONE,
             ),
             'data' => 1.0E+25,
             'expectedYaml' => '1e25',
@@ -378,41 +365,38 @@ final class YamlNumberDumperTest extends TestCase
 
         yield 'exponential split by underscores' => [
             'format' => new NumberFormat(
-                NumberType::EXPONENTIAL,
-                NumberSign::NONE,
-                true,
-                LetterCase::LOWERCASE,
-                NumberSign::NONE,
+                type: NumberType::EXPONENTIAL,
+                splitByUnderscore: true,
+                letterCase: LetterCase::LOWERCASE,
+                exponentSign: NumberSign::NONE,
             ),
             'data' => 1234567.0,
             'expectedYaml' => '1.234_567e6',
         ];
 
         yield 'lowercase infinity' => [
-            'format' => new NumberFormat(NumberType::INFINITY, NumberSign::NONE, false, LetterCase::LOWERCASE, null),
+            'format' => new NumberFormat(type: NumberType::INFINITY, letterCase: LetterCase::LOWERCASE),
             'data' => INF,
             'expectedYaml' => '.inf',
         ];
 
         yield 'capitalized infinity' => [
-            'format' => new NumberFormat(NumberType::INFINITY, NumberSign::NONE, false, LetterCase::CAPITALIZED, null),
+            'format' => new NumberFormat(type: NumberType::INFINITY, letterCase: LetterCase::CAPITALIZED),
             'data' => INF,
             'expectedYaml' => '.Inf',
         ];
 
         yield 'uppercase infinity' => [
-            'format' => new NumberFormat(NumberType::INFINITY, NumberSign::NONE, false, LetterCase::UPPERCASE, null),
+            'format' => new NumberFormat(type: NumberType::INFINITY, letterCase: LetterCase::UPPERCASE),
             'data' => INF,
             'expectedYaml' => '.INF',
         ];
 
         yield 'negative infinity' => [
             'format' => new NumberFormat(
-                NumberType::INFINITY,
-                NumberSign::NEGATIVE,
-                false,
-                LetterCase::LOWERCASE,
-                null,
+                type: NumberType::INFINITY,
+                sign: NumberSign::NEGATIVE,
+                letterCase: LetterCase::LOWERCASE,
             ),
             'data' => -INF,
             'expectedYaml' => '-.inf',
@@ -420,48 +404,28 @@ final class YamlNumberDumperTest extends TestCase
 
         yield 'positive infinity' => [
             'format' => new NumberFormat(
-                NumberType::INFINITY,
-                NumberSign::POSITIVE,
-                false,
-                LetterCase::UPPERCASE,
-                null,
+                type: NumberType::INFINITY,
+                sign: NumberSign::POSITIVE,
+                letterCase: LetterCase::UPPERCASE,
             ),
             'data' => INF,
             'expectedYaml' => '+.INF',
         ];
 
         yield 'lowercase not a number' => [
-            'format' => new NumberFormat(
-                NumberType::NOT_A_NUMBER,
-                NumberSign::NONE,
-                false,
-                LetterCase::LOWERCASE,
-                null,
-            ),
+            'format' => new NumberFormat(type: NumberType::NOT_A_NUMBER, letterCase: LetterCase::LOWERCASE),
             'data' => NAN,
             'expectedYaml' => '.nan',
         ];
 
         yield 'capitalized not a number' => [
-            'format' => new NumberFormat(
-                NumberType::NOT_A_NUMBER,
-                NumberSign::NONE,
-                false,
-                LetterCase::CAPITALIZED,
-                null,
-            ),
+            'format' => new NumberFormat(type: NumberType::NOT_A_NUMBER, letterCase: LetterCase::CAPITALIZED),
             'data' => NAN,
             'expectedYaml' => '.NaN',
         ];
 
         yield 'uppercase not a number' => [
-            'format' => new NumberFormat(
-                NumberType::NOT_A_NUMBER,
-                NumberSign::NONE,
-                false,
-                LetterCase::UPPERCASE,
-                null,
-            ),
+            'format' => new NumberFormat(type: NumberType::NOT_A_NUMBER, letterCase: LetterCase::UPPERCASE),
             'data' => NAN,
             'expectedYaml' => '.NAN',
         ];
@@ -481,7 +445,7 @@ final class YamlNumberDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($node, 1);
         $reflection->getProperty('format')->setRawValue(
             $node,
-            new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null),
+            new NumberFormat(),
         );
 
         $this->assertSame(
@@ -504,7 +468,7 @@ final class YamlNumberDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($node, 1);
         $reflection->getProperty('format')->setRawValue(
             $node,
-            new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null),
+            new NumberFormat(),
         );
 
         $this->assertSame(
@@ -524,7 +488,7 @@ final class YamlNumberDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($node, 1);
         $reflection->getProperty('format')->setRawValue(
             $node,
-            new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null),
+            new NumberFormat(),
         );
 
         $this->assertSame(

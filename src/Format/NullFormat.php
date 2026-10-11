@@ -20,8 +20,8 @@ readonly class NullFormat
      *                                    spellings without a word.
      */
     public function __construct(
-        public NullType $type,
-        public ?LetterCase $letterCase,
+        public NullType $type = NullType::WORD,
+        public ?LetterCase $letterCase = LetterCase::LOWERCASE,
     ) {
         $this->guard();
     }

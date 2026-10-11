@@ -38,12 +38,12 @@ readonly class StringFormat
      *                                                          instead.
      */
     public function __construct(
-        public StringType $type,
-        public ?ChompingIndicator $chomping,
-        public ?int $indentationIndicator,
-        public ?bool $chompingBeforeIndentation,
-        public ?int $bodyIndentation,
-        public ?int $continuationIndent,
+        public StringType $type = StringType::PLAIN,
+        public ?ChompingIndicator $chomping = null,
+        public ?int $indentationIndicator = null,
+        public ?bool $chompingBeforeIndentation = null,
+        public ?int $bodyIndentation = null,
+        public ?int $continuationIndent = null,
     ) {
         $this->guard();
     }

@@ -73,7 +73,7 @@ final class YamlStringDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
         $reflection->getProperty('data')->setRawValue($node, $data);
-        $reflection->getProperty('format')->setRawValue($node, new StringFormat($type, null, null, null, null, null));
+        $reflection->getProperty('format')->setRawValue($node, new StringFormat(type: $type));
 
         $this->assertSame(
             [$expectedYaml],
@@ -246,7 +246,7 @@ final class YamlStringDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($node, 'foo');
         $reflection->getProperty('format')->setRawValue(
             $node,
-            new StringFormat(StringType::PLAIN, null, null, null, null, null),
+            new StringFormat(),
         );
 
         $this->assertSame(
@@ -269,7 +269,7 @@ final class YamlStringDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($node, 'foo');
         $reflection->getProperty('format')->setRawValue(
             $node,
-            new StringFormat(StringType::PLAIN, null, null, null, null, null),
+            new StringFormat(),
         );
 
         $this->assertSame(
@@ -289,7 +289,7 @@ final class YamlStringDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($node, 'foo');
         $reflection->getProperty('format')->setRawValue(
             $node,
-            new StringFormat(StringType::PLAIN, null, null, null, null, null),
+            new StringFormat(),
         );
 
         $this->assertSame(
@@ -315,7 +315,7 @@ final class YamlStringDumperTest extends TestCase
         $reflection->getProperty('data')->setRawValue($node, "x\n");
         $reflection->getProperty('format')->setRawValue(
             $node,
-            new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            new StringFormat(type: StringType::LITERAL, chomping: ChompingIndicator::CLIP, bodyIndentation: 2),
         );
 
         $this->assertSame(
@@ -353,49 +353,49 @@ final class YamlStringDumperTest extends TestCase
     public static function provideDumpWritesALineBreakAsABlankLineCases(): iterable
     {
         yield 'plain scalar with one line break' => [
-            'format' => new StringFormat(StringType::PLAIN, null, null, null, null, 4),
+            'format' => new StringFormat(continuationIndent: 4),
             'data' => "foo\nbar",
             'lineBreak' => LineBreak::LF,
             'expectedYaml' => "foo\n\n      bar",
         ];
 
         yield 'plain scalar with two line breaks in a row' => [
-            'format' => new StringFormat(StringType::PLAIN, null, null, null, null, 4),
+            'format' => new StringFormat(continuationIndent: 4),
             'data' => "foo\n\nbar",
             'lineBreak' => LineBreak::LF,
             'expectedYaml' => "foo\n\n\n      bar",
         ];
 
         yield 'plain scalar without a recorded indentation' => [
-            'format' => new StringFormat(StringType::PLAIN, null, null, null, null, null),
+            'format' => new StringFormat(),
             'data' => "foo\nbar",
             'lineBreak' => LineBreak::LF,
             'expectedYaml' => "foo\n\n    bar",
         ];
 
         yield 'plain scalar spanning lines without a line break' => [
-            'format' => new StringFormat(StringType::PLAIN, null, null, null, null, 4),
+            'format' => new StringFormat(continuationIndent: 4),
             'data' => 'foo bar',
             'lineBreak' => LineBreak::LF,
             'expectedYaml' => 'foo bar',
         ];
 
         yield 'single-quoted scalar starting and ending with a line break' => [
-            'format' => new StringFormat(StringType::SINGLE_QUOTED, null, null, null, null, 2),
+            'format' => new StringFormat(type: StringType::SINGLE_QUOTED, continuationIndent: 2),
             'data' => "\nfoo\n",
             'lineBreak' => LineBreak::LF,
             'expectedYaml' => "'\n\n    foo\n\n    '",
         ];
 
         yield 'plain scalar in a CRLF file' => [
-            'format' => new StringFormat(StringType::PLAIN, null, null, null, null, 2),
+            'format' => new StringFormat(continuationIndent: 2),
             'data' => "foo\nbar",
             'lineBreak' => LineBreak::CRLF,
             'expectedYaml' => "foo\r\n\r\n    bar",
         ];
 
         yield 'double-quoted scalar' => [
-            'format' => new StringFormat(StringType::DOUBLE_QUOTED, null, null, null, null, 2),
+            'format' => new StringFormat(type: StringType::DOUBLE_QUOTED, continuationIndent: 2),
             'data' => "foo\nbar",
             'lineBreak' => LineBreak::LF,
             'expectedYaml' => '"foo\nbar"',
@@ -440,7 +440,11 @@ final class YamlStringDumperTest extends TestCase
     public static function provideDumpRegeneratesABlockScalarCases(): iterable
     {
         yield 'literal' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::CLIP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\nbar\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -448,7 +452,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'literal below an indented key' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::CLIP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\n",
             'indent' => 4,
             'lineBreak' => LineBreak::LF,
@@ -456,7 +464,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'literal in a CRLF file' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::CLIP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\nbar\n",
             'indent' => 0,
             'lineBreak' => LineBreak::CRLF,
@@ -464,7 +476,7 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'literal without a recorded body indentation' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, null, null),
+            'format' => new StringFormat(type: StringType::LITERAL, chomping: ChompingIndicator::CLIP),
             'data' => "foo\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -472,7 +484,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'literal with a blank line and a line of spaces' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::CLIP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\n\n  \nbar\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -480,7 +496,7 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'literal without a body' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, null, null),
+            'format' => new StringFormat(type: StringType::LITERAL, chomping: ChompingIndicator::CLIP),
             'data' => '',
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -488,7 +504,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'literal that strips' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::STRIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::STRIP,
+                bodyIndentation: 2,
+            ),
             'data' => 'foo',
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -496,7 +516,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'literal that keeps' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::KEEP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::KEEP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\n\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -504,7 +528,12 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'indentation indicator' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 2, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::CLIP,
+                indentationIndicator: 2,
+                bodyIndentation: 2,
+            ),
             'data' => " foo\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -512,7 +541,13 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'indentation indicator in front of the chomping indicator' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::STRIP, 2, false, 2, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::STRIP,
+                indentationIndicator: 2,
+                chompingBeforeIndentation: false,
+                bodyIndentation: 2,
+            ),
             'data' => ' foo',
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -520,7 +555,13 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'chomping indicator in front of the indentation indicator' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::KEEP, 2, true, 2, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::KEEP,
+                indentationIndicator: 2,
+                chompingBeforeIndentation: true,
+                bodyIndentation: 2,
+            ),
             'data' => " foo\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -528,7 +569,12 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'indentation indicator that differs from the body indentation' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 4, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::CLIP,
+                indentationIndicator: 4,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -536,7 +582,12 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'indentation indicator of zero' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, 0, null, 3, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::CLIP,
+                indentationIndicator: 0,
+                bodyIndentation: 3,
+            ),
             'data' => "foo\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -544,7 +595,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::CLIP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo bar\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -552,7 +607,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded with a line break' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::STRIP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\nbar",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -560,7 +619,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded with two line breaks in a row' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::STRIP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\n\nbar",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -568,7 +631,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded starting with a line break' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::STRIP,
+                bodyIndentation: 2,
+            ),
             'data' => "\nfoo",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -576,7 +643,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded with a line indented deeper' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::STRIP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\n bar\nbaz",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -584,7 +655,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded with a line indented deeper behind a blank line' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::STRIP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\n\n  bar",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -592,7 +667,13 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded starting with a line indented deeper' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, 2, false, 2, null),
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::STRIP,
+                indentationIndicator: 2,
+                chompingBeforeIndentation: false,
+                bodyIndentation: 2,
+            ),
             'data' => "\n  foo\n\nbar",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -600,7 +681,13 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded starting with a line indented deeper on its first line' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, 2, false, 2, null),
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::STRIP,
+                indentationIndicator: 2,
+                chompingBeforeIndentation: false,
+                bodyIndentation: 2,
+            ),
             'data' => " foo\nbar",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -608,7 +695,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded with a line indented deeper in front of a blank line' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::STRIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::STRIP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\n bar\n\nbaz",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -616,7 +707,11 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded that keeps' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::KEEP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::KEEP,
+                bodyIndentation: 2,
+            ),
             'data' => "foo\nbar\n\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -624,7 +719,7 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded without a body' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::KEEP, null, null, null, null),
+            'format' => new StringFormat(type: StringType::FOLDED, chomping: ChompingIndicator::KEEP),
             'data' => "\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,

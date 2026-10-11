@@ -70,7 +70,7 @@ final class WriteNodePropertiesTraitTest extends TestCase
         yield 'no properties' => ['anchor' => null, 'tag' => null, 'shift' => 0, 'expectedProperties' => ['', '']];
 
         yield 'anchor' => [
-            'anchor' => new Anchor('a', "\n"),
+            'anchor' => new Anchor(name: 'a', whitespaceAfter: "\n"),
             'tag' => null,
             'shift' => 0,
             'expectedProperties' => ['&a', "\n"],
@@ -78,35 +78,35 @@ final class WriteNodePropertiesTraitTest extends TestCase
 
         yield 'tag' => [
             'anchor' => null,
-            'tag' => new Tag('!t', ' '),
+            'tag' => new Tag(name: '!t'),
             'shift' => 0,
             'expectedProperties' => ['!t', ' '],
         ];
 
         yield 'anchor written first' => [
-            'anchor' => new Anchor('a', '  ', 3),
-            'tag' => new Tag('!t', ' ', 7),
+            'anchor' => new Anchor(name: 'a', whitespaceAfter: '  ', start: 3),
+            'tag' => new Tag(name: '!t', start: 7),
             'shift' => 0,
             'expectedProperties' => ['&a  !t', ' '],
         ];
 
         yield 'tag written first' => [
-            'anchor' => new Anchor('a', ' ', 7),
-            'tag' => new Tag('!t', '  ', 3),
+            'anchor' => new Anchor(name: 'a', start: 7),
+            'tag' => new Tag(name: '!t', whitespaceAfter: '  ', start: 3),
             'shift' => 0,
             'expectedProperties' => ['!t  &a', ' '],
         ];
 
         yield 'no offsets' => [
-            'anchor' => new Anchor('a', ' '),
-            'tag' => new Tag('!t', ' '),
+            'anchor' => new Anchor(name: 'a'),
+            'tag' => new Tag(name: '!t'),
             'shift' => 0,
             'expectedProperties' => ['&a !t', ' '],
         ];
 
         yield 'second property on the line below, moved right' => [
-            'anchor' => new Anchor('a', "\n  ", 3),
-            'tag' => new Tag('!t', "\n", 8),
+            'anchor' => new Anchor(name: 'a', whitespaceAfter: "\n  ", start: 3),
+            'tag' => new Tag(name: '!t', whitespaceAfter: "\n", start: 8),
             'shift' => 2,
             'expectedProperties' => ["&a\n    !t", "\n"],
         ];

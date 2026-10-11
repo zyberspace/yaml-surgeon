@@ -89,7 +89,6 @@ class YamlString extends YamlNode
             indentationIndicator: $indentationIndicator,
             chompingBeforeIndentation: $writesBothIndicators ? $format->chompingBeforeIndentation ?? false : null,
             bodyIndentation: $format->bodyIndentation,
-            continuationIndent: null,
         );
     }
 

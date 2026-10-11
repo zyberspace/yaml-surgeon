@@ -73,11 +73,11 @@ class YamlNullParser implements NodeParserInterface
 
         // A casing beyond the three the core schema lists, as in `nUlL`, is not kept
         $format = match (true) {
-            $source === '' => new NullFormat(NullType::EMPTY, null),
-            $source === '~' => new NullFormat(NullType::TILDE, null),
-            $source === 'NULL' => new NullFormat(NullType::WORD, LetterCase::UPPERCASE),
-            ctype_upper($source[0]) => new NullFormat(NullType::WORD, LetterCase::CAPITALIZED),
-            default => new NullFormat(NullType::WORD, LetterCase::LOWERCASE),
+            $source === '' => new NullFormat(type: NullType::EMPTY, letterCase: null),
+            $source === '~' => new NullFormat(type: NullType::TILDE, letterCase: null),
+            $source === 'NULL' => new NullFormat(letterCase: LetterCase::UPPERCASE),
+            ctype_upper($source[0]) => new NullFormat(letterCase: LetterCase::CAPITALIZED),
+            default => new NullFormat(),
         };
 
         return new YamlNull($format, null, $parent, $yaml, $lineComment, $trailingComment);

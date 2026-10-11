@@ -56,7 +56,9 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(
+            lineBreak: LineBreak::CRLF,
+        ));
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -86,7 +88,9 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(
+            lineBreak: LineBreak::CRLF,
+        ));
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -132,7 +136,9 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(
+            lineBreak: LineBreak::CRLF,
+        ));
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())->method('dump')->with($documents, false, LineBreak::CRLF)->willReturn([]);
@@ -148,7 +154,9 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(
+            lineBreak: LineBreak::CRLF,
+        ));
 
         $document = $this->createStub(YamlDocument::class);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($document, $documents);
@@ -306,7 +314,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, null);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a', ' '));
+        $reflection->getProperty('anchor')->setRawValue($node, new Anchor(name: 'a'));
         $reflection->getProperty('tag')->setRawValue($node, null);
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
@@ -343,7 +351,10 @@ final class DumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, null);
         $reflection->getProperty('lineComment')->setRawValue($node, $lineComment);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a', $whitespaceAfterAnchor));
+        $reflection->getProperty('anchor')->setRawValue($node, new Anchor(
+            name: 'a',
+            whitespaceAfter: $whitespaceAfterAnchor,
+        ));
         $reflection->getProperty('tag')->setRawValue($node, null);
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
@@ -494,7 +505,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
         $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, new Tag('!t', $whitespace));
+        $reflection->getProperty('tag')->setRawValue($node, new Tag(name: '!t', whitespaceAfter: $whitespace));
         $reflection->getProperty('data')->setRawValue(
             $node,
             $nodeClass === YamlMapping::class ? [$this->createStub(YamlNode::class)] : 'x',
@@ -598,7 +609,9 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(
+            lineBreak: LineBreak::CRLF,
+        ));
 
         $lineComment = $this->createStub(Comment::class);
         $reflection = new \ReflectionObject($lineComment);
@@ -653,7 +666,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
         $reflection->getProperty('anchor')->setRawValue($node, $anchor);
-        $reflection->getProperty('tag')->setRawValue($node, new Tag('!t', ' ', 9));
+        $reflection->getProperty('tag')->setRawValue($node, new Tag(name: '!t', start: 9));
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn([$chunk]);
@@ -680,13 +693,13 @@ final class DumperTest extends TestCase
         ];
 
         yield 'anchor and tag' => [
-            'anchor' => new Anchor('a', ' ', 4),
+            'anchor' => new Anchor(name: 'a', start: 4),
             'chunk' => 'x',
             'expectedYaml' => "--- &a !t x # c\n            # d\n",
         ];
 
         yield 'tag on the line below the anchor' => [
-            'anchor' => new Anchor('a', "\n  ", 4),
+            'anchor' => new Anchor(name: 'a', whitespaceAfter: "\n  ", start: 4),
             'chunk' => 'x',
             'expectedYaml' => "--- &a\n  !t x # c\n       # d\n",
         ];
@@ -822,19 +835,27 @@ final class DumperTest extends TestCase
     public static function provideTheTrailingCommentOfABlockScalarIsLeftToItCases(): iterable
     {
         yield 'literal' => [
-            'format' => new StringFormat(StringType::LITERAL, ChompingIndicator::CLIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::LITERAL,
+                chomping: ChompingIndicator::CLIP,
+                bodyIndentation: 2,
+            ),
             'chunks' => ['| # c', "\n  x"],
             'expectedYaml' => "| # c\n  x\n",
         ];
 
         yield 'folded' => [
-            'format' => new StringFormat(StringType::FOLDED, ChompingIndicator::CLIP, null, null, 2, null),
+            'format' => new StringFormat(
+                type: StringType::FOLDED,
+                chomping: ChompingIndicator::CLIP,
+                bodyIndentation: 2,
+            ),
             'chunks' => ['> # c', "\n  x"],
             'expectedYaml' => "> # c\n  x\n",
         ];
 
         yield 'plain' => [
-            'format' => new StringFormat(StringType::PLAIN, null, null, null, null, null),
+            'format' => new StringFormat(),
             'chunks' => ['x'],
             'expectedYaml' => "x # c\n",
         ];
@@ -857,7 +878,11 @@ final class DumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, null);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a', $tag === null ? "  \n" : "\n  ", 4));
+        $reflection->getProperty('anchor')->setRawValue($node, new Anchor(
+            name: 'a',
+            whitespaceAfter: $tag === null ? "  \n" : "\n  ",
+            start: 4,
+        ));
         $reflection->getProperty('tag')->setRawValue($node, $tag);
         $reflection->getProperty('data')->setRawValue($node, [$this->createStub(YamlNode::class)]);
 
@@ -886,7 +911,7 @@ final class DumperTest extends TestCase
         yield 'anchor' => ['tag' => null, 'expectedYaml' => "--- &a # c\n       # d\na: 1\n"];
 
         yield 'tag on the line below the anchor' => [
-            'tag' => new Tag('!tag', "  \n", 9),
+            'tag' => new Tag(name: '!tag', whitespaceAfter: "  \n", start: 9),
             'expectedYaml' => "--- &a\n  !tag # c\n       # d\na: 1\n",
         ];
     }
@@ -973,8 +998,12 @@ final class DumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($node, true);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a', "\n    ", 7));
-        $reflection->getProperty('tag')->setRawValue($node, new Tag('!t', ' ', 14));
+        $reflection->getProperty('anchor')->setRawValue($node, new Anchor(
+            name: 'a',
+            whitespaceAfter: "\n    ",
+            start: 7,
+        ));
+        $reflection->getProperty('tag')->setRawValue($node, new Tag(name: '!t', start: 14));
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(['x']);
@@ -995,7 +1024,9 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::CRLF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(
+            lineBreak: LineBreak::CRLF,
+        ));
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())->method('dump')->with($documents, false, LineBreak::CRLF)->willReturn([]);
@@ -1018,7 +1049,7 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturnCallback(static function (): \Generator {
@@ -1064,7 +1095,7 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
@@ -1100,7 +1131,7 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);
@@ -1129,7 +1160,7 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);
@@ -1174,7 +1205,7 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
@@ -1204,7 +1235,7 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);
@@ -1232,7 +1263,7 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
@@ -1273,7 +1304,7 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
@@ -1314,7 +1345,7 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat(LineBreak::LF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);

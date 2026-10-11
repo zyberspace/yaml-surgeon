@@ -27,7 +27,7 @@ class YamlMappingKeyValuePairDumper extends AbstractMappingKeyValuePairDumper
         $key = $node->key;
         $keyType = $node->format->keyType;
         if (\is_string($key)) {
-            $keyNode = new YamlString(new StringFormat($keyType, null, null, null, null, null), $key, null);
+            $keyNode = new YamlString(new StringFormat(type: $keyType), $key, null);
             $key = implode('', [...$nodeDumpers->getDumper(YamlString::class)->dump($keyNode, true)]);
         }
 

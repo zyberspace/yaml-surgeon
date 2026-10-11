@@ -122,7 +122,7 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
 
             // An appended entry has no spelling of its own yet, so it gets the plainest one, as in `[1, 2]`
             $item = new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat('', $data === [] ? '' : ' ', ''),
+                new FlowSequenceItemFormat(whitespaceBefore: $data === [] ? '' : ' '),
                 $value,
                 $this,
             );

@@ -147,9 +147,22 @@ final class FlowSequenceItemFormatTest extends TestCase
         ];
     }
 
+    public function testDefaultValues(): void
+    {
+        $format = new FlowSequenceItemFormat();
+
+        $this->assertSame(
+            '',
+            $format->whitespaceBeforeLineComment,
+            'A new entry should have no whitespace in front of comment lines.',
+        );
+        $this->assertSame('', $format->whitespaceBefore, 'A new entry should have no whitespace in front of it.');
+        $this->assertSame('', $format->whitespaceAfter, 'A new entry should have no whitespace behind it.');
+    }
+
     public function testWithWhitespaceBeforeLineComment(): void
     {
-        $format = new FlowSequenceItemFormat('', ' ', ' ');
+        $format = new FlowSequenceItemFormat(whitespaceBefore: ' ', whitespaceAfter: ' ');
 
         $newFormat = $format->withWhitespaceBeforeLineComment("\n");
 
@@ -169,7 +182,7 @@ final class FlowSequenceItemFormatTest extends TestCase
 
     public function testWithWhitespaceBeforeLineCommentGuardsAgainstSpacesAtTheEnd(): void
     {
-        $format = new FlowSequenceItemFormat('', '', '');
+        $format = new FlowSequenceItemFormat();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -181,7 +194,7 @@ final class FlowSequenceItemFormatTest extends TestCase
 
     public function testWithWhitespaceBefore(): void
     {
-        $format = new FlowSequenceItemFormat('', '', ' ');
+        $format = new FlowSequenceItemFormat(whitespaceAfter: ' ');
 
         $newFormat = $format->withWhitespaceBefore("\n  ");
 
@@ -201,7 +214,7 @@ final class FlowSequenceItemFormatTest extends TestCase
 
     public function testWithWhitespaceBeforeGuardsAgainstContent(): void
     {
-        $format = new FlowSequenceItemFormat('', '', '');
+        $format = new FlowSequenceItemFormat();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('FlowSequenceItemFormat $whitespaceBefore must be whitespace only.');
@@ -211,7 +224,7 @@ final class FlowSequenceItemFormatTest extends TestCase
 
     public function testWithWhitespaceAfter(): void
     {
-        $format = new FlowSequenceItemFormat('', ' ', '');
+        $format = new FlowSequenceItemFormat(whitespaceBefore: ' ');
 
         $newFormat = $format->withWhitespaceAfter(' ');
 
@@ -227,7 +240,7 @@ final class FlowSequenceItemFormatTest extends TestCase
 
     public function testWithWhitespaceAfterGuardsAgainstContent(): void
     {
-        $format = new FlowSequenceItemFormat('', '', '');
+        $format = new FlowSequenceItemFormat();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('FlowSequenceItemFormat $whitespaceAfter must be whitespace only.');
@@ -237,7 +250,7 @@ final class FlowSequenceItemFormatTest extends TestCase
 
     public function testARejectedChangeLeavesTheOriginalFormatUntouched(): void
     {
-        $format = new FlowSequenceItemFormat('', ' ', "\n");
+        $format = new FlowSequenceItemFormat(whitespaceBefore: ' ', whitespaceAfter: "\n");
 
         try {
             $format->withWhitespaceBefore('junk');

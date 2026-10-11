@@ -72,7 +72,7 @@ final class YamlBooleanDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
         $reflection->getProperty('data')->setRawValue($node, $data);
-        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat($letterCase));
+        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat(letterCase: $letterCase));
 
         $this->assertSame(
             [$expectedYaml],
@@ -115,7 +115,7 @@ final class YamlBooleanDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
         $reflection->getProperty('data')->setRawValue($node, true);
-        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat(LetterCase::LOWERCASE));
+        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat());
 
         $this->assertSame(
             ['true'],
@@ -135,7 +135,7 @@ final class YamlBooleanDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
         $reflection->getProperty('data')->setRawValue($node, true);
-        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat(LetterCase::LOWERCASE));
+        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat());
 
         $this->assertSame(
             ['true'],
@@ -152,7 +152,7 @@ final class YamlBooleanDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
         $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
         $reflection->getProperty('data')->setRawValue($node, true);
-        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat(LetterCase::LOWERCASE));
+        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat());
 
         $this->assertSame(
             ['true'],

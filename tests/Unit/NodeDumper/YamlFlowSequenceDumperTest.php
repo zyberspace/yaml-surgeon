@@ -358,7 +358,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $first = $this->createStub(YamlFlowSequenceItem::class);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
             $first,
-            new FlowSequenceItemFormat('', '', ''),
+            new FlowSequenceItemFormat(),
         );
         $first->method(PropertyHook::get('value'))->willReturn($firstValue);
         $second = $this->createStub(YamlFlowSequenceItem::class);
@@ -442,7 +442,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $item = $this->createStub(YamlFlowSequenceItem::class);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
             $item,
-            new FlowSequenceItemFormat('', '', ''),
+            new FlowSequenceItemFormat(),
         );
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -521,7 +521,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $first = $this->createStub(YamlFlowSequenceItem::class);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
             $first,
-            new FlowSequenceItemFormat('', '', $whitespaceAfter),
+            new FlowSequenceItemFormat(whitespaceAfter: $whitespaceAfter),
         );
         $first->method(PropertyHook::get('value'))->willReturn($firstValue);
         $second = $this->createStub(YamlFlowSequenceItem::class);

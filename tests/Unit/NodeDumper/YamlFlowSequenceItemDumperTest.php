@@ -89,7 +89,10 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($item, $wasChanged);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat('', ' ', '  '));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(
+            whitespaceBefore: ' ',
+            whitespaceAfter: '  ',
+        ));
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -151,7 +154,10 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($item, true);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat('', "\n    ", "\n  "));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(
+            whitespaceBefore: "\n    ",
+            whitespaceAfter: "\n  ",
+        ));
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -190,7 +196,10 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat('', "\n  ", "\n"));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(
+            whitespaceBefore: "\n  ",
+            whitespaceAfter: "\n",
+        ));
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -227,15 +236,15 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($value, $wasChanged);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a', ' '));
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t', $whitespace));
+        $reflection->getProperty('anchor')->setRawValue($value, new Anchor(name: 'a'));
+        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t', whitespaceAfter: $whitespace));
 
         $item = $this->createStub(YamlFlowSequenceItem::class);
         $reflection = new \ReflectionObject($item);
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat('', ' ', ''));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(whitespaceBefore: ' '));
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -326,7 +335,10 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
         $reflection->getProperty('format')->setRawValue(
             $item,
-            new FlowSequenceItemFormat($whitespaceBeforeLineComment, '  ', ''),
+            new FlowSequenceItemFormat(
+                whitespaceBeforeLineComment: $whitespaceBeforeLineComment,
+                whitespaceBefore: '  ',
+            ),
         );
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -418,7 +430,10 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($item, true);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat("\n", '    ', ''));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(
+            whitespaceBeforeLineComment: "\n",
+            whitespaceBefore: '    ',
+        ));
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -461,7 +476,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat('', ' ', ''));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(whitespaceBefore: ' '));
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -507,7 +522,10 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat('', ' ', $whitespaceAfter));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(
+            whitespaceBefore: ' ',
+            whitespaceAfter: $whitespaceAfter,
+        ));
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -567,7 +585,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat('', ' ', ''));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(whitespaceBefore: ' '));
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -617,7 +635,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat('', '', ''));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat());
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -667,7 +685,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat('', ' ', ''));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(whitespaceBefore: ' '));
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -744,7 +762,10 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat('', ' ', "\n"));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(
+            whitespaceBefore: ' ',
+            whitespaceAfter: "\n",
+        ));
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -791,15 +812,22 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a', "\n  ", 2));
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t', ' ', 9));
+        $reflection->getProperty('anchor')->setRawValue($value, new Anchor(
+            name: 'a',
+            whitespaceAfter: "\n  ",
+            start: 2,
+        ));
+        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t', start: 9));
 
         $item = $this->createStub(YamlFlowSequenceItem::class);
         $reflection = new \ReflectionObject($item);
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
-        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat('', ' ', "\n"));
+        $reflection->getProperty('format')->setRawValue($item, new FlowSequenceItemFormat(
+            whitespaceBefore: ' ',
+            whitespaceAfter: "\n",
+        ));
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);

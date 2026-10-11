@@ -289,9 +289,25 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
         ];
     }
 
+    public function testDefaultValues(): void
+    {
+        $format = new FlowMappingKeyValuePairFormat();
+
+        $this->assertSame(StringType::PLAIN, $format->keyType, 'A new pair should have a plain key.');
+        $this->assertSame(
+            '',
+            $format->whitespaceBeforeLineComment,
+            'A new pair should have no whitespace in front of comment lines.',
+        );
+        $this->assertSame('', $format->whitespaceBefore, 'A new pair should have no whitespace in front of the key.');
+        $this->assertSame('', $format->whitespaceBeforeColon, 'A new pair should have no space in front of the colon.');
+        $this->assertSame(' ', $format->whitespaceAfterColon, 'A new pair should have one space behind the colon.');
+        $this->assertSame('', $format->whitespaceAfter, 'A new pair should have no whitespace behind the value.');
+    }
+
     public function testWithKeyType(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', '');
+        $format = new FlowMappingKeyValuePairFormat();
 
         $newFormat = $format->withKeyType(StringType::DOUBLE_QUOTED);
 
@@ -307,7 +323,7 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
 
     public function testWithKeyTypeGuardsAgainstABlockScalar(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', '');
+        $format = new FlowMappingKeyValuePairFormat();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -319,7 +335,7 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
 
     public function testWithWhitespaceBeforeLineComment(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', '');
+        $format = new FlowMappingKeyValuePairFormat();
 
         $newFormat = $format->withWhitespaceBeforeLineComment("\n");
 
@@ -334,7 +350,7 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
 
     public function testWithWhitespaceBefore(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', '');
+        $format = new FlowMappingKeyValuePairFormat();
 
         $newFormat = $format->withWhitespaceBefore(' ');
 
@@ -345,7 +361,7 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
 
     public function testWithWhitespaceBeforeColon(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', '');
+        $format = new FlowMappingKeyValuePairFormat();
 
         $newFormat = $format->withWhitespaceBeforeColon(' ');
 
@@ -360,7 +376,7 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
 
     public function testWithWhitespaceAfterColon(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::DOUBLE_QUOTED, '', '', '', '', '');
+        $format = new FlowMappingKeyValuePairFormat(keyType: StringType::DOUBLE_QUOTED, whitespaceAfterColon: '');
 
         $newFormat = $format->withWhitespaceAfterColon(' ');
 
@@ -375,7 +391,7 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
 
     public function testWithWhitespaceAfter(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', '');
+        $format = new FlowMappingKeyValuePairFormat();
 
         $newFormat = $format->withWhitespaceAfter(' ');
 
@@ -387,7 +403,7 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
     #[DataProvider('provideEveryWhitespaceSetterValidatesItsValueCases')]
     public function testEveryWhitespaceSetterValidatesItsValue(string $setter, string $expectedMessage): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', '');
+        $format = new FlowMappingKeyValuePairFormat();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
@@ -428,7 +444,7 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
 
     public function testARejectedChangeLeavesTheOriginalFormatUntouched(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(StringType::SINGLE_QUOTED, '', ' ', '', ' ', '');
+        $format = new FlowMappingKeyValuePairFormat(keyType: StringType::SINGLE_QUOTED, whitespaceBefore: ' ');
 
         try {
             $format->withKeyType(StringType::FOLDED);

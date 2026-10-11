@@ -19,30 +19,39 @@ final class CommentTest extends TestCase
 {
     public function testConstructorSetsTheGivenValues(): void
     {
-        $comment = new Comment('A comment', 2, 1, []);
+        $comment = new Comment(comment: 'A comment', spacesBefore: 2, leadingSpaces: 0);
 
         $this->assertSame('A comment', $comment->comment, 'The comment should be the one passed to the constructor.');
         $this->assertSame(2, $comment->spacesBefore, 'The spaces before should be the ones passed in.');
-        $this->assertSame(1, $comment->leadingSpaces, 'The leading spaces should be the ones passed in.');
+        $this->assertSame(0, $comment->leadingSpaces, 'The leading spaces should be the ones passed in.');
+    }
+
+    public function testDefaultValues(): void
+    {
+        $comment = new Comment(comment: 'A comment');
+
+        $this->assertSame(1, $comment->spacesBefore, 'A new comment should have one space in front of the \'#\' sign.');
+        $this->assertSame(1, $comment->leadingSpaces, 'A new comment should have one space behind the \'#\' sign.');
+        $this->assertSame([], $comment->blankLines, 'A new comment should have no blank lines.');
     }
 
     public function testConstructorDoesNotMarkTheCommentAsChanged(): void
     {
-        $comment = new Comment('A comment', 2, 1, []);
+        $comment = new Comment(comment: 'A comment', spacesBefore: 2);
 
         $this->assertFalse($comment->wasChanged, 'A freshly parsed comment is not changed.');
     }
 
     public function testConstructorLeavesTheParentUnset(): void
     {
-        $comment = new Comment('A comment', 2, 1, []);
+        $comment = new Comment(comment: 'A comment', spacesBefore: 2);
 
         $this->assertNull($comment->parent, 'A comment has no parent before a node takes it.');
     }
 
     public function testChangingTheCommentMarksItAsChanged(): void
     {
-        $comment = new Comment('A comment', 2, 1, []);
+        $comment = new Comment(comment: 'A comment', spacesBefore: 2);
 
         $comment->comment = 'Another comment';
 
@@ -52,7 +61,7 @@ final class CommentTest extends TestCase
 
     public function testChangingTheSpacesBeforeMarksItAsChanged(): void
     {
-        $comment = new Comment('A comment', 2, 1, []);
+        $comment = new Comment(comment: 'A comment', spacesBefore: 2);
 
         $comment->spacesBefore = 4;
 
@@ -62,7 +71,7 @@ final class CommentTest extends TestCase
 
     public function testChangingTheLeadingSpacesMarksItAsChanged(): void
     {
-        $comment = new Comment('A comment', 2, 1, []);
+        $comment = new Comment(comment: 'A comment', spacesBefore: 2);
 
         $comment->leadingSpaces = 3;
 
@@ -83,7 +92,7 @@ final class CommentTest extends TestCase
             }
         };
 
-        $comment = new Comment('A comment', 2, 1, []);
+        $comment = new Comment(comment: 'A comment', spacesBefore: 2);
         $comment->parent = $parent;
         $this->assertFalse($parent->wasChanged, 'Attaching a comment does not change the node.');
 
@@ -94,7 +103,7 @@ final class CommentTest extends TestCase
 
     public function testConstructorSetsTheGivenBlankLines(): void
     {
-        $comment = new Comment("a\nb", 0, 1, [1 => "\n", 2 => "\n\n"]);
+        $comment = new Comment(comment: "a\nb", spacesBefore: 0, blankLines: [1 => "\n", 2 => "\n\n"]);
 
         $this->assertSame(
             [1 => "\n", 2 => "\n\n"],
@@ -106,7 +115,7 @@ final class CommentTest extends TestCase
 
     public function testChangingTheBlankLinesMarksItAsChanged(): void
     {
-        $comment = new Comment("a\nb", 0, 1, []);
+        $comment = new Comment(comment: "a\nb", spacesBefore: 0);
 
         $comment->blankLines = [1 => "\n"];
 

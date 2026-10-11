@@ -101,7 +101,7 @@ final class YamlNumberTest extends TestCase
         NumberType $expectedType,
         NumberSign $expectedSign,
     ): void {
-        $format = new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null)
+        $format = new NumberFormat()
             ->withType($type)
             ->withSign($sign)
         ;

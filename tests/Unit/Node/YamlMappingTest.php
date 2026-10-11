@@ -938,7 +938,7 @@ final class YamlMappingTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 0, 1, []);
+        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
 
         $node = new YamlMapping(
             $this->createStub(BlockCollectionFormat::class),
@@ -961,7 +961,7 @@ final class YamlMappingTest extends TestCase
 
     public function testSettingAClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 0, 1, []);
+        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
 
         $node = new YamlMapping($this->createStub(BlockCollectionFormat::class), [], null);
         $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
@@ -982,7 +982,7 @@ final class YamlMappingTest extends TestCase
             null,
             null,
             null,
-            new Comment('done', 0, 1, []),
+            new Comment(comment: 'done', spacesBefore: 0),
         );
 
         $node->closingComment = null;
@@ -993,7 +993,7 @@ final class YamlMappingTest extends TestCase
 
     public function testEditingTheClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done', 0, 1, []);
+        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
 
         $node = new YamlMapping(
             $this->createStub(BlockCollectionFormat::class),

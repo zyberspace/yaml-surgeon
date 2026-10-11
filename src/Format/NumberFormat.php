@@ -24,11 +24,11 @@ readonly class NumberFormat
      * @param null|NumberSign $exponentSign      The exponent's own sign, as in `1E+3` or `1e-3`.
      */
     public function __construct(
-        public NumberType $type,
-        public NumberSign $sign,
-        public bool $splitByUnderscore,
-        public ?LetterCase $letterCase,
-        public ?NumberSign $exponentSign,
+        public NumberType $type = NumberType::INTEGER,
+        public NumberSign $sign = NumberSign::NONE,
+        public bool $splitByUnderscore = false,
+        public ?LetterCase $letterCase = null,
+        public ?NumberSign $exponentSign = null,
     ) {
         $this->guard();
     }

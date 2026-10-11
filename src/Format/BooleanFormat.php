@@ -17,7 +17,7 @@ readonly class BooleanFormat
      * @param LetterCase $letterCase The casing of the word, as in `true`, `True` or `TRUE`.
      */
     public function __construct(
-        public LetterCase $letterCase,
+        public LetterCase $letterCase = LetterCase::LOWERCASE,
     ) {
     }
 

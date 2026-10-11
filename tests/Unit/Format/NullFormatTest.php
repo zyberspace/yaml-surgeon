@@ -17,6 +17,14 @@ use YamlSurgeon\Format\NullFormat;
 #[CoversClass(NullFormat::class)]
 final class NullFormatTest extends TestCase
 {
+    public function testDefaultValues(): void
+    {
+        $format = new NullFormat();
+
+        $this->assertSame(NullType::WORD, $format->type, 'A new null should be written as a word.');
+        $this->assertSame(LetterCase::LOWERCASE, $format->letterCase, 'A new null should be written in lowercase.');
+    }
+
     #[DataProvider('provideValidCombinationCases')]
     public function testValidCombination(NullType $type, ?LetterCase $letterCase): void
     {
@@ -105,13 +113,13 @@ final class NullFormatTest extends TestCase
     public static function provideWithTypeNormalizesTheLetterCaseCases(): iterable
     {
         yield 'word to empty' => [
-            'format' => new NullFormat(type: NullType::WORD, letterCase: LetterCase::UPPERCASE),
+            'format' => new NullFormat(letterCase: LetterCase::UPPERCASE),
             'type' => NullType::EMPTY,
             'expectedLetterCase' => null,
         ];
 
         yield 'word to tilde' => [
-            'format' => new NullFormat(type: NullType::WORD, letterCase: LetterCase::UPPERCASE),
+            'format' => new NullFormat(letterCase: LetterCase::UPPERCASE),
             'type' => NullType::TILDE,
             'expectedLetterCase' => null,
         ];
@@ -123,7 +131,7 @@ final class NullFormatTest extends TestCase
         ];
 
         yield 'word to word keeps the letter casing' => [
-            'format' => new NullFormat(type: NullType::WORD, letterCase: LetterCase::CAPITALIZED),
+            'format' => new NullFormat(letterCase: LetterCase::CAPITALIZED),
             'type' => NullType::WORD,
             'expectedLetterCase' => LetterCase::CAPITALIZED,
         ];
@@ -131,7 +139,7 @@ final class NullFormatTest extends TestCase
 
     public function testWithLetterCaseReturnsANewFormatWithOnlyTheLetterCaseChanged(): void
     {
-        $format = new NullFormat(type: NullType::WORD, letterCase: LetterCase::LOWERCASE);
+        $format = new NullFormat();
 
         $changed = $format->withLetterCase(LetterCase::UPPERCASE);
 

@@ -139,12 +139,12 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
 
         $entry = $this->createEntry(
             new FlowMappingKeyValuePairFormat(
-                $this->readKeyType($key),
-                $whitespaceBeforeLineComment,
-                $whitespaceBefore,
-                $whitespaceBeforeColon,
-                $whitespaceAfterColon,
-                $whitespaceAfter,
+                keyType: $this->readKeyType($key),
+                whitespaceBeforeLineComment: $whitespaceBeforeLineComment,
+                whitespaceBefore: $whitespaceBefore,
+                whitespaceBeforeColon: $whitespaceBeforeColon,
+                whitespaceAfterColon: $whitespaceAfterColon,
+                whitespaceAfter: $whitespaceAfter,
             ),
             $this->readKey($keyYaml, $yaml, $keyTag),
             $value,

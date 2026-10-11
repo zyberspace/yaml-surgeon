@@ -8,7 +8,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
@@ -390,7 +389,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
-                new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+                new FlowMappingKeyValuePairFormat(),
                 'a',
                 new YamlFlowMapping(new FlowCollectionFormat(), [], null),
                 null,
@@ -425,7 +424,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
-                new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+                new FlowMappingKeyValuePairFormat(),
                 'a',
                 new YamlFlowMapping(new FlowCollectionFormat(), [], null),
                 null,
@@ -459,7 +458,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
-                new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+                new FlowMappingKeyValuePairFormat(),
                 'a',
                 new YamlFlowMapping(new FlowCollectionFormat(), [], null),
                 null,
@@ -621,7 +620,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
-                new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+                new FlowMappingKeyValuePairFormat(),
                 'a',
                 $this->createStub(YamlString::class),
                 null,
@@ -665,7 +664,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 ];
 
                 return new YamlFlowMappingKeyValuePair(
-                    new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+                    new FlowMappingKeyValuePairFormat(),
                     'a',
                     $this->createStub(YamlString::class),
                     null,
@@ -725,7 +724,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 ];
 
                 return new YamlFlowMappingKeyValuePair(
-                    new FlowMappingKeyValuePairFormat(StringType::PLAIN, '', '', '', ' ', ''),
+                    new FlowMappingKeyValuePairFormat(),
                     'a',
                     $this->createStub(YamlString::class),
                     null,

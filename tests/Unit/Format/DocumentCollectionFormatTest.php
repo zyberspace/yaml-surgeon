@@ -17,7 +17,7 @@ final class DocumentCollectionFormatTest extends TestCase
 {
     public function testConstruct(): void
     {
-        $format = new DocumentCollectionFormat(LineBreak::CRLF);
+        $format = new DocumentCollectionFormat(lineBreak: LineBreak::CRLF);
 
         $this->assertSame(
             LineBreak::CRLF,
@@ -26,9 +26,16 @@ final class DocumentCollectionFormatTest extends TestCase
         );
     }
 
+    public function testDefaultValues(): void
+    {
+        $format = new DocumentCollectionFormat();
+
+        $this->assertSame(LineBreak::LF, $format->lineBreak, 'A new file should use the "\n" line break.');
+    }
+
     public function testWithLineBreakReturnsANewFormatWithTheLineBreakChanged(): void
     {
-        $format = new DocumentCollectionFormat(LineBreak::LF);
+        $format = new DocumentCollectionFormat();
 
         $changed = $format->withLineBreak(LineBreak::CRLF);
 

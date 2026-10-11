@@ -1775,7 +1775,7 @@ final class AbstractNodeParserTest extends TestCase
             $this->createYaml('1', setLength: true),
             false,
             false,
-            new Tag('!!str', ' ', 0),
+            new Tag(name: '!!str'),
         );
 
         $this->assertSame($claimingParser, $found, 'A tag the caller cut off already still routes the YAML.');

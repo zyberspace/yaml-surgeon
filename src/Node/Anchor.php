@@ -21,7 +21,7 @@ readonly class Anchor
      */
     public function __construct(
         public string $name,
-        public string $whitespaceAfter,
+        public string $whitespaceAfter = ' ',
         public int $start = 0,
     ) {
         $this->guard();

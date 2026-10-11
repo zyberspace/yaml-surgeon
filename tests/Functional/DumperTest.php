@@ -8,9 +8,6 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Dumper;
-use YamlSurgeon\Enum\NumberSign;
-use YamlSurgeon\Enum\NumberType;
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
@@ -254,7 +251,7 @@ final class DumperTest extends TestCase
         yield 'mapping replacing a scalar behind the document marker' => [
             'yaml' => "--- 1\n",
             'edit' => static function (YamlDocumentCollection $documents): void {
-                $format = new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null);
+                $format = new NumberFormat();
                 $mapping = new YamlMapping(new BlockCollectionFormat(), [], null);
                 $mapping['a'] = new YamlNumber($format, 1, null);
                 $documents[0]->data = $mapping;
@@ -384,7 +381,7 @@ final class DumperTest extends TestCase
             'edit' => static function (YamlDocumentCollection $documents): void {
                 /** @var YamlFlowMapping $m */
                 $m = $documents[0]['m'];
-                $format = new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null);
+                $format = new NumberFormat();
                 $m['a'] = new YamlNumber($format, 7, null);
                 $m['c'] = new YamlNumber($format, 8, null);
                 $m['d, e'] = new YamlNumber($format, 9, null);
@@ -401,7 +398,7 @@ final class DumperTest extends TestCase
 
                 /** @var YamlFlowMapping $mapping */
                 $mapping = $s[0];
-                $format = new StringFormat(StringType::PLAIN, null, null, null, null, null);
+                $format = new StringFormat();
                 $mapping['d'] = new YamlString($format, 'e', null);
             },
             'expectedYaml' => "s: [{a: b, d: e}, c]\n",
@@ -573,22 +570,12 @@ final class DumperTest extends TestCase
             'edit' => static function (YamlDocumentCollection $documents): void {
                 /** @var YamlFlowSequence $s */
                 $s = $documents[0]['s'];
-                $s[0]->trailingComment = new Comment(comment: 'one', spacesBefore: 1, leadingSpaces: 1, blankLines: []);
+                $s[0]->trailingComment = new Comment(comment: 'one');
 
                 /** @var YamlFlowSequence $t */
                 $t = $documents[0]['t'];
-                $t[1]->lineComment = new Comment(
-                    comment: 'in front',
-                    spacesBefore: 0,
-                    leadingSpaces: 1,
-                    blankLines: [],
-                );
-                $t[1]->trailingComment = new Comment(
-                    comment: "two\nlines",
-                    spacesBefore: 1,
-                    leadingSpaces: 1,
-                    blankLines: [],
-                );
+                $t[1]->lineComment = new Comment(comment: 'in front', spacesBefore: 0);
+                $t[1]->trailingComment = new Comment(comment: "two\nlines");
             },
             'expectedYaml' => <<<'YAML'
                 s: [1, # one
@@ -692,12 +679,7 @@ final class DumperTest extends TestCase
 
                 /** @var YamlSequence $inner */
                 $inner = $list[0];
-                $inner[0]->lineComment = new Comment(
-                    comment: 'Inner',
-                    spacesBefore: 4,
-                    leadingSpaces: 1,
-                    blankLines: [],
-                );
+                $inner[0]->lineComment = new Comment(comment: 'Inner', spacesBefore: 4);
 
                 /** @var YamlMapping $mapping */
                 $mapping = $list[1];
@@ -705,7 +687,7 @@ final class DumperTest extends TestCase
                 /** @var list<YamlMappingKeyValuePair> $pairs */
                 $pairs = $mapping->data;
                 $pairs[0]->format = $pairs[0]->format->withBlankLinesBefore("\n");
-                $pairs[0]->lineComment = new Comment(comment: 'Key', spacesBefore: 4, leadingSpaces: 1, blankLines: []);
+                $pairs[0]->lineComment = new Comment(comment: 'Key', spacesBefore: 4);
             },
             'expectedYaml' => <<<'YAML'
                 list:
@@ -834,7 +816,7 @@ final class DumperTest extends TestCase
                 $documents[1]->data->data = 'edited';
                 $documents[2]->data->data = "edited\n";
                 $documents[3]->data = new YamlString(
-                    new StringFormat(StringType::PLAIN, null, null, null, null, null),
+                    new StringFormat(),
                     'replaced',
                     null,
                 );
@@ -844,7 +826,7 @@ final class DumperTest extends TestCase
 
                 /** @var YamlFlowSequence $sequence */
                 $sequence = $documents[6]->data;
-                $format = new NumberFormat(NumberType::INTEGER, NumberSign::NONE, false, null, null);
+                $format = new NumberFormat();
                 $sequence[] = new YamlNumber($format, 3, null);
                 $documents[6]->format = $documents[6]->format->withBlankLinesBehindRootNode("\n");
 
@@ -1140,21 +1122,11 @@ final class DumperTest extends TestCase
 
                 /** @var YamlFlowSequence $ports */
                 $ports = $a['ports'];
-                $ports[0]->trailingComment = new Comment(
-                    comment: 'HTTP',
-                    spacesBefore: 1,
-                    leadingSpaces: 1,
-                    blankLines: [],
-                );
+                $ports[0]->trailingComment = new Comment(comment: 'HTTP');
 
                 /** @var YamlFlowMapping $map */
                 $map = $a['map'];
-                $map['x']->trailingComment = new Comment(
-                    comment: 'first',
-                    spacesBefore: 1,
-                    leadingSpaces: 1,
-                    blankLines: [],
-                );
+                $map['x']->trailingComment = new Comment(comment: 'first');
             },
             'expectedYaml' => <<<'YAML'
                 a:
@@ -1181,12 +1153,7 @@ final class DumperTest extends TestCase
                 /** @var YamlFlowMapping $map */
                 $map = $documents[0]['map'];
                 $pairs = $map->data;
-                $pairs[0]->trailingComment = new Comment(
-                    comment: 'key',
-                    spacesBefore: 1,
-                    leadingSpaces: 1,
-                    blankLines: [],
-                );
+                $pairs[0]->trailingComment = new Comment(comment: 'key');
             },
             'expectedYaml' => <<<'YAML'
                 map: {
@@ -1289,7 +1256,7 @@ final class DumperTest extends TestCase
 
         $documents = new Parser()->parseFile($filename, memoryThreshold: 0);
         new Dumper()->writeFile(
-            new YamlString(new StringFormat(StringType::PLAIN, null, null, null, null, null), 'replaced', null),
+            new YamlString(new StringFormat(), 'replaced', null),
             $filename,
         );
 

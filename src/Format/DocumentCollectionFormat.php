@@ -17,7 +17,7 @@ readonly class DocumentCollectionFormat
      * @param LineBreak $lineBreak The line break the file uses, read from its first line, as in `\n` or `\r\n`.
      */
     public function __construct(
-        public LineBreak $lineBreak,
+        public LineBreak $lineBreak = LineBreak::LF,
     ) {
     }
 

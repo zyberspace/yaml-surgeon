@@ -58,11 +58,7 @@ class NodeConverter
 
             $format = new FlowMappingKeyValuePairFormat(
                 keyType: $entry->format->keyType,
-                whitespaceBeforeLineComment: '',
                 whitespaceBefore: $entries === [] ? '' : ' ',
-                whitespaceBeforeColon: '',
-                whitespaceAfterColon: ' ',
-                whitespaceAfter: '',
             );
 
             if ($entry instanceof YamlMappingMergeKey) {
@@ -134,11 +130,7 @@ class NodeConverter
             };
 
             $flowItem = new YamlFlowSequenceItem(
-                format: new FlowSequenceItemFormat(
-                    whitespaceBeforeLineComment: '',
-                    whitespaceBefore: $items === [] ? '' : ' ',
-                    whitespaceAfter: '',
-                ),
+                format: new FlowSequenceItemFormat(whitespaceBefore: $items === [] ? '' : ' '),
                 value: $value,
                 parent: $flowSequence,
                 lineComment: $item->lineComment,

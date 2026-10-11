@@ -355,7 +355,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat('', '', ''),
+                new FlowSequenceItemFormat(),
                 new YamlFlowSequence(new FlowCollectionFormat(), [], null),
                 null,
             ))
@@ -388,7 +388,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat('', '', ''),
+                new FlowSequenceItemFormat(),
                 new YamlFlowSequence(new FlowCollectionFormat(), [], null),
                 null,
             ))
@@ -420,7 +420,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat('', '', ''),
+                new FlowSequenceItemFormat(),
                 new YamlFlowSequence(new FlowCollectionFormat(), [], null),
                 null,
             ))
@@ -580,7 +580,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat('', '', ''),
+                new FlowSequenceItemFormat(),
                 new YamlFlowSequence(new FlowCollectionFormat(), [], null),
                 null,
             ))
@@ -621,7 +621,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                 ];
 
                 return new YamlFlowSequenceItem(
-                    new FlowSequenceItemFormat('', '', ''),
+                    new FlowSequenceItemFormat(),
                     new YamlFlowSequence(new FlowCollectionFormat(), [], null),
                     null,
                 );
@@ -668,7 +668,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                 $itemCalls[] = [(string) $yaml, $options[YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA]];
 
                 return new YamlFlowSequenceItem(
-                    new FlowSequenceItemFormat('', '', ''),
+                    new FlowSequenceItemFormat(),
                     new YamlFlowSequence(new FlowCollectionFormat(), [], null),
                     null,
                 );

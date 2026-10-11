@@ -32,12 +32,12 @@ readonly class FlowMappingKeyValuePairFormat
      *                                                it.
      */
     public function __construct(
-        public StringType $keyType,
-        public string $whitespaceBeforeLineComment,
-        public string $whitespaceBefore,
-        public string $whitespaceBeforeColon,
-        public string $whitespaceAfterColon,
-        public string $whitespaceAfter,
+        public StringType $keyType = StringType::PLAIN,
+        public string $whitespaceBeforeLineComment = '',
+        public string $whitespaceBefore = '',
+        public string $whitespaceBeforeColon = '',
+        public string $whitespaceAfterColon = ' ',
+        public string $whitespaceAfter = '',
     ) {
         $this->guard();
     }

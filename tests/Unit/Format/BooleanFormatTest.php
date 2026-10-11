@@ -17,7 +17,7 @@ final class BooleanFormatTest extends TestCase
 {
     public function testConstruct(): void
     {
-        $format = new BooleanFormat(LetterCase::CAPITALIZED);
+        $format = new BooleanFormat(letterCase: LetterCase::CAPITALIZED);
 
         $this->assertSame(
             LetterCase::CAPITALIZED,
@@ -26,9 +26,16 @@ final class BooleanFormatTest extends TestCase
         );
     }
 
+    public function testDefaultValues(): void
+    {
+        $format = new BooleanFormat();
+
+        $this->assertSame(LetterCase::LOWERCASE, $format->letterCase, 'A new boolean should be written in lowercase.');
+    }
+
     public function testWithLetterCaseReturnsANewFormatWithTheLetterCaseChanged(): void
     {
-        $format = new BooleanFormat(LetterCase::LOWERCASE);
+        $format = new BooleanFormat();
 
         $changed = $format->withLetterCase(LetterCase::UPPERCASE);
 
