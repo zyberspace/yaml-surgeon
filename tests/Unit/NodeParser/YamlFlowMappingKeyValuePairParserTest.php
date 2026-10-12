@@ -126,6 +126,21 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         );
     }
 
+    public function testReadKeyThrowsErrorWithoutTheNodeParserCollection(): void
+    {
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'YamlFlowMappingKeyValuePairParser requires the node parser collection to be set.',
+        );
+
+        new \ReflectionMethod(AbstractFlowMappingKeyValuePairParser::class, 'readKey')->invoke(
+            new YamlFlowMappingKeyValuePairParser(),
+            $this->createStub(YamlReference::class),
+            $this->createStub(YamlReference::class),
+            null,
+        );
+    }
+
     #[DataProvider('provideParseCutsThePairApartCases')]
     public function testParseCutsThePairApart(
         string $yaml,
