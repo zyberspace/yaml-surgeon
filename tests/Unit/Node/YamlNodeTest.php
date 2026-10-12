@@ -12,6 +12,7 @@ use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -27,7 +28,7 @@ final class YamlNodeTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Invalid data on construct');
 
-        new class('initial data', null) extends YamlNode {
+        new class('initial data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -41,7 +42,7 @@ final class YamlNodeTest extends TestCase
 
     public function testDataPropertyGuardsDataType(): void
     {
-        $node = new class('initial data', null) extends YamlNode {
+        $node = new class('initial data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -64,7 +65,7 @@ final class YamlNodeTest extends TestCase
 
     public function testChangingDataMarksNodeAsChanged(): void
     {
-        $node = new class('initial data', null) extends YamlNode {
+        $node = new class('initial data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -85,7 +86,7 @@ final class YamlNodeTest extends TestCase
 
     public function testChangingChildDataMarksParentAsChanged(): void
     {
-        $parent = new class(null, null) extends YamlNode {
+        $parent = new class(null) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -95,7 +96,7 @@ final class YamlNodeTest extends TestCase
                 // Guard check is done in a separate test
             }
         };
-        $child = new class('initial data', $parent) extends YamlNode {
+        $child = new class('initial data', parent: $parent) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -118,7 +119,7 @@ final class YamlNodeTest extends TestCase
 
     public function testCommentsDefaultToNull(): void
     {
-        $node = new class('initial data', null) extends YamlNode {
+        $node = new class('initial data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -135,10 +136,10 @@ final class YamlNodeTest extends TestCase
 
     public function testConstructorTakesTheCommentsWithoutMarkingTheNodeAsChanged(): void
     {
-        $lineComment = $this->createStub(Comment::class);
-        $trailingComment = $this->createStub(Comment::class);
+        $line = $this->createStub(Comment::class);
+        $trailing = $this->createStub(Comment::class);
 
-        $node = new class('initial data', null, null, $lineComment, $trailingComment) extends YamlNode {
+        $node = new class('initial data', lineComment: $line, trailingComment: $trailing) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -149,12 +150,12 @@ final class YamlNodeTest extends TestCase
             }
         };
 
-        $this->assertSame($lineComment, $node->lineComment, 'The line comment should be the one passed in.');
-        $this->assertSame($trailingComment, $node->trailingComment, 'The trailing comment should be the one passed in.');
-        $this->assertSame($node, $lineComment->parent, 'The constructor should set itself as the line comment parent.');
+        $this->assertSame($line, $node->lineComment, 'The line comment should be the one passed in.');
+        $this->assertSame($trailing, $node->trailingComment, 'The trailing comment should be the one passed in.');
+        $this->assertSame($node, $line->parent, 'The constructor should set itself as the line comment parent.');
         $this->assertSame(
             $node,
-            $trailingComment->parent,
+            $trailing->parent,
             'The constructor should set itself as the trailing comment parent.',
         );
         $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
@@ -163,7 +164,7 @@ final class YamlNodeTest extends TestCase
     public function testSettingTheLineCommentMarksTheNodeAsChangedAndTakesTheComment(): void
     {
         $comment = $this->createStub(Comment::class);
-        $node = new class('initial data', null) extends YamlNode {
+        $node = new class('initial data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -184,7 +185,7 @@ final class YamlNodeTest extends TestCase
     public function testSettingTheTrailingCommentMarksTheNodeAsChangedAndTakesTheComment(): void
     {
         $comment = $this->createStub(Comment::class);
-        $node = new class('initial data', null) extends YamlNode {
+        $node = new class('initial data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -205,7 +206,7 @@ final class YamlNodeTest extends TestCase
     public function testChangingAnAttachedCommentMarksTheNodeAsChanged(): void
     {
         $comment = new Comment(comment: 'A comment', spacesBefore: 0);
-        $node = new class('initial data', null, null, $comment) extends YamlNode {
+        $node = new class('initial data', lineComment: $comment) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -225,7 +226,7 @@ final class YamlNodeTest extends TestCase
 
     public function testRemovingACommentMarksTheNodeAsChanged(): void
     {
-        $node = new class('initial data', null, null, $this->createStub(Comment::class)) extends YamlNode {
+        $node = new class('initial data', lineComment: $this->createStub(Comment::class)) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -244,7 +245,7 @@ final class YamlNodeTest extends TestCase
 
     public function testChangingDataCallsOnDataChangedHook(): void
     {
-        $node = new class('initial data', null) extends YamlNode {
+        $node = new class('initial data', yaml: $this->createStub(YamlReference::class)) extends YamlNode {
             public int $onDataChangedHookCalls = 0;
 
             public mixed $dataOnly {
@@ -272,7 +273,7 @@ final class YamlNodeTest extends TestCase
 
     public function testOnDataChangedHookReceivesOldAndNewData(): void
     {
-        $node = new class('initial data', null) extends YamlNode {
+        $node = new class('initial data', yaml: $this->createStub(YamlReference::class)) extends YamlNode {
             public int $_hookCalls = 0;
 
             /**
@@ -316,9 +317,56 @@ final class YamlNodeTest extends TestCase
         $this->assertSame('new data', $node->_newData[0]);
     }
 
+    public function testANodeBuiltInCodeHandsItsDataToTheFitFormatToDataHookOnly(): void
+    {
+        $node = new class('initial data') extends YamlNode {
+            /**
+             * @var list<array{0: string, 1: mixed, 2: mixed}>
+             */
+            public array $hookCalls = [];
+
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+
+            protected function fitFormatToData(mixed $oldData, mixed $newData): void
+            {
+                $this->hookCalls[] = ['fitFormatToData', $oldData, $newData];
+            }
+
+            protected function onDataChanged(mixed $oldData, mixed $newData): void
+            {
+                $this->hookCalls[] = ['onDataChanged', $oldData, $newData];
+            }
+        };
+
+        $this->assertSame(
+            [['fitFormatToData', null, 'initial data']],
+            $node->hookCalls,
+            'A node without source should hand its data to the fit once, with null as the old data.',
+        );
+        $this->assertFalse($node->wasChanged, 'A node built in code is not changed.');
+
+        $node->data = 'new data';
+
+        $this->assertSame(
+            [
+                ['fitFormatToData', null, 'initial data'],
+                ['fitFormatToData', 'initial data', 'new data'],
+                ['onDataChanged', 'initial data', 'new data'],
+            ],
+            $node->hookCalls,
+            'A data change should fit the format before it calls onDataChanged().',
+        );
+    }
+
     public function testTheAnchorDefaultsToNull(): void
     {
-        $node = new class('data', null) extends YamlNode {
+        $node = new class('data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -333,7 +381,7 @@ final class YamlNodeTest extends TestCase
 
     public function testSettingTheAnchorMarksTheNodeAsChangedAndTakesTheAnchor(): void
     {
-        $node = new class('data', null) extends YamlNode {
+        $node = new class('data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -356,7 +404,7 @@ final class YamlNodeTest extends TestCase
         $document->expects($this->once())->method('forgetAnchors')->with('base');
         // A mock is built without its constructor, which is what usually sets the parent a change bubbles into
         new \ReflectionObject($document)->getProperty('parent')->setRawValue($document, null);
-        $node = new class('data', $document) extends YamlNode {
+        $node = new class('data', parent: $document) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -375,7 +423,7 @@ final class YamlNodeTest extends TestCase
         $document->expects($this->once())->method('forgetAnchors')->with('base', 'other');
         // A mock is built without its constructor, which is what usually sets the parent a change bubbles into
         new \ReflectionObject($document)->getProperty('parent')->setRawValue($document, null);
-        $node = new class('data', $document) extends YamlNode {
+        $node = new class('data', parent: $document) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -395,7 +443,7 @@ final class YamlNodeTest extends TestCase
         $document->expects($this->once())->method('forgetAnchors')->with('base');
         // A mock is built without its constructor, which is what usually sets the parent a change bubbles into
         new \ReflectionObject($document)->getProperty('parent')->setRawValue($document, null);
-        $node = new class('data', $document) extends YamlNode {
+        $node = new class('data', parent: $document) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -411,7 +459,7 @@ final class YamlNodeTest extends TestCase
 
     public function testTakingAnAnchorOutsideOfADocumentIndexesNothing(): void
     {
-        $node = new class('data', null) extends YamlNode {
+        $node = new class('data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -429,7 +477,7 @@ final class YamlNodeTest extends TestCase
 
     public function testRemovingTheAnchorMarksTheNodeAsChanged(): void
     {
-        $node = new class('data', null) extends YamlNode {
+        $node = new class('data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -447,7 +495,7 @@ final class YamlNodeTest extends TestCase
 
     public function testTheTagDefaultsToNull(): void
     {
-        $node = new class('data', null) extends YamlNode {
+        $node = new class('data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -462,7 +510,7 @@ final class YamlNodeTest extends TestCase
 
     public function testSettingTheTagMarksTheNodeAsChangedAndTakesTheTag(): void
     {
-        $node = new class('data', null) extends YamlNode {
+        $node = new class('data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -481,7 +529,7 @@ final class YamlNodeTest extends TestCase
 
     public function testReplacingTheTagMarksTheNodeAsChanged(): void
     {
-        $node = new class('data', null) extends YamlNode {
+        $node = new class('data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -500,7 +548,7 @@ final class YamlNodeTest extends TestCase
 
     public function testRemovingTheTagMarksTheNodeAsChanged(): void
     {
-        $node = new class('data', null) extends YamlNode {
+        $node = new class('data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -521,7 +569,7 @@ final class YamlNodeTest extends TestCase
     {
         $parent = $this->createStub(YamlNode::class);
 
-        $node = new class('data', $parent) extends YamlNode {
+        $node = new class('data', parent: $parent) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -539,7 +587,7 @@ final class YamlNodeTest extends TestCase
         $originalParent = $this->createStub(YamlNode::class);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($originalParent, null);
 
-        $child = new class('data', $originalParent) extends YamlNode {
+        $child = new class('data', parent: $originalParent) extends YamlNode {
             public int $parentChanges = 0;
 
             public mixed $dataOnly {
@@ -556,7 +604,7 @@ final class YamlNodeTest extends TestCase
             }
         };
 
-        $adopter = new class('data', null) extends YamlNode {
+        $adopter = new class('data') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }

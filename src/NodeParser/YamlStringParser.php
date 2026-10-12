@@ -206,12 +206,16 @@ class YamlStringParser implements NodeParserInterface
         }
 
         return new YamlString(
-            new StringFormat(type: $type, continuationIndent: $continuationIndent, lineBreakColumn: $lineBreakColumn),
             $string,
-            $parent,
-            $yaml,
-            $lineComment,
-            $trailingComment,
+            format: new StringFormat(
+                type: $type,
+                continuationIndent: $continuationIndent,
+                lineBreakColumn: $lineBreakColumn,
+            ),
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            parent: $parent,
+            yaml: $yaml,
         );
     }
 
@@ -364,7 +368,8 @@ class YamlStringParser implements NodeParserInterface
         }
 
         return new YamlString(
-            new StringFormat(
+            $this->chomp($text, $chomping),
+            format: new StringFormat(
                 type: $type,
                 chomping: $chomping,
                 indentationIndicator: $indentationIndicator,
@@ -373,11 +378,10 @@ class YamlStringParser implements NodeParserInterface
                 bodyIndentation: $bodyIndentation === null ? null : $bodyIndentation - $parentIndent,
                 lineBreakColumn: $type === StringType::FOLDED ? $this->guessLineBreakColumn($lineEnds) : null,
             ),
-            $this->chomp($text, $chomping),
-            $parent,
-            $yaml,
-            $lineComment,
-            $trailingComment,
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            parent: $parent,
+            yaml: $yaml,
         );
     }
 

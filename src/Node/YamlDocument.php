@@ -77,16 +77,14 @@ class YamlDocument extends YamlNode implements \ArrayAccess
      * @param YamlNode<mixed> $data
      */
     public function __construct(
-        DocumentFormat $format,
-        string $documentHeader,
-        string $documentFooter,
-        YamlNode $data,
-        YamlDocumentCollection $parent,
-        ?YamlReference $yaml = null,
+        YamlNode $data = new YamlNull(),
+        DocumentFormat $format = new DocumentFormat(),
+        string $documentHeader = '',
+        string $documentFooter = '',
         ?Comment $closingComment = null,
+        ?YamlDocumentCollection $parent = null,
+        ?YamlReference $yaml = null,
     ) {
-        parent::__construct($data, $parent, $yaml);
-
         // Set the initial values without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('format')->setRawValue($this, $format);
@@ -97,6 +95,8 @@ class YamlDocument extends YamlNode implements \ArrayAccess
         if ($closingComment !== null) {
             $closingComment->parent = $this;
         }
+
+        parent::__construct($data, parent: $parent, yaml: $yaml);
     }
 
     /**

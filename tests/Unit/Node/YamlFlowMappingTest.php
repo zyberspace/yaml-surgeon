@@ -27,6 +27,7 @@ use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -35,6 +36,7 @@ use YamlSurgeon\Node\YamlString;
 #[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlFlowMappingKeyValuePair::class)]
+#[UsesClass(FlowCollectionFormat::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
 #[UsesClass(StringFormat::class)]
 #[UsesClass(YamlString::class)]
@@ -48,10 +50,10 @@ final class YamlFlowMappingTest extends TestCase
             $this->createStub(YamlFlowMappingKeyValuePair::class),
         ];
 
-        $yamlFlowMapping1 = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), $keyValuePairs, null);
+        $yamlFlowMapping1 = new YamlFlowMapping($keyValuePairs);
         $this->assertSame($keyValuePairs, $yamlFlowMapping1->data);
 
-        $yamlFlowMapping2 = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowMapping2 = new YamlFlowMapping();
         $this->assertSame([], $yamlFlowMapping2->data);
     }
 
@@ -68,7 +70,7 @@ final class YamlFlowMappingTest extends TestCase
         );
 
         // @phpstan-ignore argument.type
-        new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), $data, null);
+        new YamlFlowMapping($data);
     }
 
     /**
@@ -97,7 +99,7 @@ final class YamlFlowMappingTest extends TestCase
 
     public function testReplacingTheDataWithSomethingThatIsNoArrayThrowsError(): void
     {
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowMapping = new YamlFlowMapping();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -118,14 +120,14 @@ final class YamlFlowMappingTest extends TestCase
 
         $format = $this->createStub(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
-        $yamlFlowMapping1 = new YamlFlowMapping($format, [], null);
+        $yamlFlowMapping1 = new YamlFlowMapping(format: $format);
         $this->assertSame([], $yamlFlowMapping1->data);
         $this->assertFalse($yamlFlowMapping1->wasChanged, 'Data should not be marked as changed after node initiation.');
         $yamlFlowMapping1->data = $keyValuePairs;
         $this->assertSame($keyValuePairs, $yamlFlowMapping1->data);
         $this->assertTrue($yamlFlowMapping1->wasChanged, 'Data should be marked as changed after node initiation.');
 
-        $yamlFlowMapping2 = new YamlFlowMapping($format, $keyValuePairs, null);
+        $yamlFlowMapping2 = new YamlFlowMapping($keyValuePairs, format: $format);
         $this->assertSame($keyValuePairs, $yamlFlowMapping2->data);
         $this->assertFalse($yamlFlowMapping2->wasChanged, 'Data should not be marked as changed after node initiation.');
         $yamlFlowMapping2->data = [];
@@ -139,7 +141,7 @@ final class YamlFlowMappingTest extends TestCase
     #[DataProvider('provideInvalidDataThrowsErrorCases')]
     public function testUpdatingDataWithInvalidDataThrowsError(mixed $data): void
     {
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowMapping = new YamlFlowMapping();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -162,10 +164,10 @@ final class YamlFlowMappingTest extends TestCase
 
         $format = $this->createStub(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
-        $yamlFlowMapping = new YamlFlowMapping($format, [
+        $yamlFlowMapping = new YamlFlowMapping([
             $fooKeyValuePair,
             $barKeyValuePair,
-        ], null);
+        ], format: $format);
         isset($yamlFlowMapping['foo']); // @phpstan-ignore expr.resultUnused
         $this->assertSame(['foo' => 0, 'bar' => 1], $keyToIndexMapReflection->getValue($yamlFlowMapping));
 
@@ -183,10 +185,10 @@ final class YamlFlowMappingTest extends TestCase
         $yamlFlowMappingReflection = new \ReflectionClass(YamlFlowMapping::class);
         $keyToIndexMapReflection = $yamlFlowMappingReflection->getProperty('keyToIndexMap');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
+        $yamlFlowMapping = new YamlFlowMapping([
             $fooKeyValuePair,
             $barKeyValuePair,
-        ], null);
+        ]);
 
         $this->assertNull($keyToIndexMapReflection->getValue($yamlFlowMapping));
 
@@ -207,10 +209,10 @@ final class YamlFlowMappingTest extends TestCase
         $yamlFlowMappingReflection = new \ReflectionClass(YamlFlowMapping::class);
         $keyToIndexMapReflection = $yamlFlowMappingReflection->getProperty('keyToIndexMap');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
+        $yamlFlowMapping = new YamlFlowMapping([
             $fooKeyValuePair,
             $barKeyValuePair,
-        ], null);
+        ]);
 
         $this->assertNull($keyToIndexMapReflection->getValue($yamlFlowMapping));
 
@@ -227,10 +229,10 @@ final class YamlFlowMappingTest extends TestCase
         $secondKeyValuePair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $secondKeyValuePair->method(PropertyHook::get('key'))->willReturn('foo');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
+        $yamlFlowMapping = new YamlFlowMapping([
             $firstKeyValuePair,
             $secondKeyValuePair,
-        ], null);
+        ]);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Duplicate key "foo" detected.');
@@ -243,7 +245,7 @@ final class YamlFlowMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlFlowMapping keys have to be either integers or strings.');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowMapping = new YamlFlowMapping();
         $yamlFlowMapping[56.3]; // @phpstan-ignore expr.resultUnused,  offsetAccess.notFound
     }
 
@@ -252,7 +254,7 @@ final class YamlFlowMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlFlowMapping keys have to be either integers or strings.');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowMapping = new YamlFlowMapping();
         isset($yamlFlowMapping[56.3]); // @phpstan-ignore expr.resultUnused, isset.offset
     }
 
@@ -261,7 +263,7 @@ final class YamlFlowMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlFlowMapping keys have to be either integers or strings.');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowMapping = new YamlFlowMapping();
         // @phpstan-ignore offsetAssign.dimType, offsetAssign.valueType
         $yamlFlowMapping[56.3] = $this->createStub(YamlNode::class);
     }
@@ -271,7 +273,7 @@ final class YamlFlowMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlFlowMapping keys have to be either integers or strings.');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowMapping = new YamlFlowMapping();
         unset($yamlFlowMapping[56.3]); // @phpstan-ignore unset.offset
     }
 
@@ -285,10 +287,10 @@ final class YamlFlowMappingTest extends TestCase
         $barKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
         $barKeyValuePair->expects($this->exactly(4))->method(PropertyHook::get('key'))->willReturn('bar');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
+        $yamlFlowMapping = new YamlFlowMapping([
             $fooKeyValuePair,
             $barKeyValuePair,
-        ], null);
+        ]);
 
         $yamlFlowMapping['doesnotexist']; // @phpstan-ignore expr.resultUnused
     }
@@ -305,10 +307,10 @@ final class YamlFlowMappingTest extends TestCase
         $barKeyValuePair->expects($this->exactly(2))->method(PropertyHook::get('key'))->willReturn('bar');
         $barKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($barValue);
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
+        $yamlFlowMapping = new YamlFlowMapping([
             $fooKeyValuePair,
             $barKeyValuePair,
-        ], null);
+        ]);
 
         $this->assertSame($fooValue, $yamlFlowMapping['foo']);
         $this->assertSame($barValue, $yamlFlowMapping['bar']);
@@ -319,7 +321,7 @@ final class YamlFlowMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlFlowMapping requires setting a key when adding new key value pairs.');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowMapping = new YamlFlowMapping();
         $yamlFlowMapping[] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
     }
 
@@ -328,7 +330,7 @@ final class YamlFlowMappingTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlFlowMapping only allows YamlNodes as value.');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        $yamlFlowMapping = new YamlFlowMapping();
         $yamlFlowMapping['foo'] = 'bar'; // @phpstan-ignore offsetAssign.valueType
     }
 
@@ -352,10 +354,10 @@ final class YamlFlowMappingTest extends TestCase
         );
         $barKeyValuePair->expects($this->once())->method(PropertyHook::set('value'))->with($barValue2);
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
+        $yamlFlowMapping = new YamlFlowMapping([
             $fooKeyValuePair,
             $barKeyValuePair,
-        ], null);
+        ]);
 
         $this->assertSame($fooValue, $yamlFlowMapping['foo']);
         $this->assertSame($barValue1, $yamlFlowMapping['bar']);
@@ -386,10 +388,10 @@ final class YamlFlowMappingTest extends TestCase
 
         $format = $this->createStub(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
-        $yamlFlowMapping = new YamlFlowMapping($format, [
+        $yamlFlowMapping = new YamlFlowMapping([
             $fooKeyValuePair,
             $barKeyValuePair,
-        ], null);
+        ], format: $format);
 
         $this->assertCount(2, $yamlFlowMapping->data);
         $this->assertSame($fooValue, $yamlFlowMapping['foo']);
@@ -416,10 +418,10 @@ final class YamlFlowMappingTest extends TestCase
         $barKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
         $barKeyValuePair->expects($this->exactly(3))->method(PropertyHook::get('key'))->willReturn('bar');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
+        $yamlFlowMapping = new YamlFlowMapping([
             $fooKeyValuePair,
             $barKeyValuePair,
-        ], null);
+        ]);
 
         unset($yamlFlowMapping['doesnotexist']);
     }
@@ -435,11 +437,11 @@ final class YamlFlowMappingTest extends TestCase
 
         $format = $this->createStub(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
-        $yamlFlowMapping = new YamlFlowMapping($format, [
+        $yamlFlowMapping = new YamlFlowMapping([
             $fooKeyValuePair,
             $barKeyValuePair,
             $anotherKeyValuePair,
-        ], null);
+        ], format: $format);
 
         $this->assertCount(3, $yamlFlowMapping);
         $this->assertArrayHasKey('foo', $yamlFlowMapping); // @phpstan-ignore argument.type
@@ -458,7 +460,7 @@ final class YamlFlowMappingTest extends TestCase
     {
         $format = $this->createStub(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
-        $yamlFlowMapping = new YamlFlowMapping($format, [], null);
+        $yamlFlowMapping = new YamlFlowMapping(format: $format);
 
         $this->assertCount(0, $yamlFlowMapping);
         $this->assertCount(0, $yamlFlowMapping->data);
@@ -474,7 +476,7 @@ final class YamlFlowMappingTest extends TestCase
     {
         $format = $this->createStub(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
-        $yamlFlowMapping = new YamlFlowMapping($format, [], null);
+        $yamlFlowMapping = new YamlFlowMapping(format: $format);
         $this->assertCount(0, iterator_to_array($yamlFlowMapping));
 
         $node1 = $this->createStub(YamlNode::class);
@@ -499,7 +501,7 @@ final class YamlFlowMappingTest extends TestCase
         // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
         new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
 
-        $node = new YamlFlowMapping($format, [], $parent);
+        $node = new YamlFlowMapping(format: $format, parent: $parent, yaml: $this->createStub(YamlReference::class));
 
         $this->assertSame($format, $node->format, 'The node should keep the format it was parsed with.');
         $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
@@ -515,15 +517,7 @@ final class YamlFlowMappingTest extends TestCase
     {
         $closingComment = new Comment(comment: 'done');
 
-        $node = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [],
-            null,
-            null,
-            null,
-            null,
-            $closingComment,
-        );
+        $node = new YamlFlowMapping(closingComment: $closingComment);
 
         $this->assertSame(
             $closingComment,
@@ -538,7 +532,7 @@ final class YamlFlowMappingTest extends TestCase
     {
         $closingComment = new Comment(comment: 'done');
 
-        $node = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [], null);
+        $node = new YamlFlowMapping();
         $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
 
         $node->closingComment = $closingComment;
@@ -552,15 +546,7 @@ final class YamlFlowMappingTest extends TestCase
     {
         $closingComment = new Comment(comment: 'done');
 
-        $node = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [],
-            null,
-            null,
-            null,
-            null,
-            $closingComment,
-        );
+        $node = new YamlFlowMapping(closingComment: $closingComment);
 
         $node->closingComment = null;
 
@@ -572,15 +558,7 @@ final class YamlFlowMappingTest extends TestCase
     {
         $closingComment = new Comment(comment: 'done');
 
-        $node = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [],
-            null,
-            null,
-            null,
-            null,
-            $closingComment,
-        );
+        $node = new YamlFlowMapping(closingComment: $closingComment);
 
         $closingComment->comment = 'not done after all';
 
@@ -591,7 +569,7 @@ final class YamlFlowMappingTest extends TestCase
     {
         $format = $this->createStub(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
-        $yamlFlowMapping = new YamlFlowMapping($format, [], null);
+        $yamlFlowMapping = new YamlFlowMapping(format: $format);
 
         $yamlFlowMapping['a'] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
         $yamlFlowMapping['b'] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
@@ -638,7 +616,11 @@ final class YamlFlowMappingTest extends TestCase
         $nestedKeyValuePair->expects($this->once())->method(PropertyHook::get('value'))->willReturn($nestedValue);
 
         $format = $this->createStub(FlowCollectionFormat::class);
-        $yamlFlowMapping = new YamlFlowMapping($format, [$fooKeyValuePair, $nestedKeyValuePair], null);
+        $yamlFlowMapping = new YamlFlowMapping(
+            [$fooKeyValuePair, $nestedKeyValuePair],
+            format: $format,
+            yaml: $this->createStub(YamlReference::class),
+        );
 
         $this->assertSame(
             ['foo' => 'bar', 39 => ['deep' => true]],
@@ -660,11 +642,7 @@ final class YamlFlowMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlFlowMapping = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [$ownPair, $mergeKey],
-            null,
-        );
+        $yamlFlowMapping = new YamlFlowMapping([$ownPair, $mergeKey]);
 
         $this->assertTrue(isset($yamlFlowMapping['merged']), 'A merged key should exist in the mapping.');
         $this->assertSame($mergedValue, $yamlFlowMapping['merged'], 'A merged key should hand out the merged value.');
@@ -703,11 +681,7 @@ final class YamlFlowMappingTest extends TestCase
         $ownPair->method(PropertyHook::get('key'))->willReturn('overridden');
         $ownPair->method(PropertyHook::get('value'))->willReturn($ownValue);
 
-        $yamlFlowMapping = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [$firstPair, $mergeKey, $ownPair],
-            null,
-        );
+        $yamlFlowMapping = new YamlFlowMapping([$firstPair, $mergeKey, $ownPair]);
 
         $this->assertSame($ownValue, $yamlFlowMapping['overridden'], 'An own key should win over a merged key.');
         $this->assertSame(
@@ -730,11 +704,7 @@ final class YamlFlowMappingTest extends TestCase
         $ownPair->method(PropertyHook::get('key'))->willReturn('own');
         $ownPair->method(PropertyHook::get('value'))->willReturn($ownValue);
 
-        $yamlFlowMapping = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [$mergeKey, $ownPair],
-            null,
-        );
+        $yamlFlowMapping = new YamlFlowMapping([$mergeKey, $ownPair]);
 
         $this->assertSame(
             ['merged' => $mergedValue, 'own' => $ownValue],
@@ -759,11 +729,7 @@ final class YamlFlowMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlFlowMapping = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [$ownPair, $mergeKey],
-            null,
-        );
+        $yamlFlowMapping = new YamlFlowMapping([$ownPair, $mergeKey]);
 
         $this->assertSame(
             ['overridden' => $ownValue, 'merged' => $mergedValue],
@@ -784,11 +750,7 @@ final class YamlFlowMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$firstCollection, $secondCollection]);
 
-        $yamlFlowMapping = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [$mergeKey],
-            null,
-        );
+        $yamlFlowMapping = new YamlFlowMapping([$mergeKey]);
 
         $this->assertSame(
             ['x' => $firstValue],
@@ -822,11 +784,7 @@ final class YamlFlowMappingTest extends TestCase
             $thirdCollection,
         ]);
 
-        $yamlFlowMapping = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [$ownPair, $mergeKey],
-            null,
-        );
+        $yamlFlowMapping = new YamlFlowMapping([$ownPair, $mergeKey]);
         $yamlFlowMapping['merged'] = $newValue; // @phpstan-ignore offsetAssign.valueType
 
         $this->assertSame([$ownPair, $mergeKey], $yamlFlowMapping->data, 'Setting a merged key should not add a pair.');
@@ -842,7 +800,7 @@ final class YamlFlowMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$sequence]);
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+        $yamlFlowMapping = new YamlFlowMapping([$mergeKey]);
         $yamlFlowMapping[1] = $newValue; // @phpstan-ignore offsetAssign.valueType
 
         $this->assertSame([$mergeKey], $yamlFlowMapping->data, 'Setting a merged index should not add a pair.');
@@ -862,7 +820,7 @@ final class YamlFlowMappingTest extends TestCase
 
         $format = $this->createStub(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
-        $yamlFlowMapping = new YamlFlowMapping($format, [$mergeKey], null);
+        $yamlFlowMapping = new YamlFlowMapping([$mergeKey], format: $format);
         $yamlFlowMapping['new'] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
 
         $this->assertCount(2, $yamlFlowMapping->data, 'A string key no sequence can hold should be added as a pair.');
@@ -887,7 +845,7 @@ final class YamlFlowMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+        $yamlFlowMapping = new YamlFlowMapping([$mergeKey]);
         unset($yamlFlowMapping['merged']);
 
         $this->assertSame([$mergeKey], $yamlFlowMapping->data, 'Unsetting a merged key should keep the merge key.');
@@ -903,11 +861,7 @@ final class YamlFlowMappingTest extends TestCase
         $format = $this->createStub(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
 
-        $yamlFlowMapping = new YamlFlowMapping(
-            $format,
-            [$mergeKey, $ownPair],
-            null,
-        );
+        $yamlFlowMapping = new YamlFlowMapping([$mergeKey, $ownPair], format: $format);
         unset($yamlFlowMapping['own']);
 
         $this->assertSame(
@@ -926,7 +880,7 @@ final class YamlFlowMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+        $yamlFlowMapping = new YamlFlowMapping([$mergeKey]);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlFlowMapping with keys merged.');
@@ -943,7 +897,7 @@ final class YamlFlowMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+        $yamlFlowMapping = new YamlFlowMapping([$mergeKey]);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlFlowMapping with keys merged.');
@@ -959,11 +913,7 @@ final class YamlFlowMappingTest extends TestCase
         $lastPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $lastPair->method(PropertyHook::get('key'))->willReturn('z');
 
-        $yamlFlowMapping = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [$firstPair, $mergeKey, $lastPair],
-            null,
-        );
+        $yamlFlowMapping = new YamlFlowMapping([$firstPair, $mergeKey, $lastPair]);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Duplicate key "z" detected.');
@@ -978,11 +928,11 @@ final class YamlFlowMappingTest extends TestCase
         $secondPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $secondPair->method(PropertyHook::get('key'))->willReturn('z');
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [
+        $yamlFlowMapping = new YamlFlowMapping([
             $firstPair,
             $secondPair,
             $this->createStub(YamlFlowMappingMergeKey::class),
-        ], null);
+        ]);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Duplicate key "z" detected.');
@@ -995,11 +945,7 @@ final class YamlFlowMappingTest extends TestCase
         $firstMergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
         $secondMergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
 
-        $yamlFlowMapping = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [$firstMergeKey, $secondMergeKey],
-            null,
-        );
+        $yamlFlowMapping = new YamlFlowMapping([$firstMergeKey, $secondMergeKey]);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage(
@@ -1017,11 +963,7 @@ final class YamlFlowMappingTest extends TestCase
         $secondPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $secondPair->method(PropertyHook::get('key'))->willReturn('z');
 
-        $yamlFlowMapping = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [$firstPair, $secondPair],
-            null,
-        );
+        $yamlFlowMapping = new YamlFlowMapping([$firstPair, $secondPair]);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Duplicate key "z" detected.');
@@ -1036,11 +978,7 @@ final class YamlFlowMappingTest extends TestCase
         $secondPair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $secondPair->method(PropertyHook::get('key'))->willReturn('z');
 
-        $yamlFlowMapping = new YamlFlowMapping(
-            $this->createStub(FlowCollectionFormat::class),
-            [$firstPair, $secondPair],
-            null,
-        );
+        $yamlFlowMapping = new YamlFlowMapping([$firstPair, $secondPair]);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Duplicate key "z" detected.');
@@ -1051,7 +989,7 @@ final class YamlFlowMappingTest extends TestCase
     public function testAMappingThatMergesItselfThrowsError(): void
     {
         $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+        $yamlFlowMapping = new YamlFlowMapping([$mergeKey]);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$yamlFlowMapping]);
 
         $this->expectException(ParserException::class);
@@ -1068,7 +1006,7 @@ final class YamlFlowMappingTest extends TestCase
         $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$collection]);
 
-        $yamlFlowMapping = new YamlFlowMapping($this->createStub(FlowCollectionFormat::class), [$mergeKey], null);
+        $yamlFlowMapping = new YamlFlowMapping([$mergeKey]);
 
         $pairs = [];
         foreach ($yamlFlowMapping as $outerKey => $outerValue) {
@@ -1095,7 +1033,10 @@ final class YamlFlowMappingTest extends TestCase
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, false);
         $format->expects($this->once())->method('withHasBraces')->with(true)->willReturn($bracedFormat);
 
-        $yamlFlowMapping = new YamlFlowMapping($format, [$this->createStub(YamlFlowMappingKeyValuePair::class)], null);
+        $yamlFlowMapping = new YamlFlowMapping(
+            [$this->createStub(YamlFlowMappingKeyValuePair::class)],
+            format: $format,
+        );
         $yamlFlowMapping->data = $pairs;
 
         $this->assertSame(
@@ -1118,6 +1059,17 @@ final class YamlFlowMappingTest extends TestCase
         yield 'no pair' => ['pairs' => []];
     }
 
+    public function testAMappingBuiltInCodeLeavesItsParentUnchanged(): void
+    {
+        $parent = $this->createStub(YamlNode::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+
+        $yamlFlowMapping = new YamlFlowMapping(format: new FlowCollectionFormat(hasBraces: false), parent: $parent);
+
+        $this->assertTrue($yamlFlowMapping->format->hasBraces, 'An empty mapping should get braces.');
+        $this->assertFalse($parent->wasChanged, 'Fitting the format should not mark the parent as changed.');
+    }
+
     #[DataProvider('provideTheBracesAreKeptAsTheyAreCases')]
     public function testTheBracesAreKeptAsTheyAre(bool $hasBraces, int $pairCount): void
     {
@@ -1125,7 +1077,7 @@ final class YamlFlowMappingTest extends TestCase
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, $hasBraces);
         $format->expects($this->never())->method('withHasBraces');
 
-        $yamlFlowMapping = new YamlFlowMapping($format, [], null);
+        $yamlFlowMapping = new YamlFlowMapping(format: $format, yaml: $this->createStub(YamlReference::class));
         $yamlFlowMapping->data = array_fill(0, $pairCount, $this->createStub(YamlFlowMappingKeyValuePair::class));
 
         $this->assertSame($format, $yamlFlowMapping->format, 'The format should be kept as it is.');
@@ -1145,7 +1097,7 @@ final class YamlFlowMappingTest extends TestCase
     {
         $format = $this->createStub(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
-        $node = new YamlFlowMapping($format, [], null);
+        $node = new YamlFlowMapping(format: $format);
         $entry = $this->createStub(YamlFlowMappingKeyValuePair::class);
 
         $node->data = [$entry];
@@ -1157,7 +1109,7 @@ final class YamlFlowMappingTest extends TestCase
     {
         $format = $this->createStub(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
-        $node = new YamlFlowMapping($format, [], null);
+        $node = new YamlFlowMapping(format: $format);
         $value = $this->createStub(YamlNode::class);
 
         $node['a'] = $value; // @phpstan-ignore offsetAssign.valueType
@@ -1179,7 +1131,10 @@ final class YamlFlowMappingTest extends TestCase
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, false);
         $format->expects($this->once())->method('withHasBraces')->with(true)->willReturn($bracedFormat);
 
-        $yamlFlowMapping = new YamlFlowMapping($format, [$this->createStub(YamlFlowMappingKeyValuePair::class)], null);
+        $yamlFlowMapping = new YamlFlowMapping(
+            [$this->createStub(YamlFlowMappingKeyValuePair::class)],
+            format: $format,
+        );
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlFlowMapping, $parent);
         new \ReflectionMethod($yamlFlowMapping, 'onParentChanged')->invoke($yamlFlowMapping);
 
@@ -1213,7 +1168,10 @@ final class YamlFlowMappingTest extends TestCase
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, false);
         $format->expects($this->never())->method('withHasBraces');
 
-        $yamlFlowMapping = new YamlFlowMapping($format, [$this->createStub(YamlFlowMappingKeyValuePair::class)], null);
+        $yamlFlowMapping = new YamlFlowMapping(
+            [$this->createStub(YamlFlowMappingKeyValuePair::class)],
+            format: $format,
+        );
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlFlowMapping, $item);
         new \ReflectionMethod($yamlFlowMapping, 'onParentChanged')->invoke($yamlFlowMapping);
 
@@ -1229,7 +1187,7 @@ final class YamlFlowMappingTest extends TestCase
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
         $format->expects($this->never())->method('withHasBraces');
 
-        $yamlFlowMapping = new YamlFlowMapping($format, [], null);
+        $yamlFlowMapping = new YamlFlowMapping(format: $format);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlFlowMapping, $pair);
         new \ReflectionMethod($yamlFlowMapping, 'onParentChanged')->invoke($yamlFlowMapping);
 

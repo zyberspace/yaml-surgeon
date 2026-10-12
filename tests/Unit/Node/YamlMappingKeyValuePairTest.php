@@ -34,20 +34,18 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $yamlString = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $yamlString,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair1->data);
 
         $yamlMappingKeyValuePair2 = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             39,
             $yamlString,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
         $this->assertSame([39, $yamlString], $yamlMappingKeyValuePair2->data);
     }
@@ -58,11 +56,9 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $yamlNode2 = $this->createStub(YamlNode::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(
-            new MappingKeyValuePairFormat(),
             'foo',
             $yamlNode1,
-            null,
-            $this->createStub(YamlReference::class),
+            yaml: $this->createStub(YamlReference::class),
         );
         $this->assertSame(['foo', $yamlNode1], $yamlMappingKeyValuePair->data);
 
@@ -76,11 +72,10 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $yamlString = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $yamlString,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair->data);
 
@@ -153,11 +148,9 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $yamlNode2 = $this->createStub(YamlNode::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(
-            new MappingKeyValuePairFormat(),
             'foo',
             $yamlNode1,
-            null,
-            $this->createStub(YamlReference::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertSame(['foo', $yamlNode1], $yamlMappingKeyValuePair->data);
@@ -181,11 +174,10 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
         // By directly setting the data property
         $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair(
-            new MappingKeyValuePairFormat(),
             'foo',
             $yamlString,
-            $yamlMapping1,
-            $this->createStub(YamlReference::class),
+            parent: $yamlMapping1,
+            yaml: $this->createStub(YamlReference::class),
         );
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair1->data);
         $yamlMappingKeyValuePair1->data = ['bar', $yamlString];
@@ -193,11 +185,10 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
         // And by using the key variable
         $yamlMappingKeyValuePair2 = new YamlMappingKeyValuePair(
-            new MappingKeyValuePairFormat(),
             'foo',
             $yamlString,
-            $yamlMapping2,
-            $this->createStub(YamlReference::class),
+            parent: $yamlMapping2,
+            yaml: $this->createStub(YamlReference::class),
         );
         $this->assertSame('foo', $yamlMappingKeyValuePair2->key);
         $yamlMappingKeyValuePair2->key = 'bar';
@@ -214,11 +205,11 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $yamlMappingReflection->getProperty('parent')->setValue($yamlMapping, null);
 
         $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $yamlNode1,
-            $yamlMapping,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            parent: $yamlMapping,
+            yaml: $this->createStub(YamlReference::class),
         );
         $this->assertSame(['foo', $yamlNode1], $yamlMappingKeyValuePair1->data);
         $yamlMappingKeyValuePair1->data = ['foo', $yamlNode2];
@@ -230,22 +221,20 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $yamlString = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair1 = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $yamlString,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair1->data);
         $this->assertSame('foo', $yamlMappingKeyValuePair1->key);
 
         $yamlMappingKeyValuePair2 = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             33,
             $yamlString,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertSame([33, $yamlString], $yamlMappingKeyValuePair2->data);
@@ -257,11 +246,9 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $yamlString = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(
-            new MappingKeyValuePairFormat(),
             'foo',
             $yamlString,
-            null,
-            $this->createStub(YamlReference::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair->data);
@@ -278,11 +265,10 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $yamlString = $this->createStub(YamlString::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $yamlString,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair->data);
@@ -295,11 +281,10 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $yamlNode2 = $this->createStub(YamlNode::class);
 
         $yamlMappingKeyValuePair = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $yamlNode1,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertSame(['foo', $yamlNode1], $yamlMappingKeyValuePair->data);
@@ -319,18 +304,16 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $integerKeyValue->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('baz');
 
         $stringKeyPair = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $stringKeyValue,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
         $integerKeyPair = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             39,
             $integerKeyValue,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertSame(['foo' => 'bar'], $stringKeyPair->dataOnly, 'A pair should keep its key.');
@@ -342,11 +325,10 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $value = $this->createStub(YamlString::class);
 
         $pair = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $value,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertNull($pair->keyTag, 'A pair carries no key tag until the parser that cut one hands it over.');
@@ -360,12 +342,11 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $keyTag = new Tag(name: '!!str', start: 10);
 
         $pair = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $value,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
             keyTag: $keyTag,
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertSame($keyTag, $pair->keyTag, 'The pair should hold the key tag it was constructed with.');
@@ -379,11 +360,10 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $keyTag = new Tag(name: '!Foo', start: 10);
 
         $pair = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $value,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
         $pair->keyTag = $keyTag;
 
@@ -396,12 +376,11 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $value = $this->createStub(YamlString::class);
 
         $pair = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'foo',
             $value,
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
             keyTag: new Tag(name: '!!str', start: 10),
+            yaml: $this->createStub(YamlReference::class),
         );
         $pair->keyTag = null;
 
@@ -412,11 +391,10 @@ final class YamlMappingKeyValuePairTest extends TestCase
     public function testSettingTheValueMakesTheNodeItsParent(): void
     {
         $node = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'a',
             $this->createStub(YamlNode::class),
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
         $value = $this->createStub(YamlNode::class);
 
@@ -430,13 +408,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $value = $this->createStub(YamlNode::class);
         $otherParent = $this->createStub(YamlNode::class);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($value, $otherParent);
-        $node = new YamlMappingKeyValuePair(
-            new MappingKeyValuePairFormat(),
-            'a',
-            $value,
-            null,
-            $this->createStub(YamlReference::class),
-        );
+        $node = new YamlMappingKeyValuePair('a', $value, yaml: $this->createStub(YamlReference::class));
 
         $node->key = 'b';
 
@@ -448,11 +420,10 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $format = $this->createStub(MappingKeyValuePairFormat::class);
 
         $pair = new YamlMappingKeyValuePair(
-            $format,
             'a',
             $this->createStub(YamlNode::class),
-            null,
-            $this->createStub(YamlReference::class),
+            format: $format,
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertSame($format, $pair->format, 'The pair should keep the format it was parsed with.');
@@ -463,11 +434,10 @@ final class YamlMappingKeyValuePairTest extends TestCase
     {
         $newFormat = $this->createStub(MappingKeyValuePairFormat::class);
         $pair = new YamlMappingKeyValuePair(
-            $this->createStub(MappingKeyValuePairFormat::class),
             'a',
             $this->createStub(YamlNode::class),
-            null,
-            $this->createStub(YamlReference::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $pair->format = $newFormat;
@@ -483,10 +453,9 @@ final class YamlMappingKeyValuePairTest extends TestCase
         StringType $expected,
     ): void {
         $pair = new YamlMappingKeyValuePair(
-            new MappingKeyValuePairFormat(keyType: $keyType),
             $key,
             $this->createStub(YamlNode::class),
-            null,
+            format: new MappingKeyValuePairFormat(keyType: $keyType),
         );
 
         $this->assertSame($expected, $pair->format->keyType, 'A pair without a source should quote its key as needed.');
@@ -538,16 +507,26 @@ final class YamlMappingKeyValuePairTest extends TestCase
         ];
     }
 
+    public function testAPairBuiltInCodeLeavesItsParentUnchanged(): void
+    {
+        $parent = $this->createStub(YamlMapping::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+
+        $pair = new YamlMappingKeyValuePair('true', $this->createStub(YamlNode::class), parent: $parent);
+
+        $this->assertSame(StringType::SINGLE_QUOTED, $pair->format->keyType, 'The key should get quotes.');
+        $this->assertFalse($parent->wasChanged, 'Fitting the format should not mark the parent as changed.');
+    }
+
     public function testAParsedPairKeepsItsKeyType(): void
     {
         $format = new MappingKeyValuePairFormat();
 
         $pair = new YamlMappingKeyValuePair(
-            $format,
             '12',
             $this->createStub(YamlNode::class),
-            null,
-            $this->createStub(YamlReference::class),
+            format: $format,
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->assertSame($format, $pair->format, 'A parsed pair should keep the key type it was written with.');
@@ -558,11 +537,9 @@ final class YamlMappingKeyValuePairTest extends TestCase
     public function testARenamedKeyGetsTheKeyTypeItNeeds(int|string $key, StringType $expected): void
     {
         $pair = new YamlMappingKeyValuePair(
-            new MappingKeyValuePairFormat(),
             'a',
             $this->createStub(YamlNode::class),
-            null,
-            $this->createStub(YamlReference::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $pair->key = $key;
@@ -587,11 +564,9 @@ final class YamlMappingKeyValuePairTest extends TestCase
     public function testANewValueKeepsTheKeyType(): void
     {
         $pair = new YamlMappingKeyValuePair(
-            new MappingKeyValuePairFormat(),
             '12',
             $this->createStub(YamlNode::class),
-            null,
-            $this->createStub(YamlReference::class),
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $pair->value = $this->createStub(YamlNode::class);

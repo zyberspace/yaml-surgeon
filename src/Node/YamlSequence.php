@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace YamlSurgeon\Node;
 
 use YamlSurgeon\Format\BlockCollectionFormat;
-use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -64,16 +63,14 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
      * @param null|YamlNode<mixed>   $parent
      */
     public function __construct(
-        BlockCollectionFormat $format,
-        mixed $data,
-        ?YamlNode $parent,
-        ?YamlReference $yaml = null,
+        mixed $data = [],
+        BlockCollectionFormat $format = new BlockCollectionFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
         ?Comment $closingComment = null,
+        ?YamlNode $parent = null,
+        ?YamlReference $yaml = null,
     ) {
-        parent::__construct($data, $parent, $yaml, $lineComment, $trailingComment);
-
         // Set the initial format and closing comment without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('format')->setRawValue($this, $format);
@@ -82,6 +79,8 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
         if ($closingComment !== null) {
             $closingComment->parent = $this;
         }
+
+        parent::__construct($data, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     public function offsetExists(mixed $offset): bool
@@ -114,7 +113,7 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
 
         if ($offset === null) {
             $data = $this->data;
-            $item = new YamlSequenceItem(new SequenceItemFormat(), $value, $this);
+            $item = new YamlSequenceItem($value, parent: $this);
             $item->adoptChild($value);
             $data[] = $item;
             $this->data = $data;

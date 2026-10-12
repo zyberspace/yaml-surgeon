@@ -26,7 +26,10 @@ final class YamlFlowSequenceItemTest extends TestCase
     {
         $value = $this->createStub(YamlNode::class);
 
-        $yamlFlowSequenceItem = new YamlFlowSequenceItem($this->createStub(FlowSequenceItemFormat::class), $value, null);
+        $yamlFlowSequenceItem = new YamlFlowSequenceItem(
+            $value,
+            format: $this->createStub(FlowSequenceItemFormat::class),
+        );
 
         $this->assertSame($value, $yamlFlowSequenceItem->data, 'The value should be kept as the data of the item.');
     }
@@ -36,7 +39,10 @@ final class YamlFlowSequenceItemTest extends TestCase
         $value1 = $this->createStub(YamlNode::class);
         $value2 = $this->createStub(YamlNode::class);
 
-        $yamlFlowSequenceItem = new YamlFlowSequenceItem($this->createStub(FlowSequenceItemFormat::class), $value1, null);
+        $yamlFlowSequenceItem = new YamlFlowSequenceItem(
+            $value1,
+            format: $this->createStub(FlowSequenceItemFormat::class),
+        );
         $yamlFlowSequenceItem->data = $value2;
 
         $this->assertSame($value2, $yamlFlowSequenceItem->data, 'The data should be replaced by the new value.');
@@ -45,7 +51,10 @@ final class YamlFlowSequenceItemTest extends TestCase
     #[DataProvider('provideSettingDataWithInvalidDataThrowsErrorCases')]
     public function testSettingDataWithInvalidDataThrowsError(mixed $data): void
     {
-        $yamlFlowSequenceItem = new YamlFlowSequenceItem($this->createStub(FlowSequenceItemFormat::class), $this->createStub(YamlNode::class), null);
+        $yamlFlowSequenceItem = new YamlFlowSequenceItem(
+            $this->createStub(YamlNode::class),
+            format: $this->createStub(FlowSequenceItemFormat::class),
+        );
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlFlowSequenceItem data must be a YamlNode.');
@@ -71,7 +80,10 @@ final class YamlFlowSequenceItemTest extends TestCase
 
     public function testChangingDataMarksNodeAsChanged(): void
     {
-        $yamlFlowSequenceItem = new YamlFlowSequenceItem($this->createStub(FlowSequenceItemFormat::class), $this->createStub(YamlNode::class), null);
+        $yamlFlowSequenceItem = new YamlFlowSequenceItem(
+            $this->createStub(YamlNode::class),
+            format: $this->createStub(FlowSequenceItemFormat::class),
+        );
 
         $this->assertFalse($yamlFlowSequenceItem->wasChanged, 'A freshly parsed item is not changed.');
 
@@ -84,7 +96,10 @@ final class YamlFlowSequenceItemTest extends TestCase
     {
         $value = $this->createStub(YamlNode::class);
 
-        $yamlFlowSequenceItem = new YamlFlowSequenceItem($this->createStub(FlowSequenceItemFormat::class), $value, null);
+        $yamlFlowSequenceItem = new YamlFlowSequenceItem(
+            $value,
+            format: $this->createStub(FlowSequenceItemFormat::class),
+        );
 
         $this->assertSame($value, $yamlFlowSequenceItem->value, 'The value variable should return the value.');
     }
@@ -94,7 +109,10 @@ final class YamlFlowSequenceItemTest extends TestCase
         $value1 = $this->createStub(YamlNode::class);
         $value2 = $this->createStub(YamlNode::class);
 
-        $yamlFlowSequenceItem = new YamlFlowSequenceItem($this->createStub(FlowSequenceItemFormat::class), $value1, null);
+        $yamlFlowSequenceItem = new YamlFlowSequenceItem(
+            $value1,
+            format: $this->createStub(FlowSequenceItemFormat::class),
+        );
         $yamlFlowSequenceItem->value = $value2;
 
         $this->assertSame($value2, $yamlFlowSequenceItem->value, 'The value variable should return the new value.');
@@ -109,7 +127,7 @@ final class YamlFlowSequenceItemTest extends TestCase
         // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
         new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
 
-        $node = new YamlFlowSequenceItem($format, $this->createStub(YamlNode::class), $parent);
+        $node = new YamlFlowSequenceItem($this->createStub(YamlNode::class), format: $format, parent: $parent);
 
         $this->assertSame($format, $node->format, 'The node should keep the format it was parsed with.');
         $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
@@ -127,7 +145,7 @@ final class YamlFlowSequenceItemTest extends TestCase
         $value->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn('foo');
 
         $format = $this->createStub(FlowSequenceItemFormat::class);
-        $yamlFlowSequenceItem = new YamlFlowSequenceItem($format, $value, null);
+        $yamlFlowSequenceItem = new YamlFlowSequenceItem($value, format: $format);
 
         $this->assertSame('foo', $yamlFlowSequenceItem->dataOnly, 'An item hands out the plain data of its value.');
     }
@@ -135,7 +153,7 @@ final class YamlFlowSequenceItemTest extends TestCase
     public function testSettingTheValueMakesTheNodeItsParent(): void
     {
         $format = $this->createStub(FlowSequenceItemFormat::class);
-        $node = new YamlFlowSequenceItem($format, $this->createStub(YamlNode::class), null);
+        $node = new YamlFlowSequenceItem($this->createStub(YamlNode::class), format: $format);
         $value = $this->createStub(YamlNode::class);
 
         $node->data = $value;
@@ -157,7 +175,7 @@ final class YamlFlowSequenceItemTest extends TestCase
         $collection = $this->createStub($class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, $yaml);
         $format = $this->createStub(FlowSequenceItemFormat::class);
-        $node = new YamlFlowSequenceItem($format, $this->createStub(YamlNode::class), null);
+        $node = new YamlFlowSequenceItem($this->createStub(YamlNode::class), format: $format);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
@@ -198,7 +216,7 @@ final class YamlFlowSequenceItemTest extends TestCase
         $collection = $this->createStub($class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, null);
         $format = $this->createStub(FlowSequenceItemFormat::class);
-        $node = new YamlFlowSequenceItem($format, $this->createStub(YamlNode::class), null);
+        $node = new YamlFlowSequenceItem($this->createStub(YamlNode::class), format: $format);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
@@ -235,7 +253,7 @@ final class YamlFlowSequenceItemTest extends TestCase
         $collection = $this->createStub($class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, $yaml);
         $format = $this->createStub(FlowSequenceItemFormat::class);
-        $node = new YamlFlowSequenceItem($format, $this->createStub(YamlNode::class), null);
+        $node = new YamlFlowSequenceItem($this->createStub(YamlNode::class), format: $format);
 
         $node->value = $collection;
 

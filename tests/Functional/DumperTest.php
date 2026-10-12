@@ -8,13 +8,13 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Dumper;
-use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlAlias;
+use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequence;
@@ -230,11 +230,28 @@ final class DumperTest extends TestCase
             'yaml' => "--- 1\n",
             'edit' => static function (YamlDocumentCollection $documents): void {
                 $format = new NumberFormat();
-                $mapping = new YamlMapping(new BlockCollectionFormat(), [], null);
-                $mapping['a'] = new YamlNumber($format, 1, null);
+                $mapping = new YamlMapping();
+                $mapping['a'] = new YamlNumber(1, format: $format);
                 $documents[0]->data = $mapping;
             },
             'expectedYaml' => "---\na: 1\n",
+        ];
+
+        yield 'document built in code added behind the last one' => [
+            'yaml' => "a: 1\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $mapping = new YamlMapping();
+                $mapping['b'] = new YamlNumber(-2.5);
+                $mapping['c'] = new YamlString('true');
+                $documents[] = new YamlDocument($mapping);
+            },
+            'expectedYaml' => <<<'YAML'
+                a: 1
+                ---
+                b: -2.5
+                c: 'true'
+
+                YAML,
         ];
 
         yield 'strings from block style moved into flow collections' => [
@@ -360,10 +377,10 @@ final class DumperTest extends TestCase
                 /** @var YamlFlowMapping $m */
                 $m = $documents[0]['m'];
                 $format = new NumberFormat();
-                $m['a'] = new YamlNumber($format, 7, null);
-                $m['c'] = new YamlNumber($format, 8, null);
-                $m['d, e'] = new YamlNumber($format, 9, null);
-                $m['<<'] = new YamlNumber($format, 10, null);
+                $m['a'] = new YamlNumber(7, format: $format);
+                $m['c'] = new YamlNumber(8, format: $format);
+                $m['d, e'] = new YamlNumber(9, format: $format);
+                $m['<<'] = new YamlNumber(10, format: $format);
             },
             'expectedYaml' => "m: {a: 7, 'b':3, c: 8, 'd, e': 9, '<<': 10}\n",
         ];
@@ -442,7 +459,7 @@ final class DumperTest extends TestCase
                 /** @var YamlFlowMapping $mapping */
                 $mapping = $s[0];
                 $format = new StringFormat();
-                $mapping['d'] = new YamlString($format, 'e', null);
+                $mapping['d'] = new YamlString('e', format: $format);
             },
             'expectedYaml' => "s: [{a: b, d: e}, c]\n",
         ];
@@ -508,7 +525,7 @@ final class DumperTest extends TestCase
 
                 /** @var YamlMappingMergeKey $mergeKey */
                 $mergeKey = $use->data[0];
-                $mergeKey->value = new YamlAlias('other', null);
+                $mergeKey->value = new YamlAlias('other');
             },
             'expectedYaml' => <<<'YAML'
                 base: &base
@@ -917,11 +934,7 @@ final class DumperTest extends TestCase
                 $documents[0]->data->data = 'edited';
                 $documents[1]->data->data = 'edited';
                 $documents[2]->data->data = "edited\n";
-                $documents[3]->data = new YamlString(
-                    new StringFormat(),
-                    'replaced',
-                    null,
-                );
+                $documents[3]->data = new YamlString('replaced');
                 $documents[4]->data->data = 2;
                 $documents[5]->data->data = false;
                 $documents[7]['a']->data = 2;
@@ -929,7 +942,7 @@ final class DumperTest extends TestCase
                 /** @var YamlFlowSequence $sequence */
                 $sequence = $documents[6]->data;
                 $format = new NumberFormat();
-                $sequence[] = new YamlNumber($format, 3, null);
+                $sequence[] = new YamlNumber(3, format: $format);
                 $documents[6]->format = $documents[6]->format->withBlankLinesBehindRootNode("\n");
 
                 /** @var Comment $comment */
@@ -1358,7 +1371,7 @@ final class DumperTest extends TestCase
 
         $documents = new Parser()->parseFile($filename, memoryThreshold: 0);
         new Dumper()->writeFile(
-            new YamlString(new StringFormat(), 'replaced', null),
+            new YamlString('replaced'),
             $filename,
         );
 

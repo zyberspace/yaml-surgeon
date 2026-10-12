@@ -204,13 +204,13 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         );
 
         $document = new YamlDocument(
-            $format,
-            $documentHeader,
-            $documentFooter,
             $childNode,
-            $parent,
-            $yaml,
-            $closingComment,
+            format: $format,
+            documentHeader: $documentHeader,
+            documentFooter: $documentFooter,
+            closingComment: $closingComment,
+            parent: $parent,
+            yaml: $yaml,
         );
         $setChildNodeParent($document);
 

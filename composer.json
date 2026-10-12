@@ -1,6 +1,6 @@
 {
     "name": "zyberspace/yaml-surgeon",
-    "description": "Update YAML files while preserving comments, references, and formatting.",
+    "description": "Update YAML files while preserving comments, references and formatting.",
     "license": "MIT",
     "type": "library",
     "authors": [

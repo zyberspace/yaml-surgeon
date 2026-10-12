@@ -42,17 +42,17 @@ class YamlSequenceItem extends YamlNode
      * @param YamlNode<mixed> $value
      */
     public function __construct(
-        SequenceItemFormat $format,
         YamlNode $value,
-        ?YamlSequence $parent,
-        ?YamlReference $yaml = null,
+        SequenceItemFormat $format = new SequenceItemFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
+        ?YamlSequence $parent = null,
+        ?YamlReference $yaml = null,
     ) {
-        parent::__construct($value, $parent, $yaml, $lineComment, $trailingComment);
-
         // Set the initial format without marking the node as changed
         new \ReflectionClass($this)->getProperty('format')->setRawValue($this, $format);
+
+        parent::__construct($value, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void

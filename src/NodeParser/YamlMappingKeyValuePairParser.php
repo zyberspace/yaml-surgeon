@@ -41,14 +41,14 @@ class YamlMappingKeyValuePairParser extends AbstractMappingKeyValuePairParser
         ?Tag $keyTag,
     ): YamlMappingKeyValuePair {
         return new YamlMappingKeyValuePair(
-            $format,
             $key,
             $value,
-            $parent,
-            $yaml,
-            $lineComment,
-            $trailingComment,
-            $keyTag,
+            format: $format,
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            keyTag: $keyTag,
+            parent: $parent,
+            yaml: $yaml,
         );
     }
 }

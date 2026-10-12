@@ -271,9 +271,8 @@ final class YamlSequenceParserTest extends TestCase
         $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blockCollection);
 
         $item = new YamlSequenceItem(
-            $this->createStub(SequenceItemFormat::class),
             $this->createStub(YamlNode::class),
-            null,
+            format: $this->createStub(SequenceItemFormat::class),
         );
         $itemParser = $this->createMock(YamlSequenceItemParser::class);
         $itemParser->method('willReturn')->willReturn(YamlSequenceItem::class);
@@ -405,9 +404,8 @@ final class YamlSequenceParserTest extends TestCase
                 $columns[] = $options[YamlSequenceParser::OPTION_FIRST_LINE_COLUMN];
 
                 return new YamlSequenceItem(
-                    $this->createStub(SequenceItemFormat::class),
                     $this->createStub(YamlNode::class),
-                    null,
+                    format: $this->createStub(SequenceItemFormat::class),
                 );
             },
         );

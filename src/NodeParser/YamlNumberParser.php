@@ -159,12 +159,12 @@ class YamlNumberParser implements NodeParserInterface
         }
 
         return new YamlNumber(
-            $format,
             $data,
-            $parent,
-            $yaml,
-            $lineComment,
-            $trailingComment,
+            format: $format,
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            parent: $parent,
+            yaml: $yaml,
         );
     }
 

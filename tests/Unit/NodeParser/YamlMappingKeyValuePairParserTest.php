@@ -1754,7 +1754,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                     YamlMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
                 ],
             )
-            ->willReturn(new YamlString($this->createStub(StringFormat::class), 'bar', null))
+            ->willReturn(new YamlString('bar'))
         ;
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 
@@ -1795,7 +1795,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                     YamlMappingKeyValuePairParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                 ],
             )
-            ->willReturn(new YamlString($this->createStub(StringFormat::class), 'bar', null))
+            ->willReturn(new YamlString('bar'))
         ;
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 
@@ -1909,7 +1909,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                     YamlMappingKeyValuePairParser::OPTION_CAN_CONTAIN_TAG => true,
                 ],
             )
-            ->willReturn(new YamlString($this->createStub(StringFormat::class), 'bar', null))
+            ->willReturn(new YamlString('bar'))
         ;
         $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 
@@ -1984,11 +1984,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             static fn (YamlReference $yaml): bool => ctype_digit(trim((string) $yaml)),
         );
         $numberParser->method('parse')->willReturnCallback(
-            fn (YamlReference $yaml): YamlNumber => new YamlNumber(
-                $this->createStub(NumberFormat::class),
-                (int) trim((string) $yaml),
-                null,
-            ),
+            static fn (YamlReference $yaml): YamlNumber => new YamlNumber((int) trim((string) $yaml)),
         );
         $stringParser = new YamlStringParser();
         $nodeParsers = $this->createStub(NodeParserCollection::class);
@@ -2045,21 +2041,13 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             static fn (YamlReference $yaml): bool => ctype_digit(trim((string) $yaml)),
         );
         $numberParser->method('parse')->willReturnCallback(
-            fn (YamlReference $yaml): YamlNumber => new YamlNumber(
-                $this->createStub(NumberFormat::class),
-                (int) trim((string) $yaml),
-                null,
-            ),
+            static fn (YamlReference $yaml): YamlNumber => new YamlNumber((int) trim((string) $yaml)),
         );
         $stringParser = $this->createStub(YamlStringParser::class);
         $stringParser->method('supports')->willReturn(true);
         $stringParser->method('willReturn')->willReturn(YamlString::class);
         $stringParser->method('parse')->willReturnCallback(
-            fn (YamlReference $yaml): YamlString => new YamlString(
-                $this->createStub(StringFormat::class),
-                trim((string) $yaml),
-                null,
-            ),
+            static fn (YamlReference $yaml): YamlString => new YamlString(trim((string) $yaml)),
         );
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getParser')->willReturnMap([

@@ -28,14 +28,14 @@ final class YamlAliasTest extends TestCase
 {
     public function testConstructorSetsTheGivenValues(): void
     {
-        $alias = new YamlAlias('base', null);
+        $alias = new YamlAlias('base');
 
         $this->assertSame('base', $alias->name, 'The name should be the one passed to the constructor.');
     }
 
     public function testConstructorDoesNotMarkTheAliasAsChanged(): void
     {
-        $alias = new YamlAlias('base', null);
+        $alias = new YamlAlias('base');
 
         $this->assertFalse($alias->wasChanged, 'A freshly parsed alias is not changed.');
     }
@@ -45,7 +45,7 @@ final class YamlAliasTest extends TestCase
         $lineComment = new Comment(comment: 'above', spacesBefore: 0);
         $trailingComment = new Comment(comment: 'behind');
 
-        $alias = new YamlAlias('base', null, null, $lineComment, $trailingComment);
+        $alias = new YamlAlias('base', lineComment: $lineComment, trailingComment: $trailingComment);
 
         $this->assertSame($lineComment, $alias->lineComment, 'The line comment should be the one passed in.');
         $this->assertSame($trailingComment, $alias->trailingComment, 'The trailing comment should be the one in.');
@@ -56,7 +56,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createMock(YamlDocument::class);
         $document->expects($this->never())->method('findAnchoredNode');
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $this->assertSame('base', $alias->name, 'An alias that was never read carries its name and nothing else.');
     }
@@ -67,7 +67,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createMock(YamlDocument::class);
         $document->expects($this->once())->method('findAnchoredNode')->willReturn($anchoredNode);
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $this->assertSame($anchoredNode, $alias->data, 'The alias should point at the node the document found.');
         $this->assertSame($anchoredNode, $alias->data, 'The second read should be answered without a second walk.');
@@ -84,7 +84,7 @@ final class YamlAliasTest extends TestCase
         $pair = $this->createStub(YamlNode::class);
         new \ReflectionObject($pair)->getProperty('parent')->setRawValue($pair, $mapping);
 
-        $alias = new YamlAlias('base', $pair);
+        $alias = new YamlAlias('base', parent: $pair);
 
         $this->assertSame($anchoredNode, $alias->data, 'The lookup should walk up until it reaches the document.');
     }
@@ -100,7 +100,7 @@ final class YamlAliasTest extends TestCase
             ->willReturn($this->createStub(YamlString::class))
         ;
 
-        new YamlAlias('base', $document, $yaml)->data;
+        new YamlAlias('base', parent: $document, yaml: $yaml)->data;
     }
 
     public function testDataOfAnAliasThatWasBuiltByHandSeesTheWholeDocument(): void
@@ -111,12 +111,12 @@ final class YamlAliasTest extends TestCase
             ->willReturn($this->createStub(YamlString::class))
         ;
 
-        new YamlAlias('base', $document)->data;
+        new YamlAlias('base', parent: $document)->data;
     }
 
     public function testDataThrowsOutsideOfADocument(): void
     {
-        $alias = new YamlAlias('base', null);
+        $alias = new YamlAlias('base');
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Can not resolve alias "*base" outside of a document.');
@@ -129,7 +129,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn(null);
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Reference "base" does not exist.');
@@ -144,7 +144,7 @@ final class YamlAliasTest extends TestCase
             new ParserException('Complex mappings are not supported.'),
         );
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Can not resolve alias "*base": Complex mappings are not supported.');
@@ -161,7 +161,7 @@ final class YamlAliasTest extends TestCase
         // A double is built without its constructor, which is what usually sets the parent a change bubbles into
         new \ReflectionObject($document)->getProperty('parent')->setRawValue($document, null);
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
         $this->assertSame($first, $alias->data, 'The alias should point at what its first name resolved to.');
 
         $alias->name = 'other';
@@ -173,7 +173,7 @@ final class YamlAliasTest extends TestCase
 
     public function testDataOnlyIsTheOneOfTheAnchoredNode(): void
     {
-        $anchoredNode = new class('value', null) extends YamlNode {
+        $anchoredNode = new class('value') extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -187,7 +187,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($anchoredNode);
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $this->assertSame('value', $alias->dataOnly, 'An alias reads as the node it points at.');
     }
@@ -195,7 +195,7 @@ final class YamlAliasTest extends TestCase
     public function testDataOnlyThrowsOnACycle(): void
     {
         // `a: &x [*x]` is a legal representation graph, but no plain PHP value can hold one
-        $cyclicNode = new class(null, null) extends YamlNode {
+        $cyclicNode = new class(null) extends YamlNode {
             public ?YamlAlias $alias = null;
 
             public mixed $dataOnly {
@@ -211,7 +211,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($cyclicNode);
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
         $cyclicNode->alias = $alias;
 
         $this->expectException(ParserException::class);
@@ -222,7 +222,7 @@ final class YamlAliasTest extends TestCase
 
     public function testDataOnlyCanBeReadAgainAfterACycleWasReported(): void
     {
-        $cyclicNode = new class(null, null) extends YamlNode {
+        $cyclicNode = new class(null) extends YamlNode {
             public ?YamlAlias $alias = null;
 
             public mixed $dataOnly {
@@ -238,7 +238,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($cyclicNode);
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
         $cyclicNode->alias = $alias;
 
         try {
@@ -252,7 +252,7 @@ final class YamlAliasTest extends TestCase
 
     public function testGuardDataRejectsAnythingButANode(): void
     {
-        $alias = new YamlAlias('base', null);
+        $alias = new YamlAlias('base');
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlAlias data must be the YamlNode it points at.');
@@ -267,7 +267,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($mapping);
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $this->assertTrue(isset($alias['title']), 'An alias should ask the anchored node whether a key exists.');
     }
@@ -277,7 +277,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($this->createStub(YamlString::class));
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $this->assertFalse(isset($alias['title']), 'An alias that points at a scalar holds no keys.');
     }
@@ -290,7 +290,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($mapping);
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $this->assertSame($node, $alias['title'], 'An alias should hand out the node the anchored node holds.');
     }
@@ -300,7 +300,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($this->createStub(YamlString::class));
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage(
@@ -318,7 +318,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($mapping);
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $alias['title'] = $node; // @phpstan-ignore offsetAssign.valueType
     }
@@ -331,7 +331,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($sequence);
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $alias[] = $node; // @phpstan-ignore offsetAssign.valueType
     }
@@ -341,7 +341,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($this->createStub(YamlString::class));
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage(
@@ -358,7 +358,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($mapping);
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         unset($alias['title']);
     }
@@ -368,7 +368,7 @@ final class YamlAliasTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
         $document->method('findAnchoredNode')->willReturn($this->createStub(YamlString::class));
 
-        $alias = new YamlAlias('base', $document);
+        $alias = new YamlAlias('base', parent: $document);
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage(

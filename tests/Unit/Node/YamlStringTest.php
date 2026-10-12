@@ -15,6 +15,7 @@ use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -25,7 +26,7 @@ final class YamlStringTest extends TestCase
 {
     public function testDataCanBeAString(): void
     {
-        $yamlString = new YamlString($this->createStub(StringFormat::class), 'This is a string', null);
+        $yamlString = new YamlString('This is a string');
 
         $this->assertSame('This is a string', $yamlString->data);
     }
@@ -33,7 +34,7 @@ final class YamlStringTest extends TestCase
     #[DataProvider('provideNonStringDataThrowsErrorCases')]
     public function testNonStringDataThrowsError(mixed $nonStringValue): void
     {
-        $yamlString = new YamlString($this->createStub(StringFormat::class), 'This is a string', null);
+        $yamlString = new YamlString('This is a string');
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlString data must be a string');
@@ -53,6 +54,37 @@ final class YamlStringTest extends TestCase
         yield [new \stdClass()];
     }
 
+    #[DataProvider('provideAStringBuiltInCodeGetsTheQuotingItNeedsCases')]
+    public function testAStringBuiltInCodeGetsTheQuotingItNeeds(string $data, StringType $expectedType): void
+    {
+        $yamlString = new YamlString($data);
+
+        $this->assertSame($expectedType, $yamlString->format->type, 'The string should get the quoting it needs.');
+    }
+
+    /**
+     * @return iterable<string, array{data: string, expectedType: StringType}>
+     */
+    public static function provideAStringBuiltInCodeGetsTheQuotingItNeedsCases(): iterable
+    {
+        yield 'plain text' => ['data' => 'Acme Store', 'expectedType' => StringType::PLAIN];
+
+        yield 'text that reads as a boolean' => ['data' => 'true', 'expectedType' => StringType::SINGLE_QUOTED];
+
+        yield 'text with a line break' => ['data' => "Acme\nStore", 'expectedType' => StringType::DOUBLE_QUOTED];
+    }
+
+    public function testAStringBuiltInCodeLeavesItsParentUnchanged(): void
+    {
+        $parent = $this->createStub(YamlNode::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+
+        $yamlString = new YamlString('true', parent: $parent);
+
+        $this->assertSame(StringType::SINGLE_QUOTED, $yamlString->format->type, 'The string should get quotes.');
+        $this->assertFalse($parent->wasChanged, 'Fitting the format should not mark the parent as changed.');
+    }
+
     public function testChangingTheFormatMarksTheStringAsChanged(): void
     {
         $format = $this->createStub(StringFormat::class);
@@ -61,7 +93,12 @@ final class YamlStringTest extends TestCase
         // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
         new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
 
-        $yamlString = new YamlString($format, 'foo', $parent);
+        $yamlString = new YamlString(
+            'foo',
+            format: $format,
+            parent: $parent,
+            yaml: $this->createStub(YamlReference::class),
+        );
 
         $this->assertSame($format, $yamlString->format, 'The string should keep the format it was parsed with.');
         $this->assertFalse($yamlString->wasChanged, 'A freshly parsed string is not changed.');
@@ -79,7 +116,7 @@ final class YamlStringTest extends TestCase
         string $data,
         StringType $expectedType,
     ): void {
-        $yamlString = new YamlString($format, 'foo', null);
+        $yamlString = new YamlString('foo', format: $format);
 
         $yamlString->data = $data;
 
@@ -219,7 +256,7 @@ final class YamlStringTest extends TestCase
         string $data,
         StringFormat $expectedFormat,
     ): void {
-        $yamlString = new YamlString($format, "foo\n", null);
+        $yamlString = new YamlString("foo\n", format: $format, yaml: $this->createStub(YamlReference::class));
 
         $yamlString->data = $data;
 
@@ -496,7 +533,7 @@ final class YamlStringTest extends TestCase
         new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
 
         $format = new StringFormat(type: $type, chomping: ChompingIndicator::CLIP, bodyIndentation: 2);
-        $yamlString = new YamlString($format, 'foo', $parent);
+        $yamlString = new YamlString('foo', format: $format, parent: $parent);
 
         $yamlString->data = "a\nb\n";
 
@@ -539,7 +576,7 @@ final class YamlStringTest extends TestCase
             new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
         }
 
-        $yamlString = new YamlString(new StringFormat(), 'foo', $parent);
+        $yamlString = new YamlString('foo', parent: $parent);
 
         $yamlString->data = $data;
 
@@ -838,7 +875,7 @@ final class YamlStringTest extends TestCase
 
     public function testDataOnlyIsTheString(): void
     {
-        $yamlString = new YamlString($this->createStub(StringFormat::class), 'This is a string', null);
+        $yamlString = new YamlString('This is a string');
 
         $this->assertSame('This is a string', $yamlString->dataOnly, 'A YamlString is its string as plain data.');
     }
@@ -848,7 +885,7 @@ final class YamlStringTest extends TestCase
         $item = $this->createStub(YamlFlowSequenceItem::class);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($item, null);
 
-        $yamlString = new YamlString(new StringFormat(), 'a, b', null);
+        $yamlString = new YamlString('a, b');
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlString, $item);
         new \ReflectionMethod($yamlString, 'onParentChanged')->invoke($yamlString);
 
@@ -866,7 +903,7 @@ final class YamlStringTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($item, null);
 
         $format = new StringFormat();
-        $yamlString = new YamlString($format, 'foo', null);
+        $yamlString = new YamlString('foo', format: $format, yaml: $this->createStub(YamlReference::class));
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlString, $item);
         new \ReflectionMethod($yamlString, 'onParentChanged')->invoke($yamlString);
 

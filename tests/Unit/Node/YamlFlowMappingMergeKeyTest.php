@@ -36,7 +36,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $format = new FlowMappingKeyValuePairFormat();
         $value = $this->createStub(YamlNode::class);
 
-        $mergeKey = new YamlFlowMappingMergeKey($format, $value, null);
+        $mergeKey = new YamlFlowMappingMergeKey($value, format: $format);
 
         $this->assertSame($value, $mergeKey->data, 'The value should be kept as the data of the merge key.');
         $this->assertSame($format, $mergeKey->format, 'The format should be kept as it was passed.');
@@ -46,11 +46,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     #[DataProvider('provideSettingDataWithInvalidDataThrowsErrorCases')]
     public function testSettingDataWithInvalidDataThrowsError(mixed $data): void
     {
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlFlowMappingMergeKey data must be a YamlNode.');
@@ -73,11 +69,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     public function testChangingTheValueMarksTheNodeAsChanged(): void
     {
         $value = $this->createStub(YamlNode::class);
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $mergeKey->value = $value;
 
@@ -89,11 +81,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     public function testChangingTheFormatMarksTheNodeAsChanged(): void
     {
         $format = new FlowMappingKeyValuePairFormat(whitespaceBefore: ' ', whitespaceAfterColon: '');
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $mergeKey->format = $format;
 
@@ -111,20 +99,15 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         ));
 
         new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(keyType: $keyType),
             $this->createStub(YamlNode::class),
-            null,
+            format: new FlowMappingKeyValuePairFormat(keyType: $keyType),
         );
     }
 
     #[DataProvider('provideAQuotedKeyTypeThrowsErrorCases')]
     public function testAQuotedKeyTypeThrowsErrorInTheSetter(StringType $keyType): void
     {
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(\sprintf(
@@ -149,11 +132,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     {
         $collection = $this->createStub(YamlFlowMapping::class);
 
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $collection,
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($collection, yaml: $this->createStub(YamlReference::class));
 
         $this->assertSame([$collection], $mergeKey->mergedCollections, 'A mapping as the value is the one to merge.');
     }
@@ -168,11 +147,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $alias = $this->createStub(YamlAlias::class);
         $alias->method(PropertyHook::get('data'))->willReturn($collection);
 
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $alias,
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($alias);
 
         $this->assertSame(
             [$collection],
@@ -212,11 +187,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
             $flowSequence,
         ]));
 
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $value,
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($value);
 
         $this->assertSame(
             [$mapping, $flowMapping, $sequence, $flowSequence],
@@ -230,11 +201,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $value = $this->createStub(YamlFlowSequence::class);
         $value->method('getIterator')->willReturn(new \ArrayIterator([]));
 
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $value,
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($value);
 
         $this->assertSame([], $mergeKey->mergedCollections, 'An empty sequence should merge nothing.');
     }
@@ -251,11 +218,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
             $this->createStub($class),
         ]));
 
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $value,
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($value);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Merge items must be arrays.');
@@ -281,11 +244,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $value = $this->createStub(YamlFlowSequence::class);
         $value->method('getIterator')->willReturn(new \ArrayIterator([$alias]));
 
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $value,
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($value);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('Merge items must be arrays.');
@@ -300,9 +259,8 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     public function testAValueThatIsNoCollectionThrowsError(string $class): void
     {
         $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
             $this->createStub($class),
-            null,
+            yaml: $this->createStub(YamlReference::class),
         );
 
         $this->expectException(ParserException::class);
@@ -326,11 +284,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $alias = $this->createStub(YamlAlias::class);
         $alias->method(PropertyHook::get('data'))->willReturn($this->createStub(YamlString::class));
 
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $alias,
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($alias);
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage('YAML merge keys used with a scalar value instead of an array.');
@@ -350,11 +304,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $value = $this->createStub(YamlFlowSequence::class);
         $value->method('getIterator')->willReturn(new \ArrayIterator([$first, $second, $third]));
 
-        $mergeKey = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $value,
-            null,
-        );
+        $mergeKey = new YamlFlowMappingMergeKey($value);
 
         $this->assertSame(
             ['a' => 1, 'b' => 1, 0 => 'p', 1 => 'q', 'c' => 2],
@@ -366,7 +316,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     public function testSettingTheValueMakesTheNodeItsParent(): void
     {
         $format = new FlowMappingKeyValuePairFormat();
-        $node = new YamlFlowMappingMergeKey($format, $this->createStub(YamlNode::class), null);
+        $node = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class), format: $format);
         $value = $this->createStub(YamlNode::class);
 
         $node->data = $value;
@@ -387,11 +337,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         new \ReflectionProperty(YamlReference::class, 'length')->setValue($yaml, $length);
         $collection = $this->createStub($class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, $yaml);
-        $node = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $node = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
@@ -431,11 +377,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     {
         $collection = $this->createStub($class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, null);
-        $node = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $node = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
@@ -471,11 +413,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         new \ReflectionProperty(YamlReference::class, 'length')->setValue($yaml, 0);
         $collection = $this->createStub($class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($collection, $yaml);
-        $node = new YamlFlowMappingMergeKey(
-            new FlowMappingKeyValuePairFormat(),
-            $this->createStub(YamlNode::class),
-            null,
-        );
+        $node = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $node->value = $collection;
 

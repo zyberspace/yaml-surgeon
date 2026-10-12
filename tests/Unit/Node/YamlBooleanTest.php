@@ -19,14 +19,14 @@ final class YamlBooleanTest extends TestCase
 {
     public function testDataCanBeTrue(): void
     {
-        $yamlBoolean = new YamlBoolean($this->createStub(BooleanFormat::class), true, null);
+        $yamlBoolean = new YamlBoolean(true, format: $this->createStub(BooleanFormat::class));
 
         $this->assertTrue($yamlBoolean->data, 'A YamlBoolean holds true.');
     }
 
     public function testDataCanBeFalse(): void
     {
-        $yamlBoolean = new YamlBoolean($this->createStub(BooleanFormat::class), false, null);
+        $yamlBoolean = new YamlBoolean(false, format: $this->createStub(BooleanFormat::class));
 
         $this->assertFalse($yamlBoolean->data, 'A YamlBoolean holds false.');
     }
@@ -34,7 +34,7 @@ final class YamlBooleanTest extends TestCase
     #[DataProvider('provideNonBooleanDataThrowsErrorCases')]
     public function testNonBooleanDataThrowsError(mixed $nonBooleanValue): void
     {
-        $yamlBoolean = new YamlBoolean($this->createStub(BooleanFormat::class), true, null);
+        $yamlBoolean = new YamlBoolean(true, format: $this->createStub(BooleanFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlBoolean data must be a boolean.');
@@ -76,7 +76,7 @@ final class YamlBooleanTest extends TestCase
         // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
         new \ReflectionObject($parent)->getProperty('parent')->setRawValue($parent, null);
 
-        $booleanNode = new YamlBoolean($format, true, $parent);
+        $booleanNode = new YamlBoolean(true, format: $format, parent: $parent);
 
         $this->assertSame($format, $booleanNode->format, 'The boolean should keep the format it was parsed with.');
         $this->assertFalse($booleanNode->wasChanged, 'A freshly parsed boolean is not changed.');
@@ -90,8 +90,8 @@ final class YamlBooleanTest extends TestCase
 
     public function testDataOnlyIsTheBoolean(): void
     {
-        $yamlBooleanTrue = new YamlBoolean($this->createStub(BooleanFormat::class), true, null);
-        $yamlBooleanFalse = new YamlBoolean($this->createStub(BooleanFormat::class), false, null);
+        $yamlBooleanTrue = new YamlBoolean(true, format: $this->createStub(BooleanFormat::class));
+        $yamlBooleanFalse = new YamlBoolean(false, format: $this->createStub(BooleanFormat::class));
 
         $this->assertTrue($yamlBooleanTrue->dataOnly, 'A true YamlBoolean is true as plain PHP data.');
         $this->assertFalse($yamlBooleanFalse->dataOnly, 'A false YamlBoolean is false as plain PHP data.');

@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlBoolean;
@@ -32,6 +33,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlFlowMappingMergeKeyParser::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
+#[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(AbstractFlowMappingKeyValuePairParser::class)]
 #[UsesClass(YamlFlowMappingMergeKey::class)]
@@ -51,6 +53,21 @@ final class YamlFlowMappingMergeKeyParserTest extends TestCase
     public function testWillReturn(): void
     {
         $this->assertSame(YamlFlowMappingMergeKey::class, new YamlFlowMappingMergeKeyParser()->willReturn());
+    }
+
+    public function testReadKeyThrowsErrorWithoutTheNodeParserCollection(): void
+    {
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'YamlFlowMappingKeyValuePairParser requires the node parser collection to be set.',
+        );
+
+        new \ReflectionMethod(AbstractFlowMappingKeyValuePairParser::class, 'readKey')->invoke(
+            new YamlFlowMappingMergeKeyParser(),
+            $this->createStub(YamlReference::class),
+            $this->createStub(YamlReference::class),
+            null,
+        );
     }
 
     public function testParseCreatesAMergeKeyWithTheSpacingOfTheEntry(): void

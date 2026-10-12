@@ -42,18 +42,18 @@ class YamlFlowSequenceItem extends YamlNode
      * @param YamlNode<mixed> $value
      */
     public function __construct(
-        FlowSequenceItemFormat $format,
         YamlNode $value,
-        ?YamlFlowSequence $parent,
-        ?YamlReference $yaml = null,
+        FlowSequenceItemFormat $format = new FlowSequenceItemFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
+        ?YamlFlowSequence $parent = null,
+        ?YamlReference $yaml = null,
     ) {
-        parent::__construct($value, $parent, $yaml, $lineComment, $trailingComment);
-
         // Set the initial format without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('format')->setRawValue($this, $format);
+
+        parent::__construct($value, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void

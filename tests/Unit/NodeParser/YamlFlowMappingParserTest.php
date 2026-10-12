@@ -389,11 +389,9 @@ final class YamlFlowMappingParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
-                new FlowMappingKeyValuePairFormat(),
                 'a',
-                new YamlFlowMapping(new FlowCollectionFormat(), [], null),
-                null,
-                $this->createStub(YamlReference::class),
+                new YamlFlowMapping(),
+                yaml: $this->createStub(YamlReference::class),
             ))
         ;
 
@@ -424,11 +422,9 @@ final class YamlFlowMappingParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
-                new FlowMappingKeyValuePairFormat(),
                 'a',
-                new YamlFlowMapping(new FlowCollectionFormat(), [], null),
-                null,
-                $this->createStub(YamlReference::class),
+                new YamlFlowMapping(),
+                yaml: $this->createStub(YamlReference::class),
             ))
         ;
 
@@ -458,11 +454,9 @@ final class YamlFlowMappingParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
-                new FlowMappingKeyValuePairFormat(),
                 'a',
-                new YamlFlowMapping(new FlowCollectionFormat(), [], null),
-                null,
-                $this->createStub(YamlReference::class),
+                new YamlFlowMapping(),
+                yaml: $this->createStub(YamlReference::class),
             ))
         ;
 
@@ -620,11 +614,9 @@ final class YamlFlowMappingParserTest extends TestCase
                 ],
             )
             ->willReturn(new YamlFlowMappingKeyValuePair(
-                new FlowMappingKeyValuePairFormat(),
                 'a',
                 $this->createStub(YamlString::class),
-                null,
-                $this->createStub(YamlReference::class),
+                yaml: $this->createStub(YamlReference::class),
             ))
         ;
 
@@ -664,11 +656,9 @@ final class YamlFlowMappingParserTest extends TestCase
                 ];
 
                 return new YamlFlowMappingKeyValuePair(
-                    new FlowMappingKeyValuePairFormat(),
                     'a',
                     $this->createStub(YamlString::class),
-                    null,
-                    $this->createStub(YamlReference::class),
+                    yaml: $this->createStub(YamlReference::class),
                 );
             },
         );
@@ -724,11 +714,9 @@ final class YamlFlowMappingParserTest extends TestCase
                 ];
 
                 return new YamlFlowMappingKeyValuePair(
-                    new FlowMappingKeyValuePairFormat(),
                     'a',
                     $this->createStub(YamlString::class),
-                    null,
-                    $this->createStub(YamlReference::class),
+                    yaml: $this->createStub(YamlReference::class),
                 );
             },
         );

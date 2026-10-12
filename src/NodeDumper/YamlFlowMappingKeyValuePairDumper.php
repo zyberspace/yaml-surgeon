@@ -28,7 +28,9 @@ class YamlFlowMappingKeyValuePairDumper extends AbstractFlowMappingKeyValuePairD
         $key = $node->key;
         $keyType = $node->format->keyType;
         if (\is_string($key)) {
-            $keyNode = new YamlString(new StringFormat(type: $keyType), $key, null);
+            // Set format after construction, so the key keeps its recorded quoting and is not fitted again
+            $keyNode = new YamlString($key);
+            $keyNode->format = new StringFormat(type: $keyType);
             $key = implode('', [...$nodeDumpers->getDumper(YamlString::class)->dump($keyNode, true)]);
         }
 

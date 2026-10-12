@@ -69,16 +69,14 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
      * @param null|YamlNode<mixed>   $parent
      */
     public function __construct(
-        FlowCollectionFormat $format,
-        array $items,
-        ?YamlNode $parent,
-        ?YamlReference $yaml = null,
+        array $items = [],
+        FlowCollectionFormat $format = new FlowCollectionFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
         ?Comment $closingComment = null,
+        ?YamlNode $parent = null,
+        ?YamlReference $yaml = null,
     ) {
-        parent::__construct($items, $parent, $yaml, $lineComment, $trailingComment);
-
         // Set the initial format and closing comment without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('format')->setRawValue($this, $format);
@@ -87,6 +85,8 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
         if ($closingComment !== null) {
             $closingComment->parent = $this;
         }
+
+        parent::__construct($items, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     public function offsetExists(mixed $offset): bool
@@ -122,9 +122,9 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
 
             // An appended entry has no spelling of its own yet, so it gets the plainest one, as in `[1, 2]`
             $item = new YamlFlowSequenceItem(
-                new FlowSequenceItemFormat(whitespaceBefore: $data === [] ? '' : ' '),
                 $value,
-                $this,
+                format: new FlowSequenceItemFormat(whitespaceBefore: $data === [] ? '' : ' '),
+                parent: $this,
             );
             $item->adoptChild($value);
             $data[] = $item;
@@ -178,6 +178,17 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
     }
 
     /**
+     * @param list<YamlFlowSequenceItem> $newData
+     */
+    protected function fitFormatToData(mixed $oldData, mixed $newData): void
+    {
+        // A comma without an item in front of it is an item of its own, so `[,]` reads back as `[null]`
+        if ($newData === [] && $this->format->hasTrailingComma) {
+            new \ReflectionProperty($this, 'format')->setRawValue($this, $this->format->withHasTrailingComma(false));
+        }
+    }
+
+    /**
      * @param list<YamlFlowSequenceItem> $oldData
      * @param list<YamlFlowSequenceItem> $newData
      */
@@ -185,11 +196,6 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
     {
         foreach ($newData as $item) {
             $this->adoptChild($item);
-        }
-
-        // A comma without an item in front of it is an item of its own, so `[,]` reads back as `[null]`
-        if ($newData === [] && $this->format->hasTrailingComma) {
-            $this->format = $this->format->withHasTrailingComma(false);
         }
     }
 

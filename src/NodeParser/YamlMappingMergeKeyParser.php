@@ -49,6 +49,13 @@ class YamlMappingMergeKeyParser extends AbstractMappingKeyValuePairParser
         ?Comment $trailingComment,
         ?Tag $keyTag,
     ): YamlMappingMergeKey {
-        return new YamlMappingMergeKey($format, $value, $parent, $yaml, $lineComment, $trailingComment);
+        return new YamlMappingMergeKey(
+            $value,
+            format: $format,
+            lineComment: $lineComment,
+            trailingComment: $trailingComment,
+            parent: $parent,
+            yaml: $yaml,
+        );
     }
 }

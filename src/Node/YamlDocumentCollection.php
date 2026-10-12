@@ -41,15 +41,15 @@ class YamlDocumentCollection extends YamlNode implements \ArrayAccess, \Countabl
      * @param YamlDocument[] $data
      */
     public function __construct(
-        DocumentCollectionFormat $format,
-        array $data,
+        array $data = [],
+        DocumentCollectionFormat $format = new DocumentCollectionFormat(),
         ?YamlReference $yaml = null,
     ) {
-        // Prevent setting the parent, as the YAML document collection is the root element and has no parent element
-        parent::__construct($data, null, $yaml);
-
         // Set the initial format without marking the node as changed
         new \ReflectionClass($this)->getProperty('format')->setRawValue($this, $format);
+
+        // Prevent setting the parent, as the YAML document collection is the root element and has no parent element
+        parent::__construct($data, yaml: $yaml);
     }
 
     public function offsetExists(mixed $offset): bool

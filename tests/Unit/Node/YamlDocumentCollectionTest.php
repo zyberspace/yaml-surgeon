@@ -23,7 +23,7 @@ final class YamlDocumentCollectionTest extends TestCase
 {
     public function testCollectionIsAlwaysTheRootElement(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->assertNull($collection->parent, 'A YamlDocumentCollection can never have a parent.');
     }
@@ -33,7 +33,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $format = $this->createStub(DocumentCollectionFormat::class);
         $newFormat = $this->createStub(DocumentCollectionFormat::class);
 
-        $collection = new YamlDocumentCollection($format, []);
+        $collection = new YamlDocumentCollection(format: $format);
 
         $this->assertSame($format, $collection->format, 'The collection should keep the format it was parsed with.');
         $this->assertFalse($collection->wasChanged, 'A freshly parsed collection is not changed.');
@@ -46,7 +46,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testInvalidDataThrowsError(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -58,7 +58,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testAssociativeArrayThrowsError(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -70,7 +70,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testNonDocumentElementThrowsError(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -82,7 +82,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testOffsetExists(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
         $collection[] = $this->createStub(YamlDocument::class);
 
         $this->assertTrue(isset($collection[0]));
@@ -91,7 +91,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testOffsetExistsThrowsErrorOnNonIntegerOffset(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlDocumentCollection keys have to be integers.');
@@ -101,7 +101,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testOffsetGetThrowsErrorOnUnknownOffset(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown offset "0" in YamlDocumentCollection.');
@@ -111,7 +111,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testOffsetSetAppendsWithoutAKey(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
         $first = $this->createStub(YamlDocument::class);
         $second = $this->createStub(YamlDocument::class);
 
@@ -125,7 +125,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testOffsetSetReplacesAnExistingDocument(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
         $collection[] = $this->createStub(YamlDocument::class);
 
         $replacement = $this->createStub(YamlDocument::class);
@@ -137,7 +137,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testOffsetSetThrowsErrorOnNonIntegerOffset(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlDocumentCollection keys have to be integers.');
@@ -150,7 +150,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testOffsetSetThrowsErrorOnNonDocumentValue(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('YamlDocumentCollection only allows YamlDocuments as value.');
@@ -160,7 +160,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testOffsetSetThrowsErrorOnAGapCreatingOffset(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
         $collection[] = $this->createStub(YamlDocument::class);
 
         $this->expectException(\InvalidArgumentException::class);
@@ -174,7 +174,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testOffsetSetThrowsErrorOnANegativeOffset(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -187,7 +187,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testOffsetUnsetKeepsTheRemainingDocumentsAList(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
         $first = $this->createStub(YamlDocument::class);
         $second = $this->createStub(YamlDocument::class);
         $third = $this->createStub(YamlDocument::class);
@@ -204,7 +204,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testOffsetUnsetThrowsErrorOnUnknownOffset(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unknown offset "0" in YamlDocumentCollection.');
@@ -214,7 +214,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testCount(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->assertCount(0, $collection);
 
@@ -224,7 +224,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testIteration(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
         $first = $this->createStub(YamlDocument::class);
         $second = $this->createStub(YamlDocument::class);
         $collection[] = $first;
@@ -240,7 +240,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testAddingADocumentMarksTheCollectionAsChanged(): void
     {
-        $collection = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->assertFalse($collection->wasChanged);
 
@@ -252,8 +252,8 @@ final class YamlDocumentCollectionTest extends TestCase
     public function testRemovingADocumentMarksTheCollectionAsChanged(): void
     {
         $collection = new YamlDocumentCollection(
-            $this->createStub(DocumentCollectionFormat::class),
             [$this->createStub(YamlDocument::class)],
+            format: $this->createStub(DocumentCollectionFormat::class),
         );
 
         $this->assertFalse($collection->wasChanged, 'A freshly parsed collection is not changed.');
@@ -271,8 +271,8 @@ final class YamlDocumentCollectionTest extends TestCase
         $document2->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['b' => 2]);
 
         $collection = new YamlDocumentCollection(
-            $this->createStub(DocumentCollectionFormat::class),
             [$document1, $document2],
+            format: $this->createStub(DocumentCollectionFormat::class),
         );
 
         $this->assertSame(
@@ -284,7 +284,7 @@ final class YamlDocumentCollectionTest extends TestCase
 
     public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void
     {
-        $node = new YamlDocumentCollection($this->createStub(DocumentCollectionFormat::class), []);
+        $node = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
         $entry = $this->createStub(YamlDocument::class);
 
         $node->data = [$entry];
