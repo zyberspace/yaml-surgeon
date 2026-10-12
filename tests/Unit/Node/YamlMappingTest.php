@@ -943,7 +943,6 @@ final class YamlMappingTest extends TestCase
             $node->closingComment,
             'The node should keep the closing comment it was parsed with.',
         );
-        $this->assertSame($node, $closingComment->parent, 'The closing comment should know the node holding it.');
         $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
     }
 
@@ -957,7 +956,6 @@ final class YamlMappingTest extends TestCase
         $node->closingComment = $closingComment;
 
         $this->assertSame($closingComment, $node->closingComment, 'The node should carry the comment it was given.');
-        $this->assertSame($node, $closingComment->parent, 'The closing comment should know the node holding it.');
         $this->assertTrue($node->wasChanged, 'Setting a closing comment marks the node as changed.');
     }
 
@@ -972,20 +970,6 @@ final class YamlMappingTest extends TestCase
 
         $this->assertNull($node->closingComment, 'The closing comment should be gone.');
         $this->assertTrue($node->wasChanged, 'Removing the closing comment marks the node as changed.');
-    }
-
-    public function testEditingTheClosingCommentMarksTheNodeAsChanged(): void
-    {
-        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
-
-        $node = new YamlMapping(
-            format: $this->createStub(BlockCollectionFormat::class),
-            closingComment: $closingComment,
-        );
-
-        $closingComment->comment = 'not done after all';
-
-        $this->assertTrue($node->wasChanged, 'Editing the closing comment bubbles up into the node holding it.');
     }
 
     public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void

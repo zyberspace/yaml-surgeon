@@ -234,11 +234,9 @@ abstract class AbstractNodeParser
         }
         if ($lineComment instanceof Comment) {
             $reflection->getProperty('lineComment')->setRawValueWithoutLazyInitialization($lazy, $lineComment);
-            $lineComment->parent = $lazy;
         }
         if ($trailingComment instanceof Comment) {
             $reflection->getProperty('trailingComment')->setRawValueWithoutLazyInitialization($lazy, $trailingComment);
-            $trailingComment->parent = $lazy;
         }
 
         $setParent = static function (YamlNode $parent) use ($reflection, $lazy): void {

@@ -30,8 +30,8 @@ $name = $config['shop']['name'];    // name: Acme Shop
 $name->format->type;                // StringType::PLAIN
 ```
 
-A format can't be changed. Each `withX()` method returns a new format with one property changed, and you assign that
-format to the node:
+A format object is read-only, so you change a format by assigning a changed copy to the node. Each `withX()` method
+returns a copy with one property changed:
 
 ```php
 $name->format = $name->format->withType(StringType::SINGLE_QUOTED);

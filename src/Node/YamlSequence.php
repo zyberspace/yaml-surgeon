@@ -26,10 +26,6 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
      */
     public ?Comment $closingComment {
         set {
-            if ($value !== null) {
-                $value->parent = $this;
-            }
-
             $this->closingComment = $value;
 
             $this->markAsChanged();
@@ -66,10 +62,6 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
         // Set the initial closing comment without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('closingComment')->setRawValue($this, $closingComment);
-
-        if ($closingComment !== null) {
-            $closingComment->parent = $this;
-        }
 
         parent::__construct($data, $format, $lineComment, $trailingComment, $parent, $yaml);
     }

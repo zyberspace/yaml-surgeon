@@ -138,11 +138,6 @@ final class YamlDocumentTest extends TestCase
             $document->closingComment,
             'The document should keep the closing comment it was parsed with.',
         );
-        $this->assertSame(
-            $document,
-            $closingComment->parent,
-            'The closing comment should know the document holding it.',
-        );
         $this->assertFalse($document->wasChanged, 'A freshly parsed document is not changed.');
     }
 
@@ -167,11 +162,6 @@ final class YamlDocumentTest extends TestCase
             $document->closingComment,
             'The document should carry the comment it was given.',
         );
-        $this->assertSame(
-            $document,
-            $closingComment->parent,
-            'The closing comment should know the document holding it.',
-        );
         $this->assertTrue($document->wasChanged, 'Setting a closing comment marks the document as changed.');
     }
 
@@ -191,28 +181,6 @@ final class YamlDocumentTest extends TestCase
 
         $this->assertNull($document->closingComment, 'The closing comment should be gone.');
         $this->assertTrue($document->wasChanged, 'Removing the closing comment marks the document as changed.');
-    }
-
-    public function testEditingTheClosingCommentMarksTheDocumentAsChanged(): void
-    {
-        $collection = $this->createStub(YamlDocumentCollection::class);
-        new \ReflectionObject($collection)->getProperty('parent')->setRawValue($collection, null);
-
-        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
-
-        $document = new YamlDocument(
-            $this->createStub(YamlNode::class),
-            format: $this->createStub(DocumentFormat::class),
-            closingComment: $closingComment,
-            parent: $collection,
-        );
-
-        $closingComment->comment = 'not done after all';
-
-        $this->assertTrue(
-            $document->wasChanged,
-            'Editing the closing comment bubbles up into the document holding it.',
-        );
     }
 
     public function testRawReturnsTheUnmodifiedSourceOfTheDocument(): void

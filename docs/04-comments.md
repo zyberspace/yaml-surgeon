@@ -93,11 +93,12 @@ scalar or a flow collection, the comment lines below it belong to the document i
 
 ## Changing a Comment
 
-Set the properties of the `Comment` object:
+A `Comment` object is read-only. To change a comment, call `withComment()` with the new text and assign the copy it
+returns to the node:
 
 ```php
-$shop['name']->trailingComment->comment = 'used in the page title';
-$shop['locales']->lineComment->comment = 'Languages of the shop';
+$shop['name']->trailingComment = $shop['name']->trailingComment->withComment('used in the page title');
+$shop['locales']->lineComment = $shop['locales']->lineComment->withComment('Languages of the shop');
 ```
 
 ```diff
@@ -110,7 +111,9 @@ $shop['locales']->lineComment->comment = 'Languages of the shop';
    locales: [en, de]
 ```
 
-The comment keeps its position and its spaces. Only the text changes.
+The copy keeps the spaces and the blank lines of the old comment, so only the text changes. Assigning the copy counts
+as a change to the node, so `Dumper` writes the node again with the new comment. `withSpacesBefore()`,
+`withLeadingSpaces()` and `withBlankLines()` work the same way for the other three properties of a `Comment`.
 
 ## Adding a Comment
 

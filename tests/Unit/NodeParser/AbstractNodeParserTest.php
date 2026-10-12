@@ -403,7 +403,6 @@ final class AbstractNodeParserTest extends TestCase
             new \ReflectionClass($lazyNode)->isUninitializedLazyObject($lazyNode),
             'Reading the handed comment of a node must not parse it.',
         );
-        $this->assertSame($lazyNode, $lineComment->parent, 'An edit to the comment should reach the node.');
 
         new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
 
@@ -469,7 +468,6 @@ final class AbstractNodeParserTest extends TestCase
             new \ReflectionClass($lazyNode)->isUninitializedLazyObject($lazyNode),
             'Reading the handed trailing comment of a node must not parse it.',
         );
-        $this->assertSame($lazyNode, $trailingComment->parent, 'An edit to the comment should reach the node.');
 
         new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
 

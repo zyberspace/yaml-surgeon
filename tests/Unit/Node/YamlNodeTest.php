@@ -272,16 +272,10 @@ final class YamlNodeTest extends TestCase
 
         $this->assertSame($line, $node->lineComment, 'The line comment should be the one passed in.');
         $this->assertSame($trailing, $node->trailingComment, 'The trailing comment should be the one passed in.');
-        $this->assertSame($node, $line->parent, 'The constructor should set itself as the line comment parent.');
-        $this->assertSame(
-            $node,
-            $trailing->parent,
-            'The constructor should set itself as the trailing comment parent.',
-        );
         $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
     }
 
-    public function testSettingTheLineCommentMarksTheNodeAsChangedAndTakesTheComment(): void
+    public function testSettingTheLineCommentMarksTheNodeAsChanged(): void
     {
         $comment = $this->createStub(Comment::class);
         $node = new class('initial data', new \stdClass()) extends YamlNode {
@@ -302,11 +296,10 @@ final class YamlNodeTest extends TestCase
         $node->lineComment = $comment;
 
         $this->assertSame($comment, $node->lineComment, 'The line comment should hold the new value.');
-        $this->assertSame($node, $comment->parent, 'Setting a line comment should set the node as its parent.');
         $this->assertTrue($node->wasChanged, 'Setting a line comment marks the node as changed.');
     }
 
-    public function testSettingTheTrailingCommentMarksTheNodeAsChangedAndTakesTheComment(): void
+    public function testSettingTheTrailingCommentMarksTheNodeAsChanged(): void
     {
         $comment = $this->createStub(Comment::class);
         $node = new class('initial data', new \stdClass()) extends YamlNode {
@@ -327,33 +320,7 @@ final class YamlNodeTest extends TestCase
         $node->trailingComment = $comment;
 
         $this->assertSame($comment, $node->trailingComment, 'The trailing comment should hold the new value.');
-        $this->assertSame($node, $comment->parent, 'Setting a trailing comment should set the node as its parent.');
         $this->assertTrue($node->wasChanged, 'Setting a trailing comment marks the node as changed.');
-    }
-
-    public function testChangingAnAttachedCommentMarksTheNodeAsChanged(): void
-    {
-        $comment = new Comment(comment: 'A comment', spacesBefore: 0);
-        $node = new class('initial data', new \stdClass(), lineComment: $comment) extends YamlNode {
-            public mixed $dataOnly {
-                get => $this->data;
-            }
-
-            protected function guardData(mixed $data): void
-            {
-                // Guard check is done in a separate test
-            }
-
-            protected function guardFormat(object $format): void
-            {
-            }
-        };
-
-        $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
-
-        $comment->comment = 'Another comment';
-
-        $this->assertTrue($node->wasChanged, 'A comment reaches markAsChanged() from outside the node hierarchy.');
     }
 
     public function testRemovingACommentMarksTheNodeAsChanged(): void

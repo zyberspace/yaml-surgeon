@@ -947,7 +947,7 @@ final class DumperTest extends TestCase
 
                 /** @var Comment $comment */
                 $comment = $documents[0]->closingComment;
-                $comment->comment = 'edited comment';
+                $documents[0]->closingComment = $comment->withComment('edited comment');
             },
             'expectedYaml' => <<<'YAML'
                 edited

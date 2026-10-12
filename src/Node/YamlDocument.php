@@ -22,10 +22,6 @@ class YamlDocument extends YamlNode implements \ArrayAccess
      */
     public ?Comment $closingComment {
         set {
-            if ($value !== null) {
-                $value->parent = $this;
-            }
-
             $this->closingComment = $value;
 
             $this->markAsChanged();
@@ -82,10 +78,6 @@ class YamlDocument extends YamlNode implements \ArrayAccess
         $reflection->getProperty('documentHeader')->setRawValue($this, $documentHeader);
         $reflection->getProperty('documentFooter')->setRawValue($this, $documentFooter);
         $reflection->getProperty('closingComment')->setRawValue($this, $closingComment);
-
-        if ($closingComment !== null) {
-            $closingComment->parent = $this;
-        }
 
         parent::__construct($data, $format, parent: $parent, yaml: $yaml);
     }

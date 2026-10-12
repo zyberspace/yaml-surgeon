@@ -105,10 +105,6 @@ abstract class YamlNode
 
     public ?Comment $lineComment {
         set {
-            if ($value !== null) {
-                $value->parent = $this;
-            }
-
             $this->lineComment = $value;
 
             $this->markAsChanged();
@@ -117,10 +113,6 @@ abstract class YamlNode
 
     public ?Comment $trailingComment {
         set {
-            if ($value !== null) {
-                $value->parent = $this;
-            }
-
             $this->trailingComment = $value;
 
             $this->markAsChanged();
@@ -154,25 +146,10 @@ abstract class YamlNode
         $reflection->getProperty('anchor')->setRawValue($this, null);
         $reflection->getProperty('tag')->setRawValue($this, null);
 
-        if ($lineComment !== null) {
-            $lineComment->parent = $this;
-        }
-        if ($trailingComment !== null) {
-            $trailingComment->parent = $this;
-        }
-
         // A node built in code has no source to dump, so its format has to fit its data
         if ($yaml === null) {
             $this->fitFormatToData(null, $data);
         }
-    }
-
-    final public function markAsChanged(): void
-    {
-        $this->wasChanged = true;
-
-        // If the current element has a parent, also mark the parent as changed
-        $this->parent?->markAsChanged();
     }
 
     /**
@@ -187,6 +164,14 @@ abstract class YamlNode
     {
         $child->parent = $this;
         $child->onParentChanged();
+    }
+
+    final protected function markAsChanged(): void
+    {
+        $this->wasChanged = true;
+
+        // If the current element has a parent, also mark the parent as changed
+        $this->parent?->markAsChanged();
     }
 
     /**
