@@ -10,20 +10,12 @@ use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<array{0: int|string, 1: YamlNode<mixed>}>
+ * @template-extends YamlNode<array{0: int|string, 1: YamlNode<mixed>}, MappingKeyValuePairFormat>
  *
  * @property ?YamlMapping $parent
  */
 class YamlMappingKeyValuePair extends YamlNode
 {
-    public MappingKeyValuePairFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
-
     /**
      * Holds the tag (`!!str`, `!Foo`) written in front of this pair's key, if any. A key is no node of its own, so it
      * can not carry a tag the way {@see YamlNode::$tag} does.
@@ -77,12 +69,11 @@ class YamlMappingKeyValuePair extends YamlNode
         ?YamlMapping $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format and key tag without marking the node as changed
+        // Set the initial key tag without marking the node as changed
         $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('format')->setRawValue($this, $format);
         $reflection->getProperty('keyTag')->setRawValue($this, $keyTag);
 
-        parent::__construct([$key, $value], $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct([$key, $value], $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
@@ -101,6 +92,13 @@ class YamlMappingKeyValuePair extends YamlNode
         $newValue = $data[1];
         if (!$newValue instanceof YamlNode) {
             throw new \InvalidArgumentException('YamlMappingKeyValuePair value must be a YamlNode.');
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof MappingKeyValuePairFormat) {
+            throw new \InvalidArgumentException('YamlMappingKeyValuePair format must be a MappingKeyValuePairFormat.');
         }
     }
 

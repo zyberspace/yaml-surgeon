@@ -573,4 +573,19 @@ final class YamlMappingKeyValuePairTest extends TestCase
 
         $this->assertSame(StringType::PLAIN, $pair->format->keyType, 'Only a new key should change the key type.');
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlMappingKeyValuePair(
+            'a',
+            $this->createStub(YamlNode::class),
+            format: $this->createStub(MappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlMappingKeyValuePair format must be a MappingKeyValuePairFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

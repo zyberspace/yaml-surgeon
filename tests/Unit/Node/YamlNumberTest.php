@@ -346,4 +346,18 @@ final class YamlNumberTest extends TestCase
         $this->assertSame(23, $yamlInteger->dataOnly, 'An integer YamlNumber is its integer as plain PHP data.');
         $this->assertSame(24.0, $yamlFloat->dataOnly, 'A float YamlNumber is its float as plain PHP data.');
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlNumber(
+            1,
+            format: $this->createStub(NumberFormat::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlNumber format must be a NumberFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

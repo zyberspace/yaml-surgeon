@@ -8,20 +8,12 @@ use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<YamlNode<mixed>>
+ * @template-extends YamlNode<YamlNode<mixed>, FlowSequenceItemFormat>
  *
  * @property ?YamlFlowSequence $parent
  */
 class YamlFlowSequenceItem extends YamlNode
 {
-    public FlowSequenceItemFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
-
     /**
      * @var YamlNode<mixed>
      */
@@ -49,11 +41,7 @@ class YamlFlowSequenceItem extends YamlNode
         ?YamlFlowSequence $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format without marking the node as changed
-        $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('format')->setRawValue($this, $format);
-
-        parent::__construct($value, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct($value, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
@@ -76,6 +64,13 @@ class YamlFlowSequenceItem extends YamlNode
                 'YamlFlowSequenceItem can not hold a YamlSequence. '
                 .'Convert it with NodeConverter::blockSequenceToFlowSequence() first.',
             );
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof FlowSequenceItemFormat) {
+            throw new \InvalidArgumentException('YamlFlowSequenceItem format must be a FlowSequenceItemFormat.');
         }
     }
 

@@ -805,4 +805,14 @@ final class YamlDocumentTest extends TestCase
 
         $this->assertSame($node, $value->parent, 'The node should become the parent of its new value.');
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlDocument($this->createStub(YamlNode::class), format: $this->createStub(DocumentFormat::class));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlDocument format must be a DocumentFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

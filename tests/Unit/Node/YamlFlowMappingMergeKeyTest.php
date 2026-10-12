@@ -433,4 +433,14 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
 
         yield 'block sequence' => ['class' => YamlSequence::class];
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowMappingMergeKey format must be a FlowMappingKeyValuePairFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

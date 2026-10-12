@@ -8,18 +8,10 @@ use YamlSurgeon\Format\BooleanFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<bool>
+ * @template-extends YamlNode<bool, BooleanFormat>
  */
 class YamlBoolean extends YamlNode
 {
-    public BooleanFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
-
     public bool $dataOnly {
         get => $this->data;
     }
@@ -32,17 +24,20 @@ class YamlBoolean extends YamlNode
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format without marking the node as changed
-        $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('format')->setRawValue($this, $format);
-
-        parent::__construct($data, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct($data, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
     {
         if (!\is_bool($data)) {
             throw new \InvalidArgumentException('YamlBoolean data must be a boolean.');
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof BooleanFormat) {
+            throw new \InvalidArgumentException('YamlBoolean format must be a BooleanFormat.');
         }
     }
 }

@@ -273,4 +273,17 @@ final class YamlFlowSequenceItemTest extends TestCase
 
         yield 'block sequence' => ['class' => YamlSequence::class];
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlFlowSequenceItem(
+            $this->createStub(YamlNode::class),
+            format: $this->createStub(FlowSequenceItemFormat::class),
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowSequenceItem format must be a FlowSequenceItemFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

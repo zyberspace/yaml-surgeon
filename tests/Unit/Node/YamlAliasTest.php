@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\AliasFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlDocument;
@@ -31,6 +32,23 @@ final class YamlAliasTest extends TestCase
         $alias = new YamlAlias('base');
 
         $this->assertSame('base', $alias->name, 'The name should be the one passed to the constructor.');
+    }
+
+    public function testTheFormatDefaultsToAnEmptyFormat(): void
+    {
+        $alias = new YamlAlias('base');
+
+        $this->assertEquals(new AliasFormat(), $alias->format, 'An alias should carry the empty alias format.');
+    }
+
+    public function testConstructorTakesTheFormatWithoutMarkingTheAliasAsChanged(): void
+    {
+        $format = $this->createStub(AliasFormat::class);
+
+        $alias = new YamlAlias('base', format: $format);
+
+        $this->assertSame($format, $alias->format, 'The alias should keep the format it was parsed with.');
+        $this->assertFalse($alias->wasChanged, 'A freshly parsed alias is not changed.');
     }
 
     public function testConstructorDoesNotMarkTheAliasAsChanged(): void
@@ -173,7 +191,7 @@ final class YamlAliasTest extends TestCase
 
     public function testDataOnlyIsTheOneOfTheAnchoredNode(): void
     {
-        $anchoredNode = new class('value') extends YamlNode {
+        $anchoredNode = new class('value', new \stdClass()) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -181,6 +199,10 @@ final class YamlAliasTest extends TestCase
             protected function guardData(mixed $data): void
             {
                 // The node guards are tested in YamlNodeTest
+            }
+
+            protected function guardFormat(object $format): void
+            {
             }
         };
 
@@ -195,7 +217,7 @@ final class YamlAliasTest extends TestCase
     public function testDataOnlyThrowsOnACycle(): void
     {
         // `a: &x [*x]` is a legal representation graph, but no plain PHP value can hold one
-        $cyclicNode = new class(null) extends YamlNode {
+        $cyclicNode = new class(null, new \stdClass()) extends YamlNode {
             public ?YamlAlias $alias = null;
 
             public mixed $dataOnly {
@@ -205,6 +227,10 @@ final class YamlAliasTest extends TestCase
             protected function guardData(mixed $data): void
             {
                 // The node guards are tested in YamlNodeTest
+            }
+
+            protected function guardFormat(object $format): void
+            {
             }
         };
 
@@ -222,7 +248,7 @@ final class YamlAliasTest extends TestCase
 
     public function testDataOnlyCanBeReadAgainAfterACycleWasReported(): void
     {
-        $cyclicNode = new class(null) extends YamlNode {
+        $cyclicNode = new class(null, new \stdClass()) extends YamlNode {
             public ?YamlAlias $alias = null;
 
             public mixed $dataOnly {
@@ -232,6 +258,10 @@ final class YamlAliasTest extends TestCase
             protected function guardData(mixed $data): void
             {
                 // The node guards are tested in YamlNodeTest
+            }
+
+            protected function guardFormat(object $format): void
+            {
             }
         };
 
@@ -376,5 +406,15 @@ final class YamlAliasTest extends TestCase
         );
 
         unset($alias['title']);
+    }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlAlias('base');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlAlias format must be an AliasFormat.');
+
+        $node->format = new \stdClass();
     }
 }

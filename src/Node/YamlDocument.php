@@ -8,21 +8,13 @@ use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<YamlNode<mixed>>
+ * @template-extends YamlNode<YamlNode<mixed>, DocumentFormat>
  *
  * @template-implements \ArrayAccess<int|string, YamlNode<mixed>>
  */
 class YamlDocument extends YamlNode implements \ArrayAccess
 {
     use ForwardingArrayAccessTrait;
-
-    public DocumentFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
 
     /**
      * Holds the comment lines behind a root node that is no block collection, such as `# end` of `[1, 2]` over
@@ -87,7 +79,6 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     ) {
         // Set the initial values without marking the node as changed
         $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('format')->setRawValue($this, $format);
         $reflection->getProperty('documentHeader')->setRawValue($this, $documentHeader);
         $reflection->getProperty('documentFooter')->setRawValue($this, $documentFooter);
         $reflection->getProperty('closingComment')->setRawValue($this, $closingComment);
@@ -96,7 +87,7 @@ class YamlDocument extends YamlNode implements \ArrayAccess
             $closingComment->parent = $this;
         }
 
-        parent::__construct($data, parent: $parent, yaml: $yaml);
+        parent::__construct($data, $format, parent: $parent, yaml: $yaml);
     }
 
     /**
@@ -135,6 +126,13 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     {
         if (!$data instanceof YamlNode) {
             throw new \InvalidArgumentException('YamlDocument data must be an a YamlNode.');
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof DocumentFormat) {
+            throw new \InvalidArgumentException('YamlDocument format must be a DocumentFormat.');
         }
     }
 

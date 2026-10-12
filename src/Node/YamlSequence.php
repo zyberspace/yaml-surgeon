@@ -8,7 +8,7 @@ use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<YamlSequenceItem[]>
+ * @template-extends YamlNode<YamlSequenceItem[], BlockCollectionFormat>
  *
  * @template-implements \ArrayAccess<int, YamlNode<mixed>>
  * @template-implements \IteratorAggregate<int, YamlNode<mixed>>
@@ -19,14 +19,6 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
      * @var string[]
      */
     public array $possibleAnchors = [];
-
-    public BlockCollectionFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
 
     /**
      * Holds the comment lines behind the last entry, which no entry reads. They only occur at the end of a document,
@@ -71,16 +63,15 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format and closing comment without marking the node as changed
+        // Set the initial closing comment without marking the node as changed
         $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('format')->setRawValue($this, $format);
         $reflection->getProperty('closingComment')->setRawValue($this, $closingComment);
 
         if ($closingComment !== null) {
             $closingComment->parent = $this;
         }
 
-        parent::__construct($data, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct($data, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     public function offsetExists(mixed $offset): bool
@@ -162,6 +153,13 @@ class YamlSequence extends YamlNode implements \ArrayAccess, \Countable, \Iterat
             throw new \InvalidArgumentException(
                 'YamlSequence data must be a non-associative array of YamlSequenceItem elements.',
             );
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof BlockCollectionFormat) {
+            throw new \InvalidArgumentException('YamlSequence format must be a BlockCollectionFormat.');
         }
     }
 

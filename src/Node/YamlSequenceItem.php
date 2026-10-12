@@ -8,20 +8,12 @@ use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<YamlNode<mixed>>
+ * @template-extends YamlNode<YamlNode<mixed>, SequenceItemFormat>
  *
  * @property ?YamlSequence $parent
  */
 class YamlSequenceItem extends YamlNode
 {
-    public SequenceItemFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
-
     /**
      * @var YamlNode<mixed>
      */
@@ -49,16 +41,20 @@ class YamlSequenceItem extends YamlNode
         ?YamlSequence $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format without marking the node as changed
-        new \ReflectionClass($this)->getProperty('format')->setRawValue($this, $format);
-
-        parent::__construct($value, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct($value, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
     {
         if (!$data instanceof YamlNode) {
             throw new \InvalidArgumentException('YamlSequenceItem data must be a YamlNode.');
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof SequenceItemFormat) {
+            throw new \InvalidArgumentException('YamlSequenceItem format must be a SequenceItemFormat.');
         }
     }
 

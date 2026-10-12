@@ -81,7 +81,7 @@ final class CommentTest extends TestCase
 
     public function testChangingTheCommentMarksTheParentNodeAsChanged(): void
     {
-        $parent = new class(null) extends YamlNode {
+        $parent = new class(null, new \stdClass()) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
             }
@@ -89,6 +89,10 @@ final class CommentTest extends TestCase
             protected function guardData(mixed $data): void
             {
                 // The node guards are tested in YamlNodeTest
+            }
+
+            protected function guardFormat(object $format): void
+            {
             }
         };
 

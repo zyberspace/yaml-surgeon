@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\AliasFormat;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\YamlReference;
@@ -59,6 +60,7 @@ class YamlAliasParser extends AbstractNodeParser implements NodeParserInterface
         // The node looks up the anchor this name refers to on the first read of its data
         return new YamlAlias(
             substr($alias, 1),
+            format: new AliasFormat(),
             lineComment: $lineComment,
             trailingComment: $trailingComment,
             parent: $parent,

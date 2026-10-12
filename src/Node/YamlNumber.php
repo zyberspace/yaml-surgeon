@@ -10,18 +10,10 @@ use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<int|float>
+ * @template-extends YamlNode<int|float, NumberFormat>
  */
 class YamlNumber extends YamlNode
 {
-    public NumberFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
-
     public float|int $dataOnly {
         get => $this->data;
     }
@@ -34,17 +26,20 @@ class YamlNumber extends YamlNode
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format without marking the node as changed
-        $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('format')->setRawValue($this, $format);
-
-        parent::__construct($data, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct($data, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
     {
         if (!\is_int($data) && !\is_float($data)) {
             throw new \InvalidArgumentException('YamlNumber data must be an integer or a float');
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof NumberFormat) {
+            throw new \InvalidArgumentException('YamlNumber format must be a NumberFormat.');
         }
     }
 

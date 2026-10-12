@@ -1194,4 +1194,17 @@ final class YamlFlowMappingTest extends TestCase
         $this->assertSame($format, $yamlFlowMapping->format, 'A mapping with braces fits below every parent.');
         $this->assertFalse($yamlFlowMapping->wasChanged, 'A mapping that keeps its format is not changed.');
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlFlowMapping(
+            format: $this->createStub(FlowCollectionFormat::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowMapping format must be a FlowCollectionFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

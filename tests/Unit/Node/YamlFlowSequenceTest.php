@@ -465,4 +465,17 @@ final class YamlFlowSequenceTest extends TestCase
         $this->assertSame($node->data[0], $value->parent, 'The value should get the new entry as its parent.');
         $this->assertInstanceOf(YamlFlowSequenceItem::class, $value->parent);
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlFlowSequence(
+            format: $this->createStub(FlowCollectionFormat::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowSequence format must be a FlowCollectionFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

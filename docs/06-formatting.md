@@ -10,8 +10,8 @@
 7. [Keys and Entries](#keys-and-entries)
 8. [Further Links](#further-links)
 
-Every node except an alias has a **format**, an object that records how the node's value is written in the file. The
-same string can be written as `Acme Shop`, `'Acme Shop'` or `"Acme Shop"`, and the format of the node says which one.
+Every node has a **format**, an object that records how the node's value is written in the file. The same string can
+be written as `Acme Shop`, `'Acme Shop'` or `"Acme Shop"`, and the format of the node says which one.
 You only need this page when you want to choose the style of a value yourself. When you change a value or add a new
 one, YAML Surgeon picks a style that fits, as [Editing YAML](02-editing.md) shows.
 
@@ -60,8 +60,12 @@ A format doesn't check the value of its node. When you assign a format to a node
 value. For example, when you give a `YamlString` with the text `true` the type `StringType::PLAIN`, YAML Surgeon writes
 `true`, which YAML reads as a boolean.
 
+Each node takes only its own format class. Assigning a `NullFormat` to a `YamlString` throws an
+`\InvalidArgumentException` with the message `YamlString format must be a StringFormat.`
+
 The formats live in the `YamlSurgeon\Format` namespace and the enums they use in `YamlSurgeon\Enum`. The constructor
-of each format takes every property as an optional named argument, so `new StringFormat()` is a valid format.
+of each format takes every property as an optional named argument, so `new StringFormat()` is a valid format. The
+`AliasFormat` of a `YamlAlias` has no properties, because an alias is always written as `*name`.
 
 ## Strings
 

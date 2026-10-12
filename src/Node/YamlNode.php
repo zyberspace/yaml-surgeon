@@ -9,8 +9,10 @@ use YamlSurgeon\YamlReference;
 
 /**
  * @template-covariant T
+ * @template-covariant F of object = object
  *
  * @property T $data
+ * @property F $format
  */
 abstract class YamlNode
 {
@@ -37,6 +39,19 @@ abstract class YamlNode
      */
     abstract public mixed $dataOnly {
         get;
+    }
+
+    /**
+     * Holds how the node was written in the source, so an edited node dumps back in its original style.
+     */
+    public object $format {
+        set {
+            $this->guardFormat($value);
+
+            $this->format = $value;
+
+            $this->markAsChanged();
+        }
     }
 
     public protected(set) bool $wasChanged = false;
@@ -114,22 +129,26 @@ abstract class YamlNode
 
     /**
      * @param T                    $data
+     * @param F                    $format
      * @param null|YamlNode<mixed> $parent
      */
     public function __construct(
         mixed $data,
+        object $format,
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
         public protected(set) ?self $parent = null,
         public readonly ?YamlReference $yaml = null,
     ) {
         $this->guardData($data);
+        $this->guardFormat($format);
 
         $this->originalParent = $parent;
 
-        // Set initial data and comments without marking the node as changed
+        // Set initial data, format and comments without marking the node as changed
         $reflection = new \ReflectionClass($this);
         $reflection->getProperty('data')->setRawValue($this, $data);
+        $reflection->getProperty('format')->setRawValue($this, $format);
         $reflection->getProperty('lineComment')->setRawValue($this, $lineComment);
         $reflection->getProperty('trailingComment')->setRawValue($this, $trailingComment);
         $reflection->getProperty('anchor')->setRawValue($this, null);
@@ -190,6 +209,18 @@ abstract class YamlNode
      * @throws \InvalidArgumentException On unsupported data.
      */
     abstract protected function guardData(mixed $data): void;
+
+    /**
+     * Gets called during node construct and format changes. Use it to make sure the format is the DTO your node is
+     * written with.
+     *
+     * @param object $format Type is "object" on purpose, for the same reason as in {@see guardData()}.
+     *
+     * @phpstan-assert F $format
+     *
+     * @throws \InvalidArgumentException On an unsupported format.
+     */
+    abstract protected function guardFormat(object $format): void;
 
     /**
      * Brings the format in line with the data. Gets called every time the data is changed, and once from the

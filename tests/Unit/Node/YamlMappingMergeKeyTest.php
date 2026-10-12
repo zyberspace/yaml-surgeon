@@ -360,4 +360,14 @@ final class YamlMappingMergeKeyTest extends TestCase
 
         $this->assertSame($node, $value->parent, 'The node should become the parent of its new value.');
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlMappingMergeKey($this->createStub(YamlNode::class));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlMappingMergeKey format must be a MappingKeyValuePairFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

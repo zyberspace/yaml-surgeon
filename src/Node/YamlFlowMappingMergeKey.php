@@ -12,23 +12,13 @@ use YamlSurgeon\YamlReference;
  * Holds a merge key of a flow mapping, as in `{<<: *base}`. {@see YamlFlowMapping} adds the entries of the merged
  * collections to its own.
  *
- * @template-extends YamlNode<YamlNode<mixed>>
+ * @template-extends YamlNode<YamlNode<mixed>, FlowMappingKeyValuePairFormat>
  *
  * @property ?YamlFlowMapping $parent
  */
 class YamlFlowMappingMergeKey extends YamlNode
 {
     use MergeKeyTrait;
-
-    public FlowMappingKeyValuePairFormat $format {
-        set {
-            $this->guardFormat($value);
-
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
 
     /**
      * @var YamlNode<mixed>
@@ -53,12 +43,7 @@ class YamlFlowMappingMergeKey extends YamlNode
         ?YamlFlowMapping $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        $this->guardFormat($format);
-
-        // Set the initial format without marking the node as changed
-        new \ReflectionClass($this)->getProperty('format')->setRawValue($this, $format);
-
-        parent::__construct($value, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct($value, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
@@ -94,10 +79,17 @@ class YamlFlowMappingMergeKey extends YamlNode
     }
 
     /**
-     * @throws \InvalidArgumentException If the key type is not plain. A quoted `"<<"` is an ordinary key.
+     * @throws \InvalidArgumentException If the format is no {@see FlowMappingKeyValuePairFormat}, or if its key type
+     *                                   is not plain. A quoted `"<<"` is an ordinary key.
      */
-    private function guardFormat(FlowMappingKeyValuePairFormat $format): void
+    protected function guardFormat(object $format): void
     {
+        if (!$format instanceof FlowMappingKeyValuePairFormat) {
+            throw new \InvalidArgumentException(
+                'YamlFlowMappingMergeKey format must be a FlowMappingKeyValuePairFormat.',
+            );
+        }
+
         if ($format->keyType !== StringType::PLAIN) {
             throw new \InvalidArgumentException(\sprintf(
                 'YamlFlowMappingMergeKey format must have the key type PLAIN, %s given. A quoted "<<" is an ordinary '

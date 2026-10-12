@@ -393,4 +393,14 @@ final class YamlSequenceTest extends TestCase
         $this->assertSame($node->data[0], $value->parent, 'The value should get the new entry as its parent.');
         $this->assertInstanceOf(YamlSequenceItem::class, $value->parent);
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlSequence(format: $this->createStub(BlockCollectionFormat::class));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlSequence format must be a BlockCollectionFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

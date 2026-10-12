@@ -869,7 +869,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodePresetsThePossibleAnchorsOfABranchingNode(): void
     {
-        $node = new class([]) extends YamlNode implements PossibleAnchorsInterface {
+        $node = new class([], new \stdClass()) extends YamlNode implements PossibleAnchorsInterface {
             /**
              * @var string[]
              */
@@ -880,6 +880,10 @@ final class AbstractNodeParserTest extends TestCase
             }
 
             protected function guardData(mixed $data): void
+            {
+            }
+
+            protected function guardFormat(object $format): void
             {
             }
         };

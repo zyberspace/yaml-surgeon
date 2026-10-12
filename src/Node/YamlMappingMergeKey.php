@@ -12,23 +12,13 @@ use YamlSurgeon\YamlReference;
  * Holds a merge key of a block mapping, as in `<<: *base`. {@see YamlMapping} adds the entries of the merged
  * collections to its own.
  *
- * @template-extends YamlNode<YamlNode<mixed>>
+ * @template-extends YamlNode<YamlNode<mixed>, MappingKeyValuePairFormat>
  *
  * @property ?YamlMapping $parent
  */
 class YamlMappingMergeKey extends YamlNode
 {
     use MergeKeyTrait;
-
-    public MappingKeyValuePairFormat $format {
-        set {
-            $this->guardFormat($value);
-
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
 
     /**
      * @var YamlNode<mixed>
@@ -53,12 +43,7 @@ class YamlMappingMergeKey extends YamlNode
         ?YamlMapping $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        $this->guardFormat($format);
-
-        // Set the initial format without marking the node as changed
-        new \ReflectionClass($this)->getProperty('format')->setRawValue($this, $format);
-
-        parent::__construct($value, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct($value, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
@@ -78,10 +63,15 @@ class YamlMappingMergeKey extends YamlNode
     }
 
     /**
-     * @throws \InvalidArgumentException If the key type is not plain. A quoted `"<<"` is an ordinary key.
+     * @throws \InvalidArgumentException If the format is no {@see MappingKeyValuePairFormat}, or if its key type is not
+     *                                   plain. A quoted `"<<"` is an ordinary key.
      */
-    private function guardFormat(MappingKeyValuePairFormat $format): void
+    protected function guardFormat(object $format): void
     {
+        if (!$format instanceof MappingKeyValuePairFormat) {
+            throw new \InvalidArgumentException('YamlMappingMergeKey format must be a MappingKeyValuePairFormat.');
+        }
+
         if ($format->keyType !== StringType::PLAIN) {
             throw new \InvalidArgumentException(\sprintf(
                 'YamlMappingMergeKey format must have the key type PLAIN, %s given. A quoted "<<" is an ordinary key.',

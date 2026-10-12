@@ -6,10 +6,11 @@ namespace YamlSurgeon\Node;
 
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Exception\YamlSurgeonException;
+use YamlSurgeon\Format\AliasFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<YamlNode<mixed>>
+ * @template-extends YamlNode<YamlNode<mixed>, AliasFormat>
  *
  * @template-implements \ArrayAccess<int|string, YamlNode<mixed>>
  */
@@ -67,13 +68,14 @@ class YamlAlias extends YamlNode implements \ArrayAccess
      */
     public function __construct(
         string $name,
+        AliasFormat $format = new AliasFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {
         // @phpstan-ignore argument.type (Null is the unresolved state an alias starts out in)
-        parent::__construct(null, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct(null, $format, $lineComment, $trailingComment, $parent, $yaml);
 
         // Set the initial name without marking the node as changed
         new \ReflectionClass($this)->getProperty('name')->setRawValue($this, $name);
@@ -84,6 +86,13 @@ class YamlAlias extends YamlNode implements \ArrayAccess
         // Null is the unresolved state, which is what an alias starts out in
         if ($data !== null && !$data instanceof YamlNode) {
             throw new \InvalidArgumentException('YamlAlias data must be the YamlNode it points at.');
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof AliasFormat) {
+            throw new \InvalidArgumentException('YamlAlias format must be an AliasFormat.');
         }
     }
 

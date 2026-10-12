@@ -17,7 +17,7 @@ use YamlSurgeon\YamlReference;
  * the keys a merge key adds as well. Setting or unsetting such a key changes the collection the merge key takes it
  * from, the way an alias hands on to its anchored node.
  *
- * @template-extends YamlNode<list<YamlFlowMappingKeyValuePair|YamlFlowMappingMergeKey>>
+ * @template-extends YamlNode<list<YamlFlowMappingKeyValuePair|YamlFlowMappingMergeKey>, FlowCollectionFormat>
  *
  * @template-implements \ArrayAccess<int|string, YamlNode<mixed>>
  * @template-implements \IteratorAggregate<int|string, YamlNode<mixed>>
@@ -28,14 +28,6 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
      * @var string[]
      */
     public array $possibleAnchors = [];
-
-    public FlowCollectionFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
 
     /**
      * Holds a comment behind the last pair, as in `{a: b, # done` on one line and `}` on the next. Neither of the two
@@ -105,16 +97,15 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format and closing comment without marking the node as changed
+        // Set the initial closing comment without marking the node as changed
         $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('format')->setRawValue($this, $format);
         $reflection->getProperty('closingComment')->setRawValue($this, $closingComment);
 
         if ($closingComment !== null) {
             $closingComment->parent = $this;
         }
 
-        parent::__construct($entries, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct($entries, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     /**
@@ -278,6 +269,13 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
                 'YamlFlowMapping data must be a non-associative array of YamlFlowMappingKeyValuePair and '
                 .'YamlFlowMappingMergeKey elements.',
             );
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof FlowCollectionFormat) {
+            throw new \InvalidArgumentException('YamlFlowMapping format must be a FlowCollectionFormat.');
         }
     }
 

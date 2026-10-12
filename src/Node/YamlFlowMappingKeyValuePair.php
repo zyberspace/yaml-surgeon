@@ -10,20 +10,12 @@ use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<array{0: int|string, 1: YamlNode<mixed>}>
+ * @template-extends YamlNode<array{0: int|string, 1: YamlNode<mixed>}, FlowMappingKeyValuePairFormat>
  *
  * @property ?YamlFlowMapping $parent
  */
 class YamlFlowMappingKeyValuePair extends YamlNode
 {
-    public FlowMappingKeyValuePairFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
-
     /**
      * Holds the tag (`!!str`, `!Foo`) written in front of this pair's key, if any. A key is no node of its own, so it
      * can not carry a tag the way {@see YamlNode::$tag} does.
@@ -77,12 +69,11 @@ class YamlFlowMappingKeyValuePair extends YamlNode
         ?YamlFlowMapping $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format and key tag without marking the node as changed
+        // Set the initial key tag without marking the node as changed
         $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('format')->setRawValue($this, $format);
         $reflection->getProperty('keyTag')->setRawValue($this, $keyTag);
 
-        parent::__construct([$key, $value], $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct([$key, $value], $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
@@ -118,6 +109,15 @@ class YamlFlowMappingKeyValuePair extends YamlNode
             throw new \InvalidArgumentException(
                 'YamlFlowMappingKeyValuePair can not hold a YamlSequence. '
                 .'Convert it with NodeConverter::blockSequenceToFlowSequence() first.',
+            );
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof FlowMappingKeyValuePairFormat) {
+            throw new \InvalidArgumentException(
+                'YamlFlowMappingKeyValuePair format must be a FlowMappingKeyValuePairFormat.',
             );
         }
     }

@@ -681,4 +681,19 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
 
         $this->assertSame(StringType::PLAIN, $pair->format->keyType, 'Only a new key should change the key type.');
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlFlowMappingKeyValuePair(
+            'a',
+            $this->createStub(YamlNode::class),
+            format: $this->createStub(FlowMappingKeyValuePairFormat::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowMappingKeyValuePair format must be a FlowMappingKeyValuePairFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

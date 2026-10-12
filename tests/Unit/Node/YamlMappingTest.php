@@ -1008,4 +1008,14 @@ final class YamlMappingTest extends TestCase
         $this->assertSame($node->data[0], $value->parent, 'The value should get the new entry as its parent.');
         $this->assertInstanceOf(YamlMappingKeyValuePair::class, $value->parent);
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlMapping(format: $this->createStub(BlockCollectionFormat::class));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlMapping format must be a BlockCollectionFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

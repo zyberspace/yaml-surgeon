@@ -96,4 +96,14 @@ final class YamlBooleanTest extends TestCase
         $this->assertTrue($yamlBooleanTrue->dataOnly, 'A true YamlBoolean is true as plain PHP data.');
         $this->assertFalse($yamlBooleanFalse->dataOnly, 'A false YamlBoolean is false as plain PHP data.');
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlBoolean(true, format: $this->createStub(BooleanFormat::class));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlBoolean format must be a BooleanFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

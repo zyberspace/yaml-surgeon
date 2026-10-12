@@ -910,4 +910,18 @@ final class YamlStringTest extends TestCase
         $this->assertSame($format, $yamlString->format, 'A string that fits its new parent should keep its format.');
         $this->assertFalse($yamlString->wasChanged, 'A string that keeps its format is not changed.');
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlString(
+            'a',
+            format: $this->createStub(StringFormat::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlString format must be a StringFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

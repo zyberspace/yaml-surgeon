@@ -8,21 +8,13 @@ use YamlSurgeon\Format\DocumentCollectionFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<YamlDocument[]>
+ * @template-extends YamlNode<YamlDocument[], DocumentCollectionFormat>
  *
  * @template-implements \ArrayAccess<int, YamlDocument>
  * @template-implements \IteratorAggregate<int, YamlDocument>
  */
 class YamlDocumentCollection extends YamlNode implements \ArrayAccess, \Countable, \IteratorAggregate
 {
-    public DocumentCollectionFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
-
     /**
      * @var list<mixed>
      */
@@ -45,11 +37,8 @@ class YamlDocumentCollection extends YamlNode implements \ArrayAccess, \Countabl
         DocumentCollectionFormat $format = new DocumentCollectionFormat(),
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format without marking the node as changed
-        new \ReflectionClass($this)->getProperty('format')->setRawValue($this, $format);
-
         // Prevent setting the parent, as the YAML document collection is the root element and has no parent element
-        parent::__construct($data, yaml: $yaml);
+        parent::__construct($data, $format, yaml: $yaml);
     }
 
     public function offsetExists(mixed $offset): bool
@@ -140,6 +129,13 @@ class YamlDocumentCollection extends YamlNode implements \ArrayAccess, \Countabl
             throw new \InvalidArgumentException(
                 'YamlDocumentCollection data must be a non-associative array of YamlDocument elements.',
             );
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof DocumentCollectionFormat) {
+            throw new \InvalidArgumentException('YamlDocumentCollection format must be a DocumentCollectionFormat.');
         }
     }
 

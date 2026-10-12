@@ -9,18 +9,10 @@ use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<null>
+ * @template-extends YamlNode<null, NullFormat>
  */
 class YamlNull extends YamlNode
 {
-    public NullFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
-
     public null $dataOnly {
         get => $this->data;
     }
@@ -33,17 +25,20 @@ class YamlNull extends YamlNode
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format without marking the node as changed
-        $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('format')->setRawValue($this, $format);
-
-        parent::__construct($data, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct($data, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
     {
         if ($data !== null) {
             throw new \InvalidArgumentException('YamlNull data must be null.');
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof NullFormat) {
+            throw new \InvalidArgumentException('YamlNull format must be a NullFormat.');
         }
     }
 

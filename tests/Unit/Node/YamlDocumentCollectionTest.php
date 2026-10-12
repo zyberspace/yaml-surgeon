@@ -291,4 +291,14 @@ final class YamlDocumentCollectionTest extends TestCase
 
         $this->assertSame($node, $entry->parent, 'The node should become the parent of every new entry.');
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlDocumentCollection format must be a DocumentCollectionFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

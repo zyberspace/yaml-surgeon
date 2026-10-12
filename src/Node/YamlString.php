@@ -11,18 +11,10 @@ use YamlSurgeon\NodeParser\YamlNumberParser;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<string>
+ * @template-extends YamlNode<string, StringFormat>
  */
 class YamlString extends YamlNode
 {
-    public StringFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
-
     public string $dataOnly {
         get => $this->data;
     }
@@ -35,17 +27,20 @@ class YamlString extends YamlNode
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format without marking the node as changed
-        $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('format')->setRawValue($this, $format);
-
-        parent::__construct($data, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct($data, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     protected function guardData(mixed $data): void
     {
         if (!\is_string($data)) {
             throw new \InvalidArgumentException('YamlString data must be a string');
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof StringFormat) {
+            throw new \InvalidArgumentException('YamlString format must be a StringFormat.');
         }
     }
 

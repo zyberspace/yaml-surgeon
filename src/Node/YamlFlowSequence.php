@@ -12,7 +12,7 @@ use YamlSurgeon\YamlReference;
  * Holds a sequence written inline, as `[1, 2]`. It is a separate node type from {@see YamlSequence} on purpose. The
  * two layouts share nothing but their data, so merging them would force two spellings through one dump path.
  *
- * @template-extends YamlNode<YamlFlowSequenceItem[]>
+ * @template-extends YamlNode<YamlFlowSequenceItem[], FlowCollectionFormat>
  *
  * @template-implements \ArrayAccess<int, YamlNode<mixed>>
  * @template-implements \IteratorAggregate<int, YamlNode<mixed>>
@@ -23,14 +23,6 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
      * @var string[]
      */
     public array $possibleAnchors = [];
-
-    public FlowCollectionFormat $format {
-        set {
-            $this->format = $value;
-
-            $this->markAsChanged();
-        }
-    }
 
     /**
      * Holds a comment behind the last entry, as in `[1, 2, # done` on one line and `]` on the next. Neither of the two
@@ -77,16 +69,15 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial format and closing comment without marking the node as changed
+        // Set the initial closing comment without marking the node as changed
         $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('format')->setRawValue($this, $format);
         $reflection->getProperty('closingComment')->setRawValue($this, $closingComment);
 
         if ($closingComment !== null) {
             $closingComment->parent = $this;
         }
 
-        parent::__construct($items, $lineComment, $trailingComment, $parent, $yaml);
+        parent::__construct($items, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 
     public function offsetExists(mixed $offset): bool
@@ -174,6 +165,13 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
             throw new \InvalidArgumentException(
                 'YamlFlowSequence data must be a non-associative array of YamlFlowSequenceItem elements.',
             );
+        }
+    }
+
+    protected function guardFormat(object $format): void
+    {
+        if (!$format instanceof FlowCollectionFormat) {
+            throw new \InvalidArgumentException('YamlFlowSequence format must be a FlowCollectionFormat.');
         }
     }
 

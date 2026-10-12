@@ -149,4 +149,17 @@ final class YamlSequenceItemTest extends TestCase
         $this->assertSame($newFormat, $item->format, 'The item should carry the format it was given.');
         $this->assertTrue($item->wasChanged, 'Changing the format marks the item as changed.');
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlSequenceItem(
+            $this->createStub(YamlNode::class),
+            format: $this->createStub(SequenceItemFormat::class),
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlSequenceItem format must be a SequenceItemFormat.');
+
+        $node->format = new \stdClass();
+    }
 }

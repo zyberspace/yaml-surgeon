@@ -155,4 +155,14 @@ final class YamlNullTest extends TestCase
             'type' => NullType::EMPTY,
         ];
     }
+
+    public function testAFormatOfAnotherClassThrows(): void
+    {
+        $node = new YamlNull(format: $this->createStub(NullFormat::class));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlNull format must be a NullFormat.');
+
+        $node->format = new \stdClass();
+    }
 }
