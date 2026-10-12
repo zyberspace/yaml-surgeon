@@ -13,7 +13,8 @@ Update YAML files while preserving comments, references and formatting.
 3. [Why YAML Surgeon](#why-yaml-surgeon)
 4. [Usage](#usage)
 5. [Documentation](#documentation)
-6. [Contributing](#contributing)
+6. [Test Coverage](#test-coverage)
+7. [Contributing](#contributing)
 
 Introduction
 ------------
@@ -168,6 +169,29 @@ If you are interested in the internals, these pages explain how the parser and t
   their source bytes, and how the dumper copies every unchanged node from those bytes.
 - [Anchor Discovery](docs/internals/02-anchor-discovery.md): How an alias finds its anchor without parsing the whole
   document.
+
+Test Coverage
+-------------
+
+YAML Surgeon uses over 3,700 tests with more than 13,000 assertions to make sure it reads your YAML files correctly
+and changes nothing it wasn't supposed to. Only the best work is expected from a surgeon, and the same is true for
+YAML Surgeon. Every change to the code has to pass these checks:
+
+- **Three times more test code than library code.** The tests are more than three times as long as the library.
+- **100% line coverage.** Every line of the library runs in a test. Every `if` statement, every function call, every
+  line of code gets tested.
+- **100% mutation coverage.** [Infection](https://infection.github.io/) tests the tests. It makes more than 7,000
+  small changes to a copy of the code, such as turning a `<` into a `<=`, and runs the tests against each changed
+  copy. Every one of these changes makes a test fail. A change that no test notices would show a bug the tests can
+  miss. Infection only runs during test runs, so the code you install never changes.
+- **Automatic tests against the two existing benchmarks in the PHP world.** For 71 fixed YAML files, YAML Surgeon must
+  return the same data as `symfony/yaml` and the `yaml` PHP extension, unless [Supported YAML](docs/08-yaml-support.md)
+  lists the difference.
+- **Stress-tested with full rewrites.** The tests make YAML Surgeon write each of these files again from its nodes
+  alone, without copying a single byte from the original. The result must be the original file. When you save your
+  own files, YAML Surgeon still writes only the values you changed.
+  [Writing Every Node Again](docs/03-writing.md#writing-every-node-again) describes the option the tests use.
+- **PHPStan at level `max`.** PHPStan checks the library and the tests at its strictest level.
 
 Contributing
 ------------

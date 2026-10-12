@@ -119,8 +119,8 @@ of the file is part of the output for `shop`.
 
 ## Writing Every Node Again
 
-Pass `forceRecreate: true` to write every node from its value and its format, and to copy nothing from the original
-file:
+While YAML Surgeon normally copies every node you did not change from the original file, `forceRecreate: true` allows
+you to disable this feature and write every node from only its value and format settings instead:
 
 ```php
 $yaml = new Dumper()->asString($documents, forceRecreate: true);
@@ -128,8 +128,8 @@ $yaml = new Dumper()->asString($documents, forceRecreate: true);
 
 The format of each node records how the node is written, so the result is nearly always the same YAML. It differs
 where the format doesn't record a spelling. For example, `nUlL` comes back as `null`, `1.` as `1.0` and the escape
-`"a\tb"` as a real tab. `writeFile()` takes the same option. This option exists to test YAML Surgeon itself. You don't
-need it to save your changes.
+`"a\tb"` as a real tab. `writeFile()` takes the same option. This option exists to test YAML Surgeon itself. You will
+normally not need it.
 
 ## Further Links
 
