@@ -8,6 +8,12 @@ YAML Surgeon
 
 Update YAML files while preserving comments, references and formatting.
 
+> [!NOTE]
+> YAML Surgeon is feature complete for now and ready for public review. I'm using it in my own projects right now. As I
+> incorporate learnings from real-world usage, the API might change from one alpha release to the next
+> (`v0.1.0-alpha1`, `v0.1.0-alpha2` and so on). `v0.1.0` will be released once the API is more battle tested. Feedback
+> is very much welcome.
+
 1. [Introduction](#introduction)
 2. [Installation](#installation)
 3. [Why YAML Surgeon](#why-yaml-surgeon)
@@ -68,8 +74,12 @@ Installation
 YAML Surgeon requires PHP 8.5 or later and the `mbstring` extension. It has no other dependencies.
 
 ```bash
-composer require zyberspace/yaml-surgeon
+composer require "zyberspace/yaml-surgeon:^0.1@alpha"
 ```
+
+The `@alpha` flag lets Composer install an alpha release even when the `minimum-stability` of your project is
+`stable`. The constraint `^0.1` also accepts `0.1.0` and every later `0.1.x` release, so you can keep it once `0.1.0`
+is out.
 
 Why YAML Surgeon
 ----------------
