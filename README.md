@@ -25,7 +25,7 @@ Update YAML files while preserving comments, references and formatting.
 Introduction
 ------------
 
-YAML Surgeon edits YAML files from PHP. You change one or two values, and every other byte of the file stays as it
+YAML Surgeon edits YAML files via PHP. You change one or two values, and every other byte of the file stays as it
 was. That includes comments, anchors and aliases, indentation, quotes and the layout of lists and mappings.
 
 ```yaml
@@ -61,11 +61,20 @@ Only the two lines that hold the edited values change. The comment behind `name`
 anchor with its alias stay as they were. This is the full diff:
 
 ```diff
+ # config/shop.yaml
  shop:
 -  name: Acme Shop    # shown in the page title
 -  locales: [en, de]
 +  name: Acme Store    # shown in the page title
 +  locales: [en, de, fr]
+
+ database: &database
+   host: db.example.com
+   port: 5432
+
+ replica:
+   <<: *database
+   host: replica.example.com
 ```
 
 Installation
