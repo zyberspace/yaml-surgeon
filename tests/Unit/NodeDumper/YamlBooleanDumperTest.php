@@ -72,7 +72,7 @@ final class YamlBooleanDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
         $reflection->getProperty('data')->setRawValue($node, $data);
-        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat(letterCase: $letterCase));
+        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat()->withLetterCase($letterCase));
 
         $this->assertSame(
             [$expectedYaml],

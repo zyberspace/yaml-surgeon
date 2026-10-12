@@ -18,15 +18,15 @@ final class AnchorTest extends TestCase
     #[DataProvider('provideValidCombinationCases')]
     public function testValidCombination(string $name, string $whitespaceAfter): void
     {
-        $anchor = new Anchor(name: $name, whitespaceAfter: $whitespaceAfter, start: 10);
+        $anchor = new Anchor(name: $name, start: 10)->withWhitespaceAfter($whitespaceAfter);
 
-        $this->assertSame($name, $anchor->name, 'The anchor should keep the name it was constructed with.');
+        $this->assertSame($name, $anchor->name, 'The anchor should keep the name it was given.');
         $this->assertSame(
             $whitespaceAfter,
             $anchor->whitespaceAfter,
-            'The anchor should keep the whitespace behind it that it was constructed with.',
+            'The anchor should keep the whitespace behind it that it was given.',
         );
-        $this->assertSame(10, $anchor->start, 'The anchor should keep the offset it was constructed with.');
+        $this->assertSame(10, $anchor->start, 'The anchor should keep the offset it was given.');
     }
 
     /**
@@ -87,78 +87,63 @@ final class AnchorTest extends TestCase
         $this->assertSame(' ', $anchor->whitespaceAfter, 'The anchor that was respaced should be left alone.');
     }
 
-    #[DataProvider('provideInvalidCombinationCases')]
-    public function testInvalidCombination(string $name, string $whitespaceAfter, string $expectedMessage): void
+    #[DataProvider('provideInvalidNameCases')]
+    public function testInvalidName(string $name, string $expectedMessage): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        new Anchor(name: $name, whitespaceAfter: $whitespaceAfter);
+        new Anchor(name: $name);
     }
 
     /**
-     * @return iterable<string, array{name: string, whitespaceAfter: string, expectedMessage: string}>
+     * @return iterable<string, array{name: string, expectedMessage: string}>
      */
-    public static function provideInvalidCombinationCases(): iterable
+    public static function provideInvalidNameCases(): iterable
     {
         yield 'no name at all' => [
             'name' => '',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Anchor $name must not be empty.',
         ];
 
         yield 'a name broken by a space' => [
             'name' => 'base other',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Anchor $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name broken by a line break' => [
             'name' => "base\nother",
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Anchor $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name broken by a carriage return' => [
             'name' => "base\rother",
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Anchor $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name carrying a flow sequence opener' => [
             'name' => 'base[',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Anchor $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name carrying a flow sequence closer' => [
             'name' => 'base]',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Anchor $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name carrying a flow mapping opener' => [
             'name' => 'base{',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Anchor $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name carrying a flow mapping closer' => [
             'name' => 'base}',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Anchor $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name carrying a comma' => [
             'name' => 'base,other',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Anchor $name must not contain whitespace or any of "[]{},".',
-        ];
-
-        yield 'the node behind the anchor' => [
-            'name' => 'base',
-            'whitespaceAfter' => ' 1',
-            'expectedMessage' => 'Anchor $whitespaceAfter must be whitespace only.',
         ];
     }
 

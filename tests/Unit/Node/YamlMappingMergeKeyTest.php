@@ -42,11 +42,11 @@ final class YamlMappingMergeKeyTest extends TestCase
 
     public function testTheFormatIsTakenFromTheConstructorWithoutMarkingTheNodeAsChanged(): void
     {
-        $format = new MappingKeyValuePairFormat(
-            blankLinesBefore: "\n",
-            whitespaceBeforeColon: ' ',
-            whitespaceAfterColon: '  ',
-        );
+        $format = new MappingKeyValuePairFormat()
+            ->withBlankLinesBefore("\n")
+            ->withWhitespaceBeforeColon(' ')
+            ->withWhitespaceAfterColon('  ')
+        ;
 
         $mergeKey = new YamlMappingMergeKey($this->createStub(YamlNode::class), format: $format);
 
@@ -56,7 +56,7 @@ final class YamlMappingMergeKeyTest extends TestCase
 
     public function testChangingTheFormatMarksTheNodeAsChanged(): void
     {
-        $format = new MappingKeyValuePairFormat(whitespaceBeforeColon: ' ');
+        $format = new MappingKeyValuePairFormat()->withWhitespaceBeforeColon(' ');
         $mergeKey = new YamlMappingMergeKey($this->createStub(YamlNode::class));
 
         $mergeKey->format = $format;
@@ -76,7 +76,7 @@ final class YamlMappingMergeKeyTest extends TestCase
 
         new YamlMappingMergeKey(
             $this->createStub(YamlNode::class),
-            format: new MappingKeyValuePairFormat(keyType: $keyType),
+            format: new MappingKeyValuePairFormat()->withKeyType($keyType),
         );
     }
 
@@ -91,7 +91,7 @@ final class YamlMappingMergeKeyTest extends TestCase
             $keyType->name,
         ));
 
-        $mergeKey->format = new MappingKeyValuePairFormat(keyType: $keyType);
+        $mergeKey->format = new MappingKeyValuePairFormat()->withKeyType($keyType);
     }
 
     /**

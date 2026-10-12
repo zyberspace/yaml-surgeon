@@ -234,9 +234,8 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat(
-            whitespaceAfterIndicator: $whitespaceAfterIndicator,
-        ));
+        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat()
+            ->withWhitespaceAfterIndicator($whitespaceAfterIndicator));
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
@@ -688,28 +687,28 @@ final class YamlSequenceItemDumperTest extends TestCase
     public static function provideDumpWritesThePropertiesOfAScalarValueBehindTheIndicatorCases(): iterable
     {
         yield 'properties in front of the scalar' => [
-            'anchor' => new Anchor(name: 'a', whitespaceAfter: '  ', start: 2),
+            'anchor' => new Anchor(name: 'a', start: 2)->withWhitespaceAfter('  '),
             'valueChunks' => ['x'],
             'expectedColumn' => 9,
             'expectedChunks' => ['-', ' &a  !t', ' x'],
         ];
 
         yield 'tag in front of the anchor, with a line break behind it' => [
-            'anchor' => new Anchor(name: 'a', whitespaceAfter: "\n", start: 12),
+            'anchor' => new Anchor(name: 'a', start: 12)->withWhitespaceAfter("\n"),
             'valueChunks' => ['x'],
             'expectedColumn' => 8,
             'expectedChunks' => ['-', ' !t &a', ' x'],
         ];
 
         yield 'tag on the line below the anchor, which stays where it is without a source' => [
-            'anchor' => new Anchor(name: 'a', whitespaceAfter: "\n  ", start: 2),
+            'anchor' => new Anchor(name: 'a', start: 2)->withWhitespaceAfter("\n  "),
             'valueChunks' => ['x'],
             'expectedColumn' => 5,
             'expectedChunks' => ['-', " &a\n  !t", ' x'],
         ];
 
         yield 'empty value' => [
-            'anchor' => new Anchor(name: 'a', whitespaceAfter: '', start: 12),
+            'anchor' => new Anchor(name: 'a', start: 12)->withWhitespaceAfter(''),
             'valueChunks' => [''],
             'expectedColumn' => 7,
             'expectedChunks' => ['-', ' !t &a'],
@@ -734,7 +733,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
         $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: $tagName, whitespaceAfter: "\n"));
+        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: $tagName)->withWhitespaceAfter("\n"));
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
         $reflection->getProperty('format')->setRawValue($value, $format);
 
@@ -800,11 +799,8 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor(
-            name: 'a',
-            whitespaceAfter: "\n    ",
-            start: 7,
-        ));
+        $reflection->getProperty('anchor')->setRawValue($value, new Anchor(name: 'a', start: 7)
+            ->withWhitespaceAfter("\n    "));
         $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t', start: 14));
 
         $item = $this->createStub(YamlSequenceItem::class);
@@ -861,7 +857,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($value, false);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor(name: 'a', whitespaceAfter: '  '));
+        $reflection->getProperty('anchor')->setRawValue($value, new Anchor(name: 'a')->withWhitespaceAfter('  '));
         $reflection->getProperty('tag')->setRawValue($value, null);
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
         $reflection->getProperty('format')->setRawValue($value, $format);
@@ -903,7 +899,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($value, false);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor(name: 'a', whitespaceAfter: "  \n"));
+        $reflection->getProperty('anchor')->setRawValue($value, new Anchor(name: 'a')->withWhitespaceAfter("  \n"));
         $reflection->getProperty('tag')->setRawValue($value, null);
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
         $reflection->getProperty('format')->setRawValue($value, $format);
@@ -936,13 +932,13 @@ final class YamlSequenceItemDumperTest extends TestCase
     public function testDumpWritesTheCommentLinesInFrontOfTheIndicator(): void
     {
         $itemComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($itemComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($itemComment, 'item');
         $reflection->getProperty('spacesBefore')->setRawValue($itemComment, 2);
         $reflection->getProperty('leadingSpaces')->setRawValue($itemComment, 1);
 
         $valueComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($valueComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($valueComment, 'value');
         $reflection->getProperty('spacesBefore')->setRawValue($valueComment, 2);
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
@@ -989,13 +985,13 @@ final class YamlSequenceItemDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $lineComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($lineComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($lineComment, 'own');
         $reflection->getProperty('spacesBefore')->setRawValue($lineComment, 2);
         $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
 
         $trailingComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($trailingComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($trailingComment, 'end');
         $reflection->getProperty('spacesBefore')->setRawValue($trailingComment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($trailingComment, 1);
@@ -1019,9 +1015,8 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat(
-            whitespaceAfterIndicator: "\n  ",
-        ));
+        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat()
+            ->withWhitespaceAfterIndicator("\n  "));
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
@@ -1074,7 +1069,7 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat(blankLinesBefore: "\n\n"));
+        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat()->withBlankLinesBefore("\n\n"));
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
@@ -1115,9 +1110,8 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat(
-            whitespaceAfterIndicator: $whitespaceAfterIndicator,
-        ));
+        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat()
+            ->withWhitespaceAfterIndicator($whitespaceAfterIndicator));
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
@@ -1179,13 +1173,13 @@ final class YamlSequenceItemDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $itemComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($itemComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($itemComment, 'item');
         $reflection->getProperty('spacesBefore')->setRawValue($itemComment, 2);
         $reflection->getProperty('leadingSpaces')->setRawValue($itemComment, 1);
 
         $valueComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($valueComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($valueComment, 'value');
         $reflection->getProperty('spacesBefore')->setRawValue($valueComment, 2);
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
@@ -1200,9 +1194,8 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat(
-            blankLinesBefore: $blankLinesBefore,
-        ));
+        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat()
+            ->withBlankLinesBefore($blankLinesBefore));
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, $hasItemComment ? $itemComment : null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
@@ -1266,7 +1259,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $valueComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($valueComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($valueComment, "c\nd");
         $reflection->getProperty('spacesBefore')->setRawValue($valueComment, 2);
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
@@ -1314,7 +1307,7 @@ final class YamlSequenceItemDumperTest extends TestCase
     public static function provideDumpWritesTheTrailingCommentBehindTheValueCases(): iterable
     {
         yield 'tag on the line below the anchor' => [
-            'anchor' => new Anchor(name: 'a', whitespaceAfter: "\n    ", start: 2),
+            'anchor' => new Anchor(name: 'a', start: 2)->withWhitespaceAfter("\n    "),
             'valueChunk' => 'x',
             'expectedChunks' => ['  -', " &a\n    !t", ' x', "  # c\n          # d"],
         ];
@@ -1336,7 +1329,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
@@ -1384,31 +1377,29 @@ final class YamlSequenceItemDumperTest extends TestCase
     {
         yield 'without properties' => [
             'tag' => null,
-            'format' => new SequenceItemFormat(
-                whitespaceAfterIndicator: '',
-                isValueTrailingCommentBehindIndicator: true,
-            ),
+            'format' => new SequenceItemFormat()
+                ->withWhitespaceAfterIndicator('')
+                ->withIsValueTrailingCommentBehindIndicator(true),
             'expectedChunks' => ['-', ' # c'],
         ];
 
         yield 'behind the tag on the line of the indicator' => [
-            'tag' => new Tag(name: '!t', whitespaceAfter: ''),
-            'format' => new SequenceItemFormat(isValueTrailingCommentBehindIndicator: true),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter(''),
+            'format' => new SequenceItemFormat()->withIsValueTrailingCommentBehindIndicator(true),
             'expectedChunks' => ['-', ' !t', ' # c'],
         ];
 
         yield 'behind the indicator above the tag' => [
-            'tag' => new Tag(name: '!t', whitespaceAfter: ''),
-            'format' => new SequenceItemFormat(
-                whitespaceAfterIndicator: "\n  ",
-                isValueTrailingCommentBehindIndicator: true,
-            ),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter(''),
+            'format' => new SequenceItemFormat()
+                ->withWhitespaceAfterIndicator("\n  ")
+                ->withIsValueTrailingCommentBehindIndicator(true),
             'expectedChunks' => ['-', ' # c', "\n  !t"],
         ];
 
         yield 'behind the tag below the indicator' => [
-            'tag' => new Tag(name: '!t', whitespaceAfter: ''),
-            'format' => new SequenceItemFormat(whitespaceAfterIndicator: "\n  "),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter(''),
+            'format' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n  "),
             'expectedChunks' => ['-', "\n  !t", ' # c'],
         ];
     }
@@ -1416,7 +1407,7 @@ final class YamlSequenceItemDumperTest extends TestCase
     public function testDumpLeavesTheTrailingCommentOfABlockScalarToIt(): void
     {
         $valueComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($valueComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($valueComment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($valueComment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
@@ -1430,7 +1421,10 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('tag')->setRawValue($value, null);
         $reflection->getProperty('format')->setRawValue(
             $value,
-            new StringFormat(type: StringType::LITERAL, chomping: ChompingIndicator::CLIP, bodyIndentation: 2),
+            new StringFormat()
+                ->withType(StringType::LITERAL)
+                ->withChomping(ChompingIndicator::CLIP)
+                ->withBodyIndentation(2),
         );
 
         $item = $this->createStub(YamlSequenceItem::class);
@@ -1457,7 +1451,7 @@ final class YamlSequenceItemDumperTest extends TestCase
     public function testDumpStartsANewBlockCollectionBelowItsTrailingComment(): void
     {
         $valueComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($valueComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($valueComment, "c\nd");
         $reflection->getProperty('spacesBefore')->setRawValue($valueComment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
@@ -1471,7 +1465,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, $valueComment);
         $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t', whitespaceAfter: "  \n"));
+        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t')->withWhitespaceAfter("  \n"));
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
         $reflection->getProperty('format')->setRawValue($value, $format);
 
@@ -1522,7 +1516,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         }
 
         $itemComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($itemComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($itemComment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($itemComment, 3);
         $reflection->getProperty('leadingSpaces')->setRawValue($itemComment, 1);
@@ -1611,7 +1605,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $lineComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($lineComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($lineComment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($lineComment, $spacesBefore);
         $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
@@ -1666,11 +1660,10 @@ final class YamlSequenceItemDumperTest extends TestCase
         yield 'below the indicator' => [
             'tag' => null,
             'spacesBefore' => 2,
-            'format' => new SequenceItemFormat(
-                whitespaceAfterIndicator: "\n",
-                isValueCommentBehindIndicator: true,
-                whitespaceBeforeValue: '  ',
-            ),
+            'format' => new SequenceItemFormat()
+                ->withWhitespaceAfterIndicator("\n")
+                ->withIsValueCommentBehindIndicator(true)
+                ->withWhitespaceBeforeValue('  '),
             'expectedColumn' => 2,
             'expectedChunks' => ['-', "\n  # c\n", '  v'],
         ];
@@ -1678,11 +1671,10 @@ final class YamlSequenceItemDumperTest extends TestCase
         yield 'below the indicator with an indentation on record' => [
             'tag' => null,
             'spacesBefore' => 2,
-            'format' => new SequenceItemFormat(
-                whitespaceAfterIndicator: "\n  ",
-                isValueCommentBehindIndicator: true,
-                whitespaceBeforeValue: '  ',
-            ),
+            'format' => new SequenceItemFormat()
+                ->withWhitespaceAfterIndicator("\n  ")
+                ->withIsValueCommentBehindIndicator(true)
+                ->withWhitespaceBeforeValue('  '),
             'expectedColumn' => 2,
             'expectedChunks' => ['-', "\n  # c\n", '  v'],
         ];
@@ -1690,23 +1682,29 @@ final class YamlSequenceItemDumperTest extends TestCase
         yield 'behind the tag' => [
             'tag' => new Tag(name: '!t'),
             'spacesBefore' => 0,
-            'format' => new SequenceItemFormat(isValueCommentBehindIndicator: true, whitespaceBeforeValue: '  '),
+            'format' => new SequenceItemFormat()
+                ->withIsValueCommentBehindIndicator(true)
+                ->withWhitespaceBeforeValue('  '),
             'expectedColumn' => 2,
             'expectedChunks' => ['-', ' !t', " # c\n", '  v'],
         ];
 
         yield 'behind a tag without whitespace on record' => [
-            'tag' => new Tag(name: '!t', whitespaceAfter: ''),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter(''),
             'spacesBefore' => 0,
-            'format' => new SequenceItemFormat(isValueCommentBehindIndicator: true, whitespaceBeforeValue: '  '),
+            'format' => new SequenceItemFormat()
+                ->withIsValueCommentBehindIndicator(true)
+                ->withWhitespaceBeforeValue('  '),
             'expectedColumn' => 2,
             'expectedChunks' => ['-', ' !t', " # c\n", '  v'],
         ];
 
         yield 'below the tag' => [
-            'tag' => new Tag(name: '!t', whitespaceAfter: "\n  "),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n  "),
             'spacesBefore' => 2,
-            'format' => new SequenceItemFormat(isValueCommentBehindIndicator: true, whitespaceBeforeValue: '    '),
+            'format' => new SequenceItemFormat()
+                ->withIsValueCommentBehindIndicator(true)
+                ->withWhitespaceBeforeValue('    '),
             'expectedColumn' => 4,
             'expectedChunks' => ['-', ' !t', "\n  # c\n", '    v'],
         ];
@@ -1714,32 +1712,30 @@ final class YamlSequenceItemDumperTest extends TestCase
         yield 'below the indicator without a line break or an indentation on record' => [
             'tag' => null,
             'spacesBefore' => 2,
-            'format' => new SequenceItemFormat(isValueCommentBehindIndicator: true),
+            'format' => new SequenceItemFormat()->withIsValueCommentBehindIndicator(true),
             'expectedColumn' => 2,
             'expectedChunks' => ['-', "\n  # c\n", '  v'],
         ];
 
         yield 'above the tag below the indicator' => [
-            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
             'spacesBefore' => 2,
-            'format' => new SequenceItemFormat(
-                whitespaceAfterIndicator: "\n  ",
-                isValueCommentBehindIndicator: true,
-                isValueCommentInFrontOfProperties: true,
-                whitespaceBeforeValue: '  ',
-            ),
+            'format' => new SequenceItemFormat()
+                ->withWhitespaceAfterIndicator("\n  ")
+                ->withIsValueCommentBehindIndicator(true)
+                ->withIsValueCommentInFrontOfProperties(true)
+                ->withWhitespaceBeforeValue('  '),
             'expectedColumn' => 2,
             'expectedChunks' => ['-', "\n  # c\n", '  !t', "\n  v"],
         ];
 
         yield 'above the tag without a line break on record' => [
-            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
             'spacesBefore' => 2,
-            'format' => new SequenceItemFormat(
-                isValueCommentBehindIndicator: true,
-                isValueCommentInFrontOfProperties: true,
-                whitespaceBeforeValue: '  ',
-            ),
+            'format' => new SequenceItemFormat()
+                ->withIsValueCommentBehindIndicator(true)
+                ->withIsValueCommentInFrontOfProperties(true)
+                ->withWhitespaceBeforeValue('  '),
             'expectedColumn' => 2,
             'expectedChunks' => ['-', "\n  # c\n", '  !t', "\n  v"],
         ];
@@ -1747,12 +1743,11 @@ final class YamlSequenceItemDumperTest extends TestCase
         yield 'above a tag that was removed' => [
             'tag' => null,
             'spacesBefore' => 2,
-            'format' => new SequenceItemFormat(
-                whitespaceAfterIndicator: "\n",
-                isValueCommentBehindIndicator: true,
-                isValueCommentInFrontOfProperties: true,
-                whitespaceBeforeValue: '  ',
-            ),
+            'format' => new SequenceItemFormat()
+                ->withWhitespaceAfterIndicator("\n")
+                ->withIsValueCommentBehindIndicator(true)
+                ->withIsValueCommentInFrontOfProperties(true)
+                ->withWhitespaceBeforeValue('  '),
             'expectedColumn' => 2,
             'expectedChunks' => ['-', "\n  # c\n", '  v'],
         ];
@@ -1769,7 +1764,7 @@ final class YamlSequenceItemDumperTest extends TestCase
     public function testDumpWritesTheCommentAboveTheTagOfACopiedCollectionThatOpensWithAComment(): void
     {
         $lineComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($lineComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($lineComment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($lineComment, 2);
         $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
@@ -1788,17 +1783,16 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($value, $lineComment);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
         $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t', whitespaceAfter: "\n"));
+        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t')->withWhitespaceAfter("\n"));
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
         $reflection->getProperty('format')->setRawValue($value, $collectionFormat);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat(
-            whitespaceAfterIndicator: "\n  ",
-            isValueCommentBehindIndicator: true,
-            isValueCommentInFrontOfProperties: true,
-        ));
+        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat()
+            ->withWhitespaceAfterIndicator("\n  ")
+            ->withIsValueCommentBehindIndicator(true)
+            ->withIsValueCommentInFrontOfProperties(true));
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('parent')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
@@ -1821,7 +1815,7 @@ final class YamlSequenceItemDumperTest extends TestCase
     public function testDumpWritesTheCommentLinesOfABlockCollectionInFrontOfTheIndicator(): void
     {
         $lineComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($lineComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($lineComment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($lineComment, 0);
         $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
@@ -1845,7 +1839,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection = new \ReflectionObject($entry);
         $reflection->getProperty('format')->setRawValue(
             $entry,
-            new SequenceItemFormat(isValueCommentBehindIndicator: true),
+            new SequenceItemFormat()->withIsValueCommentBehindIndicator(true),
         );
         $reflection->getProperty('yaml')->setValue($entry, null);
         $reflection->getProperty('parent')->setValue($entry, null);
@@ -1879,7 +1873,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
@@ -1941,26 +1935,25 @@ final class YamlSequenceItemDumperTest extends TestCase
     {
         yield 'in front of the tag of a block collection below' => [
             'valueClass' => YamlMapping::class,
-            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
-            'format' => new SequenceItemFormat(
-                whitespaceAfterIndicator: "\n  ",
-                isValueTrailingCommentBehindIndicator: true,
-            ),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'format' => new SequenceItemFormat()
+                ->withWhitespaceAfterIndicator("\n  ")
+                ->withIsValueTrailingCommentBehindIndicator(true),
             'expectedColumn' => 0,
             'expectedChunks' => ['-', ' # c', "\n  !t", "\n  a: 1"],
         ];
 
         yield 'behind the tag of a block collection below' => [
             'valueClass' => YamlMapping::class,
-            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
-            'format' => new SequenceItemFormat(whitespaceAfterIndicator: "\n  "),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'format' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n  "),
             'expectedColumn' => 0,
             'expectedChunks' => ['-', "\n  !t", ' # c', "\n  a: 1"],
         ];
 
         yield 'behind the tag of a block collection' => [
             'valueClass' => YamlMapping::class,
-            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
             'format' => new SequenceItemFormat(),
             'expectedColumn' => 0,
             'expectedChunks' => ['-', ' !t', ' # c', "\n  a: 1"],
@@ -1968,8 +1961,8 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         yield 'behind the tag of a block collection on the "-" line, with the comment on record behind the "-"' => [
             'valueClass' => YamlMapping::class,
-            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
-            'format' => new SequenceItemFormat(isValueTrailingCommentBehindIndicator: true),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'format' => new SequenceItemFormat()->withIsValueTrailingCommentBehindIndicator(true),
             'expectedColumn' => 0,
             'expectedChunks' => ['-', ' !t', ' # c', "\n  a: 1"],
         ];
@@ -1985,7 +1978,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         yield 'in front of the tag of a scalar below' => [
             'valueClass' => YamlString::class,
             'tag' => new Tag(name: '!t'),
-            'format' => new SequenceItemFormat(whitespaceAfterIndicator: "\n  "),
+            'format' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n  "),
             'expectedColumn' => 5,
             'expectedChunks' => ['-', ' # c', "\n  !t", ' v'],
         ];
@@ -2005,7 +1998,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $comment = null;
         if ($hasComment) {
             $comment = $this->createStub(Comment::class);
-            $reflection = new \ReflectionObject($comment);
+            $reflection = new \ReflectionClass(Comment::class);
             $reflection->getProperty('comment')->setRawValue($comment, 'c');
             $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
             $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
@@ -2059,17 +2052,17 @@ final class YamlSequenceItemDumperTest extends TestCase
     public static function provideDumpWritesAScalarBelowItsPropertiesOrItsCommentCases(): iterable
     {
         yield 'below its tag and a blank line' => [
-            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
             'hasComment' => false,
-            'format' => new SequenceItemFormat(whitespaceBeforeValue: "\n  "),
+            'format' => new SequenceItemFormat()->withWhitespaceBeforeValue("\n  "),
             'expectedColumn' => 2,
             'expectedChunks' => ['-', ' !t', "\n\n  v"],
         ];
 
         yield 'below its tag with spaces behind its line break' => [
-            'tag' => new Tag(name: '!t', whitespaceAfter: "\n  "),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n  "),
             'hasComment' => false,
-            'format' => new SequenceItemFormat(whitespaceBeforeValue: "\n  "),
+            'format' => new SequenceItemFormat()->withWhitespaceBeforeValue("\n  "),
             'expectedColumn' => 2,
             'expectedChunks' => ['-', ' !t', "\n\n  v"],
         ];
@@ -2083,7 +2076,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         ];
 
         yield 'below its tag without an indentation on record' => [
-            'tag' => new Tag(name: '!t', whitespaceAfter: "\n"),
+            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
             'hasComment' => false,
             'format' => new SequenceItemFormat(),
             'expectedColumn' => 5,
@@ -2093,7 +2086,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         yield 'below the comment behind the indicator' => [
             'tag' => null,
             'hasComment' => true,
-            'format' => new SequenceItemFormat(whitespaceAfterIndicator: "\n\n     "),
+            'format' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n\n     "),
             'expectedColumn' => 5,
             'expectedChunks' => ['-', ' # c', "\n\n     v"],
         ];
@@ -2102,7 +2095,7 @@ final class YamlSequenceItemDumperTest extends TestCase
     public function testDumpKeepsABlockCollectionFromALineBelowThereBehindTheCommentOfItsTag(): void
     {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
@@ -2121,7 +2114,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, $comment);
         $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t', whitespaceAfter: "\n"));
+        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t')->withWhitespaceAfter("\n"));
         $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
         $reflection->getProperty('format')->setRawValue($value, $collectionFormat);
 

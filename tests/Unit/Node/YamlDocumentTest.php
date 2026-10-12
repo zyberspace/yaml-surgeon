@@ -124,7 +124,7 @@ final class YamlDocumentTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheDocumentAsChanged(): void
     {
-        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
+        $closingComment = new Comment(comment: 'done')->withSpacesBefore(0);
 
         $document = new YamlDocument(
             $this->createStub(YamlNode::class),
@@ -146,7 +146,7 @@ final class YamlDocumentTest extends TestCase
         $collection = $this->createStub(YamlDocumentCollection::class);
         new \ReflectionObject($collection)->getProperty('parent')->setRawValue($collection, null);
 
-        $closingComment = new Comment(comment: 'done', spacesBefore: 0);
+        $closingComment = new Comment(comment: 'done')->withSpacesBefore(0);
 
         $document = new YamlDocument(
             $this->createStub(YamlNode::class),
@@ -173,7 +173,7 @@ final class YamlDocumentTest extends TestCase
         $document = new YamlDocument(
             $this->createStub(YamlNode::class),
             format: $this->createStub(DocumentFormat::class),
-            closingComment: new Comment(comment: 'done', spacesBefore: 0),
+            closingComment: new Comment(comment: 'done')->withSpacesBefore(0),
             parent: $collection,
         );
 
@@ -427,11 +427,8 @@ final class YamlDocumentTest extends TestCase
 
         $body = $this->createStub(YamlMapping::class);
         new \ReflectionObject($body)->getProperty('data')->setRawValue($body, [$anchoredNodePair]);
-        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, new Anchor(
-            name: 'base',
-            whitespaceAfter: "\n",
-            start: 4,
-        ));
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, new Anchor(name: 'base', start: 4)
+            ->withWhitespaceAfter("\n"));
 
         $document = new YamlDocument(
             $body,
@@ -520,7 +517,7 @@ final class YamlDocumentTest extends TestCase
     {
         $anchoredNode = $this->createStub(YamlMapping::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor(name: 'defaults', whitespaceAfter: "\n", start: 10))
+            ->setRawValue($anchoredNode, new Anchor(name: 'defaults', start: 10)->withWhitespaceAfter("\n"))
         ;
         new \ReflectionObject($anchoredNode)->getProperty('data')->setRawValue($anchoredNode, []);
         $anchoredNode->possibleAnchors = [];

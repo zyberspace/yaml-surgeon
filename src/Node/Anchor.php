@@ -7,22 +7,24 @@ namespace YamlSurgeon\Node;
 /**
  * Records the anchor written in front of a node, such as `&base` in `defaults: &base`.
  */
-readonly class Anchor
+class Anchor
 {
     /**
-     * @param string $name            The anchor name, without the '&'.
-     * @param string $whitespaceAfter The whitespace between the anchor and the node it decorates. It is a line break
-     *                                when the node starts on the line below, and empty when no node follows. When
-     *                                a tag follows on the line below, the whitespace ends in the indentation of
-     *                                that line.
-     * @param int    $start           The offset of the '&' in the YAML. It orders two anchors of the same name.
+     * The whitespace between the anchor and the node it decorates. It is a line break when the node starts on the line
+     * below, and empty when no node follows. When a tag follows on the line below, the whitespace ends in the
+     * indentation of that line.
+     */
+    public private(set) string $whitespaceAfter = ' ';
+
+    /**
+     * @param string $name  The anchor name, without the '&'.
+     * @param int    $start The offset of the '&' in the YAML. It orders two anchors of the same name.
      *
      * @throws \InvalidArgumentException On a name that could not be written back as an anchor.
      */
     public function __construct(
-        public string $name,
-        public string $whitespaceAfter = ' ',
-        public int $start = 0,
+        public private(set) string $name,
+        public private(set) int $start = 0,
     ) {
         $this->guard();
     }

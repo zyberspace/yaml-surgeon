@@ -15,36 +15,39 @@ use YamlSurgeon\Node\YamlFlowSequence;
  * The whitespace around the entries belongs to the entries. This DTO records the rest, which is the brackets, the
  * comma behind the last entry, the padding in front of the closer and the indentation of a line the dumper adds.
  */
-readonly class FlowCollectionFormat
+class FlowCollectionFormat
 {
     /**
-     * @param int    $indentation                 The number of columns the first entry on a line of its own sits to
-     *                                            the right of the key or "-" that holds the collection, such as the 4
-     *                                            of `a: [` over `    1,` over `]`. A collection without such an entry
-     *                                            keeps the default. The dumper indents a line by it when it has to
-     *                                            start one, such as the line behind a new comment.
-     * @param bool   $hasBraces                   Whether the collection has brackets of its own. It is false only for
-     *                                            a mapping written right inside a flow sequence, such as `[a: b]`.
-     * @param bool   $hasTrailingComma            Whether a comma follows the last entry, as in `[1, 2, ]`.
-     * @param string $paddingBeforeClosingComment The whitespace from the last separator up to and including the line
-     *                                            break in front of the closing comment. It is empty when the comment
-     *                                            trails the last entry's own line, and when there is no comment. The
-     *                                            spaces between that line break and the '#' sign belong to the
-     *                                            comment, so no byte has two owners.
-     * @param string $paddingBeforeCloser         The whitespace in front of the closer, counted from the closing
-     *                                            comment's last line break, or from the last separator when there is
-     *                                            no such comment. It holds the whole inside of an empty collection,
-     *                                            which is how `[]` and `[   ]` differ.
+     * The number of columns the first entry on a line of its own sits to the right of the key or "-" that holds the
+     * collection, such as the 4 of `a: [` over `    1,` over `]`. A collection without such an entry keeps the default.
+     * The dumper indents a line by it when it has to start one, such as the line behind a new comment.
      */
-    public function __construct(
-        public int $indentation = 2,
-        public bool $hasBraces = true,
-        public bool $hasTrailingComma = false,
-        public string $paddingBeforeClosingComment = '',
-        public string $paddingBeforeCloser = '',
-    ) {
-        $this->guard();
-    }
+    public private(set) int $indentation = 2;
+
+    /**
+     * Whether the collection has brackets of its own. It is false only for a mapping written right inside a flow
+     * sequence, such as `[a: b]`.
+     */
+    public private(set) bool $hasBraces = true;
+
+    /**
+     * Whether a comma follows the last entry, as in `[1, 2, ]`.
+     */
+    public private(set) bool $hasTrailingComma = false;
+
+    /**
+     * The whitespace from the last separator up to and including the line break in front of the closing comment. It is
+     * empty when the comment trails the last entry's own line, and when there is no comment. The spaces between that
+     * line break and the '#' sign belong to the comment, so no byte has two owners.
+     */
+    public private(set) string $paddingBeforeClosingComment = '';
+
+    /**
+     * The whitespace in front of the closer, counted from the closing comment's last line break, or from the last
+     * separator when there is no such comment. It holds the whole inside of an empty collection, which is how `[]` and
+     * `[   ]` differ.
+     */
+    public private(set) string $paddingBeforeCloser = '';
 
     /**
      * @throws \InvalidArgumentException When the value is negative.

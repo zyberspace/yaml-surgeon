@@ -14,14 +14,11 @@ use YamlSurgeon\Node\Comment;
 #[CoversClass(Comment::class)]
 final class CommentTest extends TestCase
 {
-    public function testConstructorSetsTheGivenValues(): void
+    public function testConstructorSetsTheComment(): void
     {
-        $comment = new Comment(comment: "a\nb", spacesBefore: 2, leadingSpaces: 0, blankLines: [1 => "\n"]);
+        $comment = new Comment(comment: "a\nb");
 
         $this->assertSame("a\nb", $comment->comment, 'The comment should be the one passed to the constructor.');
-        $this->assertSame(2, $comment->spacesBefore, 'The spaces before should be the ones passed in.');
-        $this->assertSame(0, $comment->leadingSpaces, 'The leading spaces should be the ones passed in.');
-        $this->assertSame([1 => "\n"], $comment->blankLines, 'The blank lines should be the ones passed in.');
     }
 
     public function testDefaultValues(): void
@@ -35,7 +32,7 @@ final class CommentTest extends TestCase
 
     public function testWithCommentKeepsEverythingElse(): void
     {
-        $comment = new Comment(comment: "a\nb", spacesBefore: 2, leadingSpaces: 0, blankLines: [1 => "\n"]);
+        $comment = new Comment(comment: "a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
 
         $changed = $comment->withComment("c\nd");
 
@@ -48,7 +45,7 @@ final class CommentTest extends TestCase
 
     public function testWithSpacesBeforeKeepsEverythingElse(): void
     {
-        $comment = new Comment(comment: "a\nb", spacesBefore: 2, leadingSpaces: 0, blankLines: [1 => "\n"]);
+        $comment = new Comment(comment: "a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
 
         $changed = $comment->withSpacesBefore(4);
 
@@ -61,7 +58,7 @@ final class CommentTest extends TestCase
 
     public function testWithLeadingSpacesKeepsEverythingElse(): void
     {
-        $comment = new Comment(comment: "a\nb", spacesBefore: 2, leadingSpaces: 0, blankLines: [1 => "\n"]);
+        $comment = new Comment(comment: "a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
 
         $changed = $comment->withLeadingSpaces(3);
 
@@ -74,7 +71,7 @@ final class CommentTest extends TestCase
 
     public function testWithBlankLinesKeepsEverythingElse(): void
     {
-        $comment = new Comment(comment: "a\nb", spacesBefore: 2, leadingSpaces: 0, blankLines: [1 => "\n"]);
+        $comment = new Comment(comment: "a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
 
         $changed = $comment->withBlankLines([2 => "\n\n"]);
 

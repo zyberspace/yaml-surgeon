@@ -43,9 +43,9 @@ $name->format = $name->format->withType(StringType::SINGLE_QUOTED);
 ```
 
 `withType()` changes the other properties of the format so that they fit the new type. The other `withX()` methods
-and the constructor change nothing on their own. They throw an `\InvalidArgumentException` when a combination of
-properties can't be written, with a message such as `NumberFormat $sign must be NONE when $type is HEXADECIMAL.` So
-call `withType()` first and the other `withX()` methods after it:
+leave the type alone. They throw an `\InvalidArgumentException` when the new value can't be written with the other
+properties, with a message such as `NumberFormat $sign must be NONE when $type is HEXADECIMAL.` So call `withType()`
+first and the other `withX()` methods after it:
 
 ```php
 use YamlSurgeon\Enum\ChompingIndicator;
@@ -63,8 +63,8 @@ value. For example, when you give a `YamlString` with the text `true` the type `
 Each node takes only its own format class. Assigning a `NullFormat` to a `YamlString` throws an
 `\InvalidArgumentException` with the message `YamlString format must be a StringFormat.`
 
-The formats live in the `YamlSurgeon\Format` namespace and the enums they use in `YamlSurgeon\Enum`. The constructor
-of each format takes every property as an optional named argument, so `new StringFormat()` is a valid format. The
+The formats live in the `YamlSurgeon\Format` namespace and the enums they use in `YamlSurgeon\Enum`.
+`new StringFormat()` creates the default format, and its `withX()` methods are the only way to set a property. The
 `AliasFormat` of a `YamlAlias` has no properties, because an alias is always written as `*name`.
 
 ## Strings
@@ -87,7 +87,7 @@ use YamlSurgeon\Node\YamlString;
 
 $config['shop']['slogan'] = new YamlString(
     'Tools for people who build things',
-    format: new StringFormat(type: StringType::SINGLE_QUOTED),
+    format: new StringFormat()->withType(StringType::SINGLE_QUOTED),
 );
 ```
 
@@ -132,6 +132,10 @@ These properties of `StringFormat` apply to block scalars:
   line of the text on one line.
 - `indentationIndicator` (`?int`, default `null`): Writes a number behind the `|` or `>`, as in `|2`. YAML needs it
   when the text starts with a space.
+- `chompingBeforeIndentation` (`?bool`, default `null`): Writes the chomping indicator in front of the number, as in
+  `|-2`, when it is `true`, and behind it, as in `|2-`, when it is `false`. `withChomping()` and
+  `withIndentationIndicator()` set it to `false` when the header starts to write both indicators, and to `null` when it
+  stops.
 - `bodyIndentation` (`?int`, default `null`): Sets the number of spaces in front of each line, counted from the key or
   the `-` that holds the string. `null` writes 2 spaces.
 
@@ -165,7 +169,7 @@ $hexadecimal = new NumberFormat()->withType(NumberType::HEXADECIMAL)->withLetter
 $config['color'] = new YamlNumber(255, format: $hexadecimal);
 
 $config['max_weight'] = new YamlNumber(1500.0, format: new NumberFormat()->withType(NumberType::EXPONENTIAL));
-$config['max_products'] = new YamlNumber(1000000, format: new NumberFormat(splitByUnderscore: true));
+$config['max_products'] = new YamlNumber(1000000, format: new NumberFormat()->withSplitByUnderscore(true));
 ```
 
 ```yaml
@@ -186,7 +190,7 @@ A `YamlBoolean` has a `BooleanFormat` with one property, `letterCase`:
 use YamlSurgeon\Format\BooleanFormat;
 use YamlSurgeon\Node\YamlBoolean;
 
-$config['debug'] = new YamlBoolean(true, format: new BooleanFormat(LetterCase::CAPITALIZED));
+$config['debug'] = new YamlBoolean(true, format: new BooleanFormat()->withLetterCase(LetterCase::CAPITALIZED));
 // debug: True
 ```
 
@@ -223,7 +227,7 @@ four spaces, give a new collection the same indentation:
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Node\YamlMapping;
 
-$worker = new YamlMapping(format: new BlockCollectionFormat(indentation: 4));
+$worker = new YamlMapping(format: new BlockCollectionFormat()->withIndentation(4));
 $worker['image'] = new YamlString('php:8.5');
 $config['services']['worker'] = $worker;
 ```

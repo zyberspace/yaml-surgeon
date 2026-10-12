@@ -142,7 +142,7 @@ class YamlMappingKeyValuePair extends YamlNode
             return StringType::PLAIN;
         }
 
-        $keyNode = new YamlString($key, format: new StringFormat(type: $this->format->keyType));
+        $keyNode = new YamlString($key, format: new StringFormat()->withType($this->format->keyType));
 
         // A plain "<<" is a merge key
         if ($key === '<<' && $keyNode->format->type === StringType::PLAIN) {

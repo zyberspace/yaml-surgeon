@@ -99,7 +99,7 @@ final class NodeConverterTest extends TestCase
             'The first pair follows no comma, so it should need no space.',
         );
         $this->assertEquals(
-            new FlowMappingKeyValuePairFormat(whitespaceBefore: ' '),
+            new FlowMappingKeyValuePairFormat()->withWhitespaceBefore(' '),
             $yamlFlowMapping->data[1]->format,
             'Every pair behind it should be separated by a single space.',
         );
@@ -122,9 +122,9 @@ final class NodeConverterTest extends TestCase
 
     public function testAMappingConvertedToFlowStyleKeepsItsCommentsAnchorAndTag(): void
     {
-        $lineComment = new Comment(comment: 'line', leadingSpaces: 0);
-        $trailingComment = new Comment(comment: 'trailing', leadingSpaces: 0);
-        $closingComment = new Comment(comment: 'closing', leadingSpaces: 0);
+        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
+        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
+        $closingComment = new Comment(comment: 'closing')->withLeadingSpaces(0);
         $anchor = new Anchor(name: 'x');
         $tag = $this->createStub(Tag::class);
         $mapping = new YamlMapping(
@@ -153,8 +153,8 @@ final class NodeConverterTest extends TestCase
 
     public function testAPairConvertedToFlowStyleKeepsItsCommentsAndKeyTag(): void
     {
-        $lineComment = new Comment(comment: 'line', leadingSpaces: 0);
-        $trailingComment = new Comment(comment: 'trailing', leadingSpaces: 0);
+        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
+        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
         $keyTag = $this->createStub(Tag::class);
         $mapping = new YamlMapping([
             new YamlMappingKeyValuePair(
@@ -177,8 +177,8 @@ final class NodeConverterTest extends TestCase
     public function testABlockMergeKeyIsConvertedWithItsComments(): void
     {
         $value = $this->createStub(YamlNode::class);
-        $lineComment = new Comment(comment: 'line', leadingSpaces: 0);
-        $trailingComment = new Comment(comment: 'trailing', leadingSpaces: 0);
+        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
+        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
         $mapping = new YamlMapping([
             new YamlMappingMergeKey($value, lineComment: $lineComment, trailingComment: $trailingComment),
             new YamlMappingKeyValuePair('a', $this->createStub(YamlNode::class)),
@@ -289,7 +289,7 @@ final class NodeConverterTest extends TestCase
             'The first item follows no comma, so it should need no space.',
         );
         $this->assertEquals(
-            new FlowSequenceItemFormat(whitespaceBefore: ' '),
+            new FlowSequenceItemFormat()->withWhitespaceBefore(' '),
             $yamlFlowSequence->data[1]->format,
             'Every item behind it should be separated by a single space.',
         );
@@ -297,9 +297,9 @@ final class NodeConverterTest extends TestCase
 
     public function testASequenceConvertedToFlowStyleKeepsItsCommentsAnchorAndTag(): void
     {
-        $lineComment = new Comment(comment: 'line', leadingSpaces: 0);
-        $trailingComment = new Comment(comment: 'trailing', leadingSpaces: 0);
-        $closingComment = new Comment(comment: 'closing', leadingSpaces: 0);
+        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
+        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
+        $closingComment = new Comment(comment: 'closing')->withLeadingSpaces(0);
         $anchor = new Anchor(name: 'x');
         $tag = $this->createStub(Tag::class);
         $sequence = new YamlSequence(
@@ -328,8 +328,8 @@ final class NodeConverterTest extends TestCase
 
     public function testAnItemConvertedToFlowStyleKeepsItsComments(): void
     {
-        $lineComment = new Comment(comment: 'line', leadingSpaces: 0);
-        $trailingComment = new Comment(comment: 'trailing', leadingSpaces: 0);
+        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
+        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
         $sequence = new YamlSequence([
             new YamlSequenceItem(
                 $this->createStub(YamlNode::class),
@@ -410,9 +410,9 @@ final class NodeConverterTest extends TestCase
 
     public function testAMappingConvertedToBlockStyleKeepsItsCommentsAnchorAndTag(): void
     {
-        $lineComment = new Comment(comment: 'line', leadingSpaces: 0);
-        $trailingComment = new Comment(comment: 'trailing', leadingSpaces: 0);
-        $closingComment = new Comment(comment: 'closing', leadingSpaces: 0);
+        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
+        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
+        $closingComment = new Comment(comment: 'closing')->withLeadingSpaces(0);
         $anchor = new Anchor(name: 'x');
         $tag = $this->createStub(Tag::class);
         $flowMapping = new YamlFlowMapping(
@@ -436,8 +436,8 @@ final class NodeConverterTest extends TestCase
 
     public function testAPairConvertedToBlockStyleKeepsItsCommentsAndKeyTag(): void
     {
-        $lineComment = new Comment(comment: 'line', leadingSpaces: 0);
-        $trailingComment = new Comment(comment: 'trailing', leadingSpaces: 0);
+        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
+        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
         $keyTag = $this->createStub(Tag::class);
         $flowMapping = new YamlFlowMapping([
             new YamlFlowMappingKeyValuePair(
@@ -460,8 +460,8 @@ final class NodeConverterTest extends TestCase
     public function testAFlowMergeKeyIsConvertedWithItsComments(): void
     {
         $value = $this->createStub(YamlNode::class);
-        $lineComment = new Comment(comment: 'line', leadingSpaces: 0);
-        $trailingComment = new Comment(comment: 'trailing', leadingSpaces: 0);
+        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
+        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
         $format = new FlowMappingKeyValuePairFormat();
         $flowMapping = new YamlFlowMapping([
             new YamlFlowMappingMergeKey(
@@ -567,9 +567,9 @@ final class NodeConverterTest extends TestCase
 
     public function testASequenceConvertedToBlockStyleKeepsItsCommentsAnchorAndTag(): void
     {
-        $lineComment = new Comment(comment: 'line', leadingSpaces: 0);
-        $trailingComment = new Comment(comment: 'trailing', leadingSpaces: 0);
-        $closingComment = new Comment(comment: 'closing', leadingSpaces: 0);
+        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
+        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
+        $closingComment = new Comment(comment: 'closing')->withLeadingSpaces(0);
         $anchor = new Anchor(name: 'x');
         $tag = $this->createStub(Tag::class);
         $flowSequence = new YamlFlowSequence(
@@ -593,8 +593,8 @@ final class NodeConverterTest extends TestCase
 
     public function testAnItemConvertedToBlockStyleKeepsItsComments(): void
     {
-        $lineComment = new Comment(comment: 'line', leadingSpaces: 0);
-        $trailingComment = new Comment(comment: 'trailing', leadingSpaces: 0);
+        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
+        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
         $flowSequence = new YamlFlowSequence([
             new YamlFlowSequenceItem(
                 $this->createStub(YamlNode::class),
@@ -672,7 +672,7 @@ final class NodeConverterTest extends TestCase
             new YamlMappingKeyValuePair(
                 'a',
                 $this->createStub(YamlNode::class),
-                format: new MappingKeyValuePairFormat(keyType: StringType::DOUBLE_QUOTED),
+                format: new MappingKeyValuePairFormat()->withKeyType(StringType::DOUBLE_QUOTED),
             ),
             new YamlMappingKeyValuePair('b, c', $this->createStub(YamlNode::class)),
         ], format: $this->createStub(BlockCollectionFormat::class));
@@ -697,7 +697,7 @@ final class NodeConverterTest extends TestCase
             new YamlFlowMappingKeyValuePair(
                 'a',
                 $this->createStub(YamlNode::class),
-                format: new FlowMappingKeyValuePairFormat(keyType: StringType::SINGLE_QUOTED),
+                format: new FlowMappingKeyValuePairFormat()->withKeyType(StringType::SINGLE_QUOTED),
             ),
         ]);
 

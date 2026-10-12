@@ -22,28 +22,28 @@ final class FlowCollectionFormatTest extends TestCase
         string $paddingBeforeClosingComment,
         string $paddingBeforeCloser,
     ): void {
-        $format = new FlowCollectionFormat(
-            hasBraces: $hasBraces,
-            hasTrailingComma: $hasTrailingComma,
-            paddingBeforeClosingComment: $paddingBeforeClosingComment,
-            paddingBeforeCloser: $paddingBeforeCloser,
-        );
+        $format = new FlowCollectionFormat()
+            ->withHasBraces($hasBraces)
+            ->withHasTrailingComma($hasTrailingComma)
+            ->withPaddingBeforeClosingComment($paddingBeforeClosingComment)
+            ->withPaddingBeforeCloser($paddingBeforeCloser)
+        ;
 
-        $this->assertSame($hasBraces, $format->hasBraces, 'The format should keep the braces it was constructed with.');
+        $this->assertSame($hasBraces, $format->hasBraces, 'The format should keep the braces it was given.');
         $this->assertSame(
             $hasTrailingComma,
             $format->hasTrailingComma,
-            'The format should keep the trailing comma it was constructed with.',
+            'The format should keep the trailing comma it was given.',
         );
         $this->assertSame(
             $paddingBeforeClosingComment,
             $format->paddingBeforeClosingComment,
-            'The format should keep the padding in front of the closing comment it was constructed with.',
+            'The format should keep the padding in front of the closing comment it was given.',
         );
         $this->assertSame(
             $paddingBeforeCloser,
             $format->paddingBeforeCloser,
-            'The format should keep the padding in front of the closer it was constructed with.',
+            'The format should keep the padding in front of the closer it was given.',
         );
     }
 
@@ -118,12 +118,12 @@ final class FlowCollectionFormatTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        new FlowCollectionFormat(
-            hasBraces: $hasBraces,
-            hasTrailingComma: $hasTrailingComma,
-            paddingBeforeClosingComment: $paddingBeforeClosingComment,
-            paddingBeforeCloser: $paddingBeforeCloser,
-        );
+        new FlowCollectionFormat()
+            ->withHasBraces($hasBraces)
+            ->withHasTrailingComma($hasTrailingComma)
+            ->withPaddingBeforeClosingComment($paddingBeforeClosingComment)
+            ->withPaddingBeforeCloser($paddingBeforeCloser)
+        ;
     }
 
     /**
@@ -193,7 +193,7 @@ final class FlowCollectionFormatTest extends TestCase
     #[DataProvider('provideIndentationCases')]
     public function testIndentation(int $indentation): void
     {
-        $format = new FlowCollectionFormat(indentation: $indentation);
+        $format = new FlowCollectionFormat()->withIndentation($indentation);
 
         $this->assertSame($indentation, $format->indentation, 'The format should keep the indentation it was given.');
     }
@@ -233,7 +233,7 @@ final class FlowCollectionFormatTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('FlowCollectionFormat $indentation must not be negative.');
 
-        new FlowCollectionFormat(indentation: -1, hasBraces: $hasBraces);
+        new FlowCollectionFormat()->withHasBraces($hasBraces)->withIndentation(-1);
     }
 
     /**
@@ -248,12 +248,12 @@ final class FlowCollectionFormatTest extends TestCase
 
     public function testWithHasBracesNormalizesTheOtherProperties(): void
     {
-        $format = new FlowCollectionFormat(
-            indentation: 4,
-            hasTrailingComma: true,
-            paddingBeforeClosingComment: "\n",
-            paddingBeforeCloser: '  ',
-        );
+        $format = new FlowCollectionFormat()
+            ->withIndentation(4)
+            ->withHasTrailingComma(true)
+            ->withPaddingBeforeClosingComment("\n")
+            ->withPaddingBeforeCloser('  ')
+        ;
 
         $newFormat = $format->withHasBraces(false);
 
@@ -272,7 +272,7 @@ final class FlowCollectionFormatTest extends TestCase
 
     public function testWithHasBracesKeepsTheOtherPropertiesWhenBracesAreAddedBack(): void
     {
-        $format = new FlowCollectionFormat(indentation: 4, hasBraces: false);
+        $format = new FlowCollectionFormat()->withIndentation(4)->withHasBraces(false);
 
         $newFormat = $format->withHasBraces(true);
 
@@ -305,7 +305,7 @@ final class FlowCollectionFormatTest extends TestCase
 
     public function testWithHasTrailingCommaGuardsAgainstACollectionWithoutBraces(): void
     {
-        $format = new FlowCollectionFormat(hasBraces: false);
+        $format = new FlowCollectionFormat()->withHasBraces(false);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -317,7 +317,7 @@ final class FlowCollectionFormatTest extends TestCase
 
     public function testWithPaddingBeforeClosingComment(): void
     {
-        $format = new FlowCollectionFormat(paddingBeforeCloser: '  ');
+        $format = new FlowCollectionFormat()->withPaddingBeforeCloser('  ');
 
         $newFormat = $format->withPaddingBeforeClosingComment("\n");
 
@@ -349,7 +349,7 @@ final class FlowCollectionFormatTest extends TestCase
 
     public function testWithPaddingBeforeCloser(): void
     {
-        $format = new FlowCollectionFormat(hasTrailingComma: true);
+        $format = new FlowCollectionFormat()->withHasTrailingComma(true);
 
         $newFormat = $format->withPaddingBeforeCloser(' ');
 
@@ -375,7 +375,7 @@ final class FlowCollectionFormatTest extends TestCase
 
     public function testWithIndentation(): void
     {
-        $format = new FlowCollectionFormat(hasTrailingComma: true, paddingBeforeCloser: ' ');
+        $format = new FlowCollectionFormat()->withHasTrailingComma(true)->withPaddingBeforeCloser(' ');
 
         $newFormat = $format->withIndentation(4);
 
@@ -397,11 +397,11 @@ final class FlowCollectionFormatTest extends TestCase
 
     public function testARejectedChangeLeavesTheOriginalFormatUntouched(): void
     {
-        $format = new FlowCollectionFormat(
-            hasTrailingComma: true,
-            paddingBeforeClosingComment: "\n",
-            paddingBeforeCloser: '  ',
-        );
+        $format = new FlowCollectionFormat()
+            ->withHasTrailingComma(true)
+            ->withPaddingBeforeClosingComment("\n")
+            ->withPaddingBeforeCloser('  ')
+        ;
 
         try {
             $format->withPaddingBeforeCloser('junk');

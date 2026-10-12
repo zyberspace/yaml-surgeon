@@ -77,15 +77,10 @@ class YamlString extends YamlNode
             $indentationIndicator = max(1, $format->bodyIndentation ?? 2);
         }
 
-        $writesBothIndicators = $chomping !== ChompingIndicator::CLIP && $indentationIndicator !== null;
-        new \ReflectionProperty($this, 'format')->setRawValue($this, new StringFormat(
-            type: $format->type,
-            chomping: $chomping,
-            indentationIndicator: $indentationIndicator,
-            chompingBeforeIndentation: $writesBothIndicators ? $format->chompingBeforeIndentation ?? false : null,
-            bodyIndentation: $format->bodyIndentation,
-            lineBreakColumn: $format->lineBreakColumn,
-        ));
+        new \ReflectionProperty($this, 'format')->setRawValue(
+            $this,
+            $format->withChomping($chomping)->withIndentationIndicator($indentationIndicator),
+        );
     }
 
     /**

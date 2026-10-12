@@ -7,7 +7,7 @@ namespace YamlSurgeon\Node;
 /**
  * Records the tag written in front of a node, such as `!!str` in `version: !!str 1`.
  */
-readonly class Tag
+class Tag
 {
     /**
      * Holds the namespace of the full tag handle, so that the verbatim `!<tag:yaml.org,2002:str>` and the shorthand
@@ -18,21 +18,23 @@ readonly class Tag
     private const string FULL_HANDLE_NAMESPACE = 'tag:yaml.org,2002:';
 
     /**
-     * @param string $name            The tag as written, with its leading '!'. The number of '!' signs is part of the
-     *                                tag's identity, so `!!str` and `!str` are two different tags.
-     * @param string $whitespaceAfter The whitespace between the tag and the node it decorates. It is a line break
-     *                                when the node starts on the line below, and empty when no node follows. When
-     *                                an anchor follows on the line below, the whitespace ends in the indentation of
-     *                                that line.
-     * @param int    $start           The offset of the first '!' in the YAML. It orders the tag against an anchor
-     *                                written next to it.
+     * The whitespace between the tag and the node it decorates. It is a line break when the node starts on the line
+     * below, and empty when no node follows. When an anchor follows on the line below, the whitespace ends in the
+     * indentation of that line.
+     */
+    public private(set) string $whitespaceAfter = ' ';
+
+    /**
+     * @param string $name  The tag as written, with its leading '!'. The number of '!' signs is part of the tag's
+     *                      identity, so `!!str` and `!str` are two different tags.
+     * @param int    $start The offset of the first '!' in the YAML. It orders the tag against an anchor written next
+     *                      to it.
      *
      * @throws \InvalidArgumentException On a name that could not be written back as a tag.
      */
     public function __construct(
-        public string $name,
-        public string $whitespaceAfter = ' ',
-        public int $start = 0,
+        public private(set) string $name,
+        public private(set) int $start = 0,
     ) {
         $this->guard();
     }

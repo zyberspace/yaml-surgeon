@@ -48,7 +48,7 @@ final class YamlFlowMappingMergeKeyDumperTest extends TestCase
         $reflection->getProperty('trailingComment')->setRawValue($mergeKey, null);
         $reflection->getProperty('format')->setRawValue(
             $mergeKey,
-            new FlowMappingKeyValuePairFormat(whitespaceBefore: ' ', whitespaceAfterColon: ''),
+            new FlowMappingKeyValuePairFormat()->withWhitespaceBefore(' ')->withWhitespaceAfterColon(''),
         );
         $mergeKey->method(PropertyHook::get('value'))->willReturn($value);
 

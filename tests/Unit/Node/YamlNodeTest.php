@@ -201,7 +201,7 @@ final class YamlNodeTest extends TestCase
             }
         };
 
-        $this->assertSame($format, $node->format, 'The node should keep the format it was constructed with.');
+        $this->assertSame($format, $node->format, 'The node should keep the format it was given.');
         $this->assertFalse($node->wasChanged, 'A freshly constructed node is not changed.');
     }
 

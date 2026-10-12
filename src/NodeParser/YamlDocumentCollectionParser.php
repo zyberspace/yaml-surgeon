@@ -201,7 +201,7 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
 
         $collection = new YamlDocumentCollection(
             $documents,
-            format: new DocumentCollectionFormat(lineBreak: $lineBreak),
+            format: new DocumentCollectionFormat()->withLineBreak($lineBreak),
             yaml: $yaml,
         );
         foreach ($setParentCallbacks as $setParent) {

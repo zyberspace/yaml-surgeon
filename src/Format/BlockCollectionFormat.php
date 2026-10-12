@@ -14,26 +14,22 @@ use YamlSurgeon\Node\YamlSequence;
  * The whitespace in front of an entry belongs to the entry. This DTO records the rest, which is the indentation of the
  * entries and the blank lines behind the last entry.
  */
-readonly class BlockCollectionFormat
+class BlockCollectionFormat
 {
     /**
-     * @param int    $indentation               The number of columns the entries sit to the right of the key or the
-     *                                          "-" that holds the collection, such as the 4 of `a:` over `    b: 1`
-     *                                          or the 2 of `- b: 1`. A sequence in the column of its key has 0, as in
-     *                                          `a:` over `- b`. A root collection and a collection without entries
-     *                                          have nothing to count from, so they keep the default.
-     * @param string $blankLinesBehindLastEntry The blank lines behind the last entry, in front of the closing comment,
-     *                                          such as the "\n" of `a: 1` over a blank line over `# end`. Only the root
-     *                                          collection of a document has them, because anywhere else they belong to
-     *                                          the entry that follows. It is empty when the last entry ends the
-     *                                          collection, or when the closing comment follows it directly.
+     * The number of columns the entries sit to the right of the key or the "-" that holds the collection, such as the 4
+     * of `a:` over `    b: 1` or the 2 of `- b: 1`. A sequence in the column of its key has 0, as in `a:` over `- b`. A
+     * root collection and a collection without entries have nothing to count from, so they keep the default.
      */
-    public function __construct(
-        public int $indentation = 2,
-        public string $blankLinesBehindLastEntry = '',
-    ) {
-        $this->guard();
-    }
+    public private(set) int $indentation = 2;
+
+    /**
+     * The blank lines behind the last entry, in front of the closing comment, such as the "\n" of `a: 1` over a blank
+     * line over `# end`. Only the root collection of a document has them, because anywhere else they belong to the
+     * entry that follows. It is empty when the last entry ends the collection, or when the closing comment follows it
+     * directly.
+     */
+    public private(set) string $blankLinesBehindLastEntry = '';
 
     /**
      * @throws \InvalidArgumentException When the value is negative.

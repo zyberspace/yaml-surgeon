@@ -17,12 +17,12 @@ final class BooleanFormatTest extends TestCase
 {
     public function testConstruct(): void
     {
-        $format = new BooleanFormat(letterCase: LetterCase::CAPITALIZED);
+        $format = new BooleanFormat()->withLetterCase(LetterCase::CAPITALIZED);
 
         $this->assertSame(
             LetterCase::CAPITALIZED,
             $format->letterCase,
-            'The format should keep the letter casing it was constructed with.',
+            'The format should keep the letter casing it was given.',
         );
     }
 

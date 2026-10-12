@@ -40,7 +40,7 @@ final class WriteCommentsTraitTest extends TestCase
         string $expectedYaml,
     ): void {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, $text);
         $reflection->getProperty('spacesBefore')->setRawValue($comment, $spacesBefore);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, $leadingSpaces);
@@ -138,7 +138,7 @@ final class WriteCommentsTraitTest extends TestCase
         string $expectedYaml,
     ): void {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, $text);
         $reflection->getProperty('spacesBefore')->setRawValue($comment, $spacesBefore);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, $leadingSpaces);
@@ -252,7 +252,7 @@ final class WriteCommentsTraitTest extends TestCase
         bool $expectedInSource,
     ): void {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, $text);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, $leadingSpaces);
 
@@ -413,7 +413,7 @@ final class WriteCommentsTraitTest extends TestCase
         bool $expectedEndsInComment,
     ): void {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'c');
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
@@ -429,7 +429,7 @@ final class WriteCommentsTraitTest extends TestCase
         $item = $this->createStub(YamlFlowSequenceItem::class);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
             $item,
-            new FlowSequenceItemFormat(whitespaceAfter: $whitespaceAfter),
+            new FlowSequenceItemFormat()->withWhitespaceAfter($whitespaceAfter),
         );
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -502,7 +502,7 @@ final class WriteCommentsTraitTest extends TestCase
         bool $expectedCopied,
     ): void {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'c');
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 

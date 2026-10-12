@@ -261,7 +261,7 @@ final class YamlMappingDumperTest extends TestCase
     public function testDumpWritesTheClosingCommentBehindTheLastEntry(array $entryChunks, array $expectedChunks): void
     {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, "end\n");
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 2);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
@@ -365,7 +365,7 @@ final class YamlMappingDumperTest extends TestCase
     public function testDumpWritesTheBlankLinesInFrontOfTheClosingComment(): void
     {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'end');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 0);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
@@ -397,7 +397,7 @@ final class YamlMappingDumperTest extends TestCase
     public function testDumpWritesTheClosingCommentBelowAnEmptyMapping(): void
     {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'end');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 0);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
@@ -426,7 +426,7 @@ final class YamlMappingDumperTest extends TestCase
     public function testDumpMovesTheClosingCommentWithTheMapping(): void
     {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'end');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 2);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);

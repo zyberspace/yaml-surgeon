@@ -86,9 +86,13 @@ final class YamlNullDumperTest extends TestCase
      */
     public static function provideDumpRegeneratesTheNullCases(): iterable
     {
-        yield 'empty' => ['format' => new NullFormat(type: NullType::EMPTY, letterCase: null), 'expectedYaml' => ''];
+        yield 'empty' => ['format' => new NullFormat()
+            ->withType(NullType::EMPTY)
+            ->withLetterCase(null), 'expectedYaml' => ''];
 
-        yield 'tilde' => ['format' => new NullFormat(type: NullType::TILDE, letterCase: null), 'expectedYaml' => '~'];
+        yield 'tilde' => ['format' => new NullFormat()
+            ->withType(NullType::TILDE)
+            ->withLetterCase(null), 'expectedYaml' => '~'];
 
         yield 'lowercase word' => [
             'format' => new NullFormat(),
@@ -96,12 +100,12 @@ final class YamlNullDumperTest extends TestCase
         ];
 
         yield 'capitalized word' => [
-            'format' => new NullFormat(letterCase: LetterCase::CAPITALIZED),
+            'format' => new NullFormat()->withLetterCase(LetterCase::CAPITALIZED),
             'expectedYaml' => 'Null',
         ];
 
         yield 'uppercase word' => [
-            'format' => new NullFormat(letterCase: LetterCase::UPPERCASE),
+            'format' => new NullFormat()->withLetterCase(LetterCase::UPPERCASE),
             'expectedYaml' => 'NULL',
         ];
     }
@@ -117,7 +121,9 @@ final class YamlNullDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($node, true);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('format')->setRawValue($node, new NullFormat(type: NullType::TILDE, letterCase: null));
+        $reflection->getProperty('format')->setRawValue($node, new NullFormat()
+            ->withType(NullType::TILDE)
+            ->withLetterCase(null));
 
         $this->assertSame(
             ['~'],
@@ -136,7 +142,9 @@ final class YamlNullDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, $yaml);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('format')->setRawValue($node, new NullFormat(type: NullType::TILDE, letterCase: null));
+        $reflection->getProperty('format')->setRawValue($node, new NullFormat()
+            ->withType(NullType::TILDE)
+            ->withLetterCase(null));
 
         $this->assertSame(
             ['~'],
@@ -152,7 +160,9 @@ final class YamlNullDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, null);
         $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
         $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
-        $reflection->getProperty('format')->setRawValue($node, new NullFormat(type: NullType::TILDE, letterCase: null));
+        $reflection->getProperty('format')->setRawValue($node, new NullFormat()
+            ->withType(NullType::TILDE)
+            ->withLetterCase(null));
 
         $this->assertSame(
             ['~'],

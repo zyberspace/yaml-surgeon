@@ -115,13 +115,12 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
 
         $item = new YamlFlowSequenceItem(
             $value,
-            format: new FlowSequenceItemFormat(
-                whitespaceBeforeLineComment: $whitespaceBeforeLineComment,
-                whitespaceBefore: $whitespaceBefore,
-                isValueCommentBehindProperties: $ownLineComment !== null,
-                whitespaceBeforeValue: $whitespaceBeforeValue,
-                whitespaceAfter: $whitespaceAfter,
-            ),
+            format: new FlowSequenceItemFormat()
+                ->withWhitespaceBeforeLineComment($whitespaceBeforeLineComment)
+                ->withWhitespaceBefore($whitespaceBefore)
+                ->withIsValueCommentBehindProperties($ownLineComment !== null)
+                ->withWhitespaceBeforeValue($whitespaceBeforeValue)
+                ->withWhitespaceAfter($whitespaceAfter),
             lineComment: $valueLineComment === null ? $lineComment : null,
             parent: $parent,
             yaml: $yaml,

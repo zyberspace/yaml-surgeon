@@ -18,20 +18,20 @@ final class SequenceItemFormatTest extends TestCase
     #[DataProvider('provideValidCombinationCases')]
     public function testValidCombination(string $blankLinesBefore, string $whitespaceAfterIndicator): void
     {
-        $format = new SequenceItemFormat(
-            blankLinesBefore: $blankLinesBefore,
-            whitespaceAfterIndicator: $whitespaceAfterIndicator,
-        );
+        $format = new SequenceItemFormat()
+            ->withBlankLinesBefore($blankLinesBefore)
+            ->withWhitespaceAfterIndicator($whitespaceAfterIndicator)
+        ;
 
         $this->assertSame(
             $blankLinesBefore,
             $format->blankLinesBefore,
-            'The format should keep the blank lines it was constructed with.',
+            'The format should keep the blank lines it was given.',
         );
         $this->assertSame(
             $whitespaceAfterIndicator,
             $format->whitespaceAfterIndicator,
-            'The format should keep the whitespace behind the indicator it was constructed with.',
+            'The format should keep the whitespace behind the indicator it was given.',
         );
     }
 
@@ -60,10 +60,10 @@ final class SequenceItemFormatTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        new SequenceItemFormat(
-            blankLinesBefore: $blankLinesBefore,
-            whitespaceAfterIndicator: $whitespaceAfterIndicator,
-        );
+        new SequenceItemFormat()
+            ->withBlankLinesBefore($blankLinesBefore)
+            ->withWhitespaceAfterIndicator($whitespaceAfterIndicator)
+        ;
     }
 
     /**
@@ -96,7 +96,7 @@ final class SequenceItemFormatTest extends TestCase
 
     public function testWithBlankLinesBefore(): void
     {
-        $format = new SequenceItemFormat(whitespaceAfterIndicator: '  ');
+        $format = new SequenceItemFormat()->withWhitespaceAfterIndicator('  ');
 
         $newFormat = $format->withBlankLinesBefore("\n");
 
@@ -128,7 +128,7 @@ final class SequenceItemFormatTest extends TestCase
 
     public function testWithWhitespaceAfterIndicator(): void
     {
-        $format = new SequenceItemFormat(blankLinesBefore: "\n");
+        $format = new SequenceItemFormat()->withBlankLinesBefore("\n");
 
         $newFormat = $format->withWhitespaceAfterIndicator("\n  ");
 
@@ -179,16 +179,16 @@ final class SequenceItemFormatTest extends TestCase
 
     public function testTheValueCommentAndTheWhitespaceBeforeTheValueAreKept(): void
     {
-        $format = new SequenceItemFormat(isValueCommentBehindIndicator: true, whitespaceBeforeValue: "\n  ");
+        $format = new SequenceItemFormat()->withIsValueCommentBehindIndicator(true)->withWhitespaceBeforeValue("\n  ");
 
         $this->assertTrue(
             $format->isValueCommentBehindIndicator,
-            'The format should keep the place of the comment lines it was constructed with.',
+            'The format should keep the place of the comment lines it was given.',
         );
         $this->assertSame(
             "\n  ",
             $format->whitespaceBeforeValue,
-            'The format should keep the whitespace in front of the value it was constructed with.',
+            'The format should keep the whitespace in front of the value it was given.',
         );
     }
 

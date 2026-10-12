@@ -115,7 +115,9 @@ class YamlSequenceParser extends AbstractNodeParser implements NodeParserInterfa
         [, $closingComment] = $this->stripLineComments($closingYaml);
 
         // A root collection and a collection without entries have no key or "-" to count from
-        $format = new BlockCollectionFormat(blankLinesBehindLastEntry: $this->readBlankLinesInFront($closingYaml));
+        $format = new BlockCollectionFormat()
+            ->withBlankLinesBehindLastEntry($this->readBlankLinesInFront($closingYaml))
+        ;
         if ($parentIndent !== null && $firstBlockIndent !== null) {
             $format = $format->withIndentation($firstBlockIndent - $parentIndent);
         }

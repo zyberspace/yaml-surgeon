@@ -1051,7 +1051,8 @@ final class YamlFlowMappingTest extends TestCase
         $parent = $this->createStub(YamlNode::class);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
 
-        $yamlFlowMapping = new YamlFlowMapping(format: new FlowCollectionFormat(hasBraces: false), parent: $parent);
+        $yamlFlowMapping = new YamlFlowMapping(format: new FlowCollectionFormat()
+            ->withHasBraces(false), parent: $parent);
 
         $this->assertTrue($yamlFlowMapping->format->hasBraces, 'An empty mapping should get braces.');
         $this->assertFalse($parent->wasChanged, 'Fitting the format should not mark the parent as changed.');

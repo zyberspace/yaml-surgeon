@@ -13,36 +13,38 @@ use YamlSurgeon\Node\YamlFlowSequenceItem;
  * A flow entry has no indicator of its own, unlike the `-` of a block sequence entry, so the whitespace on either side
  * is its whole spelling. A line break counts as whitespace here, which is how a flow sequence spans several lines.
  */
-readonly class FlowSequenceItemFormat
+class FlowSequenceItemFormat
 {
     /**
-     * @param string $whitespaceBeforeLineComment    The whitespace between the opener or the comma in front of the
-     *                                               entry and the comment lines in front of the entry, such as the "\n"
-     *                                               of `[` over `  # c` over `  1]`. It is empty without comment lines,
-     *                                               and when they start on the line of the opener or the comma.
-     * @param string $whitespaceBefore               The whitespace between the opener, the comma or the comment lines
-     *                                               in front of the entry and the entry itself.
-     * @param bool   $isValueCommentBehindProperties Whether the comment lines of the value stand between its properties
-     *                                               and the value, as the `# c` of `[!t` over `  # c` over `  a]`.
-     *                                               Otherwise they stand in front of the entry, as in `[# c` over
-     *                                               `  !t a]`.
-     * @param string $whitespaceBeforeValue          The whitespace in front of a value that starts a line of its own
-     *                                               below its properties or its comment lines, such as the "  " of
-     *                                               `[!t` over `  a]`. Below the properties it holds the blank lines
-     *                                               too, as the "\n  " of `[!t` over a blank line over `  a]`. Comment
-     *                                               lines keep the blank lines behind them. It is empty when the value
-     *                                               follows on the line of its properties.
-     * @param string $whitespaceAfter                The whitespace between the entry and the comma or closer behind it.
+     * The whitespace between the opener or the comma in front of the entry and the comment lines in front of the entry,
+     * such as the "\n" of `[` over `  # c` over `  1]`. It is empty without comment lines, and when they start on the
+     * line of the opener or the comma.
      */
-    public function __construct(
-        public string $whitespaceBeforeLineComment = '',
-        public string $whitespaceBefore = '',
-        public bool $isValueCommentBehindProperties = false,
-        public string $whitespaceBeforeValue = '',
-        public string $whitespaceAfter = '',
-    ) {
-        $this->guard();
-    }
+    public private(set) string $whitespaceBeforeLineComment = '';
+
+    /**
+     * The whitespace between the opener, the comma or the comment lines in front of the entry and the entry itself.
+     */
+    public private(set) string $whitespaceBefore = '';
+
+    /**
+     * Whether the comment lines of the value stand between its properties and the value, as the `# c` of `[!t` over `
+     * # c` over `  a]`. Otherwise they stand in front of the entry, as in `[# c` over `  !t a]`.
+     */
+    public private(set) bool $isValueCommentBehindProperties = false;
+
+    /**
+     * The whitespace in front of a value that starts a line of its own below its properties or its comment lines, such
+     * as the "  " of `[!t` over `  a]`. Below the properties it holds the blank lines too, as the "\n  " of `[!t` over
+     * a blank line over `  a]`. Comment lines keep the blank lines behind them. It is empty when the value follows on
+     * the line of its properties.
+     */
+    public private(set) string $whitespaceBeforeValue = '';
+
+    /**
+     * The whitespace between the entry and the comma or closer behind it.
+     */
+    public private(set) string $whitespaceAfter = '';
 
     /**
      * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does

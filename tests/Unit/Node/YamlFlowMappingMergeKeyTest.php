@@ -80,7 +80,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
 
     public function testChangingTheFormatMarksTheNodeAsChanged(): void
     {
-        $format = new FlowMappingKeyValuePairFormat(whitespaceBefore: ' ', whitespaceAfterColon: '');
+        $format = new FlowMappingKeyValuePairFormat()->withWhitespaceBefore(' ')->withWhitespaceAfterColon('');
         $mergeKey = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $mergeKey->format = $format;
@@ -100,7 +100,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
 
         new YamlFlowMappingMergeKey(
             $this->createStub(YamlNode::class),
-            format: new FlowMappingKeyValuePairFormat(keyType: $keyType),
+            format: new FlowMappingKeyValuePairFormat()->withKeyType($keyType),
         );
     }
 
@@ -115,7 +115,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
             $keyType->name,
         ));
 
-        $mergeKey->format = new FlowMappingKeyValuePairFormat(keyType: $keyType);
+        $mergeKey->format = new FlowMappingKeyValuePairFormat()->withKeyType($keyType);
     }
 
     /**

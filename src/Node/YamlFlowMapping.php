@@ -181,7 +181,7 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
         $pair = new YamlFlowMappingKeyValuePair(
             $offset,
             $value,
-            format: new FlowMappingKeyValuePairFormat(whitespaceBefore: $data === [] ? '' : ' '),
+            format: new FlowMappingKeyValuePairFormat()->withWhitespaceBefore($data === [] ? '' : ' '),
             parent: $this,
         );
         $pair->adoptChild($value);

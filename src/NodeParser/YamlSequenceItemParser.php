@@ -221,14 +221,13 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
 
         $sequenceItem = new YamlSequenceItem(
             $value,
-            format: new SequenceItemFormat(
-                blankLinesBefore: $blankLinesBefore,
-                whitespaceAfterIndicator: $whitespaceAfterIndicator,
-                isValueCommentBehindIndicator: $isValueCommentBehindIndicator,
-                isValueCommentInFrontOfProperties: $propertiesComment !== null,
-                isValueTrailingCommentBehindIndicator: $valueTrailingComment !== null,
-                whitespaceBeforeValue: $whitespaceBeforeValue,
-            ),
+            format: new SequenceItemFormat()
+                ->withBlankLinesBefore($blankLinesBefore)
+                ->withWhitespaceAfterIndicator($whitespaceAfterIndicator)
+                ->withIsValueCommentBehindIndicator($isValueCommentBehindIndicator)
+                ->withIsValueCommentInFrontOfProperties($propertiesComment !== null)
+                ->withIsValueTrailingCommentBehindIndicator($valueTrailingComment !== null)
+                ->withWhitespaceBeforeValue($whitespaceBeforeValue),
             lineComment: $valueLineComment === $lineComment ? null : $lineComment,
             trailingComment: $valueTrailingComment === null ? $indicatorLineComment : null,
             parent: $parent,

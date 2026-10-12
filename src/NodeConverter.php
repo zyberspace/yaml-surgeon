@@ -50,10 +50,10 @@ class NodeConverter
                 default => $value,
             };
 
-            $format = new FlowMappingKeyValuePairFormat(
-                keyType: $entry->format->keyType,
-                whitespaceBefore: $entries === [] ? '' : ' ',
-            );
+            $format = new FlowMappingKeyValuePairFormat()
+                ->withKeyType($entry->format->keyType)
+                ->withWhitespaceBefore($entries === [] ? '' : ' ')
+            ;
 
             if ($entry instanceof YamlMappingMergeKey) {
                 $mergeKey = new YamlFlowMappingMergeKey(
@@ -122,7 +122,7 @@ class NodeConverter
 
             $flowItem = new YamlFlowSequenceItem(
                 $value,
-                format: new FlowSequenceItemFormat(whitespaceBefore: $items === [] ? '' : ' '),
+                format: new FlowSequenceItemFormat()->withWhitespaceBefore($items === [] ? '' : ' '),
                 lineComment: $item->lineComment,
                 trailingComment: $item->trailingComment,
                 parent: $flowSequence,
@@ -171,7 +171,7 @@ class NodeConverter
                 };
             }
 
-            $format = new MappingKeyValuePairFormat(keyType: $entry->format->keyType);
+            $format = new MappingKeyValuePairFormat()->withKeyType($entry->format->keyType);
 
             if ($entry instanceof YamlFlowMappingMergeKey) {
                 $mergeKey = new YamlMappingMergeKey(

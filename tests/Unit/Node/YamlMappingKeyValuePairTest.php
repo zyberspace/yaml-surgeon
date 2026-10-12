@@ -349,7 +349,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
             yaml: $this->createStub(YamlReference::class),
         );
 
-        $this->assertSame($keyTag, $pair->keyTag, 'The pair should hold the key tag it was constructed with.');
+        $this->assertSame($keyTag, $pair->keyTag, 'The pair should hold the key tag it was given.');
         $this->assertFalse($pair->wasChanged, 'A freshly parsed pair is not changed.');
     }
 
@@ -455,7 +455,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $pair = new YamlMappingKeyValuePair(
             $key,
             $this->createStub(YamlNode::class),
-            format: new MappingKeyValuePairFormat(keyType: $keyType),
+            format: new MappingKeyValuePairFormat()->withKeyType($keyType),
         );
 
         $this->assertSame($expected, $pair->format->keyType, 'A pair without a source should quote its key as needed.');

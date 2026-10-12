@@ -556,12 +556,11 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     # c
                     1
                 YAML,
-            'expectedFormat' => new FlowMappingKeyValuePairFormat(
-                whitespaceBefore: "\n  ",
-                whitespaceAfterColon: "\n",
-                isValueCommentBehindColon: true,
-                whitespaceBeforeValue: '    ',
-            ),
+            'expectedFormat' => new FlowMappingKeyValuePairFormat()
+                ->withWhitespaceBefore("\n  ")
+                ->withWhitespaceAfterColon("\n")
+                ->withIsValueCommentBehindColon(true)
+                ->withWhitespaceBeforeValue('    '),
         ];
 
         yield 'comment lines below a comment behind the colon' => [
@@ -571,22 +570,20 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     # c
                     1
                 YAML,
-            'expectedFormat' => new FlowMappingKeyValuePairFormat(
-                whitespaceBefore: "\n  ",
-                whitespaceAfterColon: "\n",
-                isValueCommentBehindColon: true,
-                whitespaceBeforeValue: '    ',
-            ),
+            'expectedFormat' => new FlowMappingKeyValuePairFormat()
+                ->withWhitespaceBefore("\n  ")
+                ->withWhitespaceAfterColon("\n")
+                ->withIsValueCommentBehindColon(true)
+                ->withWhitespaceBeforeValue('    '),
         ];
 
         yield 'spaces behind the colon in front of comment lines' => [
             'yaml' => "\n  a:   \n    # c\n    1",
-            'expectedFormat' => new FlowMappingKeyValuePairFormat(
-                whitespaceBefore: "\n  ",
-                whitespaceAfterColon: "   \n",
-                isValueCommentBehindColon: true,
-                whitespaceBeforeValue: '    ',
-            ),
+            'expectedFormat' => new FlowMappingKeyValuePairFormat()
+                ->withWhitespaceBefore("\n  ")
+                ->withWhitespaceAfterColon("   \n")
+                ->withIsValueCommentBehindColon(true)
+                ->withWhitespaceBeforeValue('    '),
         ];
 
         yield 'comment lines and blank lines in front of an anchor in another column' => [
@@ -598,12 +595,11 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
 
                     &x 1
                 YAML,
-            'expectedFormat' => new FlowMappingKeyValuePairFormat(
-                whitespaceBefore: "\n  ",
-                whitespaceAfterColon: "\n    ",
-                isValueCommentBehindColon: true,
-                isValueCommentInFrontOfProperties: true,
-            ),
+            'expectedFormat' => new FlowMappingKeyValuePairFormat()
+                ->withWhitespaceBefore("\n  ")
+                ->withWhitespaceAfterColon("\n    ")
+                ->withIsValueCommentBehindColon(true)
+                ->withIsValueCommentInFrontOfProperties(true),
         ];
 
         yield 'comment lines in front of the anchor' => [
@@ -613,12 +609,11 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     # c
                     &x 1
                 YAML,
-            'expectedFormat' => new FlowMappingKeyValuePairFormat(
-                whitespaceBefore: "\n  ",
-                whitespaceAfterColon: "\n    ",
-                isValueCommentBehindColon: true,
-                isValueCommentInFrontOfProperties: true,
-            ),
+            'expectedFormat' => new FlowMappingKeyValuePairFormat()
+                ->withWhitespaceBefore("\n  ")
+                ->withWhitespaceAfterColon("\n    ")
+                ->withIsValueCommentBehindColon(true)
+                ->withIsValueCommentInFrontOfProperties(true),
         ];
 
         yield 'comment lines in front of the tag of a value below it' => [
@@ -629,13 +624,12 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     !!str
                       1
                 YAML,
-            'expectedFormat' => new FlowMappingKeyValuePairFormat(
-                whitespaceBefore: "\n  ",
-                whitespaceAfterColon: "\n    ",
-                isValueCommentBehindColon: true,
-                isValueCommentInFrontOfProperties: true,
-                whitespaceBeforeValue: '      ',
-            ),
+            'expectedFormat' => new FlowMappingKeyValuePairFormat()
+                ->withWhitespaceBefore("\n  ")
+                ->withWhitespaceAfterColon("\n    ")
+                ->withIsValueCommentBehindColon(true)
+                ->withIsValueCommentInFrontOfProperties(true)
+                ->withWhitespaceBeforeValue('      '),
         ];
 
         yield 'comment lines behind the tag' => [
@@ -645,11 +639,10 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                     # c
                     1
                 YAML,
-            'expectedFormat' => new FlowMappingKeyValuePairFormat(
-                whitespaceBefore: "\n  ",
-                isValueCommentBehindColon: true,
-                whitespaceBeforeValue: '    ',
-            ),
+            'expectedFormat' => new FlowMappingKeyValuePairFormat()
+                ->withWhitespaceBefore("\n  ")
+                ->withIsValueCommentBehindColon(true)
+                ->withWhitespaceBeforeValue('    '),
         ];
 
         yield 'value below its tag and a blank line' => [
@@ -659,10 +652,9 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
 
                     1
                 YAML,
-            'expectedFormat' => new FlowMappingKeyValuePairFormat(
-                whitespaceBefore: "\n  ",
-                whitespaceBeforeValue: "\n    ",
-            ),
+            'expectedFormat' => new FlowMappingKeyValuePairFormat()
+                ->withWhitespaceBefore("\n  ")
+                ->withWhitespaceBeforeValue("\n    "),
         ];
 
         yield 'value on the line of its anchor below its tag' => [
@@ -671,7 +663,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                   a: !!str
                     &x 1
                 YAML,
-            'expectedFormat' => new FlowMappingKeyValuePairFormat(whitespaceBefore: "\n  "),
+            'expectedFormat' => new FlowMappingKeyValuePairFormat()->withWhitespaceBefore("\n  "),
         ];
     }
 

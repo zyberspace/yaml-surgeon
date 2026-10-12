@@ -12,19 +12,17 @@ use YamlSurgeon\Node\YamlNull;
  * Records how a null was spelled in the source, so that an edited {@see YamlNull} dumps back in its original style.
  * `a:` stays `a:`, `~` stays `~` and `NULL` stays `NULL`.
  */
-readonly class NullFormat
+class NullFormat
 {
     /**
-     * @param NullType        $type       Empty, `~` or the word `null`.
-     * @param null|LetterCase $letterCase The casing of the word, as in `null`, `Null` or `NULL`. Null for the two
-     *                                    spellings without a word.
+     * Empty, `~` or the word `null`.
      */
-    public function __construct(
-        public NullType $type = NullType::WORD,
-        public ?LetterCase $letterCase = LetterCase::LOWERCASE,
-    ) {
-        $this->guard();
-    }
+    public private(set) NullType $type = NullType::WORD;
+
+    /**
+     * The casing of the word, as in `null`, `Null` or `NULL`. Null for the two spellings without a word.
+     */
+    public private(set) ?LetterCase $letterCase = LetterCase::LOWERCASE;
 
     public function withType(NullType $type): self
     {

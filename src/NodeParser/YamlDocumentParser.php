@@ -142,7 +142,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
 
             $closingYaml = $body->newFromSelf($contentEnd, $body->start + $body->length - $contentEnd);
             [, $closingComment] = $this->stripLineComments($closingYaml);
-            $format = new DocumentFormat(blankLinesBehindRootNode: $this->readBlankLinesInFront($closingYaml));
+            $format = new DocumentFormat()->withBlankLinesBehindRootNode($this->readBlankLinesInFront($closingYaml));
 
             [$childNode, $setChildNodeParent] = $this->createLazyYamlNode(
                 $body->newFromSelf($body->start, $contentEnd - $body->start),
@@ -195,13 +195,13 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
             }
         }
 
-        $format = new DocumentFormat(
-            whitespaceAfterHeader: $whitespaceAfterHeader,
-            whitespaceBeforeRootNode: $whitespaceBeforeRootNode,
-            isRootNodeCommentInFrontOfProperties: $propertiesComment !== null,
-            isRootNodeTrailingCommentBehindMarker: isset($childOptions[self::OPTION_TRAILING_COMMENT]),
-            blankLinesBehindRootNode: $format->blankLinesBehindRootNode,
-        );
+        $format = new DocumentFormat()
+            ->withWhitespaceAfterHeader($whitespaceAfterHeader)
+            ->withWhitespaceBeforeRootNode($whitespaceBeforeRootNode)
+            ->withIsRootNodeCommentInFrontOfProperties($propertiesComment !== null)
+            ->withIsRootNodeTrailingCommentBehindMarker(isset($childOptions[self::OPTION_TRAILING_COMMENT]))
+            ->withBlankLinesBehindRootNode($format->blankLinesBehindRootNode)
+        ;
 
         $document = new YamlDocument(
             $childNode,

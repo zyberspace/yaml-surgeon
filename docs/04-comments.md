@@ -124,8 +124,8 @@ its blank line:
 use YamlSurgeon\Node\Comment;
 
 $shop->trailingComment = new Comment('one shop per file');
-$shop['name']->trailingComment = new Comment('shown in the page title', spacesBefore: 4);
-$shop['locales']->lineComment = new Comment('Languages the shop is translated into', spacesBefore: 2);
+$shop['name']->trailingComment = new Comment('shown in the page title')->withSpacesBefore(4);
+$shop['locales']->lineComment = new Comment('Languages the shop is translated into')->withSpacesBefore(2);
 ```
 
 ```yaml
@@ -135,17 +135,18 @@ shop: # one shop per file
   locales: [en, de]
 ```
 
-The text is the first argument, without the `#` sign. `spacesBefore` defaults to `1`, which puts a trailing comment
-one space behind its value. For a line comment, `spacesBefore` is the column of the `#` sign, so pass the indentation
-of the key the comment stands above. `leadingSpaces` defaults to `1`, the space between the `#` sign and the text.
+The constructor takes only the text, without the `#` sign. `spacesBefore` defaults to `1`, which puts a trailing
+comment one space behind its value. For a line comment, `spacesBefore` is the column of the `#` sign, so pass the
+indentation of the key the comment stands above to `withSpacesBefore()`. `leadingSpaces` defaults to `1`, the space
+between the `#` sign and the text.
 
 To add comment lines below the last entry of a file, set the closing comment:
 
 ```php
-$documents[0]->data->closingComment = new Comment('End of the shop settings', spacesBefore: 0);
+$documents[0]->data->closingComment = new Comment('End of the shop settings')->withSpacesBefore(0);
 ```
 
-With `spacesBefore: 0`, the line `# End of the shop settings` starts in the first column, below `locales`.
+With `withSpacesBefore(0)`, the line `# End of the shop settings` starts in the first column, below `locales`.
 
 ## Removing a Comment
 
@@ -167,10 +168,8 @@ Removing a node also removes its comments. Replacing a node removes them too, so
 A line comment over several lines is one `Comment`. Its `comment` property joins the lines with `"\n"`:
 
 ```php
-$shop['locales']->lineComment = new Comment(
-    "Languages the shop is translated into\nAdd a locale here first",
-    spacesBefore: 2,
-);
+$shop['locales']->lineComment = new Comment("Languages the shop is translated into\nAdd a locale here first")
+    ->withSpacesBefore(2);
 ```
 
 ```yaml

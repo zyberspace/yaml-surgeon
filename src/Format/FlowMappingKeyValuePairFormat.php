@@ -14,60 +14,64 @@ use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
  * The key's quoting has to be recorded here too, because a colon may be glued to its key only when that key is
  * quoted. Dumping `{"a":1}` without knowing about the quotes would write the invalid `{a:1}`.
  */
-readonly class FlowMappingKeyValuePairFormat
+class FlowMappingKeyValuePairFormat
 {
     /**
-     * @param StringType $keyType                           Plain, or one of the two quoting styles. A key is never a
-     *                                                      block scalar.
-     * @param string     $whitespaceBeforeLineComment       The whitespace between the opener or the comma in front of
-     *                                                      the pair and the comment lines in front of the pair, such as
-     *                                                      the "\n" of `{` over `  # c` over `  a: 1}`. It is empty
-     *                                                      without comment lines, and when they start on the line of
-     *                                                      the opener or the comma.
-     * @param string     $whitespaceBefore                  The whitespace between the opener, the comma or the comment
-     *                                                      lines in front of the pair and the key.
-     * @param string     $whitespaceBeforeColon             The whitespace between the key and the colon, as in
-     *                                                      `{b : c}`.
-     * @param string     $whitespaceAfterColon              The whitespace between the colon and the value, its
-     *                                                      properties or its comment lines. It is empty for the glued
-     *                                                      colon of `{"a":1}` and for a pair without a value. In front
-     *                                                      of comment lines it ends with the line break, because a
-     *                                                      comment line holds the blank lines in front of it and its
-     *                                                      own indentation. When properties follow the comment lines,
-     *                                                      the indentation of the properties' line follows that line
-     *                                                      break, as the "\n  " of `{a:` over `  # c` over `  !t b}`.
-     * @param bool       $isValueCommentBehindColon         Whether the comment lines of the value stand between the
-     *                                                      colon and the value, as the `# c` of `{a: !t` over `  # c`
-     *                                                      over `  b}`, or of `{a:` over `  # c` over `  b}`. Otherwise
-     *                                                      they stand in front of the pair, as in `{# c` over
-     *                                                      `  a: b}`.
-     * @param bool       $isValueCommentInFrontOfProperties Whether the comment lines of the value stand between the
-     *                                                      colon and the properties, as the `# c` of `{a:` over `  # c`
-     *                                                      over `  !t b}`. Otherwise they stand behind the properties,
-     *                                                      as in `{a: !t` over `  # c` over `  b}`.
-     * @param string     $whitespaceBeforeValue             The whitespace in front of a value that starts a line of its
-     *                                                      own below its properties or its comment lines, such as the
-     *                                                      "  " of `{a: !t` over `  b}`. Below the properties it holds
-     *                                                      the blank lines too, as the "\n  " of `{a: !t` over a blank
-     *                                                      line over `  b}`. Comment lines keep the blank lines behind
-     *                                                      them. It is empty when the value follows on the line of its
-     *                                                      properties.
-     * @param string     $whitespaceAfter                   The whitespace between the value and the comma or closer
-     *                                                      behind it.
+     * Plain, or one of the two quoting styles. A key is never a block scalar.
      */
-    public function __construct(
-        public StringType $keyType = StringType::PLAIN,
-        public string $whitespaceBeforeLineComment = '',
-        public string $whitespaceBefore = '',
-        public string $whitespaceBeforeColon = '',
-        public string $whitespaceAfterColon = ' ',
-        public bool $isValueCommentBehindColon = false,
-        public bool $isValueCommentInFrontOfProperties = false,
-        public string $whitespaceBeforeValue = '',
-        public string $whitespaceAfter = '',
-    ) {
-        $this->guard();
-    }
+    public private(set) StringType $keyType = StringType::PLAIN;
+
+    /**
+     * The whitespace between the opener or the comma in front of the pair and the comment lines in front of the pair,
+     * such as the "\n" of `{` over `  # c` over `  a: 1}`. It is empty without comment lines, and when they start on
+     * the line of the opener or the comma.
+     */
+    public private(set) string $whitespaceBeforeLineComment = '';
+
+    /**
+     * The whitespace between the opener, the comma or the comment lines in front of the pair and the key.
+     */
+    public private(set) string $whitespaceBefore = '';
+
+    /**
+     * The whitespace between the key and the colon, as in `{b : c}`.
+     */
+    public private(set) string $whitespaceBeforeColon = '';
+
+    /**
+     * The whitespace between the colon and the value, its properties or its comment lines. It is empty for the glued
+     * colon of `{"a":1}` and for a pair without a value. In front of comment lines it ends with the line break, because
+     * a comment line holds the blank lines in front of it and its own indentation. When properties follow the comment
+     * lines, the indentation of the properties' line follows that line break, as the "\n  " of `{a:` over `  # c` over
+     * `  !t b}`.
+     */
+    public private(set) string $whitespaceAfterColon = ' ';
+
+    /**
+     * Whether the comment lines of the value stand between the colon and the value, as the `# c` of `{a: !t` over `  #
+     * c` over `  b}`, or of `{a:` over `  # c` over `  b}`. Otherwise they stand in front of the pair, as in `{# c`
+     * over `  a: b}`.
+     */
+    public private(set) bool $isValueCommentBehindColon = false;
+
+    /**
+     * Whether the comment lines of the value stand between the colon and the properties, as the `# c` of `{a:` over `
+     * # c` over `  !t b}`. Otherwise they stand behind the properties, as in `{a: !t` over `  # c` over `  b}`.
+     */
+    public private(set) bool $isValueCommentInFrontOfProperties = false;
+
+    /**
+     * The whitespace in front of a value that starts a line of its own below its properties or its comment lines, such
+     * as the "  " of `{a: !t` over `  b}`. Below the properties it holds the blank lines too, as the "\n  " of `{a: !t`
+     * over a blank line over `  b}`. Comment lines keep the blank lines behind them. It is empty when the value follows
+     * on the line of its properties.
+     */
+    public private(set) string $whitespaceBeforeValue = '';
+
+    /**
+     * The whitespace between the value and the comma or closer behind it.
+     */
+    public private(set) string $whitespaceAfter = '';
 
     /**
      * @throws \InvalidArgumentException When a key can not have the type.

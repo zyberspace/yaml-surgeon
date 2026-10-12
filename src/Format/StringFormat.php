@@ -12,48 +12,50 @@ use YamlSurgeon\Node\YamlString;
  * Records how a string was spelled in the source, so that an edited {@see YamlString} dumps back in its original
  * style. `'foo'` stays `'foo'`, `|-` stays `|-` and `>2+` stays `>2+`.
  */
-readonly class StringFormat
+class StringFormat
 {
     /**
-     * @param StringType             $type                      Plain, quoted, or one of the two block scalar styles.
-     * @param null|ChompingIndicator $chomping                  What happens to the line breaks trailing a block scalar
-     *                                                          body. Null for the styles that have no body.
-     * @param null|int               $indentationIndicator      The digits of a `|2` header, or null when the header
-     *                                                          has none and the indentation is detected instead.
-     * @param null|bool              $chompingBeforeIndentation True when the chomping indicator comes first, as in
-     *                                                          `|-2`, and false for `|2-`. Null unless the header
-     *                                                          writes both.
-     * @param null|int               $bodyIndentation           How many spaces indent the body, counted from the node
-     *                                                          the block scalar hangs under, the way the indentation
-     *                                                          indicator counts. The data holds the body with exactly
-     *                                                          those spaces taken off, so this is their only record.
-     *                                                          Null for the styles without a body, and for a body with
-     *                                                          no line to take an indentation from.
-     * @param null|int               $continuationIndent        How many spaces indent the first continuation line of a
-     *                                                          scalar spanning lines, counted the same way. The data
-     *                                                          holds the folded scalar, which no longer shows where its
-     *                                                          lines were broken, so this is their only record. Null
-     *                                                          for a scalar written on one line, and for the two block
-     *                                                          scalar styles, which record their body indentation
-     *                                                          instead.
-     * @param null|int               $lineBreakColumn           The column a regenerated scalar breaks its lines at,
-     *                                                          such as 80 or 120, guessed from the longest line of the
-     *                                                          source. Null keeps each line of the data on one line,
-     *                                                          as for a plain or quoted scalar written on one line.
-     *                                                          Always null for the literal style, which keeps its own
-     *                                                          line breaks.
+     * Plain, quoted, or one of the two block scalar styles.
      */
-    public function __construct(
-        public StringType $type = StringType::PLAIN,
-        public ?ChompingIndicator $chomping = null,
-        public ?int $indentationIndicator = null,
-        public ?bool $chompingBeforeIndentation = null,
-        public ?int $bodyIndentation = null,
-        public ?int $continuationIndent = null,
-        public ?int $lineBreakColumn = null,
-    ) {
-        $this->guard();
-    }
+    public private(set) StringType $type = StringType::PLAIN;
+
+    /**
+     * What happens to the line breaks trailing a block scalar body. Null for the styles that have no body.
+     */
+    public private(set) ?ChompingIndicator $chomping = null;
+
+    /**
+     * The digits of a `|2` header, or null when the header has none and the indentation is detected instead.
+     */
+    public private(set) ?int $indentationIndicator = null;
+
+    /**
+     * True when the chomping indicator comes first, as in `|-2`, and false for `|2-`. Null unless the header writes
+     * both.
+     */
+    public private(set) ?bool $chompingBeforeIndentation = null;
+
+    /**
+     * How many spaces indent the body, counted from the node the block scalar hangs under, the way the indentation
+     * indicator counts. The data holds the body with exactly those spaces taken off, so this is their only record. Null
+     * for the styles without a body, and for a body with no line to take an indentation from.
+     */
+    public private(set) ?int $bodyIndentation = null;
+
+    /**
+     * How many spaces indent the first continuation line of a scalar spanning lines, counted the same way. The data
+     * holds the folded scalar, which no longer shows where its lines were broken, so this is their only record. Null
+     * for a scalar written on one line, and for the two block scalar styles, which record their body indentation
+     * instead.
+     */
+    public private(set) ?int $continuationIndent = null;
+
+    /**
+     * The column a regenerated scalar breaks its lines at, such as 80 or 120, guessed from the longest line of the
+     * source. Null keeps each line of the data on one line, as for a plain or quoted scalar written on one line. Always
+     * null for the literal style, which keeps its own line breaks.
+     */
+    public private(set) ?int $lineBreakColumn = null;
 
     public function withType(StringType $type): self
     {
@@ -89,26 +91,38 @@ readonly class StringFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type has no block scalar body, or when writing the indicator changes
-     *                                   whether an order is needed. Call {@see withType()} first to switch the type or
-     *                                   to fill in the order, if needed.
+     * Brings {@see $chompingBeforeIndentation} in line, so it becomes false when the header starts to write both
+     * indicators, and null when it stops.
+     *
+     * @throws \InvalidArgumentException When the type has no block scalar body. Call {@see withType()} first to switch
+     *                                   the type, if needed.
      */
     public function withChomping(?ChompingIndicator $chomping): self
     {
-        $format = clone ($this, ['chomping' => $chomping]);
+        $writesBothIndicators = $chomping !== ChompingIndicator::CLIP && $this->indentationIndicator !== null;
+        $format = clone ($this, [
+            'chomping' => $chomping,
+            'chompingBeforeIndentation' => $writesBothIndicators ? $this->chompingBeforeIndentation ?? false : null,
+        ]);
         $format->guard();
 
         return $format;
     }
 
     /**
-     * @throws \InvalidArgumentException When the type has no block scalar header, the indicator is negative, or
-     *                                   writing it changes whether an order is needed. Call {@see withType()} first to
-     *                                   switch the type or to fill in the order, if needed.
+     * Brings {@see $chompingBeforeIndentation} in line, so it becomes false when the header starts to write both
+     * indicators, and null when it stops.
+     *
+     * @throws \InvalidArgumentException When the type has no block scalar header, or the indicator is negative. Call
+     *                                   {@see withType()} first to switch the type, if needed.
      */
     public function withIndentationIndicator(?int $indentationIndicator): self
     {
-        $format = clone ($this, ['indentationIndicator' => $indentationIndicator]);
+        $writesBothIndicators = $this->chomping !== ChompingIndicator::CLIP && $indentationIndicator !== null;
+        $format = clone ($this, [
+            'indentationIndicator' => $indentationIndicator,
+            'chompingBeforeIndentation' => $writesBothIndicators ? $this->chompingBeforeIndentation ?? false : null,
+        ]);
         $format->guard();
 
         return $format;

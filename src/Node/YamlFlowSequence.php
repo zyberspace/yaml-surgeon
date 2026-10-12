@@ -106,7 +106,7 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
             // An appended entry has no spelling of its own yet, so it gets the plainest one, as in `[1, 2]`
             $item = new YamlFlowSequenceItem(
                 $value,
-                format: new FlowSequenceItemFormat(whitespaceBefore: $data === [] ? '' : ' '),
+                format: new FlowSequenceItemFormat()->withWhitespaceBefore($data === [] ? '' : ' '),
                 parent: $this,
             );
             $item->adoptChild($value);

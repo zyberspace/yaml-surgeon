@@ -163,7 +163,7 @@ class YamlFlowMappingKeyValuePair extends YamlNode
         }
 
         // Below this pair, the string follows the rules of a flow collection
-        $keyNode = new YamlString($key, format: new StringFormat(type: $this->format->keyType), parent: $this);
+        $keyNode = new YamlString($key, format: new StringFormat()->withType($this->format->keyType), parent: $this);
 
         // A plain "<<" is a merge key
         if ($key === '<<' && $keyNode->format->type === StringType::PLAIN) {

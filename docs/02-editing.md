@@ -131,7 +131,7 @@ use YamlSurgeon\Format\StringFormat;
 
 $slogan = new YamlString(
     'Tools for people who build things',
-    format: new StringFormat(type: StringType::SINGLE_QUOTED),
+    format: new StringFormat()->withType(StringType::SINGLE_QUOTED),
 );
 ```
 

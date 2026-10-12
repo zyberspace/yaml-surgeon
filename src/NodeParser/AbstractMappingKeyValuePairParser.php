@@ -307,20 +307,19 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         $keyText = trim((string) $keyYaml);
         $keyLine = substr($firstLine, 0, $keyLength);
         $entry = $this->createEntry(
-            new MappingKeyValuePairFormat(
-                keyType: match (true) {
+            new MappingKeyValuePairFormat()
+                ->withKeyType(match (true) {
                     preg_match(YamlStringParser::QUOTED_SCALAR_PATTERN, $keyText) !== 1 => StringType::PLAIN,
                     $keyText[0] === '"' => StringType::DOUBLE_QUOTED,
                     default => StringType::SINGLE_QUOTED,
-                },
-                blankLinesBefore: $blankLinesBefore,
-                whitespaceBeforeColon: substr($keyLine, \strlen(rtrim($keyLine, ' '))),
-                whitespaceAfterColon: $whitespaceAfterColon,
-                isValueCommentBehindKey: $isValueCommentBehindKey,
-                isValueCommentInFrontOfProperties: $propertiesComment !== null,
-                isValueTrailingCommentBehindKey: $valueTrailingComment !== null,
-                whitespaceBeforeValue: $whitespaceBeforeValue,
-            ),
+                })
+                ->withBlankLinesBefore($blankLinesBefore)
+                ->withWhitespaceBeforeColon(substr($keyLine, \strlen(rtrim($keyLine, ' '))))
+                ->withWhitespaceAfterColon($whitespaceAfterColon)
+                ->withIsValueCommentBehindKey($isValueCommentBehindKey)
+                ->withIsValueCommentInFrontOfProperties($propertiesComment !== null)
+                ->withIsValueTrailingCommentBehindKey($valueTrailingComment !== null)
+                ->withWhitespaceBeforeValue($whitespaceBeforeValue),
             $key,
             $value,
             $parent,

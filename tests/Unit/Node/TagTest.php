@@ -18,15 +18,15 @@ final class TagTest extends TestCase
     #[DataProvider('provideValidCombinationCases')]
     public function testValidCombination(string $name, string $whitespaceAfter): void
     {
-        $tag = new Tag(name: $name, whitespaceAfter: $whitespaceAfter, start: 10);
+        $tag = new Tag(name: $name, start: 10)->withWhitespaceAfter($whitespaceAfter);
 
-        $this->assertSame($name, $tag->name, 'The tag should keep the name it was constructed with.');
+        $this->assertSame($name, $tag->name, 'The tag should keep the name it was given.');
         $this->assertSame(
             $whitespaceAfter,
             $tag->whitespaceAfter,
-            'The tag should keep the whitespace behind it that it was constructed with.',
+            'The tag should keep the whitespace behind it that it was given.',
         );
-        $this->assertSame(10, $tag->start, 'The tag should keep the offset it was constructed with.');
+        $this->assertSame(10, $tag->start, 'The tag should keep the offset it was given.');
     }
 
     /**
@@ -117,138 +117,113 @@ final class TagTest extends TestCase
         $this->assertSame(' ', $tag->whitespaceAfter, 'The tag that was respaced should be left alone.');
     }
 
-    #[DataProvider('provideInvalidCombinationCases')]
-    public function testInvalidCombination(string $name, string $whitespaceAfter, string $expectedMessage): void
+    #[DataProvider('provideInvalidNameCases')]
+    public function testInvalidName(string $name, string $expectedMessage): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        new Tag(name: $name, whitespaceAfter: $whitespaceAfter);
+        new Tag(name: $name);
     }
 
     /**
-     * @return iterable<string, array{name: string, whitespaceAfter: string, expectedMessage: string}>
+     * @return iterable<string, array{name: string, expectedMessage: string}>
      */
-    public static function provideInvalidCombinationCases(): iterable
+    public static function provideInvalidNameCases(): iterable
     {
         yield 'no name at all' => [
             'name' => '',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must start with a "!".',
         ];
 
         yield 'a name written without its indicator' => [
             'name' => 'str',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must start with a "!".',
         ];
 
         yield 'the secondary handle with no suffix behind it' => [
             'name' => '!!',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must not end with a "!".',
         ];
 
         yield 'a named handle with no suffix behind it' => [
             'name' => '!e!',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must not end with a "!".',
         ];
 
         yield 'a name broken by a space' => [
             'name' => '!Foo bar',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name broken by a line break' => [
             'name' => "!Foo\nbar",
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name broken by a carriage return' => [
             'name' => "!Foo\rbar",
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name carrying a flow sequence opener' => [
             'name' => '!Foo[',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name carrying a flow sequence closer' => [
             'name' => '!Foo]',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name carrying a flow mapping opener' => [
             'name' => '!Foo{',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name carrying a flow mapping closer' => [
             'name' => '!Foo}',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a name carrying a comma' => [
             'name' => '!Foo,bar',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name must not contain whitespace or any of "[]{},".',
         ];
 
         yield 'a verbatim tag that is never closed' => [
             'name' => '!<tag:yaml.org,2002:str',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name of a verbatim tag must be closed with a ">".',
         ];
 
         yield 'a verbatim tag with no URI in it' => [
             'name' => '!<>',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name of a verbatim tag must be closed with a ">".',
         ];
 
         yield 'a verbatim tag opened a second time' => [
             'name' => '!<a<b>',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name of a verbatim tag must not contain whitespace, "<" or ">".',
         ];
 
         yield 'a verbatim tag whose URI opens with another "<"' => [
             'name' => '!<<a>',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name of a verbatim tag must not contain whitespace, "<" or ">".',
         ];
 
         yield 'a verbatim tag opened again right in front of its closer' => [
             'name' => '!<a<>',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name of a verbatim tag must not contain whitespace, "<" or ">".',
         ];
 
         yield 'a verbatim tag closed a second time' => [
             'name' => '!<a>b>',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name of a verbatim tag must not contain whitespace, "<" or ">".',
         ];
 
         yield 'a verbatim tag broken by a space' => [
             'name' => '!<a b>',
-            'whitespaceAfter' => ' ',
             'expectedMessage' => 'Tag $name of a verbatim tag must not contain whitespace, "<" or ">".',
-        ];
-
-        yield 'the node behind the tag' => [
-            'name' => '!!str',
-            'whitespaceAfter' => ' 1',
-            'expectedMessage' => 'Tag $whitespaceAfter must be whitespace only.',
         ];
     }
 

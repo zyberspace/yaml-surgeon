@@ -70,7 +70,7 @@ final class WriteNodePropertiesTraitTest extends TestCase
         yield 'no properties' => ['anchor' => null, 'tag' => null, 'shift' => 0, 'expectedProperties' => ['', '']];
 
         yield 'anchor' => [
-            'anchor' => new Anchor(name: 'a', whitespaceAfter: "\n"),
+            'anchor' => new Anchor(name: 'a')->withWhitespaceAfter("\n"),
             'tag' => null,
             'shift' => 0,
             'expectedProperties' => ['&a', "\n"],
@@ -84,7 +84,7 @@ final class WriteNodePropertiesTraitTest extends TestCase
         ];
 
         yield 'anchor written first' => [
-            'anchor' => new Anchor(name: 'a', whitespaceAfter: '  ', start: 3),
+            'anchor' => new Anchor(name: 'a', start: 3)->withWhitespaceAfter('  '),
             'tag' => new Tag(name: '!t', start: 7),
             'shift' => 0,
             'expectedProperties' => ['&a  !t', ' '],
@@ -92,7 +92,7 @@ final class WriteNodePropertiesTraitTest extends TestCase
 
         yield 'tag written first' => [
             'anchor' => new Anchor(name: 'a', start: 7),
-            'tag' => new Tag(name: '!t', whitespaceAfter: '  ', start: 3),
+            'tag' => new Tag(name: '!t', start: 3)->withWhitespaceAfter('  '),
             'shift' => 0,
             'expectedProperties' => ['!t  &a', ' '],
         ];
@@ -105,8 +105,8 @@ final class WriteNodePropertiesTraitTest extends TestCase
         ];
 
         yield 'second property on the line below, moved right' => [
-            'anchor' => new Anchor(name: 'a', whitespaceAfter: "\n  ", start: 3),
-            'tag' => new Tag(name: '!t', whitespaceAfter: "\n", start: 8),
+            'anchor' => new Anchor(name: 'a', start: 3)->withWhitespaceAfter("\n  "),
+            'tag' => new Tag(name: '!t', start: 8)->withWhitespaceAfter("\n"),
             'shift' => 2,
             'expectedProperties' => ["&a\n    !t", "\n"],
         ];

@@ -399,11 +399,9 @@ abstract class AbstractNodeParser
         $name = substr($firstLine, $indicator, $nameLength);
 
         try {
-            $tag = new Tag(
-                name: $name,
-                whitespaceAfter: substr($firstLine, $nodeStart, $whitespaceLength),
-                start: $yaml->start + $indicator,
-            );
+            $tag = new Tag(name: $name, start: $yaml->start + $indicator)
+                ->withWhitespaceAfter(substr($firstLine, $nodeStart, $whitespaceLength))
+            ;
         } catch (\InvalidArgumentException $exception) {
             throw new ParserException(
                 'Can not parse tag "'.addslashes($name).'". '.$exception->getMessage(),
@@ -446,11 +444,8 @@ abstract class AbstractNodeParser
                 start: $yaml->start + $nodeStart + $whitespaceLength,
                 length: $yaml->length === null ? null : $yaml->length - $nodeStart - $whitespaceLength,
             ),
-            new Anchor(
-                name: substr($firstLine, $indicator + 1, $nameLength),
-                whitespaceAfter: substr($firstLine, $nodeStart, $whitespaceLength),
-                start: $yaml->start + $indicator,
-            ),
+            new Anchor(name: substr($firstLine, $indicator + 1, $nameLength), start: $yaml->start + $indicator)
+                ->withWhitespaceAfter(substr($firstLine, $nodeStart, $whitespaceLength)),
         ];
     }
 

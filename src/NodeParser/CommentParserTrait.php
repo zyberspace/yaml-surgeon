@@ -367,14 +367,12 @@ trait CommentParserTrait
 
         $leadingSpaces ??= 0;
 
-        return new Comment(
-            comment: implode(
-                "\n",
-                array_map(static fn (string $line): string => substr($line, $leadingSpaces), $lines),
-            ),
-            spacesBefore: $spacesBefore,
-            leadingSpaces: $leadingSpaces,
-            blankLines: $blankLines,
-        );
+        $comment = implode("\n", array_map(static fn (string $line): string => substr($line, $leadingSpaces), $lines));
+
+        return new Comment(comment: $comment)
+            ->withSpacesBefore($spacesBefore)
+            ->withLeadingSpaces($leadingSpaces)
+            ->withBlankLines($blankLines)
+        ;
     }
 }

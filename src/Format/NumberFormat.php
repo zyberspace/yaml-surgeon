@@ -13,25 +13,32 @@ use YamlSurgeon\Node\YamlNumber;
  * Records how a number was spelled in the source, so that an edited {@see YamlNumber} dumps back in its original
  * style. `0x1A` stays `0x1A`, `1_000` stays `1_000` and `1e3` stays `1e3`.
  */
-readonly class NumberFormat
+class NumberFormat
 {
     /**
-     * @param NumberType      $type              Integer, float, octal, hexadecimal and so on.
-     * @param NumberSign      $sign              "+", "-" or none.
-     * @param bool            $splitByUnderscore Whether the number was split by an underscore, as in 1_000.
-     * @param null|LetterCase $letterCase        The casing of the letters, as in `0x1A` or `0x1a`, `1E3` or `1e3`, and
-     *                                           `.INF`, `.Inf` or `.inf`.
-     * @param null|NumberSign $exponentSign      The exponent's own sign, as in `1E+3` or `1e-3`.
+     * Integer, float, octal, hexadecimal and so on.
      */
-    public function __construct(
-        public NumberType $type = NumberType::INTEGER,
-        public NumberSign $sign = NumberSign::NONE,
-        public bool $splitByUnderscore = false,
-        public ?LetterCase $letterCase = null,
-        public ?NumberSign $exponentSign = null,
-    ) {
-        $this->guard();
-    }
+    public private(set) NumberType $type = NumberType::INTEGER;
+
+    /**
+     * "+", "-" or none.
+     */
+    public private(set) NumberSign $sign = NumberSign::NONE;
+
+    /**
+     * Whether the number was split by an underscore, as in 1_000.
+     */
+    public private(set) bool $splitByUnderscore = false;
+
+    /**
+     * The casing of the letters, as in `0x1A` or `0x1a`, `1E3` or `1e3`, and `.INF`, `.Inf` or `.inf`.
+     */
+    public private(set) ?LetterCase $letterCase = null;
+
+    /**
+     * The exponent's own sign, as in `1E+3` or `1e-3`.
+     */
+    public private(set) ?NumberSign $exponentSign = null;
 
     public function withType(NumberType $type): self
     {

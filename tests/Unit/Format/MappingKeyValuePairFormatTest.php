@@ -23,28 +23,28 @@ final class MappingKeyValuePairFormatTest extends TestCase
         string $whitespaceBeforeColon,
         string $whitespaceAfterColon,
     ): void {
-        $format = new MappingKeyValuePairFormat(
-            keyType: $keyType,
-            blankLinesBefore: $blankLinesBefore,
-            whitespaceBeforeColon: $whitespaceBeforeColon,
-            whitespaceAfterColon: $whitespaceAfterColon,
-        );
+        $format = new MappingKeyValuePairFormat()
+            ->withKeyType($keyType)
+            ->withBlankLinesBefore($blankLinesBefore)
+            ->withWhitespaceBeforeColon($whitespaceBeforeColon)
+            ->withWhitespaceAfterColon($whitespaceAfterColon)
+        ;
 
-        $this->assertSame($keyType, $format->keyType, 'The format should keep the key type it was constructed with.');
+        $this->assertSame($keyType, $format->keyType, 'The format should keep the key type it was given.');
         $this->assertSame(
             $blankLinesBefore,
             $format->blankLinesBefore,
-            'The format should keep the blank lines it was constructed with.',
+            'The format should keep the blank lines it was given.',
         );
         $this->assertSame(
             $whitespaceBeforeColon,
             $format->whitespaceBeforeColon,
-            'The format should keep the whitespace in front of the colon it was constructed with.',
+            'The format should keep the whitespace in front of the colon it was given.',
         );
         $this->assertSame(
             $whitespaceAfterColon,
             $format->whitespaceAfterColon,
-            'The format should keep the whitespace behind the colon it was constructed with.',
+            'The format should keep the whitespace behind the colon it was given.',
         );
     }
 
@@ -105,12 +105,12 @@ final class MappingKeyValuePairFormatTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        new MappingKeyValuePairFormat(
-            keyType: $keyType,
-            blankLinesBefore: $blankLinesBefore,
-            whitespaceBeforeColon: $whitespaceBeforeColon,
-            whitespaceAfterColon: $whitespaceAfterColon,
-        );
+        new MappingKeyValuePairFormat()
+            ->withKeyType($keyType)
+            ->withBlankLinesBefore($blankLinesBefore)
+            ->withWhitespaceBeforeColon($whitespaceBeforeColon)
+            ->withWhitespaceAfterColon($whitespaceAfterColon)
+        ;
     }
 
     /**
@@ -183,11 +183,11 @@ final class MappingKeyValuePairFormatTest extends TestCase
 
     public function testWithKeyType(): void
     {
-        $format = new MappingKeyValuePairFormat(
-            blankLinesBefore: "\n",
-            whitespaceBeforeColon: ' ',
-            whitespaceAfterColon: '  ',
-        );
+        $format = new MappingKeyValuePairFormat()
+            ->withBlankLinesBefore("\n")
+            ->withWhitespaceBeforeColon(' ')
+            ->withWhitespaceAfterColon('  ')
+        ;
 
         $newFormat = $format->withKeyType(StringType::DOUBLE_QUOTED);
 
@@ -283,16 +283,16 @@ final class MappingKeyValuePairFormatTest extends TestCase
 
     public function testTheValueCommentAndTheWhitespaceBeforeTheValueAreKept(): void
     {
-        $format = new MappingKeyValuePairFormat(isValueCommentBehindKey: true, whitespaceBeforeValue: "\n  ");
+        $format = new MappingKeyValuePairFormat()->withIsValueCommentBehindKey(true)->withWhitespaceBeforeValue("\n  ");
 
         $this->assertTrue(
             $format->isValueCommentBehindKey,
-            'The format should keep the place of the comment lines it was constructed with.',
+            'The format should keep the place of the comment lines it was given.',
         );
         $this->assertSame(
             "\n  ",
             $format->whitespaceBeforeValue,
-            'The format should keep the whitespace in front of the value it was constructed with.',
+            'The format should keep the whitespace in front of the value it was given.',
         );
     }
 

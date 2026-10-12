@@ -60,7 +60,7 @@ final class YamlAliasTest extends TestCase
 
     public function testConstructorTakesTheComments(): void
     {
-        $lineComment = new Comment(comment: 'above', spacesBefore: 0);
+        $lineComment = new Comment(comment: 'above')->withSpacesBefore(0);
         $trailingComment = new Comment(comment: 'behind');
 
         $alias = new YamlAlias('base', lineComment: $lineComment, trailingComment: $trailingComment);

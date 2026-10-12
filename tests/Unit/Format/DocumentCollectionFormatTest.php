@@ -17,12 +17,12 @@ final class DocumentCollectionFormatTest extends TestCase
 {
     public function testConstruct(): void
     {
-        $format = new DocumentCollectionFormat(lineBreak: LineBreak::CRLF);
+        $format = new DocumentCollectionFormat()->withLineBreak(LineBreak::CRLF);
 
         $this->assertSame(
             LineBreak::CRLF,
             $format->lineBreak,
-            'The format should keep the line break it was constructed with.',
+            'The format should keep the line break it was given.',
         );
     }
 

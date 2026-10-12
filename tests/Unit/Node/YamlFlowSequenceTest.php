@@ -401,7 +401,7 @@ final class YamlFlowSequenceTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
 
         $yamlFlowSequence = new YamlFlowSequence(
-            format: new FlowCollectionFormat(hasTrailingComma: true),
+            format: new FlowCollectionFormat()->withHasTrailingComma(true),
             parent: $parent,
         );
 

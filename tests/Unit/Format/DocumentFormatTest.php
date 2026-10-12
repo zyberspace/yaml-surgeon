@@ -18,12 +18,12 @@ final class DocumentFormatTest extends TestCase
     #[DataProvider('provideValidValueCases')]
     public function testValidValue(string $blankLinesBehindRootNode): void
     {
-        $format = new DocumentFormat(blankLinesBehindRootNode: $blankLinesBehindRootNode);
+        $format = new DocumentFormat()->withBlankLinesBehindRootNode($blankLinesBehindRootNode);
 
         $this->assertSame(
             $blankLinesBehindRootNode,
             $format->blankLinesBehindRootNode,
-            'The format should keep the blank lines it was constructed with.',
+            'The format should keep the blank lines it was given.',
         );
     }
 
@@ -70,17 +70,17 @@ final class DocumentFormatTest extends TestCase
 
     public function testTheWhitespaceAroundTheHeaderIsKept(): void
     {
-        $format = new DocumentFormat(whitespaceAfterHeader: "\n  ", whitespaceBeforeRootNode: "\n");
+        $format = new DocumentFormat()->withWhitespaceAfterHeader("\n  ")->withWhitespaceBeforeRootNode("\n");
 
         $this->assertSame(
             "\n  ",
             $format->whitespaceAfterHeader,
-            'The format should keep the whitespace behind the header it was constructed with.',
+            'The format should keep the whitespace behind the header it was given.',
         );
         $this->assertSame(
             "\n",
             $format->whitespaceBeforeRootNode,
-            'The format should keep the whitespace in front of the root node it was constructed with.',
+            'The format should keep the whitespace in front of the root node it was given.',
         );
     }
 
@@ -90,7 +90,7 @@ final class DocumentFormatTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        new DocumentFormat(blankLinesBehindRootNode: $blankLinesBehindRootNode);
+        new DocumentFormat()->withBlankLinesBehindRootNode($blankLinesBehindRootNode);
     }
 
     /**
@@ -127,7 +127,7 @@ final class DocumentFormatTest extends TestCase
 
     public function testWithBlankLinesBehindRootNodeGuardsAgainstSpacesAtTheEnd(): void
     {
-        $format = new DocumentFormat(blankLinesBehindRootNode: "\n");
+        $format = new DocumentFormat()->withBlankLinesBehindRootNode("\n");
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(

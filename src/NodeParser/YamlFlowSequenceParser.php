@@ -104,11 +104,11 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
         [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
 
         // The first item on a line of its own shows how far the items sit to the right of the key or "-"
-        $format = new FlowCollectionFormat(
-            hasTrailingComma: $hasTrailingComma,
-            paddingBeforeClosingComment: $paddingBeforeClosingComment,
-            paddingBeforeCloser: $paddingBeforeCloser,
-        );
+        $format = new FlowCollectionFormat()
+            ->withHasTrailingComma($hasTrailingComma)
+            ->withPaddingBeforeClosingComment($paddingBeforeClosingComment)
+            ->withPaddingBeforeCloser($paddingBeforeCloser)
+        ;
         $parentIndent = $this->readParentIndentOption($options);
         foreach ($entryYamls as $entryYaml) {
             if (preg_match('/^\s*\n( *)\S/', (string) $entryYaml, $matches) === 1) {

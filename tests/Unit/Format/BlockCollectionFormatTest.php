@@ -18,16 +18,16 @@ final class BlockCollectionFormatTest extends TestCase
     #[DataProvider('provideValidValueCases')]
     public function testValidValue(int $indentation, string $blankLinesBehindLastEntry): void
     {
-        $format = new BlockCollectionFormat(
-            indentation: $indentation,
-            blankLinesBehindLastEntry: $blankLinesBehindLastEntry,
-        );
+        $format = new BlockCollectionFormat()
+            ->withIndentation($indentation)
+            ->withBlankLinesBehindLastEntry($blankLinesBehindLastEntry)
+        ;
 
         $this->assertSame($indentation, $format->indentation, 'The format should keep the indentation it was given.');
         $this->assertSame(
             $blankLinesBehindLastEntry,
             $format->blankLinesBehindLastEntry,
-            'The format should keep the blank lines it was constructed with.',
+            'The format should keep the blank lines it was given.',
         );
     }
 
@@ -62,7 +62,10 @@ final class BlockCollectionFormatTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        new BlockCollectionFormat(indentation: $indentation, blankLinesBehindLastEntry: $blankLinesBehindLastEntry);
+        new BlockCollectionFormat()
+            ->withIndentation($indentation)
+            ->withBlankLinesBehindLastEntry($blankLinesBehindLastEntry)
+        ;
     }
 
     /**
@@ -128,7 +131,7 @@ final class BlockCollectionFormatTest extends TestCase
 
     public function testWithBlankLinesBehindLastEntryGuardsAgainstSpacesAtTheEnd(): void
     {
-        $format = new BlockCollectionFormat(blankLinesBehindLastEntry: "\n");
+        $format = new BlockCollectionFormat()->withBlankLinesBehindLastEntry("\n");
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(

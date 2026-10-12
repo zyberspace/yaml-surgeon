@@ -66,7 +66,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         if ($this->readBracelessOption($options)) {
             return $this->createMapping(
                 [$contentYaml],
-                new FlowCollectionFormat(hasBraces: false),
+                new FlowCollectionFormat()->withHasBraces(false),
                 $contentYaml,
                 $firstLineColumn,
                 $options,
@@ -137,11 +137,11 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
 
         // The first pair on a line of its own shows how far the pairs sit to the right of the key or "-"
-        $format = new FlowCollectionFormat(
-            hasTrailingComma: $hasTrailingComma,
-            paddingBeforeClosingComment: $paddingBeforeClosingComment,
-            paddingBeforeCloser: $paddingBeforeCloser,
-        );
+        $format = new FlowCollectionFormat()
+            ->withHasTrailingComma($hasTrailingComma)
+            ->withPaddingBeforeClosingComment($paddingBeforeClosingComment)
+            ->withPaddingBeforeCloser($paddingBeforeCloser)
+        ;
         $parentIndent = $this->readParentIndentOption($options);
         foreach ($entryYamls as $entryYaml) {
             if (preg_match('/^\s*\n( *)\S/', (string) $entryYaml, $matches) === 1) {

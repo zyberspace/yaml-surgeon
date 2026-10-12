@@ -212,7 +212,7 @@ walk may write into the index. A list that is only partly filled would look like
 
 ## Editing an Anchor
 
-`Anchor` is `readonly`, so to change an anchor, you set a new one on the node:
+You can't change the properties of an `Anchor`, so to change an anchor, you set a new one on the node:
 
 ```php
 $node->anchor = $node->anchor->withName('api-limits');

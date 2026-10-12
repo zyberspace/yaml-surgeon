@@ -65,7 +65,7 @@ class YamlBooleanParser implements NodeParserInterface
         }
 
         // A casing beyond the three the core schema lists, as in `tRuE`, is not kept
-        $format = new BooleanFormat(letterCase: match (true) {
+        $format = new BooleanFormat()->withLetterCase(match (true) {
             $source === 'TRUE', $source === 'FALSE' => LetterCase::UPPERCASE,
             ctype_upper($source[0]) => LetterCase::CAPITALIZED,
             default => LetterCase::LOWERCASE,

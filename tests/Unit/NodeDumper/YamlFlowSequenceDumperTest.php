@@ -174,12 +174,12 @@ final class YamlFlowSequenceDumperTest extends TestCase
         ];
 
         yield 'comma behind the last item and padding in front of the closer' => [
-            'format' => new FlowCollectionFormat(hasTrailingComma: true, paddingBeforeCloser: ' '),
+            'format' => new FlowCollectionFormat()->withHasTrailingComma(true)->withPaddingBeforeCloser(' '),
             'expectedChunks' => ['[', '1', ',', ' 2', ',', ' ]'],
         ];
 
         yield 'closer on a line of its own' => [
-            'format' => new FlowCollectionFormat(paddingBeforeCloser: "\n  "),
+            'format' => new FlowCollectionFormat()->withPaddingBeforeCloser("\n  "),
             'expectedChunks' => ['[', '1', ',', ' 2', "\n  ]"],
         ];
     }
@@ -194,7 +194,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
         $reflection->getProperty('format')->setRawValue(
             $sequence,
-            new FlowCollectionFormat(paddingBeforeCloser: '   '),
+            new FlowCollectionFormat()->withPaddingBeforeCloser('   '),
         );
         $reflection->getProperty('data')->setRawValue($sequence, []);
 
@@ -235,7 +235,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
         $reflection->getProperty('format')->setRawValue(
             $sequence,
-            new FlowCollectionFormat(paddingBeforeCloser: "\n    "),
+            new FlowCollectionFormat()->withPaddingBeforeCloser("\n    "),
         );
         $reflection->getProperty('data')->setRawValue($sequence, []);
 
@@ -267,7 +267,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('originalParent')->setValue($mapping, null);
 
         $closingComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($closingComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($closingComment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($closingComment, 4);
         $reflection->getProperty('leadingSpaces')->setRawValue($closingComment, 1);
@@ -280,7 +280,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($sequence, $closingComment);
         $reflection->getProperty('format')->setRawValue(
             $sequence,
-            new FlowCollectionFormat(paddingBeforeClosingComment: "\n", paddingBeforeCloser: '    '),
+            new FlowCollectionFormat()->withPaddingBeforeClosingComment("\n")->withPaddingBeforeCloser('    '),
         );
         $reflection->getProperty('data')->setRawValue($sequence, []);
 
@@ -342,7 +342,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, "c\nd");
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
@@ -370,7 +370,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
         $reflection->getProperty('format')->setRawValue(
             $sequence,
-            new FlowCollectionFormat(indentation: 4, hasTrailingComma: $hasTrailingComma),
+            new FlowCollectionFormat()->withIndentation(4)->withHasTrailingComma($hasTrailingComma),
         );
         $reflection->getProperty('data')->setRawValue($sequence, [$first, $second]);
 
@@ -429,7 +429,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
     public function testDumpWritesTheCommentOfTheLastItem(bool $hasTrailingComma, array $expectedChunks): void
     {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
@@ -452,7 +452,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
         $reflection->getProperty('format')->setRawValue(
             $sequence,
-            new FlowCollectionFormat(hasTrailingComma: $hasTrailingComma),
+            new FlowCollectionFormat()->withHasTrailingComma($hasTrailingComma),
         );
         $reflection->getProperty('data')->setRawValue($sequence, [$item]);
 
@@ -502,7 +502,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($comment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
@@ -521,7 +521,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $first = $this->createStub(YamlFlowSequenceItem::class);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
             $first,
-            new FlowSequenceItemFormat(whitespaceAfter: $whitespaceAfter),
+            new FlowSequenceItemFormat()->withWhitespaceAfter($whitespaceAfter),
         );
         $first->method(PropertyHook::get('value'))->willReturn($firstValue);
         $second = $this->createStub(YamlFlowSequenceItem::class);
@@ -593,7 +593,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $closingComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionObject($closingComment);
+        $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($closingComment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($closingComment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($closingComment, 1);
@@ -610,11 +610,10 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('closingComment')->setRawValue($sequence, $closingComment);
         $reflection->getProperty('format')->setRawValue(
             $sequence,
-            new FlowCollectionFormat(
-                hasTrailingComma: $hasTrailingComma,
-                paddingBeforeClosingComment: $paddingBeforeClosingComment,
-                paddingBeforeCloser: '  ',
-            ),
+            new FlowCollectionFormat()
+                ->withHasTrailingComma($hasTrailingComma)
+                ->withPaddingBeforeClosingComment($paddingBeforeClosingComment)
+                ->withPaddingBeforeCloser('  '),
         );
         $reflection->getProperty('data')->setRawValue($sequence, $hasItem ? [$item] : []);
 

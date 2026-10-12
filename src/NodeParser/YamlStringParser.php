@@ -207,11 +207,10 @@ class YamlStringParser implements NodeParserInterface
 
         return new YamlString(
             $string,
-            format: new StringFormat(
-                type: $type,
-                continuationIndent: $continuationIndent,
-                lineBreakColumn: $lineBreakColumn,
-            ),
+            format: new StringFormat()
+                ->withType($type)
+                ->withContinuationIndent($continuationIndent)
+                ->withLineBreakColumn($lineBreakColumn),
             lineComment: $lineComment,
             trailingComment: $trailingComment,
             parent: $parent,
@@ -369,15 +368,14 @@ class YamlStringParser implements NodeParserInterface
 
         return new YamlString(
             $this->chomp($text, $chomping),
-            format: new StringFormat(
-                type: $type,
-                chomping: $chomping,
-                indentationIndicator: $indentationIndicator,
-                chompingBeforeIndentation: $chompingBeforeIndentation,
+            format: new StringFormat()
+                ->withType($type)
+                ->withChomping($chomping)
+                ->withIndentationIndicator($indentationIndicator)
+                ->withChompingBeforeIndentation($chompingBeforeIndentation)
                 // The indicator counts from the parent node, so the body's indentation is recorded the same way
-                bodyIndentation: $bodyIndentation === null ? null : $bodyIndentation - $parentIndent,
-                lineBreakColumn: $type === StringType::FOLDED ? $this->guessLineBreakColumn($lineEnds) : null,
-            ),
+                ->withBodyIndentation($bodyIndentation === null ? null : $bodyIndentation - $parentIndent)
+                ->withLineBreakColumn($type === StringType::FOLDED ? $this->guessLineBreakColumn($lineEnds) : null),
             lineComment: $lineComment,
             trailingComment: $trailingComment,
             parent: $parent,

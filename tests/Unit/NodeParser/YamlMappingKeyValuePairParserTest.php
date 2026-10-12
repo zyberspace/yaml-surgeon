@@ -2187,7 +2187,9 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         yield 'spaces around the colon' => [
             'yaml' => "foo  :   bar\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceBeforeColon: '  ', whitespaceAfterColon: '   '),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withWhitespaceBeforeColon('  ')
+                ->withWhitespaceAfterColon('   '),
         ];
 
         yield 'indented key' => [
@@ -2199,16 +2201,15 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         yield 'double-quoted key' => [
             'yaml' => "\"foo\": bar\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(keyType: StringType::DOUBLE_QUOTED),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withKeyType(StringType::DOUBLE_QUOTED),
         ];
 
         yield 'single-quoted key' => [
             'yaml' => "'foo' : bar\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(
-                keyType: StringType::SINGLE_QUOTED,
-                whitespaceBeforeColon: ' ',
-            ),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withKeyType(StringType::SINGLE_QUOTED)
+                ->withWhitespaceBeforeColon(' '),
         ];
 
         yield 'key that only starts with a quoted scalar' => [
@@ -2220,7 +2221,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         yield 'blank lines in front' => [
             'yaml' => "\n  \nfoo: bar\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(blankLinesBefore: "\n  \n"),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withBlankLinesBefore("\n  \n"),
         ];
 
         yield 'blank lines in front of the comment lines' => [
@@ -2232,7 +2233,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(blankLinesBefore: "\n"),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withBlankLinesBefore("\n"),
         ];
 
         yield 'scalar below the key' => [
@@ -2242,13 +2243,13 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceAfterColon: "\n  "),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withWhitespaceAfterColon("\n  "),
         ];
 
         yield 'scalar below the key and a blank line' => [
             'yaml' => "foo:  \n\n    bar\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceAfterColon: "  \n\n    "),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withWhitespaceAfterColon("  \n\n    "),
         ];
 
         yield 'scalar spanning lines below the key' => [
@@ -2260,7 +2261,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceAfterColon: "\n  "),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withWhitespaceAfterColon("\n  "),
         ];
 
         yield 'block mapping below the key' => [
@@ -2270,7 +2271,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlMapping::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceAfterColon: ''),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withWhitespaceAfterColon(''),
         ];
 
         yield 'scalar below a comment behind the key' => [
@@ -2280,13 +2281,13 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceAfterColon: "\n  "),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withWhitespaceAfterColon("\n  "),
         ];
 
         yield 'scalar below a comment behind the key and a blank line' => [
             'yaml' => "foo: # c\n\n     bar\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceAfterColon: "\n\n     "),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withWhitespaceAfterColon("\n\n     "),
         ];
 
         yield 'tag below a comment behind the key' => [
@@ -2297,10 +2298,9 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(
-                whitespaceAfterColon: "\n  ",
-                whitespaceBeforeValue: '   ',
-            ),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withWhitespaceAfterColon("\n  ")
+                ->withWhitespaceBeforeValue('   '),
         ];
 
         yield 'block mapping below its tag below the key' => [
@@ -2311,7 +2311,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlMapping::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceAfterColon: "\n  "),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withWhitespaceAfterColon("\n  "),
         ];
 
         yield 'block mapping below its tag below a comment behind the key' => [
@@ -2322,10 +2322,9 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlMapping::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(
-                whitespaceAfterColon: "\n  ",
-                isValueTrailingCommentBehindKey: true,
-            ),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withWhitespaceAfterColon("\n  ")
+                ->withIsValueTrailingCommentBehindKey(true),
         ];
 
         yield 'empty value below its tag below a comment behind the key' => [
@@ -2335,19 +2334,17 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlNull::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(
-                whitespaceAfterColon: "\n  ",
-                isValueTrailingCommentBehindKey: true,
-            ),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withWhitespaceAfterColon("\n  ")
+                ->withIsValueTrailingCommentBehindKey(true),
         ];
 
         yield 'no value behind a comment behind the key' => [
             'yaml' => "foo: # c\n",
             'valueNodeClass' => YamlNull::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(
-                whitespaceAfterColon: '',
-                isValueTrailingCommentBehindKey: true,
-            ),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withWhitespaceAfterColon('')
+                ->withIsValueTrailingCommentBehindKey(true),
         ];
 
         yield 'comment lines of the value below the key' => [
@@ -2359,11 +2356,10 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(
-                whitespaceAfterColon: "\n",
-                isValueCommentBehindKey: true,
-                whitespaceBeforeValue: '  ',
-            ),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withWhitespaceAfterColon("\n")
+                ->withIsValueCommentBehindKey(true)
+                ->withWhitespaceBeforeValue('  '),
         ];
 
         yield 'scalar below its tag below comment lines' => [
@@ -2377,12 +2373,11 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(
-                whitespaceAfterColon: "\n  ",
-                isValueCommentBehindKey: true,
-                isValueCommentInFrontOfProperties: true,
-                whitespaceBeforeValue: '  ',
-            ),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withWhitespaceAfterColon("\n  ")
+                ->withIsValueCommentBehindKey(true)
+                ->withIsValueCommentInFrontOfProperties(true)
+                ->withWhitespaceBeforeValue('  '),
         ];
 
         yield 'block mapping below its tag below comment lines' => [
@@ -2394,11 +2389,10 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlMapping::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(
-                whitespaceAfterColon: "\n  ",
-                isValueCommentBehindKey: true,
-                isValueCommentInFrontOfProperties: true,
-            ),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withWhitespaceAfterColon("\n  ")
+                ->withIsValueCommentBehindKey(true)
+                ->withIsValueCommentInFrontOfProperties(true),
         ];
 
         yield 'empty value below its tag' => [
@@ -2408,7 +2402,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlNull::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceAfterColon: "\n  "),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withWhitespaceAfterColon("\n  "),
         ];
 
         yield 'comment lines of the value below its tag' => [
@@ -2419,28 +2413,27 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(
-                isValueCommentBehindKey: true,
-                whitespaceBeforeValue: '    ',
-            ),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withIsValueCommentBehindKey(true)
+                ->withWhitespaceBeforeValue('    '),
         ];
 
         yield 'scalar below its tag and a blank line' => [
             'yaml' => "foo: !t\n\n  bar\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceBeforeValue: "\n  "),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withWhitespaceBeforeValue("\n  "),
         ];
 
         yield 'scalar below two blank lines' => [
             'yaml' => "foo:\n\n\n  bar\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceAfterColon: "\n\n\n  "),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withWhitespaceAfterColon("\n\n\n  "),
         ];
 
         yield 'no value' => [
             'yaml' => "foo:\n",
             'valueNodeClass' => YamlNull::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceAfterColon: ''),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withWhitespaceAfterColon(''),
         ];
 
         yield 'tag on the key line' => [
@@ -2450,7 +2443,9 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(whitespaceAfterColon: '  ', whitespaceBeforeValue: '  '),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withWhitespaceAfterColon('  ')
+                ->withWhitespaceBeforeValue('  '),
         ];
     }
 
@@ -2521,10 +2516,9 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat(
-                isValueCommentBehindKey: true,
-                whitespaceBeforeValue: '  ',
-            ),
+            'expectedFormat' => new MappingKeyValuePairFormat()
+                ->withIsValueCommentBehindKey(true)
+                ->withWhitespaceBeforeValue('  '),
         ];
 
         yield 'tag in front of the value' => [

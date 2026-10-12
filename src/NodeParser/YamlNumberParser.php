@@ -127,11 +127,11 @@ class YamlNumberParser implements NodeParserInterface
         // The sign is "+", "-" or none
         $sign = $this->readSign(substr($source, 0, 1));
 
-        $format = new NumberFormat(
-            type: $type,
-            sign: $sign,
-            splitByUnderscore: str_contains($source, '_'),
-            letterCase: match ($type) {
+        $format = new NumberFormat()
+            ->withType($type)
+            ->withSign($sign)
+            ->withSplitByUnderscore(str_contains($source, '_'))
+            ->withLetterCase(match ($type) {
                 NumberType::INTEGER, NumberType::FLOAT, NumberType::OCTAL => null,
                 // The `x` has to be lowercase, so the first hex digit that is a letter sets the casing. It is
                 // lowercase when there is no such digit, as in "0x123".
@@ -146,9 +146,9 @@ class YamlNumberParser implements NodeParserInterface
                     '.INF', '.NAN' => LetterCase::UPPERCASE,
                     default => LetterCase::CAPITALIZED,
                 },
-            },
-            exponentSign: $type === NumberType::EXPONENTIAL ? $this->readExponentSign($source) : null,
-        );
+            })
+            ->withExponentSign($type === NumberType::EXPONENTIAL ? $this->readExponentSign($source) : null)
+        ;
 
         // `!!float 3` is the float 3.0 in both benchmarks. The tag changes only the data of a plain integer, so the
         // format still writes it without a decimal point.

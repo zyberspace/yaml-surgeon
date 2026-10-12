@@ -311,11 +311,10 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                   # c
                   1
                 YAML,
-            'expectedFormat' => new FlowSequenceItemFormat(
-                whitespaceBefore: "\n  ",
-                isValueCommentBehindProperties: true,
-                whitespaceBeforeValue: '  ',
-            ),
+            'expectedFormat' => new FlowSequenceItemFormat()
+                ->withWhitespaceBefore("\n  ")
+                ->withIsValueCommentBehindProperties(true)
+                ->withWhitespaceBeforeValue('  '),
         ];
 
         yield 'value below its tag and a blank line' => [
@@ -325,7 +324,9 @@ final class YamlFlowSequenceItemParserTest extends TestCase
 
                   1
                 YAML,
-            'expectedFormat' => new FlowSequenceItemFormat(whitespaceBefore: "\n  ", whitespaceBeforeValue: "\n  "),
+            'expectedFormat' => new FlowSequenceItemFormat()
+                ->withWhitespaceBefore("\n  ")
+                ->withWhitespaceBeforeValue("\n  "),
         ];
 
         yield 'value on the line of its anchor below its tag' => [
@@ -334,7 +335,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                   !!str
                   &x 1
                 YAML,
-            'expectedFormat' => new FlowSequenceItemFormat(whitespaceBefore: "\n  "),
+            'expectedFormat' => new FlowSequenceItemFormat()->withWhitespaceBefore("\n  "),
         ];
 
         yield 'comment lines in front of the entry' => [
@@ -343,7 +344,9 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                   # c
                   &x 1
                 YAML,
-            'expectedFormat' => new FlowSequenceItemFormat(whitespaceBeforeLineComment: "\n", whitespaceBefore: '  '),
+            'expectedFormat' => new FlowSequenceItemFormat()
+                ->withWhitespaceBeforeLineComment("\n")
+                ->withWhitespaceBefore('  '),
         ];
     }
 

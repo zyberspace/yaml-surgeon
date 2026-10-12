@@ -693,7 +693,7 @@ final class DumperTest extends TestCase
 
                 /** @var YamlFlowSequence $t */
                 $t = $documents[0]['t'];
-                $t[1]->lineComment = new Comment(comment: 'in front', spacesBefore: 0);
+                $t[1]->lineComment = new Comment(comment: 'in front')->withSpacesBefore(0);
                 $t[1]->trailingComment = new Comment(comment: "two\nlines");
             },
             'expectedYaml' => <<<'YAML'
@@ -798,7 +798,7 @@ final class DumperTest extends TestCase
 
                 /** @var YamlSequence $inner */
                 $inner = $list[0];
-                $inner[0]->lineComment = new Comment(comment: 'Inner', spacesBefore: 4);
+                $inner[0]->lineComment = new Comment(comment: 'Inner')->withSpacesBefore(4);
 
                 /** @var YamlMapping $mapping */
                 $mapping = $list[1];
@@ -806,7 +806,7 @@ final class DumperTest extends TestCase
                 /** @var list<YamlMappingKeyValuePair> $pairs */
                 $pairs = $mapping->data;
                 $pairs[0]->format = $pairs[0]->format->withBlankLinesBefore("\n");
-                $pairs[0]->lineComment = new Comment(comment: 'Key', spacesBefore: 4);
+                $pairs[0]->lineComment = new Comment(comment: 'Key')->withSpacesBefore(4);
             },
             'expectedYaml' => <<<'YAML'
                 list:

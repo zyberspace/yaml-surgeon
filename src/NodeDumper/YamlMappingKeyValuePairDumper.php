@@ -29,7 +29,7 @@ class YamlMappingKeyValuePairDumper extends AbstractMappingKeyValuePairDumper
         if (\is_string($key)) {
             // Set format after construction, so the key keeps its recorded quoting and is not fitted again
             $keyNode = new YamlString($key);
-            $keyNode->format = new StringFormat(type: $keyType);
+            $keyNode->format = new StringFormat()->withType($keyType);
             $key = implode('', [...$nodeDumpers->getDumper(YamlString::class)->dump($keyNode, true)]);
         }
 
