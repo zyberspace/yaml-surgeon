@@ -5,15 +5,17 @@
 3. [What a Pull Request Needs](#what-a-pull-request-needs)
 4. [Adding a Test Fixture](#adding-a-test-fixture)
 5. [Writing Documentation](#writing-documentation)
-6. [Further Links](#further-links)
+6. [Learn More](#learn-more)
 
-Thank you for helping with YAML Surgeon. This page explains how to run the tests and what a pull request needs. Report
-bugs and send pull requests on [GitHub](https://github.com/zyberspace/yaml-surgeon).
+Thank you for helping with YAML Surgeon. Report bugs and send pull requests on
+[GitHub](https://github.com/zyberspace/yaml-surgeon). This page shows how to set up the project, run the tests and add
+a test fixture, and what a pull request needs.
 
 ## Setting Up
 
-The tests compare the results of YAML Surgeon with those of the `yaml` PHP extension. The coverage report and Infection
-need Xdebug. The `Dockerfile` builds an image with PHP 8.5 and both extensions, so run everything in it:
+The functional tests compare YAML Surgeon with the `yaml` PHP extension, and the coverage report and the mutation tests
+need Xdebug. The `Dockerfile` builds an image with PHP 8.5 and both extensions, so install the dependencies in that
+image:
 
 ```bash
 git clone https://github.com/zyberspace/yaml-surgeon.git
@@ -21,12 +23,18 @@ cd yaml-surgeon
 docker compose run --rm app composer install
 ```
 
-The library itself needs neither extension, so you can try a change with your own PHP 8.5 outside Docker. The command
-below loads the `vendor/autoload.php` file that the install created:
+`compose.yaml` mounts your copy of the project into the container, so the install writes the `vendor/` directory into
+your copy as well.
+
+The library itself needs only PHP 8.5 and the `mbstring` extension. You can try a change with your own PHP outside
+Docker:
 
 ```bash
 php -r 'require "vendor/autoload.php"; var_dump(new YamlSurgeon\Parser()->parseString("a: 1\n")->dataOnly);'
 ```
+
+The command loads the `vendor/autoload.php` file that the install created, parses the YAML and prints the data of each
+document as plain PHP arrays.
 
 ## Running the Tests
 
@@ -48,20 +56,32 @@ docker compose run --rm app composer fixcs
 ```
 
 `vendor/bin/phpunit` runs the unit and the functional tests without coverage, because the image turns Xdebug off by
-default. `composer testall` turns it on for PHPUnit and Infection. It writes the coverage report to `quality/coverage/`
-and the Infection report to `quality/infection/`. `composer fixcs` runs PHP-CS-Fixer and normalizes `composer.json`.
+default. `composer testall` turns Xdebug on for its PHPUnit run, and Infection turns it on for its own. The coverage
+report goes to `quality/coverage/` and the Infection report to `quality/infection/`. `composer fixcs` runs
+PHP-CS-Fixer and normalizes `composer.json`.
 
 ## What a Pull Request Needs
 
-A pull request needs a green `composer testall`. This command checks four things:
+A pull request needs a green `composer testall`. GitHub Actions runs the same checks on every pull request.
+`composer testall` checks five things:
 
 - PHP-CS-Fixer finds no coding style issue, and `composer.json` is normalized and valid;
 - PHPStan passes at level `max`, for `src/` and `tests/`;
 - All tests pass;
-- Infection kills every mutant in the code that the tests run, so each small change to that code makes a test fail.
+- The line coverage of `src/` is 100%;
+- Infection finds no change to the tested code that the tests miss.
 
-The tests must also cover every line and every branch of `src/`. `composer testall` doesn't check this, so read the
-coverage report in `quality/coverage/`.
+[Infection](https://infection.github.io/) makes small changes to a copy of the code, such as turning a `<` into a
+`<=`, and runs the tests against each changed copy. `infection.json5` sets `minCoveredMsi` to `100`, so one change in
+a tested line that no test notices fails the run. Infection lists such a change as an escaped mutant in
+`quality/infection/infection.log`. Fix it with an assertion that notices the change. `infection.json5` ignores only
+changes that no test can ever notice, and each ignore has a comment that says why.
+
+**Line coverage** is the share of the lines in `src/` that at least one test executes. The tests must cover every
+line and every branch, including guard clauses and exceptions. `composer testall` fails when the line coverage is
+below 100%, and the coverage report in `quality/coverage/` marks the lines that no test executes. On a pull request,
+GitHub Actions sends the line coverage to [Codecov](https://codecov.io/gh/zyberspace/yaml-surgeon), which fails its
+check when the line coverage goes down.
 
 A parser decides how to read each byte of a file. A small change to the parser can make it read valid YAML in another
 way, and only the tests notice this. That is why the checks above are this strict.
@@ -72,28 +92,41 @@ a bug, unless [Supported YAML](08-yaml-support.md) lists the difference.
 ## Adding a Test Fixture
 
 `tests/Functional/ParserTest.php` parses each file in `tests/Functional/fixtures/parser/` with YAML Surgeon,
-`symfony/yaml` and the `yaml` extension, and expects the same data from all three. `tests/Functional/DumperTest.php`
-then generates each fixture again from its nodes and expects the file itself back. A `.recreated.yaml` file next to a
-fixture holds a different result only where a documented decision demands it, such as a spelling that YAML Surgeon
-doesn't keep.
+`symfony/yaml` and the `yaml` extension, and expects the same data from all three. `symfony/yaml` can't read a file
+with more than one document, so the test compares its result with the first document only.
 
-Add a fixture for each new kind of YAML that YAML Surgeon supports. Name it with the next free number and a short
-description, such as `0072_tags_on_flow_collections.yaml`. A fixture that holds JSON gets the `.json` extension. When a
-benchmark can't parse a fixture, or reads it differently for a documented reason, add the file name to `SKIP_SYMFONY`
-or `SKIP_YAML_EXTENSION` in `tests/Functional/ParserTest.php`, with a comment that says why.
+`tests/Functional/DumperTest.php` dumps each fixture with the `forceRecreate` option from
+[Writing Every Node Again](03-writing.md#writing-every-node-again), so every node is written from its value and its
+format instead of being copied from the file, even though no node was changed. The test expects the file itself
+back, byte for byte. A `.recreated.yaml` file next to a fixture holds a different result, but only where a
+documented decision demands it, such as a spelling that YAML Surgeon doesn't keep. Document each new decision of that
+kind in [Spellings YAML Surgeon Does Not Keep](06-formatting.md#spellings-yaml-surgeon-does-not-keep). When a fixture
+comes back wrong because of a bug in a dumper, fix the dumper instead of adding a `.recreated.yaml` file.
+
+Add a fixture for each new kind of YAML that YAML Surgeon supports, once the parser reads it. Name it with the next
+free number and a short description, such as `0072_tags_on_flow_collections.yaml`. A fixture that holds JSON gets the
+`.json` extension. When a benchmark can't parse a fixture, or reads it differently for a documented reason, add the
+file name to `SKIP_SYMFONY` or `SKIP_YAML_EXTENSION` in `tests/Functional/ParserTest.php`, with a comment that says
+why.
 
 ## Writing Documentation
 
-The pages in `docs/` follow the style of the [Symfony documentation][symfony-docs-standards]: second person, present
-tense and an example before each explanation. Use simple English, because many readers don't speak English as their
-first language. Each page starts with a numbered table of contents and ends with a `## Further Links` section, followed
-by links to the previous and the next page. Run every example before you add it to a page.
+The pages in `docs/` explain how to use the library, for readers who know PHP but not YAML Surgeon. The pages in
+`docs/internals/` explain the architecture to readers who want to change the parser or the dumper or are just generally
+interested on the inner workings of YAML Surgeon. When your change alters public behavior, an API or a message, update
+every page that shows it in the same pull request.
 
-## Further Links
+The pages follow the style of the [Symfony documentation][symfony-docs-standards]: second person, present tense and
+an example before each explanation. Use simple English, because many readers don't speak English as their first
+language, and explain each term where it first appears. Each page starts with a numbered table of contents and ends
+with a `## Learn More` section, followed by links to the previous and the next page. Each link in `## Learn More`
+carries one short sentence that says why a reader of this page would follow it. Run every example before you add it to
+a page.
 
-- [How YAML Surgeon Works](internals/01-architecture.md)
-- [Anchor Discovery](internals/02-anchor-discovery.md)
-- [Supported YAML](08-yaml-support.md)
+## Learn More
+
+- [How YAML Surgeon Works](internals/01-architecture.md): See how the parser and the dumper work before you change them.
+- [Supported YAML](08-yaml-support.md): Check the listed differences from `symfony/yaml` before you skip a fixture.
 
 ---
 

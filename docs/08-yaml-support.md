@@ -1,15 +1,15 @@
 # Supported YAML
 
-1. [YAML 1.2](#yaml-12)
-2. [Keys](#keys)
+1. [Supported Syntax](#supported-syntax)
+2. [Mapping Keys](#mapping-keys)
 3. [Differences from `symfony/yaml`](#differences-from-symfonyyaml)
-4. [Further Links](#further-links)
+4. [Learn More](#learn-more)
 
-YAML Surgeon reads [YAML 1.2](https://yaml.org/spec/1.2.2/), the current version of the YAML specification. It reads
-the same values as `symfony/yaml` for almost every file, so you can switch from `symfony/yaml` without changes to your
-YAML. This page lists the cases where the two libraries read a file differently.
+YAML Surgeon reads [YAML 1.2](https://yaml.org/spec/1.2.2/), the current version of the YAML specification. It returns
+the same values as `symfony/yaml` for most files, so you can switch libraries without changing your YAML. This page
+shows which parts of YAML you can use and where the two libraries read a file differently.
 
-## YAML 1.2
+## Supported Syntax
 
 YAML Surgeon reads every part of YAML that a configuration file uses:
 
@@ -22,57 +22,61 @@ YAML Surgeon reads every part of YAML that a configuration file uses:
 - Tags such as `!!str` and custom tags such as `!vault`;
 - Comments on any line.
 
-The values that only YAML 1.1 knows are strings. `yes`, `no`, `on` and `off` are not booleans, and `0755` is not an
-octal number. Write `true`, `false` and `0o755` instead. A date such as `2026-03-14` is a string as well, because
-YAML 1.2 has no date type.
+Values that only YAML 1.1 defines are strings in YAML Surgeon. `yes`, `no`, `on` and `off` are not booleans, and
+`0755` is not an octal number. Write `true`, `false` and `0o755` instead. A date such as `2026-03-14` is a string as
+well, because YAML 1.2 has no date type.
 
-YAML Surgeon matches the words `null`, `true` and `false` in any letter case, as `symfony/yaml` does. So `NULL` and
-`nUlL` are both `null`.
+YAML Surgeon reads `null`, `true` and `false` in any letter case, as `symfony/yaml` does, so `NULL` and `nUlL` are
+both `null`.
 
-## Keys
+## Mapping Keys
 
-A key is a PHP `string` or `int`, the same as the key of a PHP array. YAML Surgeon throws a `ParserException` for a
+A mapping key is a `string` or an `int`, like the key of a PHP array. YAML Surgeon throws a `ParserException` for a
 key that YAML reads as another type, such as `true: 1`, `null: 1` or `1.5: 1`. Quote the key to make it a string, as
 in `'true': 1`.
 
-When a mapping holds the key `host` twice, YAML Surgeon throws `Duplicate key "host" detected.`
+A mapping must not hold the same key twice. When a second `host` key follows the first, YAML Surgeon throws
+`Duplicate key "host" detected.`
 
 ## Differences from `symfony/yaml`
 
-YAML Surgeon follows the YAML 1.2 specification in places where `symfony/yaml` doesn't. When you move a file from
-`symfony/yaml` to YAML Surgeon, these values change:
+YAML Surgeon follows the YAML 1.2 specification in places where `symfony/yaml` doesn't. When you read a file with
+YAML Surgeon instead of `symfony/yaml`, these values change:
 
-| YAML | YAML Surgeon | `symfony/yaml` |
-| --- | --- | --- |
-| `date: 2026-03-14` | the string `'2026-03-14'` | the timestamp `1773446400` |
-| `offset: -0` | the integer `0` | the string `'-0'` |
-| `limit: .iNf` | the string `'.iNf'`, because only `.inf`, `.Inf` and `.INF` are infinite | `INF` |
-| `id: 100000000000000000000` | the float `1.0E+20` | the string `'100000000000000000000'` |
-| <pre>ids: [1<br>2]</pre> | `['1 2']` | `[12]` |
-| `'<<': {x: 1}` | the key `'<<'`, because only `<<` without quotes is a merge key | the merged key `x` |
-| `--- production` | the string `'production'` | `null` |
-| `emoji: "\ud83d\ude00"` | the emoji 😀 | invalid UTF-8 |
-| `region: !aws eu-west-1` | `'eu-west-1'` tagged `!aws` | an exception, or a `TaggedValue` with `PARSE_CUSTOM_TAGS` |
-| `tags: !!seq` | an empty sequence | an exception |
+| YAML                        | YAML Surgeon                                                             | `symfony/yaml`                                            |
+| --------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `date: 2026-03-14`          | the string `'2026-03-14'`                                                | the timestamp `1773446400`                                |
+| `offset: -0`                | the integer `0`                                                          | the string `'-0'`                                         |
+| `limit: .iNf`               | the string `'.iNf'`, because only `.inf`, `.Inf` and `.INF` are infinite | `INF`                                                     |
+| `id: 100000000000000000000` | the float `1.0E+20`                                                      | the string `'100000000000000000000'`                      |
+| <pre>ids: [1<br>2]</pre>    | `['1 2']`                                                                | `[12]`                                                    |
+| `'<<': {x: 1}`              | the key `'<<'`, because only `<<` without quotes is a merge key          | the merged key `x`                                        |
+| `--- production`            | the string `'production'`                                                | `null`                                                    |
+| `emoji: "\ud83d\ude00"`     | the emoji 😀                                                             | invalid UTF-8                                             |
+| `region: !aws eu-west-1`    | `'eu-west-1'` tagged `!aws`                                              | an exception, or a `TaggedValue` with `PARSE_CUSTOM_TAGS` |
+| `tags: !!seq`               | an empty sequence                                                        | an exception                                              |
 
 `symfony/yaml` reads some mistakes without a warning and returns a changed value. YAML Surgeon throws a
 `ParserException` for them instead:
 
-| YAML | YAML Surgeon | `symfony/yaml` |
-| --- | --- | --- |
-| `name: Acme:` | throws, because a value must not end with a colon | the string `'Acme:'` |
-| <pre>name: Acme # note<br>  Shop</pre> | throws, because a comment ends the value | `'Acme'`, without `Shop` |
-| <pre><<: *defaults<br><<: *limits</pre> | throws, because it is a duplicate key | merges both |
-| <pre><<: *defaults<br>port: 80<br>port: 8080</pre> | throws `Duplicate key "port" detected.` | the last value |
+| YAML                                               | YAML Surgeon                                                     | `symfony/yaml`           |
+| -------------------------------------------------- | ---------------------------------------------------------------- | ------------------------ |
+| `name: Acme:`                                      | throws, because a value without quotes must not end with a colon | the string `'Acme:'`     |
+| <pre>name: Acme # note<br>  Shop</pre>             | throws, because a comment ends the value                         | `'Acme'`, without `Shop` |
+| <pre><<: *defaults<br><<: *limits</pre>            | throws, because the second `<<` is a duplicate key               | merges both              |
+| <pre><<: *defaults<br>port: 80<br>port: 8080</pre> | throws `Duplicate key "port" detected.`                          | the last value           |
 
-YAML Surgeon also reads files with several documents. `symfony/yaml` refuses them with
-`Multiple documents are not supported.`
+To merge more than one mapping, list their aliases in a sequence behind one merge key, as in
+`<<: [*defaults, *limits]`.
 
-## Further Links
+YAML Surgeon also reads a file with several documents. `symfony/yaml` refuses it with
+`Multiple documents are not supported`.
 
-- [Reading YAML](01-reading.md)
-- [Anchors, Aliases and Tags](05-anchors-and-tags.md)
-- [The YAML 1.2.2 specification](https://yaml.org/spec/1.2.2/)
+## Learn More
+
+- [Reading YAML](01-reading.md): Get the arrays that `symfony/yaml` returns, and see when a `ParserException` appears.
+- [Anchors, Aliases and Tags](05-anchors-and-tags.md): Read a tag such as `!aws` from its node, and edit merge keys.
+- [Formatting](06-formatting.md): See which spellings, such as `nUlL` or `0o014`, change when you edit a value.
 
 ---
 

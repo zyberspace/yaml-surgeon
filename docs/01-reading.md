@@ -10,11 +10,11 @@
 5. [Reading Plain PHP Values](#reading-plain-php-values)
 6. [Errors in the YAML](#errors-in-the-yaml)
 7. [Large Files](#large-files)
-8. [Further Links](#further-links)
+8. [Learn More](#learn-more)
 
 `Parser` turns YAML into a tree of **nodes**. A node is an object for one value of the file, such as a mapping, a list
-or a string. Each node holds its value, its comments and the way the file writes it, so you can change it and write
-the file back without losing anything. This page shows how to parse YAML and how to read values from the nodes.
+or a string. Each node holds its value, its comments and the way the file writes it, so you can change a node and
+write the file back without losing anything. This page shows how to parse YAML and how to read values from the nodes.
 
 ## Parsing a File or a String
 
@@ -32,13 +32,13 @@ $documents = $parser->parseString("shop:\n  name: Acme Shop\n");
 Both methods return a `YamlDocumentCollection`. `parseFile()` throws a `\RuntimeException` with the message
 `File "config/shop.yaml" does not exist.` when the file does not exist.
 
-The parser reads only as much as it needs. It parses a node the first time you read it. So parsing a large file is
-fast, and the parts of the file you never read cost no time.
+The parser parses a node the first time you read it, and not before. So the parts of a file you never read are never
+parsed and cost no time.
 
 ## Files with Several Documents
 
-A YAML file can hold several **documents**, separated by `---` lines. So the parser always returns a list of
-documents, even for a file with only one:
+A YAML file can hold several **documents**, separated by `---` lines. So the parser always returns a **document
+collection**, the list of the documents in the file, even for a file with only one:
 
 ```yaml
 # config/environments.yaml
@@ -58,9 +58,9 @@ foreach ($documents as $document) {
 }
 ```
 
-Each document is a `YamlDocument`. You can use a document like an array. It forwards the array access to the value at
-its top, so `$documents[0]['name']` reads the key `name` of the first document. An empty file or string still returns
-one empty document, so `$documents[0]` always exists.
+Each document is a `YamlDocument`. You can use a document like an array, because it forwards array access to its
+top-level value. So `$documents[0]['name']` reads the key `name` of the first document. Parsing an empty file or string
+still returns one empty document, so `$documents[0]` always exists.
 
 ## Reading Values
 
@@ -132,28 +132,37 @@ $config['shop']['debug']->data;             // false
 $config['shop']['max_upload_size']->data;   // 1048576
 ```
 
-`data` holds the value only. `0x100000` is the integer `1048576`, and `'Acme Shop'` in quotes is the same string as
-`Acme Shop` without them. The `format` property of the node stores the way the file writes the value.
-[Formatting](06-formatting.md) explains this property.
+`data` holds the value and nothing about how the file writes it. So `0x100000` reads as the integer `1048576`, and
+`'Acme Shop'` in quotes reads as the same string as `Acme Shop` without them.
+
+The `format` property of a node records how the file writes it:
+
+```php
+$config['shop']['max_upload_size']->format->type; // NumberType::HEXADECIMAL
+$config['shop']['name']->format->type;            // StringType::PLAIN
+```
+
+Every node has a format. [Formatting](06-formatting.md) shows what the format of each node class records.
 
 ## Node Types
 
 Each kind of YAML value has its own node class in the `YamlSurgeon\Node` namespace:
 
-| Class | YAML | `data` |
-| --- | --- | --- |
-| `YamlMapping` | <pre>name: Acme Shop<br>locale: en</pre> | the entries, which you read with `$node['key']` |
-| `YamlFlowMapping` | <pre>{name: Acme Shop}</pre> | the entries, which you read with `$node['key']` |
-| `YamlSequence` | <pre>- en<br>- de</pre> | the entries, which you read with `$node[0]` |
-| `YamlFlowSequence` | <pre>[en, de]</pre> | the entries, which you read with `$node[0]` |
-| `YamlString` | `Acme Shop`, `'Acme Shop'`, `"Acme Shop"`, `\|` and `>` blocks | `string` |
-| `YamlNumber` | `42`, `-1.5`, `0x1A`, `0o755`, `1e3`, `.inf`, `.nan` | `int` or `float` |
-| `YamlBoolean` | `true`, `false` | `bool` |
-| `YamlNull` | `null`, `~` or no value at all, as in `key:` | `null` |
-| `YamlAlias` | `*name` | the node the alias points to |
+| Class              | YAML                                                           | `data`                                          |
+| ------------------ | -------------------------------------------------------------- | ----------------------------------------------- |
+| `YamlMapping`      | <pre>name: Acme Shop<br>locale: en</pre>                       | the entries, which you read with `$node['key']` |
+| `YamlFlowMapping`  | <pre>{name: Acme Shop}</pre>                                   | the entries, which you read with `$node['key']` |
+| `YamlSequence`     | <pre>- en<br>- de</pre>                                        | the entries, which you read with `$node[0]`     |
+| `YamlFlowSequence` | <pre>[en, de]</pre>                                            | the entries, which you read with `$node[0]`     |
+| `YamlString`       | `Acme Shop`, `'Acme Shop'`, `"Acme Shop"`, `\|` and `>` blocks | `string`                                        |
+| `YamlNumber`       | `42`, `-1.5`, `0x1A`, `0o755`, `1e3`, `.inf`, `.nan`           | `int` or `float`                                |
+| `YamlBoolean`      | `true`, `false`                                                | `bool`                                          |
+| `YamlNull`         | `null`, `~` or no value at all, as in `key:`                   | `null`                                          |
+| `YamlAlias`        | `*name`                                                        | the node the alias points to                    |
 
 A **block** collection (`YamlMapping`, `YamlSequence`) writes its entries on lines of their own. A **flow** collection
 (`YamlFlowMapping`, `YamlFlowSequence`) writes them in brackets. You read both the same way.
+[Anchors, Aliases and Tags](05-anchors-and-tags.md) explains aliases.
 
 Check the class of a node with `instanceof` when a value can have more than one type:
 
@@ -165,8 +174,6 @@ if ($size instanceof YamlNumber) {
     // ...
 }
 ```
-
-[Anchors, Aliases and Tags](05-anchors-and-tags.md) explains aliases.
 
 ## Reading Plain PHP Values
 
@@ -224,12 +231,15 @@ Can not parse flow collection. "[en, de" is never closed.
 """
 ```
 
-The one exception is a broken document marker such as `... foo`. The parser splits the file into documents right
-away, so `parseFile()` and `parseString()` throw `Invalid YAML document marker "... foo".` themselves.
+A broken document marker such as `... foo` is the one exception. The parser splits the file into documents right
+away, so `parseFile()` and `parseString()` throw the `ParserException` themselves, with the message
+`Invalid YAML document marker "... foo".`
 
-To check a whole file for errors, read `dataOnly` on the document collection. It parses every node.
+To check a whole file for errors, read `dataOnly` on the document collection, because it parses every node.
 
-Every exception the library defines extends `YamlSurgeon\Exception\YamlSurgeonException`.
+Every exception the library defines, `ParserException` included, extends
+`YamlSurgeon\Exception\YamlSurgeonException`. A file that `parseFile()` can't find, open, lock or read throws a
+`\RuntimeException` instead.
 
 ## Large Files
 
@@ -244,11 +254,14 @@ $documents = new Parser()->parseFile('var/export/products.yaml', memoryThreshold
 $documents = new Parser()->parseFile('var/export/products.yaml', memoryThreshold: -1);
 ```
 
-While the nodes read from the file on disk, the parser holds a shared lock on the file with `flock()`. Other processes
+When the nodes read from the file on disk, the parser holds a shared lock on the file with `flock()`. Other processes
 can still read the file, but a process that wants an exclusive lock has to wait. The lock lasts until PHP has
-destroyed every node of the file. When another process holds an exclusive lock, the parser waits for up to 30 seconds.
-Then it throws a `\RuntimeException` with the message `Can not lock file var/export/products.yaml for reading.`
-Change the wait, in milliseconds, with the `lockWaitTimeout` argument:
+destroyed every node of the file.
+
+When another process holds an exclusive lock, `parseFile()` waits up to 30 seconds for it. If the lock is still taken
+then, `parseFile()` throws a `\RuntimeException` with the message
+`Can not lock file var/export/products.yaml for reading.` Change the wait, in milliseconds, with the
+`lockWaitTimeout` argument:
 
 ```php
 // Fail right away when another process holds an exclusive lock
@@ -258,13 +271,13 @@ $documents = new Parser()->parseFile('var/export/products.yaml', memoryThreshold
 `parseString()` takes the `memoryThreshold` argument as well. The parser keeps a YAML string larger than the limit in
 a temporary file.
 
-## Further Links
+## Learn More
 
-- [Editing YAML](02-editing.md)
-- [Writing YAML](03-writing.md)
-- [Comments](04-comments.md)
-- [Anchors, Aliases and Tags](05-anchors-and-tags.md)
-- [Supported YAML](08-yaml-support.md)
+- [Editing YAML](02-editing.md): Change the values you read here and save them to the file with `Dumper`.
+- [Comments](04-comments.md): Read the comment above or behind a value, such as `# shown in the page title`.
+- [Anchors, Aliases and Tags](05-anchors-and-tags.md): Read anchors and tags, and the keys that a merge key adds.
+- [Supported YAML](08-yaml-support.md): Check which values differ from what `symfony/yaml` returns, such as a date.
+- [How to Edit the Front Matter of a Markdown File](07-front-matter.md): Read the YAML without parsing the Markdown.
 
 ---
 

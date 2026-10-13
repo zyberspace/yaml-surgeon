@@ -10,10 +10,11 @@
 7. [Switching Between Block and Flow Style](#switching-between-block-and-flow-style)
 8. [Adding and Removing Documents](#adding-and-removing-documents)
 9. [Creating a File from Scratch](#creating-a-file-from-scratch)
-10. [Further Links](#further-links)
+10. [Learn More](#learn-more)
 
-You edit YAML by changing the nodes that `Parser` returns. When you save the file, `Dumper` writes every node you
-changed again and copies every other node from the file as it was. The examples on this page edit this file:
+You edit YAML by changing the nodes that `Parser` returns. When you save the file, `Dumper` writes the nodes you
+changed from their new values and copies every other node unchanged from the file. The examples on this page edit this
+file:
 
 ```yaml
 # config/shop.yaml
@@ -70,21 +71,21 @@ $config['database']['port']->data = 5433;
 +  port: 5433
 ```
 
-The node keeps its comment and the way it is written. A hexadecimal number stays hexadecimal, so setting
+The node keeps its comments and the way it is written. A hexadecimal number stays hexadecimal, so setting
 `max_upload_size` to `0x200000` writes `max_upload_size: 0x200000`.
 
 When the old way of writing can't hold the new value, the node switches to a way that can. A string without quotes
 gets quotes when the new text would mean something else without them:
 
-| You set `name` to | The file gets |
-| --- | --- |
-| `'Acme Store'` | `name: Acme Store` |
-| `'true'` | `name: 'true'`, because `true` without quotes is a boolean |
-| `'Acme: Store'` | `name: 'Acme: Store'`, because `: ` would start a mapping |
-| `"Acme\nStore"` | `name: "Acme\nStore"`, because only double quotes can write a line break |
+| You set `name` to | The file gets                                                            |
+| ----------------- | ------------------------------------------------------------------------ |
+| `'Acme Store'`    | `name: Acme Store`                                                       |
+| `'true'`          | `name: 'true'`, because `true` without quotes is a boolean               |
+| `'Acme: Store'`   | `name: 'Acme: Store'`, because `: ` would start a mapping                |
+| `"Acme\nStore"`   | `name: "Acme\nStore"`, because only double quotes can write a line break |
 
-The node only ever adds quotes and never removes them. After `name` is `"Acme\nStore"`, setting it to `'Acme Store'`
-writes `name: "Acme Store"`. [Formatting](06-formatting.md) shows how to choose the quotes yourself.
+The node adds quotes but never removes them. Once `name` holds `"Acme\nStore"`, setting it to `'Acme Store'` writes
+`name: "Acme Store"`. [Formatting](06-formatting.md) shows how to choose the quotes yourself.
 
 Numbers work the same way. When you set the hexadecimal `0x100000` to `-5`, the file gets the integer `-5`, because a
 hexadecimal number can't be negative. When you set it to `1.5`, the file gets the float `1.5`.
@@ -122,7 +123,7 @@ $ports = new YamlFlowSequence();
 `new YamlNull()` needs no argument, because its value is always `null`. A collection created without an argument is
 empty, and you add its entries afterwards, as the next sections show.
 
-The other arguments are optional, and you pass them by name. One of them is the **format**, which says how the node is
+The other arguments are optional. Pass them by name. One of them is the **format**, which says how the node is
 written:
 
 ```php
@@ -135,10 +136,10 @@ $slogan = new YamlString(
 );
 ```
 
-This format writes the slogan in single quotes, although it doesn't need them. Without a format, a node gets the
-plainest form of its value, such as `EUR`, `30`, `true` or `null`. The node changes that form where the value needs
-it, so `new YamlString('true')` writes `'true'` in quotes and `new YamlNumber(-5)` writes `-5` with its sign.
-[Formatting](06-formatting.md) lists the formats and their options.
+This format writes the slogan in single quotes, although it doesn't need them. Without the `format` argument, a node
+gets a default format that writes the plainest form of its value, such as `EUR`, `30`, `true` or `null`. The node
+changes that form where the value needs it, so `new YamlString('true')` writes `'true'` in quotes and
+`new YamlNumber(-5)` writes `-5` with its sign. [Formatting](06-formatting.md) lists the formats and their options.
 
 ## Replacing a Value
 
@@ -153,7 +154,7 @@ $config['shop']['max_upload_size'] = new YamlString('1M');
 +  max_upload_size: 1M
 ```
 
-The comments of a value belong to its node, so replacing the node also removes its comments from the file. Move them
+The comments of a value belong to its node, so replacing the node also removes the comments from the file. Copy them
 to the new node before you replace the old one:
 
 ```php
@@ -166,12 +167,12 @@ $newName->trailingComment = $oldName->trailingComment;
 $config['shop']['name'] = $newName;
 ```
 
-The new node gets the comment lines above the key in `lineComment` and the comment behind the value in
-`trailingComment`, so `name: Acme Store` keeps `# shown in the page title`. [Comments](04-comments.md) explains the two
+`lineComment` holds the comment lines above the key and `trailingComment` holds the comment behind the value. Copying
+both keeps `# shown in the page title` behind `name: Acme Store`. [Comments](04-comments.md) explains the two
 properties.
 
-In a sequence, you replace a value by its position instead of its key, as in
-`$config['shop']['locales'][1] = $node`.
+In a sequence, you replace a value by its position instead of its key. For example,
+`$config['shop']['locales'][1] = new YamlString('nl')` turns `[en, de, fr]` into `[en, nl, fr]`.
 
 ## Adding Values
 
@@ -204,8 +205,8 @@ $config['cache'] = $cache;
 +  enabled: true
 ```
 
-A new key goes to the end of its mapping. A **flow collection** such as `[en, de, fr]` writes its entries inside
-brackets, so a new entry goes inside the brackets too. A **block collection** such as `shop` writes each entry on a
+A new key goes to the end of its mapping. A **flow collection** such as `[en, de, fr]` holds its entries inside
+brackets or braces, so a new entry goes inside them too. A **block collection** such as `shop` puts each entry on a
 line of its own, so a new entry gets a new line.
 
 A flow collection can't hold a block collection. Adding a `YamlMapping` or a `YamlSequence` to a `YamlFlowMapping` or
@@ -237,10 +238,12 @@ $shop->data = $entries;
    debug: false
 ```
 
-`array_splice()` inserts the entry at position `1`, behind `name`. Read the list into a variable, change it and assign
-it back. PHP doesn't allow you to change the list in place, so `$shop->data[] = $pair` throws an `\Error`.
+`array_splice()` inserts the entry at position `1`, behind `name`. The example copies the list into `$entries` and
+assigns it back to `data`, because PHP doesn't let you change the list in place. `$shop->data[] = $pair` throws an
+`\Error` with the message `Indirect modification of YamlSurgeon\Node\YamlMapping::$data is not allowed`.
 
-The entries of a sequence are `YamlSequenceItem` objects. To insert a value into a sequence, wrap it in an item, as in
+The entries of a block sequence are `YamlSequenceItem` objects, and the entries of a flow sequence are
+`YamlFlowSequenceItem` objects. To insert a value into a sequence, wrap it in the item class of that sequence, as in
 `new YamlSequenceItem(new YamlString('nl'))`, and insert the item into the list in the same way.
 
 ## Removing Values
@@ -266,8 +269,9 @@ after `unset($locales[0])`, the former `$locales[1]` is `$locales[0]`.
 
 ## Renaming a Key
 
-The key belongs to the entry, the `YamlMappingKeyValuePair` that holds the key and the value. Find the entry in the
-`data` list of the mapping and set its `key`:
+`$config['database']['host']` returns the value node, and the key isn't part of that node. The key belongs to the
+entry, the `YamlMappingKeyValuePair` that holds the key and the value. Find the entry in the `data` list of the
+mapping and set its `key`:
 
 ```php
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
@@ -338,13 +342,13 @@ $config['worker'] = $converter->flowMappingToBlockMapping($config['worker'], dee
 
 ## Adding and Removing Documents
 
-Remove a document with `unset()`:
+Remove a document with `unset()`. In a file with three documents, this removes the second one:
 
 ```php
 unset($documents[1]);
 ```
 
-The documents behind it move up, so the former `$documents[2]` is `$documents[1]`.
+The documents behind it move up, so the former `$documents[2]` is now `$documents[1]`.
 
 To add a document, create a `YamlDocument` with the node that holds its content and add it with `[]`:
 
@@ -400,14 +404,12 @@ locales:
   - de
 ```
 
-## Further Links
+## Learn More
 
-- [Reading YAML](01-reading.md)
-- [Writing YAML](03-writing.md)
-- [Formatting](06-formatting.md)
-- [Comments](04-comments.md)
-- [Anchors, Aliases and Tags](05-anchors-and-tags.md)
-- [How to Edit the Front Matter of a Markdown File](07-front-matter.md)
+- [Formatting](06-formatting.md): Choose the quotes, number style or indentation of a value you change or add.
+- [Writing YAML](03-writing.md): See what `Dumper` writes for a changed node, and where it breaks a folded string.
+- [Comments](04-comments.md): Give a new node a comment, or change or remove the comment of an existing one.
+- [Anchors, Aliases and Tags](05-anchors-and-tags.md): Edits through an alias or a merged key change the anchored node.
 
 ---
 

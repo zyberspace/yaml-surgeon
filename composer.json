@@ -60,7 +60,8 @@
         ],
         "phpunit": [
             "rm -rf quality/coverage/ @no_additional_args",
-            "XDEBUG_MODE=coverage phpunit --log-junit quality/coverage/junit.xml --coverage-xml quality/coverage/coverage-xml --coverage-html quality/coverage/"
+            "XDEBUG_MODE=coverage phpunit --log-junit quality/coverage/junit.xml --coverage-xml quality/coverage/coverage-xml --coverage-html quality/coverage/",
+            "php tests/Support/check-line-coverage.php"
         ],
         "testall": [
             "@checkcs",

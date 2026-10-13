@@ -4,7 +4,7 @@
 2. [Changing the Front Matter](#changing-the-front-matter)
 3. [Files Without Front Matter](#files-without-front-matter)
 4. [Checking the Result](#checking-the-result)
-5. [Further Links](#further-links)
+5. [Learn More](#learn-more)
 
 This page shows how to change the front matter of a Markdown file and leave the Markdown below it untouched, byte
 for byte. **Front matter** is a block of YAML at the top of the file. Static site generators and blog engines read the
@@ -105,16 +105,16 @@ if (!str_starts_with($documents[0]->documentHeader, '---') || count($documents) 
 }
 ```
 
-The parser also reads a Markdown file without front matter. Then the first document is the Markdown itself, and a
-`---` line in the Markdown, such as a horizontal rule, still splits the file into two documents. So the number of
-documents alone doesn't prove that the file has front matter. The `documentHeader` property of the first document
+The parser also reads a Markdown file without front matter. In that case, the first document is the Markdown itself.
+A `---` line in the Markdown, such as a horizontal rule, can still split the file into two documents, so the number
+of documents alone doesn't prove that the file has front matter. The `documentHeader` property of the first document
 holds the lines in front of its content. In a file with front matter, it starts with the `---` line that opens the
 front matter. The first half of the check tests for that line.
 
 The second half of the check catches a file that opens its front matter with `---` but never closes it. Without the
 closing `---` line, the whole file is one document, so `count($documents)` is `1` and the Markdown is part of the
 first document. In the example post, reading `title` from that document throws a `ParserException`, because the
-parser reads the Markdown below the title as YAML.
+parser tries to read the Markdown as YAML too.
 
 ## Checking the Result
 
@@ -128,11 +128,12 @@ echo $documents[0]['title']->data; // Hello Again, YAML
 
 Run `git diff` on the file to see that only the lines you changed differ.
 
-## Further Links
+## Learn More
 
-- [Reading YAML](01-reading.md)
-- [Editing YAML](02-editing.md)
-- [Writing YAML](03-writing.md)
+- [Editing YAML](02-editing.md): Remove an entry from `tags`, rename a key or add a new key to the front matter.
+- [Reading YAML](01-reading.md): Check with `isset()` for a key that not every post has, such as `tags`.
+- [Supported YAML](08-yaml-support.md): Find out why `date: 2026-03-14` reads as a string and not as a timestamp.
+- [Writing YAML](03-writing.md): Learn why `writeFile()` needs write access to the directory of the post.
 
 ---
 

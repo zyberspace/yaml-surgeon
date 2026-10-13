@@ -30,7 +30,8 @@ Introduction
 ------------
 
 YAML Surgeon edits YAML files via PHP. You change one or two values, and every other byte of the file stays as it
-was. That includes comments, anchors and aliases, indentation, quotes and the layout of lists and mappings.
+was. That includes comments, anchors and aliases, indentation, quotes and the layout of lists and mappings. Take this
+file:
 
 ```yaml
 # config/shop.yaml
@@ -46,6 +47,8 @@ replica:
   <<: *database
   host: replica.example.com
 ```
+
+This script renames the shop and adds the locale `fr`:
 
 ```php
 use YamlSurgeon\Dumper;
@@ -117,12 +120,13 @@ replica:
 ```
 
 The comments and the blank lines are gone. The anchor `&database` is gone too, and `replica` holds a copy of the
-values that `<<: *database` merged. The list `[en, de]` now spans three lines. A configuration file that people edit
-by hand loses its comments and its structure every time you save it this way.
+values that `<<: *database` merged. The list `[en, de]` now spans three lines, and `Acme Store` has quotes it didn't
+have before. A configuration file that people edit by hand loses its comments and its structure every time you save it
+this way.
 
-YAML Surgeon reads the file into a tree of nodes. Each node stores where its bytes start in the file and how many there
-are. When you write the file, `Dumper` copies every node you didn't change from those bytes. It creates new YAML only
-for the nodes you changed, in the style they had before.
+YAML Surgeon reads the file into a tree of nodes. Each node stores where its YAML starts in the file and how long it is.
+When you write the file, `Dumper` copies every node you didn't change straight from the original file. It writes new
+YAML only for the nodes you changed, in the style they had before.
 
 Usage
 -----
@@ -173,12 +177,12 @@ Without its own `host`, `replica` now takes `db.example.com` from the merge key.
 Documentation
 -------------
 
-- [Reading YAML](docs/01-reading.md): Parse files and strings and find your way through the nodes.
+- [Reading YAML](docs/01-reading.md): Parse a file or a string and read its values.
 - [Editing YAML](docs/02-editing.md): Change, add, remove and rename values, and create new nodes.
 - [Writing YAML](docs/03-writing.md): Save your changes to a file or get them as a string.
 - [Comments](docs/04-comments.md): Read, change, add and remove comments.
 - [Anchors, Aliases and Tags](docs/05-anchors-and-tags.md): Work with `&anchors`, `*aliases`, merge keys and `!tags`.
-- [Formatting](docs/06-formatting.md): Choose how new and changed values are written.
+- [Formatting](docs/06-formatting.md): Choose the style of new and changed values.
 - [How to Edit the Front Matter of a Markdown File](docs/07-front-matter.md): Change the YAML at the top of a Markdown
   file and leave the Markdown alone.
 - [Supported YAML](docs/08-yaml-support.md): The YAML version YAML Surgeon reads, and where it differs from
@@ -196,23 +200,23 @@ If you are interested in the internals, these pages explain how the parser and t
 Test Coverage
 -------------
 
-YAML Surgeon uses over 3,700 tests with more than 13,000 assertions to make sure it reads your YAML files correctly
-and changes nothing it wasn't supposed to. Only the best work is expected from a surgeon, and the same is true for
-YAML Surgeon. Every change to the code has to pass these checks:
+YAML Surgeon has over 3,700 tests with more than 13,000 assertions to make sure it reads your YAML files correctly
+and changes only what you edit. Only the best work is expected from a surgeon, and the same is true for YAML
+Surgeon. Every change to the code has to pass these checks:
 
 - **Three times more test code than library code.** The tests are more than three times as long as the library.
-- **100% line coverage.** Every line of the library runs in a test. Every `if` statement, every function call, every
-  line of code gets tested.
+- **100% line coverage.** Every line of the library runs in at least one test. Every `if` statement, every function
+  call, every line of code gets tested.
 - **100% mutation coverage.** [Infection](https://infection.github.io/) tests the tests. It makes more than 7,000
   small changes to a copy of the code, such as turning a `<` into a `<=`, and runs the tests against each changed
-  copy. Every one of these changes makes a test fail. A change that no test notices would show a bug the tests can
-  miss. Infection only runs during test runs, so the code you install never changes.
-- **Automatic tests against the two existing benchmarks in the PHP world.** For 71 fixed YAML files, YAML Surgeon must
+  copy. The tests catch every one of these changes. A change that no test notices would point to a bug that the
+  tests could miss. Infection runs only during the tests, so the code you install never changes.
+- **Automatic tests against the two standard YAML parsers for PHP.** For over 70 sample YAML files, YAML Surgeon must
   return the same data as `symfony/yaml` and the `yaml` PHP extension, unless [Supported YAML](docs/08-yaml-support.md)
   lists the difference.
 - **Stress-tested with full rewrites.** The tests make YAML Surgeon write each of these files again from its nodes
-  alone, without copying a single byte from the original. The result must be the original file. When you save your
-  own files, YAML Surgeon still writes only the values you changed.
+  alone, without copying a single byte from the original. The result must be the original file. When you save your own
+  files, YAML Surgeon still writes only the values you changed.
   [Writing Every Node Again](docs/03-writing.md#writing-every-node-again) describes the option the tests use.
 - **PHPStan at level `max`.** PHPStan checks the library and the tests at its strictest level.
 
@@ -227,7 +231,7 @@ docker compose run --rm app composer install
 docker compose run --rm app composer testall
 ```
 
-A pull request needs a green `composer testall`, which includes 100% mutation coverage. Read the
+A pull request needs a green `composer testall`, which includes 100% line and mutation coverage. Read the
 [contributing guide](docs/09-contributing.md) before you start.
 
 AI Disclaimer
@@ -239,7 +243,7 @@ I started YAML Surgeon without AI, and for a long time it stayed that way. The c
 
 I needed this library for a project of my own, an editor for YAML config files. But every PHP YAML parser out there
 deleted the comments and reset the formatting when it saved a file. So I set out to write my own, and YAML Surgeon is
-actually my third attempt, over the last few years. Only recently have a few other libraries appeared with the same
+actually my third attempt over the last few years. Only recently have a few other libraries appeared with the same
 idea.
 
 But progress was slow. If you look at the commit history, you'll see the project stall again and again, often for

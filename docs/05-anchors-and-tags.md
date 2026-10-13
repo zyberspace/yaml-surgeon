@@ -8,7 +8,7 @@
 3. [Tags](#tags)
    1. [Tags on Keys](#tags-on-keys)
    2. [Adding, Changing and Removing a Tag](#adding-changing-and-removing-a-tag)
-4. [Further Links](#further-links)
+4. [Learn More](#learn-more)
 
 An **anchor** (`&name`) gives a value a name, and an **alias** (`*name`) reuses the value with that name somewhere
 else. A **tag** (`!!str`, `!vault`) says what type a value has. Other YAML libraries resolve anchors and tags while
@@ -43,9 +43,9 @@ $alias->data;                                        // the YamlMapping of `defa
 $config['payment_api']['limits']['timeout']->data;   // 30
 ```
 
-`anchor` is `null` for a node without an anchor. The `data` property of an alias returns the node the alias points to,
-and array access on an alias reads from that node. So you read through an alias as if the value were written in its
-place. `dataOnly` returns plain PHP values, so it copies the anchored value into every alias:
+`anchor` is `null` for a node without an anchor. The `data` property of an alias returns the node the alias points to.
+Array access on an alias reads from that node, so you read through an alias as if the value were written in its place.
+`dataOnly` returns plain PHP values, so it copies the anchored value into every alias:
 
 ```php
 $config['payment_api']->dataOnly;
@@ -57,8 +57,8 @@ An alias points to the last node with that anchor above it. When no such node ex
 
 ### Changing a Value Through an Alias
 
-An alias has no value of its own, because it points to the anchored node. A change through the alias changes the
-anchored node, and every other alias with the same name shows the change:
+An alias has no value of its own. When you change a value through an alias, you change the anchored node, so every
+alias of that anchor shows the change:
 
 ```php
 $config['payment_api']['limits']['timeout']->data = 60;
@@ -76,8 +76,8 @@ To change the value in one place only, replace the alias with a node of its own,
 
 ### Adding an Anchor and an Alias
 
-Assign an `Anchor` to a node to give its value a name. Add a `YamlAlias` with the name of an anchor where you want to
-reuse the value of that anchor. This example names the URL of `payment_api` and reuses `defaults` in `search_api`:
+Assign an `Anchor` to a node to give its value a name. To reuse that value somewhere else, add a `YamlAlias` with the
+same name. This example names the URL of `payment_api` and reuses `defaults` in `search_api`:
 
 ```php
 use YamlSurgeon\Node\Anchor;
@@ -98,23 +98,25 @@ $config['search_api']['limits'] = new YamlAlias('defaults');
 ```
 
 Write the name of an anchor without the `&` and the name of an alias without the `*`. The name of an anchor must not
-be empty and must not contain whitespace or any of `[]{},`, or the `Anchor` throws an `\InvalidArgumentException`.
+be empty and must not contain whitespace or any of `[]{},`. `new Anchor()` and `withName()` throw an
+`\InvalidArgumentException` for a name that breaks these rules.
 
 ### Renaming or Removing an Anchor
 
-An `Anchor` can't be changed. Create a renamed copy with `withName()` and assign it to the node:
+You can't change the name of an `Anchor` in place. Create a renamed copy with `withName()` and assign it to the node:
 
 ```php
 $config['defaults']->anchor = $config['defaults']->anchor->withName('api_defaults');
 ```
 
-The aliases keep the old name. Rename every alias of the anchor as well, or the file you write no longer parses:
+The aliases of the anchor keep the old name. Rename each of them as well, or the file you write no longer parses:
 
 ```php
 $config['payment_api']['limits']->name = 'api_defaults';
 ```
 
-To remove an anchor, set `anchor` to `null`. For the same reason, replace or remove every alias of the anchor.
+To remove an anchor, set `anchor` to `null`. Replace or remove every alias of the anchor as well, or the file you
+write no longer parses.
 
 ## Merge Keys
 
@@ -135,8 +137,8 @@ replica:
 ```php
 $config = new Parser()->parseFile('config/database.yaml')[0];
 
-$config['replica']['host']->data;          // 'replica.example.com'
-$config['replica']['port']->data;          // 5432, from `database`
+$config['replica']['host']->data;            // 'replica.example.com'
+$config['replica']['port']->data;            // 5432, from `database`
 iterator_to_array($config['replica']->keys); // ['host', 'port']
 ```
 
@@ -175,7 +177,7 @@ $replica->data = [
 +  port: 6543
 ```
 
-Now `replica` has its own `port`, which wins over the merged one, and `database` still has `port: 5432`.
+Now `replica` has its own `port`, which wins over the merged one, and the `port` of `database` stays as it is.
 
 The merge key itself is a `YamlMappingMergeKey` entry in the `data` list. Its `value` property holds the alias, or
 the sequence of aliases in `<<: [*database, *defaults]`. When you rename the anchor `database` to `primary`, rename
@@ -213,7 +215,8 @@ $config['password']->tag->name;  // '!vault'
 
 YAML defines the tags `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`, `!!seq` and `!!map`. Each of them gives the
 value its type, so `!!str 2.0` is a string and `!!float 80` is a float. A tag never drops part of a value, so
-`!!int 3.5` stays the float `3.5` and keeps its `.5`.
+`!!int 3.5` stays the float `3.5`. When a value can't have the type of its tag, reading the node throws a
+`ParserException`, such as `Can not parse "maybe" as a boolean.` for `!!bool maybe`.
 
 YAML Surgeon reads a value with a tag it doesn't know, such as `!vault`, as if the tag were not there. The tag stays on
 the node, so your code can read it and act on it. `tag` is `null` for a node without a tag.
@@ -256,7 +259,8 @@ $config['api_key']->tag = new Tag('!vault');
 
 YAML Surgeon writes the tag in front of the value and leaves the data of the node as it is.
 
-A `Tag` can't be changed. To change the tag of a node, create a renamed copy with `withName()` and assign it:
+You can't change the name of a `Tag` in place. To give a node another tag, create a renamed copy with `withName()`
+and assign it:
 
 ```php
 $config['password']->tag = $config['password']->tag->withName('!env');
@@ -267,19 +271,38 @@ $config['password']->tag = $config['password']->tag->withName('!env');
 +password: !env prod/db_password
 ```
 
-The name of a tag must start with `!` and must not contain whitespace or any of `[]{},`. Only the name `!` may end
-with a `!`. A name that breaks these rules makes the `Tag` throw an `\InvalidArgumentException`.
+The name of a tag must start with `!`. The other rules depend on the form of the tag:
 
-To remove a tag, set `tag` to `null`. The data of the node stays as it is, but when you parse the file again, YAML
-Surgeon reads the value without the tag. `version: !!str 2.0` without its tag reads as the float `2.0`, so keep the tag
-or give the node a value that means the same without it.
+- A **shorthand tag** such as `!!str` or `!vault` must not contain whitespace or any of `[]{},`. Only the name `!` may
+  end with a `!`.
+- A **verbatim tag** such as `!<tag:yaml.org,2002:str>` writes the full tag between `!<` and `>`. It may contain a
+  comma, but it must not be empty and must not contain whitespace or another `<` or `>`.
 
-## Further Links
+`new Tag()` and `withName()` throw an `\InvalidArgumentException` for a name that breaks these rules. YAML Surgeon
+reads `!<tag:yaml.org,2002:str>` as the same tag as `!!str`, and the `name` of the tag keeps the form you wrote.
 
-- [Editing YAML](02-editing.md)
-- [Reading YAML](01-reading.md)
-- [Writing YAML](03-writing.md)
-- [Anchor Discovery](internals/02-anchor-discovery.md)
+To remove a tag, set `tag` to `null`:
+
+```php
+$config['password']->tag = null;
+```
+
+```diff
+-password: !env prod/db_password
++password: prod/db_password
+```
+
+> [!WARNING]
+> Removing a tag doesn't change how YAML Surgeon writes the value. `version: !!str 2.0` without its tag becomes
+> `version: 2.0`, which reads back as the float `2.0`. To keep the string, replace the node with
+> `new YamlString('2.0')`, which YAML Surgeon writes as `'2.0'`.
+
+## Learn More
+
+- [Editing YAML](02-editing.md): Replace and remove nodes, and insert entries into the `data` list of a mapping.
+- [Supported YAML](08-yaml-support.md): See where merge keys and tags behave differently from `symfony/yaml`.
+- [Formatting](06-formatting.md): Quote a value or a key, so it stays a string after you remove its `!!str` tag.
+- [Anchor Discovery](internals/02-anchor-discovery.md): See how an alias finds its anchor and which errors it can throw.
 
 ---
 

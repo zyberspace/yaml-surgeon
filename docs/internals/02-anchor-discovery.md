@@ -10,7 +10,7 @@
 5. [Editing an Anchor](#editing-an-anchor)
 6. [Where the Parser Reads an Anchor](#where-the-parser-reads-an-anchor)
 7. [Nodes That Contain Themselves](#nodes-that-contain-themselves)
-8. [Further Links](#further-links)
+8. [Learn More](#learn-more)
 
 An alias such as `*shared-limits` points to the node that has the anchor `&shared-limits`. YAML Surgeon parses a
 child node only when you first read it. Until then, the child is a
@@ -66,22 +66,22 @@ To save time and memory, the lookup doesn't parse branches that can't hold the a
 one alias would undo the benefit of lazy parsing, where you only pay for the parts you read. So the lookup has to
 decide whether a branch can hold the anchor without parsing that branch. Four parts of the parser make this possible:
 
-- **`BlockParser` collects possible anchor names.** Its `scanLine()` method already reads every character of a line,
-  to find open quotes, open flow collections and the column of a comment. When it finds an `&` at a place where a
-  node can start, it also reads the name behind it. The block stores these names in `Block::$possibleAnchors`. This
-  page calls them the **possible names** of a node.
-- **Collection nodes keep their possible names.** `YamlMapping`, `YamlSequence`, `YamlFlowMapping` and
+- `BlockParser` collects the anchor names. Its `scanLine()` method already reads every character of a line, to find
+  open quotes, open flow collections and the column of a comment. When it finds an `&` at a place where a node can
+  start, it also reads the name behind it. The block stores these names in `Block::$possibleAnchors`. This page calls
+  them the **possible names** of a node.
+- The collection nodes keep their possible names. `YamlMapping`, `YamlSequence`, `YamlFlowMapping` and
   `YamlFlowSequence` implement `PossibleAnchorsInterface`. A parser passes the names on to its children with the
   `OPTION_RESOLVED_POSSIBLE_ANCHORS` option. `createLazyYamlNode()` sets them on the lazy proxy in advance, so
   reading `$node->possibleAnchors` parses nothing.
-- **`YamlDocument` holds the index.** An anchor is only valid inside its own document (section 7.1), so the index
-  lives there. `YamlDocument::$anchors` maps each anchor name to the list of nodes with that anchor. The last node in
-  the file comes first.
-- **The lookup waits until you read the alias.** Parsing a `YamlAlias` only stores its name. The lookup starts the
-  first time you read `$alias->data`.
+- `YamlDocument` holds the index. An anchor is only valid inside its own document (section 7.1), so the index lives
+  there. `YamlDocument::$anchors` maps each anchor name to the list of nodes with that anchor. The last node in the
+  file comes first.
+- The lookup waits until you read the alias. Parsing a `YamlAlias` only stores its name. The lookup starts the first
+  time you read `$alias->data`.
 
-The possible names of a node can contain too many names, but they never miss one. For example, `&x a: 1` adds `x` to
-the possible names, although the parser reads no anchor there (see
+The possible names of a node can contain too many names, but they never miss a name that the YAML holds. For
+example, `&x a: 1` adds `x` to the possible names, although the parser reads no anchor there (see
 [Where the Parser Reads an Anchor](#where-the-parser-reads-an-anchor)). A wrong name costs one extra step into a
 branch that holds nothing. A missing name would lose an anchor, and that would be a bug.
 
@@ -107,7 +107,7 @@ the file. The walk always goes into the body, but first it reads the anchor of t
 its `&` sits behind the `---` marker, as in `--- &defaults`. No other anchor in the document starts before that one, so
 the body goes into the list first and every later match goes in front of it.
 
-The walk needs no guard against a second walk or a half parsed node. It never meets a node that is half parsed,
+The walk needs no guard against a second walk or a half-parsed node. It never meets a node that is half-parsed,
 because the `parse()` method of a collection only creates lazy children and never reads one. It also never starts a
 second walk, because it resolves no alias on its way. It reads `$child->anchor` but never `$alias->data`. It reads the
 entries of a collection instead of iterating it, because iterating a mapping reads the aliases behind its merge keys.
@@ -117,19 +117,19 @@ entries of a collection instead of iterating it, because iterating a mapping rea
 The example document has two `&shared-limits` anchors. Every alias behind the second anchor resolves to that second
 anchor.
 
-| Written | Line | Offset |
-| --- | --- | --- |
-| `&base` | 1 | `12` |
-| first `&shared-limits` | 5 | `57` |
-| second `&shared-limits` | 8 | `104` |
-| `*shared-limits` | 11 | `158` |
+| Written                 | Line | Offset |
+| ----------------------- | ---- | ------ |
+| `&base`                 | 1    | `12`   |
+| first `&shared-limits`  | 5    | `57`   |
+| second `&shared-limits` | 8    | `104`  |
+| `*shared-limits`        | 11   | `158`  |
 
 The trees below name each node by the key or path it sits under. `■` marks a node that was parsed before the lookup,
 `●` a node the walk parses and `○` a proxy that stays unparsed. `pa` is the node's `possibleAnchors`.
 
 ### The First Lookup
 
-The first lookup searches for `&shared-limits`, the anchor of the alias `use: *shared-limits` at offset `158`.
+The first lookup searches for `&shared-limits`, the anchor that the alias `*shared-limits` at offset `158` names.
 Reading `$documents[0]['use']` parses the body mapping and its pairs. Reading `$alias->data` parses the alias and
 starts the walk. At that point all other values are still proxies:
 
@@ -218,17 +218,17 @@ You can't change the properties of an `Anchor`, so to change an anchor, you set 
 $node->anchor = $node->anchor->withName('api-limits');
 ```
 
-The `YamlNode::$anchor` setter calls `YamlDocument::forgetAnchors()` with the old and the new name. The next lookup
-for either name walks the document again. The setter doesn't know where the other anchors with these names sit, so it
-deletes both lists instead of updating them. Removing an anchor (`$node->anchor = null`) and replacing it use the same
-setter.
+The `YamlNode::$anchor` setter marks the node as changed and calls `YamlDocument::forgetAnchors()` with the old and
+the new name. The next lookup for either name walks the document again. The setter doesn't know where the other
+anchors with these names sit, so it deletes both lists instead of updating them. Removing an anchor
+(`$node->anchor = null`) and replacing it use the same setter.
 
 ## Where the Parser Reads an Anchor
 
 `BlockParser` adds a possible name wherever an `&` could start an anchor. Only `AbstractNodeParser::stripAnchor()`
-creates a real `Anchor`. `createLazyYamlNode()` calls it for a YAML string when the parser that created the string
-passed `OPTION_CAN_CONTAIN_ANCHOR`. Five classes pass this option, each for a value that it cuts out of a line it is
-still reading:
+creates a real `Anchor`. `createLazyYamlNode()` calls it through `stripNodeProperties()` for a YAML string when the
+parser that created the string passed `OPTION_CAN_CONTAIN_ANCHOR`. Five classes pass this option, each for a value
+that it cuts out of a line it is still reading:
 
 - `AbstractMappingKeyValuePairParser`, for `YamlMappingKeyValuePairParser` and `YamlMappingMergeKeyParser`;
 - `YamlSequenceItemParser`;
@@ -239,18 +239,18 @@ still reading:
 The option follows Symfony's rule, measured against `symfony/yaml` v8.1.6. What matters is the line the `&` is
 on, not the line where the node starts:
 
-| Written | Read as | Why |
-| --- | --- | --- |
-| `k: &x 1` | anchor `x` on `1` | The `&` is on the key's line. |
-| `- &x 1` | anchor `x` on `1` | The `&` is on the indicator's line. |
-| <pre>k: &x<br>  b: 1</pre> | anchor `x` on the mapping | The `&` is on the key's line, the node starts below it. |
-| <pre>k:<br>  &x 1</pre> | the plain scalar `'&x 1'` | The `&` starts a line of its own. |
-| <pre>-<br>  &x 1</pre> | the plain scalar `'&x 1'` | The `&` starts a line of its own. |
-| <pre>k:<br>  &x a: 1</pre> | the key `'&x a'` | The `&` starts a line and is part of the key. |
-| `&x a: 1` at the document root | the key `'&x a'` | The `&` starts a line and is part of the key. |
-| `&x [1, 2]` at the document root | the plain scalar `'&x [1, 2]'` | The `&` starts a line of its own. |
-| `--- &x [1, 2]` | anchor `x` on the sequence | The `&` is on the marker's line. |
-| <pre>a: [<br>&x 1,<br>*x]</pre> | anchor `x` on `1` | In flow style, brackets define the structure, not lines. |
+| Written                          | Read as                        | Why                                                      |
+| -------------------------------- | ------------------------------ | -------------------------------------------------------- |
+| `k: &x 1`                        | anchor `x` on `1`              | The `&` is on the key's line.                            |
+| `- &x 1`                         | anchor `x` on `1`              | The `&` is on the indicator's line.                      |
+| <pre>k: &x<br>  b: 1</pre>       | anchor `x` on the mapping      | The `&` is on the key's line, the node starts below it.  |
+| <pre>k:<br>  &x 1</pre>          | the plain scalar `'&x 1'`      | The `&` starts a line of its own.                        |
+| <pre>-<br>  &x 1</pre>           | the plain scalar `'&x 1'`      | The `&` starts a line of its own.                        |
+| <pre>k:<br>  &x a: 1</pre>       | the key `'&x a'`               | The `&` starts a line and is part of the key.            |
+| `&x a: 1` at the document root   | the key `'&x a'`               | The `&` starts a line and is part of the key.            |
+| `&x [1, 2]` at the document root | the plain scalar `'&x [1, 2]'` | The `&` starts a line of its own.                        |
+| `--- &x [1, 2]`                  | anchor `x` on the sequence     | The `&` is on the marker's line.                         |
+| <pre>a: [<br>&x 1,<br>*x]</pre>  | anchor `x` on `1`              | In flow style, brackets define the structure, not lines. |
 
 The `---` row is the one place where the parser differs from Symfony. Symfony drops the whole marker line and reads
 `--- &x [1, 2]` as `null`. The parser follows the spec there.
@@ -269,11 +269,12 @@ the flow sequence and goes no deeper, so resolving an alias needs no check for c
 throws `Circular reference detected for alias "*x".` Every cycle goes through at least one alias, and following the
 cycle reaches that same alias object again. So one flag per alias finds every cycle.
 
-## Further Links
+## Learn More
 
-- [How YAML Surgeon Works](01-architecture.md)
-- [Anchors, Aliases and Tags](../05-anchors-and-tags.md)
-- [Contributing](../09-contributing.md)
+- [How YAML Surgeon Works](01-architecture.md): See how the parser splits a document into blocks and makes lazy proxies.
+- [Anchors, Aliases and Tags](../05-anchors-and-tags.md): See the public API for anchors, aliases and merge keys.
+- [YAML 1.2.2, Alias Nodes](https://yaml.org/spec/1.2.2/#71-alias-nodes): Read the full rule that this page quotes.
+- [Contributing](../09-contributing.md): Add a test fixture that checks your parser change against `symfony/yaml`.
 
 ---
 

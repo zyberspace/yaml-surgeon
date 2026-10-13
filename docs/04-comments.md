@@ -7,10 +7,10 @@
 3. [Adding a Comment](#adding-a-comment)
 4. [Removing a Comment](#removing-a-comment)
 5. [Comments Over Several Lines](#comments-over-several-lines)
-6. [Further Links](#further-links)
+6. [Learn More](#learn-more)
 
-YAML Surgeon keeps every comment in a file, and you can read and change each one. A comment belongs to a node, so you
-read, change and add a comment on the node it describes.
+YAML Surgeon keeps every comment in a file, and you can read and change each one. A comment belongs to the node it
+describes, so you read, change, add and remove it on that node.
 
 ## Where a Comment Belongs
 
@@ -42,14 +42,14 @@ A comment above a key belongs to the **value** of that key, because the value is
 `$shop['locales']`. So the first line of the file, `# config/shop.yaml`, is the line comment of the value of `shop`.
 
 Both properties hold a `YamlSurgeon\Node\Comment` object, or `null` when the node has no such comment. A `Comment` has
-four properties. The last column shows them for the trailing comment of `name` in the file above:
+four properties. The last column shows their values for the trailing comment of `name` in the file above:
 
-| Property | Holds | Trailing comment of `name` |
-| --- | --- | --- |
-| `comment` | the text behind the `#` sign and the spaces after it | `'shown in the page title'` |
-| `spacesBefore` | the spaces in front of the `#` sign | `4` |
-| `leadingSpaces` | the spaces between the `#` sign and the text | `1` |
-| `blankLines` | the blank lines between the lines of the comment | `[]` |
+| Property        | Holds                                                         | Trailing comment of `name`  |
+| --------------- | ------------------------------------------------------------- | --------------------------- |
+| `comment`       | the text, without the `#` sign and the spaces behind it       | `'shown in the page title'` |
+| `spacesBefore`  | the spaces in front of the `#` sign                           | `4`                         |
+| `leadingSpaces` | the spaces between the `#` sign and the text                  | `1`                         |
+| `blankLines`    | the blank lines between the lines of the comment and below it | `[]`                        |
 
 For a line comment, `spacesBefore` is the column of the `#` sign, so `  # Languages ...` has `spacesBefore` `2`.
 
@@ -93,7 +93,7 @@ scalar or a flow collection, the comment lines below it belong to the document i
 
 ## Changing a Comment
 
-A `Comment` object is read-only. To change a comment, call `withComment()` with the new text and assign the copy it
+You can't change a `Comment` object in place. Call `withComment()` with the new text instead, and assign the copy it
 returns to the node:
 
 ```php
@@ -135,10 +135,10 @@ shop: # one shop per file
   locales: [en, de]
 ```
 
-The constructor takes only the text, without the `#` sign. `spacesBefore` defaults to `1`, which puts a trailing
-comment one space behind its value. For a line comment, `spacesBefore` is the column of the `#` sign, so pass the
-indentation of the key the comment stands above to `withSpacesBefore()`. `leadingSpaces` defaults to `1`, the space
-between the `#` sign and the text.
+The constructor takes the text without the `#` sign. `spacesBefore` and `leadingSpaces` both default to `1`, so a
+trailing comment stands one space behind its value, with one space between the `#` sign and the text. For a line
+comment, `spacesBefore` is the column of the `#` sign. Pass the indentation of the key below the comment to
+`withSpacesBefore()`, or the `#` sign stands one space from the start of the line.
 
 To add comment lines below the last entry of a file, set the closing comment:
 
@@ -150,15 +150,25 @@ With `withSpacesBefore(0)`, the line `# End of the shop settings` starts in the 
 
 ## Removing a Comment
 
-Set the comment to `null`:
+Set the comment to `null`. This example starts from `config/shop.yaml` as it is at the top of this page:
 
 ```php
 $shop['name']->trailingComment = null;
 $shop['locales']->lineComment = null;
 ```
 
-The first line removes `# shown in the page title` and the spaces in front of it. The second line removes the line
-`# Languages the shop is translated into`, but the blank line above it stays.
+```diff
+ shop:   # one shop per file
+-  name: Acme Shop    # shown in the page title
++  name: Acme Shop
+
+-  # Languages the shop is translated into
+   locales: [en, de]
+```
+
+The first statement removes `# shown in the page title` and the spaces in front of it. The second one removes the line
+`# Languages the shop is translated into`, but the blank line above it stays, because that blank line belongs to the
+entry of `locales` and not to the comment.
 
 Removing a node also removes its comments. Replacing a node removes them too, so move them to the new node first, as
 [Replacing a Value](02-editing.md#replacing-a-value) shows.
@@ -178,8 +188,8 @@ $shop['locales']->lineComment = new Comment("Languages the shop is translated in
   locales: [en, de]
 ```
 
-A trailing comment can also span several lines, when the `#` sign of each line stands in the same column. YAML
-Surgeon reads these lines as one trailing comment:
+A trailing comment can span several lines too. YAML Surgeon reads a comment line as part of the trailing comment above
+it when its `#` sign stands in the same column:
 
 ```yaml
   name: Acme Shop    # shown in the page title
@@ -190,15 +200,15 @@ Surgeon reads these lines as one trailing comment:
 $shop['name']->trailingComment->comment; // "shown in the page title\nkeep it short"
 ```
 
-The `blankLines` property keeps the blank lines between the lines of a comment. Its key is the index of the line
-they stand in front of, counted from `0`. For `# Acme`, a blank line and `# Shop` above a key, `comment` is
-`"Acme\nShop"` and `blankLines` is `[1 => "\n"]`.
+The `blankLines` property keeps the blank lines between the lines of a comment. Each key of the array is the index
+of the line that the blank lines stand in front of, counted from `0`. For `# Acme`, a blank line and `# Shop` above a
+key, `comment` is `"Acme\nShop"` and `blankLines` is `[1 => "\n"]`. The blank lines between the last line and the key
+take the number of lines as their key, so `# Acme` over a blank line over the key gives `[1 => "\n"]` as well.
 
-## Further Links
+## Learn More
 
-- [Editing YAML](02-editing.md)
-- [Reading YAML](01-reading.md)
-- [Writing YAML](03-writing.md)
+- [Formatting](06-formatting.md): Change the blank line above a key, which stays when you remove the comment above it.
+- [Editing YAML](02-editing.md): See which edits keep the comments of a node and which remove them.
 
 ---
 

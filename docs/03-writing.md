@@ -5,14 +5,15 @@
 3. [What Changes in the Output](#what-changes-in-the-output)
 4. [Writing One Node](#writing-one-node)
 5. [Writing Every Node Again](#writing-every-node-again)
-6. [Further Links](#further-links)
+6. [Learn More](#learn-more)
 
 `Dumper` turns nodes back into YAML. It copies every node you did not change from the original file, byte for byte,
-and writes only the nodes you changed. So the output differs from the input only where you edited it.
+and writes new YAML only for the nodes you changed. So the output differs from the input only where you edited it.
 
 ## Writing to a File
 
-Pass the document collection that `Parser` returned and the name of the file to `writeFile()`:
+`writeFile()` saves your changes to a file. It takes the **document collection**, the list of documents that `Parser`
+returned, and the name of the file:
 
 ```php
 use YamlSurgeon\Dumper;
@@ -24,14 +25,16 @@ $documents[0]['shop']['name']->data = 'Acme Store';
 new Dumper()->writeFile($documents, 'config/shop.yaml');
 ```
 
-`writeFile()` replaces the file in one step. It writes the YAML into a temporary file next to the target, named like
-`config/shop.yaml.1a2b3c4d.tmp`, and then renames that file to `config/shop.yaml`. The part between the two dots is
-random. Another process that reads the file at the same time sees either the old file or the new one, and never half
-a file.
+`writeFile()` replaces the file in one step. It writes the YAML into a temporary file in the same directory, such as
+`config/shop.yaml.1a2b3c4d.tmp`, and then renames the temporary file to `config/shop.yaml`. The eight characters
+before `.tmp` are random. Another process that reads the file at the same time sees either the old file or the new
+one, and never half a file.
 
 When the write fails, `writeFile()` leaves the old file as it was, removes the temporary file and throws a
-`YamlSurgeon\Exception\DumperException`. When the file already exists, the message names the temporary file with its
-full path, such as `Can not create temporary file "/srv/acme/config/shop.yaml.1a2b3c4d.tmp".`
+`YamlSurgeon\Exception\DumperException`. The message names the temporary file. When the file already exists, that name
+is a full path, such as `Can not create temporary file "/srv/acme/config/shop.yaml.1a2b3c4d.tmp".` You get this
+message when you have no permission to write to the directory of the file, because `writeFile()` creates the
+temporary file there. Permission to write the file alone is not enough.
 
 The new file gets the permissions of the old one. When `config/shop.yaml` is a symbolic link, `writeFile()` replaces
 the file that the link points to and keeps the link.
@@ -53,7 +56,7 @@ After `writeFile()` returns, you can edit the nodes again and call `writeFile()`
 $yaml = new Dumper()->asString($documents);
 ```
 
-Use it to send YAML in a response, to compare it in a test or to store it somewhere other than a file.
+Use `asString()` to send the YAML in a response, compare it in a test or store it somewhere other than a file.
 
 ## What Changes in the Output
 
@@ -67,28 +70,61 @@ The output keeps everything you did not change:
 
 When the first line of the file ends with `\r\n`, every line that the dumper writes ends with `\r\n` as well.
 
-The dumper writes a node you changed in the style it had before, as [Editing YAML](02-editing.md) shows. It writes a new
-node in the style that its [format](06-formatting.md) describes. A new entry gets the same indentation as the other
+The dumper writes a node you changed in the style it had before, as [Editing YAML](02-editing.md) shows. It writes a
+new node in the style that its [format](06-formatting.md) describes. A new entry gets the same indentation as the other
 entries of its collection.
 
 When you change a folded string (`>`) or a string that spans several lines, the dumper breaks the new text into lines
-again. YAML Surgeon guesses the column where the file breaks such strings, which is 80 or 120, and breaks the new text
-at the same column:
+again. Take this file:
 
 ```yaml
+# config/about.yaml
 description: >
   Acme sells tools for people who build things with their own hands, from
   hammers to laser cutters, and has done so since 1987 without a single day off.
 ```
 
-All lines of this string fit into 80 columns, so the dumper breaks the new text before column 80. The column counts
-from the start of the line, so a string that moves to a deeper indentation gets new line breaks as well. A literal
-string (`|`) keeps its lines as you wrote them.
+Add a few words to the description:
+
+```php
+$about = new Parser()->parseFile('config/about.yaml');
+$description = $about[0]['description'];
+$description->data = str_replace('laser cutters', 'laser cutters and 3D printers', $description->data);
+
+new Dumper()->writeFile($about, 'config/about.yaml');
+```
+
+```diff
+ description: >
+   Acme sells tools for people who build things with their own hands, from
+-  hammers to laser cutters, and has done so since 1987 without a single day off.
++  hammers to laser cutters and 3D printers, and has done so since 1987 without a
++  single day off.
+```
+
+When YAML Surgeon reads the file, it guesses the column from the lines of the original string. It picks 80 when every
+line fits into 80 columns, and 120 otherwise. Every line of the original description fits into 80 columns, so the
+dumper fits the new text into 80 columns as well. The column counts from the start of the line, so a string that moves
+to a deeper indentation gets new line breaks as well. A literal string (`|`) keeps its lines as you wrote them.
+
+To break the text at another column, set it on the format of the string before you write the file:
+
+```php
+$description->format = $description->format->withLineBreakColumn(120);
+```
+
+```yaml
+description: >
+  Acme sells tools for people who build things with their own hands, from hammers to laser cutters and 3D printers, and
+  has done so since 1987 without a single day off.
+```
+
+[Block Scalars](06-formatting.md#block-scalars) describes `lineBreakColumn` and the other properties of a string format.
 
 ## Writing One Node
 
-You can pass any node to the dumper, not only a document collection. It writes the YAML of that node alone. Take this
-file, after the edit from [Writing to a File](#writing-to-a-file) changed the name:
+`asString()` and `writeFile()` take any node, not only a document collection, and write the YAML of that node alone.
+Take this file, after the edit from [Writing to a File](#writing-to-a-file) changed the name:
 
 ```yaml
 # config/shop.yaml
@@ -119,24 +155,31 @@ of the file is part of the output for `shop`.
 
 ## Writing Every Node Again
 
-While YAML Surgeon normally copies every node you did not change from the original file, `forceRecreate: true` allows
-you to disable this feature and write every node from only its value and format settings instead:
+YAML Surgeon normally copies every node you did not change from the original file. Pass `forceRecreate: true` to
+write every node from its value and its format instead:
 
 ```php
 $yaml = new Dumper()->asString($documents, forceRecreate: true);
 ```
 
-The format of each node records how the node is written, so the result is nearly always the same YAML. It differs
-where the format doesn't record a spelling. For example, `nUlL` comes back as `null`, `1.` as `1.0` and the escape
-`"a\tb"` as a real tab. `writeFile()` takes the same option. This option exists to test YAML Surgeon itself. You will
-normally not need it.
+The format of each node records how the node is written, so the output differs from the file only where a format
+records no spelling. For example, `nUlL` comes back as `null`, `1.` as `1.0` and the escape `"a\tb"` as a tab
+character. [Spellings YAML Surgeon Does Not Keep](06-formatting.md#spellings-yaml-surgeon-does-not-keep) lists them
+all. `writeFile()` takes the same option.
 
-## Further Links
+`forceRecreate` should write each file back the way it was written, with some well-thought-out exceptions. If it
+changes a spelling or a layout that you think the format should keep, please open an issue on
+[GitHub](https://github.com/zyberspace/yaml-surgeon/issues).
 
-- [Comments](04-comments.md)
-- [Editing YAML](02-editing.md)
-- [Formatting](06-formatting.md)
-- [Reading YAML](01-reading.md)
+YAML Surgeon uses this option in its own tests, to check that the formats record enough to write each file again. To
+save your edits, leave it off.
+
+## Learn More
+
+- [Formatting](06-formatting.md): Choose the style in which the dumper writes a new or changed node.
+- [How to Edit the Front Matter of a Markdown File](07-front-matter.md): Save a blog post with only two lines changed.
+- [Anchors, Aliases and Tags](05-anchors-and-tags.md): See which anchor and tag edits break the file or change a value.
+- [How YAML Surgeon Works](internals/01-architecture.md): See how the dumper decides which nodes to copy from the file.
 
 ---
 
