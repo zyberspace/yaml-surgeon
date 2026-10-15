@@ -5,6 +5,7 @@
 3. [Strings](#strings)
    1. [Block Scalars](#block-scalars)
    2. [Plain and Quoted Strings over Several Lines](#plain-and-quoted-strings-over-several-lines)
+   3. [Properties Each String Type Can Take](#properties-each-string-type-can-take)
 4. [Numbers](#numbers)
 5. [Booleans](#booleans)
 6. [Nulls](#nulls)
@@ -139,22 +140,24 @@ about: >
 
 These properties of `StringFormat` apply to block scalars:
 
-- `chomping` (`?ChompingIndicator`, default `null`): Says what happens to the line breaks at the end of the text.
-  `CLIP` keeps one (`|`), `STRIP` keeps none (`|-`) and `KEEP` keeps all of them (`|+`). `withType()` sets it to
-  `CLIP` when a plain or quoted string becomes a block scalar, and to `null` when a block scalar becomes a plain or
-  quoted string.
-- `indentationIndicator` (`?int`, default `null`): Writes a number behind the `|` or `>`, as in `|2`. YAML needs it
-  when the text starts with a space.
-- `chompingBeforeIndentation` (`?bool`, default `null`): Writes the chomping indicator in front of the number, as in
-  `|-2`, when it is `true`, and behind it, as in `|2-`, when it is `false`. `withChomping()` and
-  `withIndentationIndicator()` set it to `false` when the header starts to write both indicators, and to `null` when it
-  stops.
-- `bodyIndentation` (`?int`, default `null`): Sets the number of spaces in front of each line, counted from the key or
-  the `-` that holds the string. `null` writes 2 spaces. When `indentationIndicator` holds a number, that number wins.
-- `lineBreakColumn` (`?int`, default `null`): Sets the column a `FOLDED` string breaks its lines at. `null` keeps each
-  line of the text on one line. The parser sets it to `80` when every line of the string fits into 80 columns, and to
-  `120` otherwise. When you change the value, YAML Surgeon breaks the new text into lines at that column. A `LITERAL`
-  string keeps its own line breaks, so `withLineBreakColumn()` throws for it unless you pass `null`.
+| Property                    | Type                 | Default | Values                                                                                                                                                 |
+| --------------------------- | -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `chomping`                  | `?ChompingIndicator` | `null`  | `null` for a plain or quoted string<br>`CLIP` (`\|`) keeps one line break at the end<br>`STRIP` (`\|-`) keeps none<br>`KEEP` (`\|+`) keeps all of them |
+| `indentationIndicator`      | `?int`               | `null`  | `null` (`\|`)<br>A number (`\|2`)                                                                                                                      |
+| `chompingBeforeIndentation` | `?bool`              | `null`  | `null` when the header doesn't write both indicators<br>`true` (`\|-2`)<br>`false` (`\|2-`)                                                            |
+| `bodyIndentation`           | `?int`               | `null`  | `null` (2 spaces)<br>A number of spaces, such as `4`                                                                                                   |
+| `lineBreakColumn`           | `?int`               | `null`  | `null` keeps each line of the text on one line<br>A column, such as `80`                                                                               |
+
+YAML needs an `indentationIndicator` when the text starts with a space. `withChomping()` and
+`withIndentationIndicator()` set `chompingBeforeIndentation` to `false` when the header starts to write both
+indicators, and to `null` when it stops.
+
+`bodyIndentation` counts the spaces from the key or the `-` that holds the string. When `indentationIndicator` holds a
+number, that number wins.
+
+`lineBreakColumn` sets the column a `FOLDED` string breaks its lines at. The parser sets it to `80` when every line of
+the string fits into 80 columns, and to `120` otherwise. When you change the value, YAML Surgeon breaks the new text
+into lines at that column.
 
 When you create a block scalar or set its value later, YAML Surgeon picks the `chomping` that matches the end of the
 text. It switches to `STRIP` for text without a line break at the end and to `KEEP` for text that ends in more than
@@ -180,11 +183,30 @@ description: Acme sells tools for people who build things with their own hands,
 YAML joins the lines again with a space, so the value stays the same. Two properties of `StringFormat` set these
 lines:
 
-- `lineBreakColumn` (`?int`, default `null`): Works as for a `FOLDED` string. The parser sets it only for a string
-  that spans lines, and keeps it `null` for a string on one line.
-- `continuationIndent` (`?int`, default `null`): Sets the number of spaces in front of every line after the first,
-  counted from the key or the `-` that holds the string. `null` writes 2 spaces. A block scalar has no such lines, so
-  `withContinuationIndent()` throws for it unless you pass `null`.
+| Property             | Type   | Default | Values                                                        |
+| -------------------- | ------ | ------- | ------------------------------------------------------------- |
+| `lineBreakColumn`    | `?int` | `null`  | `null` keeps the string on one line<br>A column, such as `80` |
+| `continuationIndent` | `?int` | `null`  | `null` (2 spaces)<br>A number of spaces, such as `4`          |
+
+`lineBreakColumn` works as for a `FOLDED` string. The parser sets it only for a string that spans lines, and keeps it
+`null` for a string on one line. `continuationIndent` sets the spaces in front of every line after the first, counted
+from the key or the `-` that holds the string.
+
+### Properties Each String Type Can Take
+
+The `type` decides which values the other properties of `StringFormat` can take:
+
+| `type`                                                  | `chomping` | `indentationIndicator` | `chompingBeforeIndentation` | `bodyIndentation` | `continuationIndent` | `lineBreakColumn` |
+| ------------------------------------------------------- | ---------- | ---------------------- | --------------------------- | ----------------- | -------------------- | ----------------- |
+| `PLAIN` (default)<br>`SINGLE_QUOTED`<br>`DOUBLE_QUOTED` | `null`     | `null`                 | `null`                      | `null`            | Any                  | Any               |
+| `LITERAL`                                               | Not `null` | Any                    | Only with both indicators   | Any               | `null`               | `null`            |
+| `FOLDED`                                                | Not `null` | Any                    | Only with both indicators   | Any               | `null`               | Any               |
+
+`chompingBeforeIndentation` is not `null` exactly when the header writes both indicators, which happens when
+`chomping` is `STRIP` or `KEEP` and `indentationIndicator` holds a number.
+
+`withType()` sets each property that the new type can't take to `null`. When a plain or quoted string becomes a block
+scalar, `withType()` sets `chomping` to `CLIP`.
 
 ## Numbers
 
@@ -211,18 +233,29 @@ max_products: 1_000_000
 
 `NumberFormat` has these properties:
 
-- `type` (`NumberType`, default `INTEGER`): Chooses `INTEGER` (`42`), `FLOAT` (`1.5`), `EXPONENTIAL` (`1.5e3`),
-  `HEXADECIMAL` (`0xff`), `OCTAL` (`0o755`), `INFINITY` (`.inf`) or `NOT_A_NUMBER` (`.nan`).
-- `sign` (`NumberSign`, default `NONE`): Chooses `NONE` (`5`), `POSITIVE` (`+5`) or `NEGATIVE` (`-5`). `withType()`
-  sets it to `NONE` for `HEXADECIMAL`, `OCTAL` and `NOT_A_NUMBER`, which take no sign.
-- `splitByUnderscore` (`bool`, default `false`): Splits the digits into groups of three, as in `1_000_000`, or of
-  four for a hexadecimal number, as in `0xff_ffff`. `withType()` sets it to `false` for `INFINITY` and
-  `NOT_A_NUMBER`, which have no digits.
-- `letterCase` (`?LetterCase`, default `null`): Writes the letters of `0xff`, `1e3` or `.inf` in `LOWERCASE`,
-  `UPPERCASE` (`0xFF`) or `CAPITALIZED` (`.Inf`). Only `.Inf` and `.NaN` have a `CAPITALIZED` spelling. `withType()`
-  sets a casing for the types with letters and `null` for the others.
-- `exponentSign` (`?NumberSign`, default `null`): Writes the sign of the exponent, as in `1e+3`. `withType()` sets it
-  to `NONE` for `EXPONENTIAL` and to `null` for the other types.
+| Property            | Type          | Default   | Values                                                                                                                                                          |
+| ------------------- | ------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`              | `NumberType`  | `INTEGER` | `INTEGER` (`42`)<br>`FLOAT` (`1.5`)<br>`EXPONENTIAL` (`1.5e3`)<br>`HEXADECIMAL` (`0xff`)<br>`OCTAL` (`0o755`)<br>`INFINITY` (`.inf`)<br>`NOT_A_NUMBER` (`.nan`) |
+| `sign`              | `NumberSign`  | `NONE`    | `NONE` (`5`)<br>`POSITIVE` (`+5`)<br>`NEGATIVE` (`-5`)                                                                                                          |
+| `splitByUnderscore` | `bool`        | `false`   | `false` (`1000000`)<br>`true` (`1_000_000`, `0xffff_ffff`)                                                                                                      |
+| `letterCase`        | `?LetterCase` | `null`    | `null` for a type without letters<br>`LOWERCASE` (`0xff`, `1e3`, `.inf`)<br>`UPPERCASE` (`0xFF`, `1E3`, `.INF`)<br>`CAPITALIZED` (`.Inf`, `.NaN`)               |
+| `exponentSign`      | `?NumberSign` | `null`    | `null` for a type without an exponent<br>`NONE` (`1e3`)<br>`POSITIVE` (`1e+3`)<br>`NEGATIVE` (`1e-3`)                                                           |
+
+The `type` decides which values the other properties can take:
+
+| `type`              | `sign` | `splitByUnderscore` | `letterCase`               | `exponentSign` |
+| ------------------- | ------ | ------------------- | -------------------------- | -------------- |
+| `INTEGER` (default) | Any    | Any                 | `null`                     | `null`         |
+| `FLOAT`             | Any    | Any                 | `null`                     | `null`         |
+| `EXPONENTIAL`       | Any    | Any                 | `LOWERCASE` or `UPPERCASE` | Not `null`     |
+| `HEXADECIMAL`       | `NONE` | Any                 | `LOWERCASE` or `UPPERCASE` | `null`         |
+| `OCTAL`             | `NONE` | Any                 | `null`                     | `null`         |
+| `INFINITY`          | Any    | `false`             | Not `null`                 | `null`         |
+| `NOT_A_NUMBER`      | `NONE` | `false`             | Not `null`                 | `null`         |
+
+`withType()` sets each property that the new type can't take to `NONE`, `false` or `null`. When the new type needs a
+`letterCase` and the format holds none that it can take, `withType()` sets `LOWERCASE`. It gives an `EXPONENTIAL`
+number the `exponentSign` `NONE` the same way.
 
 The type decides whether YAML reads an `int` or a `float`. When you create a number or set its value, YAML Surgeon
 changes the type and the sign to fit the value, so a float under the type `INTEGER` gets the type `FLOAT`. Set the type
@@ -241,17 +274,13 @@ $config['debug'] = new YamlBoolean(true, format: new BooleanFormat()->withLetter
 // debug: True
 ```
 
-`LOWERCASE` (the default) writes `true`, `CAPITALIZED` writes `True` and `UPPERCASE` writes `TRUE`.
+| Property     | Type         | Default     | Values                                                                 |
+| ------------ | ------------ | ----------- | ---------------------------------------------------------------------- |
+| `letterCase` | `LetterCase` | `LOWERCASE` | `LOWERCASE` (`true`)<br>`CAPITALIZED` (`True`)<br>`UPPERCASE` (`TRUE`) |
 
 ## Nulls
 
-A `YamlNull` has a `NullFormat`. Its `type` is one of the `NullType` cases:
-
-| `type`           | Written as                                          |
-| ---------------- | --------------------------------------------------- |
-| `WORD` (default) | `null`, `Null` or `NULL`, depending on `letterCase` |
-| `TILDE`          | `~`                                                 |
-| `EMPTY`          | nothing, as in `maintenance:`                       |
+A `YamlNull` has a `NullFormat`. Its `type` chooses how the null is written:
 
 ```php
 use YamlSurgeon\Enum\NullType;
@@ -262,8 +291,15 @@ $config['maintenance'] = new YamlNull(format: new NullFormat()->withType(NullTyp
 // maintenance: ~
 ```
 
-The `letterCase` property (`?LetterCase`) defaults to `LOWERCASE`. `TILDE` and `EMPTY` have no letters, so
-`withType()` sets `letterCase` to `null` for them, and back to `LOWERCASE` when you switch to `WORD` again.
+`NullFormat` has these properties:
+
+| Property     | Type          | Default     | Values                                                                                                   |
+| ------------ | ------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `type`       | `NullType`    | `WORD`      | `WORD` (`null`)<br>`TILDE` (`~`)<br>`EMPTY` (nothing, as in `maintenance:`)                              |
+| `letterCase` | `?LetterCase` | `LOWERCASE` | `null` for `TILDE` and `EMPTY`<br>`LOWERCASE` (`null`)<br>`CAPITALIZED` (`Null`)<br>`UPPERCASE` (`NULL`) |
+
+`TILDE` and `EMPTY` have no letters, so `withType()` sets `letterCase` to `null` for them, and back to `LOWERCASE`
+when you switch to `WORD` again.
 
 ## Collections
 
@@ -296,11 +332,17 @@ $compose['services']['worker'] = $worker;
 
 `BlockCollectionFormat` has two properties:
 
-- `indentation` (`int`, default `2`): Sets how many spaces the entries sit to the right of the key or the `-` that
-  holds the collection.
-- `blankLinesBehindLastEntry` (`string`, default `''`): Writes blank lines between the last entry and the
-  [closing comment](04-comments.md#comments-at-the-end-of-a-file), one `"\n"` for each. Only the collection at the top
-  of a document has them, because anywhere else they belong to the entry that follows.
+| Property                    | Type     | Default | Values                                                                        |
+| --------------------------- | -------- | ------- | ----------------------------------------------------------------------------- |
+| `indentation`               | `int`    | `2`     | A number of spaces, such as `4`                                               |
+| `blankLinesBehindLastEntry` | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line)<br>`"\n\n"` (two blank lines) |
+
+`indentation` counts the spaces from the key or the `-` that holds the collection. A sequence in the column of its
+key, as in `locales:` over `- en`, has the indentation `0`.
+
+`blankLinesBehindLastEntry` writes blank lines between the last entry and the
+[closing comment](04-comments.md#comments-at-the-end-of-a-file). Only the collection at the top of a document has them,
+because anywhere else they belong to the entry that follows.
 
 ### Flow Collections
 
@@ -319,17 +361,24 @@ $locales->format = $locales->format->withHasTrailingComma(true);
 
 `FlowCollectionFormat` has these properties:
 
-- `indentation` (`int`, default `2`): Sets the indentation of a line that YAML Surgeon has to start inside the
-  collection, such as the line behind a new comment. It counts from the key or the `-` that holds the collection.
-- `hasBraces` (`bool`, default `true`): Is `false` only for a mapping inside a flow sequence that has no braces of
-  its own, as in `[name: Acme Shop]`. `withHasBraces(false)` also resets the three properties below, because only
-  braces can hold them.
-- `hasTrailingComma` (`bool`, default `false`): Writes a comma behind the last entry, as in `[80, 443,]`.
-- `paddingBeforeClosingComment` (`string`, default `''`): Holds the whitespace up to and including the line break in
-  front of a comment at the end of the collection.
-- `paddingBeforeCloser` (`string`, default `''`): Writes whitespace in front of the `]` or `}` behind a trailing
-  comma, as in `[80, 443, ]`. In an empty collection it holds everything between the brackets, which is how `[ ]`
-  and `[]` differ.
+| Property                      | Type     | Default | Values                                                                                                |
+| ----------------------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `indentation`                 | `int`    | `2`     | A number of spaces, such as `4`                                                                       |
+| `hasBraces`                   | `bool`   | `true`  | `true` (`{name: Acme Shop}`)<br>`false` (`name: Acme Shop` in `[name: Acme Shop]`)                    |
+| `hasTrailingComma`            | `bool`   | `false` | `false` (`[80, 443]`)<br>`true` (`[80, 443,]`)                                                        |
+| `paddingBeforeClosingComment` | `string` | `''`    | `''` when no comment line ends the collection<br>Whitespace that ends in a line break, such as `"\n"` |
+| `paddingBeforeCloser`         | `string` | `''`    | `''` (`[80, 443,]`)<br>Whitespace, such as `' '` (`[80, 443, ]`)                                      |
+
+`indentation` sets the indentation of a line that YAML Surgeon has to start inside the collection, such as the line
+behind a new comment. It counts from the key or the `-` that holds the collection.
+
+`hasBraces` is `false` only for a mapping inside a flow sequence that has no braces of its own.
+`withHasBraces(false)` also sets `hasTrailingComma` to `false` and both paddings to `''`, because only braces can hold
+them.
+
+`paddingBeforeClosingComment` holds the whitespace up to and including the line break in front of a comment at the end
+of the collection. In an empty collection, `paddingBeforeCloser` holds everything between the brackets, which is how
+`[ ]` and `[]` differ.
 
 ## Keys and Entries
 
@@ -357,21 +406,29 @@ foreach ($config['shop']->data as $entry) {
 An entry of a block mapping has a `MappingKeyValuePairFormat`. These properties set the key and the spaces around
 it:
 
-- `keyType` (`StringType`, default `PLAIN`): Quotes the key, as in `'locales': [en, de]`. A new key gets the quotes it
-  needs.
-- `blankLinesBefore` (`string`, default `''`): Writes blank lines above the entry, one `"\n"` for each.
-- `whitespaceBeforeColon` (`string`, default `''`): Writes spaces between the key and the colon, as in `name :`.
-- `whitespaceAfterColon` (`string`, default `' '`): Writes spaces between the colon and the value, as in
-  `name:   Acme Shop`.
+| Property                | Type         | Default | Values                                                                                   |
+| ----------------------- | ------------ | ------- | ---------------------------------------------------------------------------------------- |
+| `keyType`               | `StringType` | `PLAIN` | `PLAIN` (`locales:`)<br>`SINGLE_QUOTED` (`'locales':`)<br>`DOUBLE_QUOTED` (`"locales":`) |
+| `blankLinesBefore`      | `string`     | `''`    | `''` (no blank line)<br>`"\n"` (one blank line)<br>`"\n\n"` (two blank lines)            |
+| `whitespaceBeforeColon` | `string`     | `''`    | `''` (`name:`)<br>Spaces, such as `' '` (`name :`)                                       |
+| `whitespaceAfterColon`  | `string`     | `' '`   | `' '` (`name: Acme Shop`)<br>More spaces, such as `'   '` (`name:   Acme Shop`)          |
+
+A new key gets the quotes it needs. A key can't be a block scalar, so `withKeyType()` throws for `LITERAL` and
+`FOLDED`.
 
 The other four properties record where the comment lines of the value stand and how a value on a line of its own is
 indented. The parser fills them, so that an edited entry keeps its layout. They are `isValueCommentBehindKey`,
 `isValueCommentInFrontOfProperties` and `isValueTrailingCommentBehindKey` (`bool`, default `false`), and
 `whitespaceBeforeValue` (`string`, default `''`).
 
-An entry of a block sequence has a `SequenceItemFormat`. It has `blankLinesBefore` too, and
-`whitespaceAfterIndicator` (`string`, default `' '`) for the spaces behind the `-`, as in `-   en`. Its four other
-properties work like those of a mapping entry, with `Indicator` in place of `Key` in their names.
+An entry of a block sequence has a `SequenceItemFormat`. These properties set the spaces around the `-`:
+
+| Property                   | Type     | Default | Values                                                                        |
+| -------------------------- | -------- | ------- | ----------------------------------------------------------------------------- |
+| `blankLinesBefore`         | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line)<br>`"\n\n"` (two blank lines) |
+| `whitespaceAfterIndicator` | `string` | `' '`   | `' '` (`- en`)<br>More spaces, such as `'   '` (`-   en`)                     |
+
+Its four other properties work like those of a mapping entry, with `Indicator` in place of `Key` in their names.
 
 The entries of flow collections have a `FlowMappingKeyValuePairFormat` or a `FlowSequenceItemFormat`, which record the
 spaces around each entry. A `FlowMappingKeyValuePairFormat` records the quotes of the key in `keyType` as well.
