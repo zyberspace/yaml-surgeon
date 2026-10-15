@@ -23,8 +23,9 @@ using open source projects that contain AI-generated code.*
 4. [Usage](#usage)
 5. [Documentation](#documentation)
 6. [Test Coverage](#test-coverage)
-7. [Contributing](#contributing)
-8. [AI Disclaimer](#ai-disclaimer)
+7. [Related Projects](#related-projects)
+8. [Contributing](#contributing)
+9. [AI Disclaimer](#ai-disclaimer)
 
 Introduction
 ------------
@@ -219,6 +220,26 @@ Surgeon. Every change to the code has to pass these checks:
   files, YAML Surgeon still writes only the values you changed.
   [Writing Every Node Again](docs/03-writing.md#writing-every-node-again) describes the option the tests use.
 - **PHPStan at level `max`.** PHPStan checks the library and the tests at its strictest level.
+
+Related Projects
+----------------
+
+Looking for another approach? These PHP libraries work on problems similar to the ones YAML Surgeon solves:
+
+- [purrphp/yaml](https://github.com/PurrPHP/yaml): Reads YAML 1.2 into objects that keep the style, tag and anchor of
+  each node, and writes them back in that style. The objects are read-only, and comments are left out when it writes.
+- [aeliot/yaml-token](https://github.com/Aeliot-Tm/yaml-token): Comes closest to YAML Surgeon. A real lexer and a
+  concrete syntax tree write YAML back byte for byte, with visitors in the style of `nikic/php-parser`. Sadly, it has
+  no usable documentation yet.
+
+Outside PHP, these tools keep comments and anchors when they edit a file:
+
+- *JavaScript*: [yaml](https://github.com/eemeli/yaml) writes back comments, blank lines, anchors and quotes, but
+  redoes the indentation, the spacing and the line breaks of folded text.
+- *Python*: [ruamel.yaml](https://pypi.org/project/ruamel.yaml/) writes back comments, blank lines, anchors and flow
+  style, but redoes the indentation and drops quotes unless you turn on `preserve_quotes`.
+- *Command line*: [yq](https://github.com/mikefarah/yq) writes back comments, anchors and quotes, but drops blank lines
+  and redoes the indentation and the line breaks of folded text.
 
 Contributing
 ------------
