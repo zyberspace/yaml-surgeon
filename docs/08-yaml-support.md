@@ -77,8 +77,10 @@ YAML Surgeon also reads a file with several documents. `symfony/yaml` refuses it
 - [Reading YAML](01-reading.md): Get the arrays that `symfony/yaml` returns, and see when a `ParserException` appears.
 - [Anchors, Aliases and Tags](05-anchors-and-tags.md): Read a tag such as `!aws` from its node, and edit merge keys.
 - [Formatting](06-formatting.md): See which spellings, such as `nUlL` or `0o014`, change when you edit a value.
+- [Comparison with Other YAML Libraries](09-comparison.md): Compare what YAML Surgeon and other libraries keep when they
+  write a file.
 
 ---
 
 <p><a href="07-front-matter.md">← How to Edit the Front Matter of a Markdown File</a></p>
-<p align="right"><a href="internals/01-architecture.md">How YAML Surgeon Works →</a></p>
+<p align="right"><a href="09-comparison.md">Comparison with Other YAML Libraries →</a></p>

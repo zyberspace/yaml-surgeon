@@ -241,6 +241,8 @@ Outside PHP, these tools keep comments and anchors when they edit a file:
 - *Command line*: [yq](https://github.com/mikefarah/yq) writes back comments, anchors and quotes, but drops blank lines
   and redoes the indentation and the line breaks of folded text.
 
+The [comparison with other YAML libraries](docs/09-comparison.md) tests each of them against YAML Surgeon.
+
 Contributing
 ------------
 
@@ -253,7 +255,7 @@ docker compose run --rm app composer testall
 ```
 
 A pull request needs a green `composer testall`, which includes 100% line and mutation coverage. Read the
-[contributing guide](docs/09-contributing.md) before you start.
+[contributing guide](docs/10-contributing.md) before you start.
 
 AI Disclaimer
 -------------

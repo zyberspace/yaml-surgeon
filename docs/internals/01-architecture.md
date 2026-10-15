@@ -126,12 +126,12 @@ which `DocumentCollectionFormat` records. A copied line keeps its own line break
 ## Learn More
 
 - [Anchor Discovery](02-anchor-discovery.md): See how an alias finds its anchor and skips the nodes that can't hold it.
-- [Contributing](../09-contributing.md): Set up the project and run the checks that a change to the code must pass.
+- [Contributing](../10-contributing.md): Set up the project and run the checks that a change to the code must pass.
 - [Formatting](../06-formatting.md): Look up what each format class records and which spellings it doesn't keep.
 - [Writing YAML](../03-writing.md): Make every dumper write its node again with `forceRecreate`, as the tests do.
 - [Supported YAML](../08-yaml-support.md): Check if a result that differs from `symfony/yaml` is a listed difference.
 
 ---
 
-<p><a href="../08-yaml-support.md">← Supported YAML</a></p>
+<p><a href="../09-comparison.md">← Comparison with Other YAML Libraries</a></p>
 <p align="right"><a href="02-anchor-discovery.md">Anchor Discovery →</a></p>
