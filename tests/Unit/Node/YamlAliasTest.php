@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
@@ -187,6 +188,89 @@ final class YamlAliasTest extends TestCase
         $this->assertSame('other', $alias->name, 'The name should hold the new value.');
         $this->assertSame($second, $alias->data, 'A renamed alias points at what its new name resolves to.');
         $this->assertTrue($alias->wasChanged, 'Changing the name marks the alias as changed.');
+    }
+
+    #[DataProvider('provideConstructorThrowsOnAnInvalidNameCases')]
+    public function testConstructorThrowsOnAnInvalidName(string $name, string $expectedMessage): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        new YamlAlias($name);
+    }
+
+    /**
+     * @return iterable<string, array{name: string, expectedMessage: string}>
+     */
+    public static function provideConstructorThrowsOnAnInvalidNameCases(): iterable
+    {
+        yield 'no name at all' => [
+            'name' => '',
+            'expectedMessage' => 'Alias $name must not be empty.',
+        ];
+
+        yield 'a name broken by a space' => [
+            'name' => 'base other',
+            'expectedMessage' => 'Alias $name must not contain whitespace or any of "[]{},".',
+        ];
+
+        yield 'a name broken by a line break' => [
+            'name' => "base\nother",
+            'expectedMessage' => 'Alias $name must not contain whitespace or any of "[]{},".',
+        ];
+
+        yield 'a name broken by a carriage return' => [
+            'name' => "base\rother",
+            'expectedMessage' => 'Alias $name must not contain whitespace or any of "[]{},".',
+        ];
+
+        yield 'a name carrying a flow sequence opener' => [
+            'name' => 'base[',
+            'expectedMessage' => 'Alias $name must not contain whitespace or any of "[]{},".',
+        ];
+
+        yield 'a name carrying a flow sequence closer' => [
+            'name' => 'base]',
+            'expectedMessage' => 'Alias $name must not contain whitespace or any of "[]{},".',
+        ];
+
+        yield 'a name carrying a flow mapping opener' => [
+            'name' => 'base{',
+            'expectedMessage' => 'Alias $name must not contain whitespace or any of "[]{},".',
+        ];
+
+        yield 'a name carrying a flow mapping closer' => [
+            'name' => 'base}',
+            'expectedMessage' => 'Alias $name must not contain whitespace or any of "[]{},".',
+        ];
+
+        yield 'a name carrying a comma' => [
+            'name' => 'base,other',
+            'expectedMessage' => 'Alias $name must not contain whitespace or any of "[]{},".',
+        ];
+    }
+
+    public function testChangingTheNameGuardsTheNewName(): void
+    {
+        $alias = new YamlAlias('base');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Alias $name must not contain whitespace or any of "[]{},".');
+
+        $alias->name = 'a b';
+    }
+
+    public function testChangingTheNameToAnInvalidNameKeepsTheOldName(): void
+    {
+        $alias = new YamlAlias('base');
+
+        try {
+            $alias->name = 'a b';
+        } catch (\InvalidArgumentException) {
+        }
+
+        $this->assertSame('base', $alias->name, 'A rejected name should leave the old name in place.');
+        $this->assertFalse($alias->wasChanged, 'A rejected name does not mark the alias as changed.');
     }
 
     public function testDataOnlyIsTheOneOfTheAnchoredNode(): void

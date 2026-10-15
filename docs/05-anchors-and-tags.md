@@ -97,9 +97,9 @@ $config['search_api']['limits'] = new YamlAlias('defaults');
 +  limits: *defaults
 ```
 
-Write the name of an anchor without the `&` and the name of an alias without the `*`. The name of an anchor must not
-be empty and must not contain whitespace or any of `[]{},`. `new Anchor()` and `withName()` throw an
-`\InvalidArgumentException` for a name that breaks these rules.
+Write the name of an anchor without the `&` and the name of an alias without the `*`. Neither name may be empty or
+contain whitespace or any of `[]{},`. `new Anchor()`, `withName()`, `new YamlAlias()` and a write to `$alias->name`
+throw an `\InvalidArgumentException` for a name that breaks these rules.
 
 ### Renaming or Removing an Anchor
 

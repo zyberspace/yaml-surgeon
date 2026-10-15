@@ -20,9 +20,12 @@ class YamlAlias extends YamlNode implements \ArrayAccess
 
     /**
      * Holds the alias name, without the '*'.
+     *
+     * @throws \InvalidArgumentException On a name that could not be written back as an alias.
      */
     public string $name {
         set {
+            $this->guardName($value);
             $this->name = $value;
 
             // A new name points at a different anchor, so the resolved node needs to be reset
@@ -65,6 +68,8 @@ class YamlAlias extends YamlNode implements \ArrayAccess
 
     /**
      * @param null|YamlNode<mixed> $parent
+     *
+     * @throws \InvalidArgumentException On a name that could not be written back as an alias.
      */
     public function __construct(
         string $name,
@@ -76,6 +81,8 @@ class YamlAlias extends YamlNode implements \ArrayAccess
     ) {
         // @phpstan-ignore argument.type (Null is the unresolved state an alias starts out in)
         parent::__construct(null, $format, $lineComment, $trailingComment, $parent, $yaml);
+
+        $this->guardName($name);
 
         // Set the initial name without marking the node as changed
         new \ReflectionClass($this)->getProperty('name')->setRawValue($this, $name);
@@ -93,6 +100,21 @@ class YamlAlias extends YamlNode implements \ArrayAccess
     {
         if (!$format instanceof AliasFormat) {
             throw new \InvalidArgumentException('YamlAlias format must be an AliasFormat.');
+        }
+    }
+
+    /**
+     * @throws \InvalidArgumentException On an invalid name.
+     */
+    private function guardName(string $name): void
+    {
+        if ($name === '') {
+            throw new \InvalidArgumentException('Alias $name must not be empty.');
+        }
+
+        // Same rule as Anchor::guard(), because an alias names an anchor
+        if (strpbrk($name, " \r\n[]{},") !== false) {
+            throw new \InvalidArgumentException('Alias $name must not contain whitespace or any of "[]{},".');
         }
     }
 
