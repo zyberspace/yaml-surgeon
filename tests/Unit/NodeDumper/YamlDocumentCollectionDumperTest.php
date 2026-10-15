@@ -176,6 +176,88 @@ final class YamlDocumentCollectionDumperTest extends TestCase
             'secondChunks' => ["---\r\n", "b: 2\r\n"],
             'expectedChunks' => ["a: 1\r\n", '', "---\r\n", "b: 2\r\n"],
         ];
+
+        yield 'first document without a final line break' => [
+            'firstChunks' => ['a: 1'],
+            'firstFooter' => '',
+            'secondHeader' => '',
+            'secondChunks' => ["b: 2\r\n"],
+            'expectedChunks' => ['a: 1', "\r\n", "---\r\n", "b: 2\r\n"],
+        ];
+
+        yield 'footer without a final line break' => [
+            'firstChunks' => ["a: 1\r\n", '...'],
+            'firstFooter' => '...',
+            'secondHeader' => '',
+            'secondChunks' => ["b: 2\r\n"],
+            'expectedChunks' => ["a: 1\r\n", '...', "\r\n", "b: 2\r\n"],
+        ];
+
+        yield 'header without a final line break' => [
+            'firstChunks' => ['---'],
+            'firstFooter' => '',
+            'secondHeader' => "---\r\n",
+            'secondChunks' => ["---\r\n", "b: 2\r\n"],
+            'expectedChunks' => ['---', "\r\n", "---\r\n", "b: 2\r\n"],
+        ];
+
+        yield 'document ending in an empty chunk without a final line break' => [
+            'firstChunks' => ['a: 1', ''],
+            'firstFooter' => '',
+            'secondHeader' => "---\r\n",
+            'secondChunks' => ["---\r\n", "b: 2\r\n"],
+            'expectedChunks' => ['a: 1', '', "\r\n", "---\r\n", "b: 2\r\n"],
+        ];
+    }
+
+    public function testDumpEndsAnOpenLineOnlyOnce(): void
+    {
+        $first = $this->createStub(YamlDocument::class);
+        $reflection = new \ReflectionObject($first);
+        $reflection->getProperty('documentHeader')->setRawValue($first, '');
+        $reflection->getProperty('documentFooter')->setRawValue($first, '');
+
+        $second = $this->createStub(YamlDocument::class);
+        $reflection = new \ReflectionObject($second);
+        $reflection->getProperty('documentHeader')->setRawValue($second, '');
+        $reflection->getProperty('documentFooter')->setRawValue($second, '');
+
+        $third = $this->createStub(YamlDocument::class);
+        $reflection = new \ReflectionObject($third);
+        $reflection->getProperty('documentHeader')->setRawValue($third, "---\n");
+        $reflection->getProperty('documentFooter')->setRawValue($third, '');
+
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('yaml')->setValue($documents, null);
+        $documents->method('getIterator')->willReturn(new \ArrayIterator([$first, $second, $third]));
+        $documents->method('count')->willReturn(3);
+
+        $documentDumper = $this->createMock(NodeDumperInterface::class);
+        $documentDumper->expects($this->exactly(3))
+            ->method('dump')
+            ->willReturnMap([
+                [$first, false, LineBreak::LF, 0, 0, ['a: 1']],
+                [$second, false, LineBreak::LF, 0, 0, ['']],
+                [$third, false, LineBreak::LF, 0, 0, ["---\n", "b: 2\n"]],
+            ])
+        ;
+
+        $nodeDumpers = $this->createMock(NodeDumperCollection::class);
+        $nodeDumpers->expects($this->exactly(3))
+            ->method('getDumper')
+            ->with($first::class)
+            ->willReturn($documentDumper)
+        ;
+
+        $this->assertSame(
+            ['a: 1', "\n", "---\n", '', "---\n", "b: 2\n"],
+            iterator_to_array(
+                new YamlDocumentCollectionDumper()->setNodeDumpers($nodeDumpers)->dump($documents, false),
+                false,
+            ),
+            'An empty document behind a line without a line break should not end that line a second time.',
+        );
     }
 
     public function testDumpKeepsASingleEmptyDocumentEmpty(): void

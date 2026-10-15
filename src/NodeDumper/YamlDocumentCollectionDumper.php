@@ -42,7 +42,14 @@ class YamlDocumentCollectionDumper extends AbstractNodeDumper implements NodeDum
         $documentMarker = '---'.$lineBreak->value;
 
         $previousDocument = null;
+        $isLineOpen = false;
         foreach ($node as $document) {
+            // Start the next document on a new line, because the last line of a file may end without a line break
+            if ($isLineOpen) {
+                yield $lineBreak->value;
+                $isLineOpen = false;
+            }
+
             // Without a marker between them, two documents would read back as one
             if ($previousDocument?->documentFooter === '' && $document->documentHeader === '') {
                 yield $documentMarker;
@@ -55,6 +62,7 @@ class YamlDocumentCollectionDumper extends AbstractNodeDumper implements NodeDum
 
                 if ($chunk !== '') {
                     $isEmpty = false;
+                    $isLineOpen = !str_ends_with($chunk, "\n");
                 }
             }
 
