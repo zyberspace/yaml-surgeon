@@ -10,7 +10,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\LineBreak;
-use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
@@ -87,11 +86,11 @@ final class YamlNullDumperTest extends TestCase
     public static function provideDumpRegeneratesTheNullCases(): iterable
     {
         yield 'empty' => ['format' => new NullFormat()
-            ->withType(NullType::EMPTY)
+            ->asEmpty()
             ->withLetterCase(null), 'expectedYaml' => ''];
 
         yield 'tilde' => ['format' => new NullFormat()
-            ->withType(NullType::TILDE)
+            ->asTilde()
             ->withLetterCase(null), 'expectedYaml' => '~'];
 
         yield 'lowercase word' => [
@@ -122,7 +121,7 @@ final class YamlNullDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
         $reflection->getProperty('format')->setRawValue($node, new NullFormat()
-            ->withType(NullType::TILDE)
+            ->asTilde()
             ->withLetterCase(null));
 
         $this->assertSame(
@@ -143,7 +142,7 @@ final class YamlNullDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
         $reflection->getProperty('format')->setRawValue($node, new NullFormat()
-            ->withType(NullType::TILDE)
+            ->asTilde()
             ->withLetterCase(null));
 
         $this->assertSame(
@@ -161,7 +160,7 @@ final class YamlNullDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
         $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
         $reflection->getProperty('format')->setRawValue($node, new NullFormat()
-            ->withType(NullType::TILDE)
+            ->asTilde()
             ->withLetterCase(null));
 
         $this->assertSame(

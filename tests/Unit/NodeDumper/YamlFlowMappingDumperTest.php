@@ -198,7 +198,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($mapping, null);
         $reflection->getProperty('trailingComment')->setRawValue($mapping, null);
         $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat()->withHasBraces(false));
+        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat()->asBraceless());
         $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);

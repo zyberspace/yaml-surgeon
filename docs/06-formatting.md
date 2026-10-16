@@ -28,7 +28,6 @@ Read the format from the `format` property of the node. The examples on this pag
 from [Editing YAML](02-editing.md), and `$config` is its first document:
 
 ```php
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Parser;
 
 $config = new Parser()->parseFile('config/shop.yaml')[0];
@@ -38,10 +37,10 @@ $name->format->type;                // StringType::PLAIN
 ```
 
 The properties of a format are read-only, and writing one throws an `\Error`. To change a format, call one of its
-`withX()` methods, which returns a copy with one property changed, and assign the copy to the node:
+methods and assign the copy it returns to the node:
 
 ```php
-$name->format = $name->format->withType(StringType::SINGLE_QUOTED);
+$name->format = $name->format->asSingleQuoted();
 ```
 
 ```diff
@@ -56,44 +55,54 @@ Each node takes only its own format class. Assigning a `NullFormat` to a `YamlSt
 `\InvalidArgumentException` with the message `YamlString format must be a StringFormat.`
 
 > [!WARNING]
-> YAML Surgeon doesn't check a format you assign against the value of the node. If you give a `YamlString` with the
-> text `true` the type `StringType::PLAIN`, YAML Surgeon writes `true`, and YAML reads that back as a boolean.
+> YAML Surgeon doesn't check a format you assign against the value of the node. If you assign a plain format to a
+> `YamlString` that holds the text `true`, YAML Surgeon writes `true`, and YAML reads that back as a boolean.
 
 ## Creating a Format
 
-A format takes no constructor arguments, so `new StringFormat()` creates a format with the default values. Chain the
-`withX()` methods to set its properties:
+A format takes no constructor arguments, so `new StringFormat()` creates a format with the default values. Chain its
+methods to set its properties:
 
 ```php
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Format\StringFormat;
 
 $format = new StringFormat()
-    ->withType(StringType::LITERAL)
+    ->asLiteral()
     ->withChomping(ChompingIndicator::STRIP);
 ```
 
 The formats live in the `YamlSurgeon\Format` namespace and the enums they use in `YamlSurgeon\Enum`.
 
-Call `withType()` first, because it changes the other properties so that they fit the new type. The other `withX()`
-methods leave the type alone. They throw an `\InvalidArgumentException` when the new value can't be written with the
-other properties. In the example above, `withChomping()` alone would throw, because a new format is plain and a plain
-string has no chomping. The message is `StringFormat $chomping must be null when $type is PLAIN.` A few `withX()`
-methods change a second property instead of throwing, and the sections below name them.
+A format has two kinds of methods, which differ in how they treat a property that doesn't fit.
+
+- An `asX()` method, such as `asLiteral()` or `asHexadecimal()`, switches the style of the value. It also changes
+  each other property whose value the new style can't take, so it never throws.
+- A `withX()` method, such as `withChomping()`, sets one property and changes no other. It throws an
+  `\InvalidArgumentException` when the value doesn't fit the current style or is out of range, such as a negative
+  indentation.
+
+Call the `asX()` method before the `withX()` methods. In the example above, `withChomping()` alone would throw,
+because a new format is plain and a plain string has no chomping. The `\InvalidArgumentException` it throws says
+`StringFormat $chomping must be null when $type is PLAIN.`
 
 ## Strings
 
-A `YamlString` has a `StringFormat`. Its `type` is one of the `StringType` cases:
+A `YamlString` has a `StringFormat`, whose `asX()` methods choose how the string is written:
 
-| `type`            | Written as                        | When you need it                                                                |
-| ----------------- | --------------------------------- | ------------------------------------------------------------------------------- |
-| `PLAIN` (default) | `Acme Shop`                       | Text that means the same without quotes.                                        |
-| `SINGLE_QUOTED`   | `'Acme Shop'`                     | Text such as `true`, `42` or `a: b`, which means something else without quotes. |
-| `DOUBLE_QUOTED`   | `"Acme\nShop"`                    | Text with a line break or a control character, which needs double quotes.       |
-| `LITERAL`         | <pre>\|<br>  Acme<br>  Shop</pre> | Text over several lines, with every line break kept.                            |
-| `FOLDED`          | <pre>><br>  Acme<br>  Shop</pre>  | Long text over several lines, read as one line.                                 |
+| Method                | Written as                        | When you need it                                                                | Also changes                                                                                           |
+| --------------------- | --------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `asPlain()` (default) | `Acme Shop`                       | Text that means the same without quotes.                                        | Sets `chomping`, `indentationIndicator` and `bodyIndentation` to `null`.                               |
+| `asSingleQuoted()`    | `'Acme Shop'`                     | Text such as `true`, `42` or `a: b`, which means something else without quotes. | Sets `chomping`, `indentationIndicator` and `bodyIndentation` to `null`.                               |
+| `asDoubleQuoted()`    | `"Acme\nShop"`                    | Text with a line break or a control character, which needs double quotes.       | Sets `chomping`, `indentationIndicator` and `bodyIndentation` to `null`.                               |
+| `asLiteral()`         | <pre>\|<br>  Acme<br>  Shop</pre> | Text over several lines, with every line break kept.                            | Sets `chomping` to `CLIP` when it is `null`, and `continuationIndent` and `lineBreakColumn` to `null`. |
+| `asFolded()`          | <pre>><br>  Acme<br>  Shop</pre>  | Long text over several lines, read as one line.                                 | Sets `chomping` to `CLIP` when it is `null`, and `continuationIndent` to `null`.                       |
 
-To choose the quotes of a new string, pass a `StringFormat` to its constructor as the named argument `format`:
+Each method also sets the `type` property of the format to the matching `StringType` case, such as
+`StringType::LITERAL` for `asLiteral()`.
+
+To choose the quotes of a new string, pass a `StringFormat` to the `YamlString` constructor as the named argument
+`format`:
 
 ```php
 use YamlSurgeon\Format\StringFormat;
@@ -101,7 +110,7 @@ use YamlSurgeon\Node\YamlString;
 
 $config['shop']['slogan'] = new YamlString(
     'Tools for people who build things',
-    format: new StringFormat()->withType(StringType::SINGLE_QUOTED),
+    format: new StringFormat()->asSingleQuoted(),
 );
 ```
 
@@ -115,14 +124,14 @@ gets double quotes. YAML Surgeon never removes quotes, so the `slogan` above kee
 
 ### Block Scalars
 
-A **block scalar** writes a string over several lines below its key. `LITERAL` keeps each line break, and `FOLDED`
-breaks long text into lines that YAML joins again with spaces:
+A **block scalar** writes a string over several lines below its key. A literal block scalar (`asLiteral()`) keeps
+each line break, and a folded one (`asFolded()`) breaks long text into lines that YAML joins again with spaces:
 
 ```php
-$motd = new StringFormat()->withType(StringType::LITERAL);
+$motd = new StringFormat()->asLiteral();
 $config['motd'] = new YamlString("Welcome to the Acme shop.\nOrders ship within two days.\n", format: $motd);
 
-$about = new StringFormat()->withType(StringType::FOLDED)->withLineBreakColumn(80);
+$about = new StringFormat()->asFolded()->withLineBreakColumn(80);
 $config['about'] = new YamlString(
     "Acme sells tools for people who build things with their own hands, from hammers to laser cutters.\n",
     format: $about,
@@ -144,13 +153,13 @@ These properties of `StringFormat` apply to block scalars:
 | --------------------------- | -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `chomping`                  | `?ChompingIndicator` | `null`  | `null` for a plain or quoted string<br>`CLIP` (`\|`) keeps one line break at the end<br>`STRIP` (`\|-`) keeps none<br>`KEEP` (`\|+`) keeps all of them |
 | `indentationIndicator`      | `?int`               | `null`  | `null` (`\|`)<br>A number (`\|2`)                                                                                                                      |
-| `chompingBeforeIndentation` | `?bool`              | `null`  | `null` when the header doesn't write both indicators<br>`true` (`\|-2`)<br>`false` (`\|2-`)                                                            |
+| `chompingBeforeIndentation` | `bool`               | `false` | `true` (`\|-2`)<br>`false` (`\|2-`)                                                                                                                    |
 | `bodyIndentation`           | `?int`               | `null`  | `null` (2 spaces)<br>A number of spaces, such as `4`                                                                                                   |
 | `lineBreakColumn`           | `?int`               | `null`  | `null` keeps each line of the text on one line<br>A column, such as `80`                                                                               |
 
-YAML needs an `indentationIndicator` when the text starts with a space. `withChomping()` and
-`withIndentationIndicator()` set `chompingBeforeIndentation` to `false` when the header starts to write both
-indicators, and to `null` when it stops.
+YAML needs an `indentationIndicator` when the text starts with a space. `chompingBeforeIndentation` sets the order
+of the two indicators, so it changes the output only when the header writes both. The header writes both when
+`chomping` is `STRIP` or `KEEP` and `indentationIndicator` holds a number.
 
 `bodyIndentation` counts the spaces from the key or the `-` that holds the string. When `indentationIndicator` holds a
 number, that number wins.
@@ -198,30 +207,26 @@ The `type` decides which values the other properties of `StringFormat` can take:
 
 | `type`                                                  | `chomping` | `indentationIndicator` | `chompingBeforeIndentation` | `bodyIndentation` | `continuationIndent` | `lineBreakColumn` |
 | ------------------------------------------------------- | ---------- | ---------------------- | --------------------------- | ----------------- | -------------------- | ----------------- |
-| `PLAIN` (default)<br>`SINGLE_QUOTED`<br>`DOUBLE_QUOTED` | `null`     | `null`                 | `null`                      | `null`            | Any                  | Any               |
-| `LITERAL`                                               | Not `null` | Any                    | Only with both indicators   | Any               | `null`               | `null`            |
-| `FOLDED`                                                | Not `null` | Any                    | Only with both indicators   | Any               | `null`               | Any               |
+| `PLAIN` (default)<br>`SINGLE_QUOTED`<br>`DOUBLE_QUOTED` | `null`     | `null`                 | Any                         | `null`            | Any                  | Any               |
+| `LITERAL`                                               | Not `null` | Any                    | Any                         | Any               | `null`               | `null`            |
+| `FOLDED`                                                | Not `null` | Any                    | Any                         | Any               | `null`               | Any               |
 
-`chompingBeforeIndentation` is not `null` exactly when the header writes both indicators, which happens when
-`chomping` is `STRIP` or `KEEP` and `indentationIndicator` holds a number.
-
-`withType()` sets each property that the new type can't take to `null`. When a plain or quoted string becomes a block
-scalar, `withType()` sets `chomping` to `CLIP`.
+A `withX()` method throws an `\InvalidArgumentException` for a value that the current `type` can't take, so call the
+`asX()` method of the new type first.
 
 ## Numbers
 
-A `YamlNumber` has a `NumberFormat`. Its `type` chooses how the number is written:
+A `YamlNumber` has a `NumberFormat`, whose `asX()` methods choose how the number is written:
 
 ```php
 use YamlSurgeon\Enum\LetterCase;
-use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Node\YamlNumber;
 
-$hexadecimal = new NumberFormat()->withType(NumberType::HEXADECIMAL)->withLetterCase(LetterCase::UPPERCASE);
+$hexadecimal = new NumberFormat()->asHexadecimal()->withLetterCase(LetterCase::UPPERCASE);
 $config['color'] = new YamlNumber(255, format: $hexadecimal);
 
-$config['max_weight'] = new YamlNumber(1500.0, format: new NumberFormat()->withType(NumberType::EXPONENTIAL));
+$config['max_weight'] = new YamlNumber(1500.0, format: new NumberFormat()->asExponential());
 $config['max_products'] = new YamlNumber(1000000, format: new NumberFormat()->withSplitByUnderscore(true));
 ```
 
@@ -230,6 +235,19 @@ color: 0xFF
 max_weight: 1.5e3
 max_products: 1_000_000
 ```
+
+Each `asX()` method sets the `type` to the matching `NumberType` case. It also changes each other property whose
+value the new type can't take:
+
+| Method                  | Written as | Also changes                                                                                                                        |
+| ----------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `asInteger()` (default) | `42`       | Sets `letterCase` and `exponentSign` to `null`.                                                                                     |
+| `asFloat()`             | `1.5`      | Sets `letterCase` and `exponentSign` to `null`.                                                                                     |
+| `asExponential()`       | `1.5e3`    | Sets `letterCase` to `LOWERCASE` unless it is `UPPERCASE`, and `exponentSign` to `NONE` when it is `null`.                          |
+| `asHexadecimal()`       | `0xff`     | Sets `sign` to `NONE`, `letterCase` to `LOWERCASE` unless it is `UPPERCASE`, and `exponentSign` to `null`.                          |
+| `asOctal()`             | `0o755`    | Sets `sign` to `NONE`, and `letterCase` and `exponentSign` to `null`.                                                               |
+| `asInfinity()`          | `.inf`     | Sets `splitByUnderscore` to `false`, `letterCase` to `LOWERCASE` when it is `null`, and `exponentSign` to `null`.                   |
+| `asNotANumber()`        | `.nan`     | Sets `sign` to `NONE`, `splitByUnderscore` to `false`, `letterCase` to `LOWERCASE` when it is `null`, and `exponentSign` to `null`. |
 
 `NumberFormat` has these properties:
 
@@ -253,13 +271,9 @@ The `type` decides which values the other properties can take:
 | `INFINITY`          | Any    | `false`             | Not `null`                 | `null`         |
 | `NOT_A_NUMBER`      | `NONE` | `false`             | Not `null`                 | `null`         |
 
-`withType()` sets each property that the new type can't take to `NONE`, `false` or `null`. When the new type needs a
-`letterCase` and the format holds none that it can take, `withType()` sets `LOWERCASE`. It gives an `EXPONENTIAL`
-number the `exponentSign` `NONE` the same way.
-
 The type decides whether YAML reads an `int` or a `float`. When you create a number or set its value, YAML Surgeon
-changes the type and the sign to fit the value, so a float under the type `INTEGER` gets the type `FLOAT`. Set the type
-yourself when you want another style for the value, such as `EXPONENTIAL` or `HEXADECIMAL`.
+changes the type and the sign to fit the value, so a float under the type `INTEGER` gets the type `FLOAT`. Call an
+`asX()` method yourself when you want another style for the value, such as `asExponential()` or `asHexadecimal()`.
 
 ## Booleans
 
@@ -280,16 +294,24 @@ $config['debug'] = new YamlBoolean(true, format: new BooleanFormat()->withLetter
 
 ## Nulls
 
-A `YamlNull` has a `NullFormat`. Its `type` chooses how the null is written:
+A `YamlNull` has a `NullFormat`, whose `asX()` methods choose how the null is written:
 
 ```php
-use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\Node\YamlNull;
 
-$config['maintenance'] = new YamlNull(format: new NullFormat()->withType(NullType::TILDE));
+$config['maintenance'] = new YamlNull(format: new NullFormat()->asTilde());
 // maintenance: ~
 ```
+
+Each `asX()` method sets the `type` to the matching `NullType` case. It also changes `letterCase` when the new type
+can't take the current casing:
+
+| Method               | Written as                    | Also changes                                        |
+| -------------------- | ----------------------------- | --------------------------------------------------- |
+| `asWord()` (default) | `null`                        | Sets `letterCase` to `LOWERCASE` when it is `null`. |
+| `asTilde()`          | `~`                           | Sets `letterCase` to `null`.                        |
+| `asEmpty()`          | Nothing, as in `maintenance:` | Sets `letterCase` to `null`.                        |
 
 `NullFormat` has these properties:
 
@@ -297,9 +319,6 @@ $config['maintenance'] = new YamlNull(format: new NullFormat()->withType(NullTyp
 | ------------ | ------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
 | `type`       | `NullType`    | `WORD`      | `WORD` (`null`)<br>`TILDE` (`~`)<br>`EMPTY` (nothing, as in `maintenance:`)                              |
 | `letterCase` | `?LetterCase` | `LOWERCASE` | `null` for `TILDE` and `EMPTY`<br>`LOWERCASE` (`null`)<br>`CAPITALIZED` (`Null`)<br>`UPPERCASE` (`NULL`) |
-
-`TILDE` and `EMPTY` have no letters, so `withType()` sets `letterCase` to `null` for them, and back to `LOWERCASE`
-when you switch to `WORD` again.
 
 ## Collections
 
@@ -346,8 +365,20 @@ because anywhere else they belong to the entry that follows.
 
 ### Flow Collections
 
-A `YamlFlowMapping` and a `YamlFlowSequence` have a `FlowCollectionFormat`. This example writes a comma behind the
-last entry of `locales`:
+A `YamlFlowMapping` and a `YamlFlowSequence` have a `FlowCollectionFormat`. A mapping with a single pair inside a flow
+sequence can be written without braces, as in `[name: Acme Shop]`, which is a sequence that holds the mapping
+`{name: Acme Shop}`. The `asBraced()` and `asBraceless()` methods of `FlowCollectionFormat` choose between the two
+spellings:
+
+| Method                 | Written as                               | Also changes                                                                                                                                |
+| ---------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `asBraced()` (default) | `{name: Acme Shop}`                      | Nothing.                                                                                                                                    |
+| `asBraceless()`        | `name: Acme Shop` in `[name: Acme Shop]` | Sets `hasTrailingComma` to `false`, and `paddingBeforeClosingComment` and `paddingBeforeCloser` to `''`, because only braces can hold them. |
+
+When a mapping without braces holds no pair or more than one, or moves out of a flow sequence, YAML Surgeon writes
+its braces again, because YAML can't read the mapping without them.
+
+This example writes a comma behind the last entry of `locales`:
 
 ```php
 $locales = $config['shop']['locales'];
@@ -371,10 +402,6 @@ $locales->format = $locales->format->withHasTrailingComma(true);
 
 `indentation` sets the indentation of a line that YAML Surgeon has to start inside the collection, such as the line
 behind a new comment. It counts from the key or the `-` that holds the collection.
-
-`hasBraces` is `false` only for a mapping inside a flow sequence that has no braces of its own.
-`withHasBraces(false)` also sets `hasTrailingComma` to `false` and both paddings to `''`, because only braces can hold
-them.
 
 `paddingBeforeClosingComment` holds the whitespace up to and including the line break in front of a comment at the end
 of the collection. In an empty collection, `paddingBeforeCloser` holds everything between the brackets, which is how

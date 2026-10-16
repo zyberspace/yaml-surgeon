@@ -61,12 +61,12 @@ class YamlNumber extends YamlNode
             NumberType::NOT_A_NUMBER => is_nan($newData),
         };
         if (!$fitsType) {
-            $format = $format->withType(match (true) {
-                \is_int($newData) => NumberType::INTEGER,
-                is_nan($newData) => NumberType::NOT_A_NUMBER,
-                is_infinite($newData) => NumberType::INFINITY,
-                default => NumberType::FLOAT,
-            });
+            $format = match (true) {
+                \is_int($newData) => $format->asInteger(),
+                is_nan($newData) => $format->asNotANumber(),
+                is_infinite($newData) => $format->asInfinity(),
+                default => $format->asFloat(),
+            };
         }
 
         // Zero keeps its sign, so `-0` stays `-0`

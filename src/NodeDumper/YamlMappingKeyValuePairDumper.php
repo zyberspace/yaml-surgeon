@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
+use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
@@ -29,7 +30,12 @@ class YamlMappingKeyValuePairDumper extends AbstractMappingKeyValuePairDumper
         if (\is_string($key)) {
             // Set format after construction, so the key keeps its recorded quoting and is not fitted again
             $keyNode = new YamlString($key);
-            $keyNode->format = new StringFormat()->withType($keyType);
+            $keyNode->format = match ($keyType) {
+                StringType::PLAIN => new StringFormat()->asPlain(),
+                StringType::SINGLE_QUOTED => new StringFormat()->asSingleQuoted(),
+                // A key is never a block scalar
+                default => new StringFormat()->asDoubleQuoted(),
+            };
             $key = implode('', [...$nodeDumpers->getDumper(YamlString::class)->dump($keyNode, true)]);
         }
 

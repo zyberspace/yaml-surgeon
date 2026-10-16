@@ -15,21 +15,23 @@ use YamlSurgeon\Format\FlowCollectionFormat;
 #[CoversClass(FlowCollectionFormat::class)]
 final class FlowCollectionFormatTest extends TestCase
 {
+    /**
+     * @param 'asBraced'|'asBraceless' $method
+     */
     #[DataProvider('provideValidCombinationCases')]
     public function testValidCombination(
-        bool $hasBraces,
+        string $method,
         bool $hasTrailingComma,
         string $paddingBeforeClosingComment,
         string $paddingBeforeCloser,
     ): void {
         $format = new FlowCollectionFormat()
-            ->withHasBraces($hasBraces)
+            ->{$method}()
             ->withHasTrailingComma($hasTrailingComma)
             ->withPaddingBeforeClosingComment($paddingBeforeClosingComment)
             ->withPaddingBeforeCloser($paddingBeforeCloser)
         ;
 
-        $this->assertSame($hasBraces, $format->hasBraces, 'The format should keep the braces it was given.');
         $this->assertSame(
             $hasTrailingComma,
             $format->hasTrailingComma,
@@ -49,7 +51,7 @@ final class FlowCollectionFormatTest extends TestCase
 
     /**
      * @return iterable<string, array{
-     *     hasBraces: bool,
+     *     method: 'asBraced'|'asBraceless',
      *     hasTrailingComma: bool,
      *     paddingBeforeClosingComment: string,
      *     paddingBeforeCloser: string,
@@ -58,58 +60,61 @@ final class FlowCollectionFormatTest extends TestCase
     public static function provideValidCombinationCases(): iterable
     {
         yield 'the plainest spelling there is' => [
-            'hasBraces' => true,
+            'method' => 'asBraced',
             'hasTrailingComma' => false,
             'paddingBeforeClosingComment' => '',
             'paddingBeforeCloser' => '',
         ];
 
         yield 'a trailing comma with a space behind it' => [
-            'hasBraces' => true,
+            'method' => 'asBraced',
             'hasTrailingComma' => true,
             'paddingBeforeClosingComment' => '',
             'paddingBeforeCloser' => ' ',
         ];
 
         yield 'the whole inside of an empty collection' => [
-            'hasBraces' => true,
+            'method' => 'asBraced',
             'hasTrailingComma' => false,
             'paddingBeforeClosingComment' => '',
             'paddingBeforeCloser' => '   ',
         ];
 
         yield 'a closing comment on a line of its own' => [
-            'hasBraces' => true,
+            'method' => 'asBraced',
             'hasTrailingComma' => true,
             'paddingBeforeClosingComment' => "\n",
             'paddingBeforeCloser' => '  ',
         ];
 
         yield 'a closing comment behind a carriage return' => [
-            'hasBraces' => true,
+            'method' => 'asBraced',
             'hasTrailingComma' => false,
             'paddingBeforeClosingComment' => "\r",
             'paddingBeforeCloser' => '',
         ];
 
         yield 'a collection spanning lines' => [
-            'hasBraces' => true,
+            'method' => 'asBraced',
             'hasTrailingComma' => true,
             'paddingBeforeClosingComment' => '',
             'paddingBeforeCloser' => "\n",
         ];
 
         yield 'a single pair whose brackets belong to the sequence around it' => [
-            'hasBraces' => false,
+            'method' => 'asBraceless',
             'hasTrailingComma' => false,
             'paddingBeforeClosingComment' => '',
             'paddingBeforeCloser' => '',
         ];
     }
 
+    /**
+     * @param 'asBraced'|'asBraceless' $method
+     */
     #[DataProvider('provideInvalidCombinationCases')]
     public function testInvalidCombination(
-        bool $hasBraces,
+        string $method,
         bool $hasTrailingComma,
         string $paddingBeforeClosingComment,
         string $paddingBeforeCloser,
@@ -119,7 +124,7 @@ final class FlowCollectionFormatTest extends TestCase
         $this->expectExceptionMessage($expectedMessage);
 
         new FlowCollectionFormat()
-            ->withHasBraces($hasBraces)
+            ->{$method}()
             ->withHasTrailingComma($hasTrailingComma)
             ->withPaddingBeforeClosingComment($paddingBeforeClosingComment)
             ->withPaddingBeforeCloser($paddingBeforeCloser)
@@ -128,7 +133,7 @@ final class FlowCollectionFormatTest extends TestCase
 
     /**
      * @return iterable<string, array{
-     *     hasBraces: bool,
+     *     method: 'asBraced'|'asBraceless',
      *     hasTrailingComma: bool,
      *     paddingBeforeClosingComment: string,
      *     paddingBeforeCloser: string,
@@ -138,7 +143,7 @@ final class FlowCollectionFormatTest extends TestCase
     public static function provideInvalidCombinationCases(): iterable
     {
         yield 'a comma behind a collection without braces' => [
-            'hasBraces' => false,
+            'method' => 'asBraceless',
             'hasTrailingComma' => true,
             'paddingBeforeClosingComment' => '',
             'paddingBeforeCloser' => '',
@@ -147,7 +152,7 @@ final class FlowCollectionFormatTest extends TestCase
         ];
 
         yield 'a closing comment in a collection without braces' => [
-            'hasBraces' => false,
+            'method' => 'asBraceless',
             'hasTrailingComma' => false,
             'paddingBeforeClosingComment' => "\n",
             'paddingBeforeCloser' => '',
@@ -156,7 +161,7 @@ final class FlowCollectionFormatTest extends TestCase
         ];
 
         yield 'padding in a collection without braces' => [
-            'hasBraces' => false,
+            'method' => 'asBraceless',
             'hasTrailingComma' => false,
             'paddingBeforeClosingComment' => '',
             'paddingBeforeCloser' => ' ',
@@ -165,7 +170,7 @@ final class FlowCollectionFormatTest extends TestCase
         ];
 
         yield 'the comment itself in the padding in front of it' => [
-            'hasBraces' => true,
+            'method' => 'asBraced',
             'hasTrailingComma' => false,
             'paddingBeforeClosingComment' => "# c\n",
             'paddingBeforeCloser' => '',
@@ -173,7 +178,7 @@ final class FlowCollectionFormatTest extends TestCase
         ];
 
         yield 'an entry in the padding in front of the closer' => [
-            'hasBraces' => true,
+            'method' => 'asBraced',
             'hasTrailingComma' => false,
             'paddingBeforeClosingComment' => '',
             'paddingBeforeCloser' => ' 1 ',
@@ -181,7 +186,7 @@ final class FlowCollectionFormatTest extends TestCase
         ];
 
         yield 'padding in front of a closing comment that stays on the line' => [
-            'hasBraces' => true,
+            'method' => 'asBraced',
             'hasTrailingComma' => false,
             'paddingBeforeClosingComment' => ' ',
             'paddingBeforeCloser' => '',
@@ -227,26 +232,29 @@ final class FlowCollectionFormatTest extends TestCase
         );
     }
 
+    /**
+     * @param 'asBraced'|'asBraceless' $method
+     */
     #[DataProvider('provideNegativeIndentationCases')]
-    public function testNegativeIndentation(bool $hasBraces): void
+    public function testNegativeIndentation(string $method): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('FlowCollectionFormat $indentation must not be negative.');
 
-        new FlowCollectionFormat()->withHasBraces($hasBraces)->withIndentation(-1);
+        new FlowCollectionFormat()->{$method}()->withIndentation(-1);
     }
 
     /**
-     * @return iterable<string, array{hasBraces: bool}>
+     * @return iterable<string, array{method: 'asBraced'|'asBraceless'}>
      */
     public static function provideNegativeIndentationCases(): iterable
     {
-        yield 'with braces' => ['hasBraces' => true];
+        yield 'with braces' => ['method' => 'asBraced'];
 
-        yield 'without braces' => ['hasBraces' => false];
+        yield 'without braces' => ['method' => 'asBraceless'];
     }
 
-    public function testWithHasBracesNormalizesTheOtherProperties(): void
+    public function testAsBracelessDropsWhatOnlyBracesCanHold(): void
     {
         $format = new FlowCollectionFormat()
             ->withIndentation(4)
@@ -255,10 +263,10 @@ final class FlowCollectionFormatTest extends TestCase
             ->withPaddingBeforeCloser('  ')
         ;
 
-        $newFormat = $format->withHasBraces(false);
+        $newFormat = $format->asBraceless();
 
-        $this->assertNotSame($format, $newFormat, 'withHasBraces() should return a new format.');
-        $this->assertFalse($newFormat->hasBraces, 'The new format should carry the braces it was given.');
+        $this->assertNotSame($format, $newFormat, 'asBraceless() should return a new format.');
+        $this->assertFalse($newFormat->hasBraces, 'The new format should have no braces.');
         $this->assertFalse($newFormat->hasTrailingComma, 'A collection without braces carries no trailing comma.');
         $this->assertSame(
             '',
@@ -266,29 +274,30 @@ final class FlowCollectionFormatTest extends TestCase
             'A collection without braces carries no closing comment.',
         );
         $this->assertSame('', $newFormat->paddingBeforeCloser, 'A collection without braces carries no padding.');
-        $this->assertSame(4, $newFormat->indentation, 'withHasBraces() should keep the indentation.');
-        $this->assertTrue($format->hasBraces, 'withHasBraces() should leave the original format untouched.');
+        $this->assertSame(4, $newFormat->indentation, 'asBraceless() should keep the indentation.');
+        $this->assertTrue($format->hasBraces, 'asBraceless() should leave the original format untouched.');
     }
 
-    public function testWithHasBracesKeepsTheOtherPropertiesWhenBracesAreAddedBack(): void
+    public function testAsBracedKeepsTheOtherProperties(): void
     {
-        $format = new FlowCollectionFormat()->withIndentation(4)->withHasBraces(false);
+        $format = new FlowCollectionFormat()->withIndentation(4)->asBraceless();
 
-        $newFormat = $format->withHasBraces(true);
+        $newFormat = $format->asBraced();
 
-        $this->assertTrue($newFormat->hasBraces, 'The new format should carry the braces it was given.');
-        $this->assertFalse($newFormat->hasTrailingComma, 'withHasBraces() should keep the trailing comma.');
+        $this->assertNotSame($format, $newFormat, 'asBraced() should return a new format.');
+        $this->assertTrue($newFormat->hasBraces, 'The new format should have braces.');
+        $this->assertFalse($newFormat->hasTrailingComma, 'asBraced() should keep the trailing comma.');
         $this->assertSame(
             '',
             $newFormat->paddingBeforeClosingComment,
-            'withHasBraces() should keep the padding in front of the closing comment.',
+            'asBraced() should keep the padding in front of the closing comment.',
         );
         $this->assertSame(
             '',
             $newFormat->paddingBeforeCloser,
-            'withHasBraces() should keep the padding in front of the closer.',
+            'asBraced() should keep the padding in front of the closer.',
         );
-        $this->assertSame(4, $newFormat->indentation, 'withHasBraces() should keep the indentation.');
+        $this->assertSame(4, $newFormat->indentation, 'asBraced() should keep the indentation.');
     }
 
     public function testWithHasTrailingComma(): void
@@ -305,7 +314,7 @@ final class FlowCollectionFormatTest extends TestCase
 
     public function testWithHasTrailingCommaGuardsAgainstACollectionWithoutBraces(): void
     {
-        $format = new FlowCollectionFormat()->withHasBraces(false);
+        $format = new FlowCollectionFormat()->asBraceless();
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(

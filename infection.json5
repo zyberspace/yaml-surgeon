@@ -127,8 +127,8 @@
                 // substr() strips the "0o" or "0x" prefix before the conversion. Without it, hexdec() and octdec()
                 // return the same value, because they skip the "x" or "o" and read the zero as a leading zero. The
                 // only difference is a deprecation notice, and testing for that notice would be overkill.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::258",
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::259"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::266",
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::267"
             ],
         },
     },

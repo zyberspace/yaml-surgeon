@@ -11,7 +11,6 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Dumper;
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\DocumentCollectionFormat;
 use YamlSurgeon\Format\StringFormat;
@@ -829,7 +828,7 @@ final class DumperTest extends TestCase
     {
         yield 'literal' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2),
             'chunks' => ['| # c', "\n  x"],
@@ -838,7 +837,7 @@ final class DumperTest extends TestCase
 
         yield 'folded' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2),
             'chunks' => ['> # c', "\n  x"],

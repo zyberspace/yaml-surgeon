@@ -105,7 +105,7 @@ final class YamlNullTest extends TestCase
         $wordFormat = $this->createStub(NullFormat::class);
         $format = $this->createMock(NullFormat::class);
         new \ReflectionProperty(NullFormat::class, 'type')->setValue($format, NullType::EMPTY);
-        $format->expects($this->once())->method('withType')->with(NullType::WORD)->willReturn($wordFormat);
+        $format->expects($this->once())->method('asWord')->willReturn($wordFormat);
 
         $yamlNull = new YamlNull(format: $format);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlNull, $item);
@@ -125,7 +125,7 @@ final class YamlNullTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
         $format = $this->createMock(NullFormat::class);
         new \ReflectionProperty(NullFormat::class, 'type')->setValue($format, $type);
-        $format->expects($this->never())->method('withType');
+        $format->expects($this->never())->method('asWord');
 
         $yamlNull = new YamlNull(format: $format);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlNull, $parent);

@@ -12,7 +12,6 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\NullType;
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\NullFormat;
@@ -1422,7 +1421,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('format')->setRawValue(
             $value,
             new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2),
         );

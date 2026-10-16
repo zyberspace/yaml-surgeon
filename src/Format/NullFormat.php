@@ -24,23 +24,42 @@ class NullFormat
      */
     public private(set) ?LetterCase $letterCase = LetterCase::LOWERCASE;
 
-    public function withType(NullType $type): self
+    /**
+     * Writes the word, as in `null`. Sets {@see $letterCase} to lowercase when it was null.
+     */
+    public function asWord(): self
     {
-        return match ($type) {
-            NullType::EMPTY, NullType::TILDE => clone ($this, [
-                'type' => $type,
-                'letterCase' => null,
-            ]),
-            NullType::WORD => clone ($this, [
-                'type' => $type,
-                'letterCase' => $this->letterCase ?? LetterCase::LOWERCASE,
-            ]),
-        };
+        return clone ($this, [
+            'type' => NullType::WORD,
+            'letterCase' => $this->letterCase ?? LetterCase::LOWERCASE,
+        ]);
+    }
+
+    /**
+     * Writes `~`. Sets {@see $letterCase} to null.
+     */
+    public function asTilde(): self
+    {
+        return clone ($this, [
+            'type' => NullType::TILDE,
+            'letterCase' => null,
+        ]);
+    }
+
+    /**
+     * Writes nothing, as in `a:`. Sets {@see $letterCase} to null.
+     */
+    public function asEmpty(): self
+    {
+        return clone ($this, [
+            'type' => NullType::EMPTY,
+            'letterCase' => null,
+        ]);
     }
 
     /**
      * @throws \InvalidArgumentException When the type has no word and a casing is passed, or when the type is the word
-     *                                   and null is passed. Call {@see withType()} first to switch the type, if needed.
+     *                                   and null is passed. Call {@see asWord()} first, if needed.
      */
     public function withLetterCase(?LetterCase $letterCase): self
     {

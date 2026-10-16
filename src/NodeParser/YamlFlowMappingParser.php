@@ -66,7 +66,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         if ($this->readBracelessOption($options)) {
             return $this->createMapping(
                 [$contentYaml],
-                new FlowCollectionFormat()->withHasBraces(false),
+                new FlowCollectionFormat()->asBraceless(),
                 $contentYaml,
                 $firstLineColumn,
                 $options,

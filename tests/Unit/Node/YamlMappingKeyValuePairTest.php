@@ -480,6 +480,12 @@ final class YamlMappingKeyValuePairTest extends TestCase
             'expected' => StringType::DOUBLE_QUOTED,
         ];
 
+        yield 'single quotes that are not needed' => [
+            'key' => 'a',
+            'keyType' => StringType::SINGLE_QUOTED,
+            'expected' => StringType::SINGLE_QUOTED,
+        ];
+
         yield 'quoting that is not needed' => [
             'key' => 'a',
             'keyType' => StringType::DOUBLE_QUOTED,

@@ -25,12 +25,14 @@ final class NullFormatTest extends TestCase
         $this->assertSame(LetterCase::LOWERCASE, $format->letterCase, 'A new null should be written in lowercase.');
     }
 
+    /**
+     * @param 'asEmpty'|'asTilde'|'asWord' $method
+     */
     #[DataProvider('provideValidCombinationCases')]
-    public function testValidCombination(NullType $type, ?LetterCase $letterCase): void
+    public function testValidCombination(string $method, ?LetterCase $letterCase): void
     {
-        $format = new NullFormat()->withType($type)->withLetterCase($letterCase);
+        $format = new NullFormat()->{$method}()->withLetterCase($letterCase);
 
-        $this->assertSame($type, $format->type, 'The format should keep the type it was given.');
         $this->assertSame(
             $letterCase,
             $format->letterCase,
@@ -39,100 +41,120 @@ final class NullFormatTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{type: NullType, letterCase: null|LetterCase}>
+     * @return iterable<string, array{method: 'asEmpty'|'asTilde'|'asWord', letterCase: null|LetterCase}>
      */
     public static function provideValidCombinationCases(): iterable
     {
-        yield 'empty' => ['type' => NullType::EMPTY, 'letterCase' => null];
+        yield 'empty' => ['method' => 'asEmpty', 'letterCase' => null];
 
-        yield 'tilde' => ['type' => NullType::TILDE, 'letterCase' => null];
+        yield 'tilde' => ['method' => 'asTilde', 'letterCase' => null];
 
-        yield 'lowercase word' => ['type' => NullType::WORD, 'letterCase' => LetterCase::LOWERCASE];
+        yield 'lowercase word' => ['method' => 'asWord', 'letterCase' => LetterCase::LOWERCASE];
 
-        yield 'capitalized word' => ['type' => NullType::WORD, 'letterCase' => LetterCase::CAPITALIZED];
+        yield 'capitalized word' => ['method' => 'asWord', 'letterCase' => LetterCase::CAPITALIZED];
 
-        yield 'uppercase word' => ['type' => NullType::WORD, 'letterCase' => LetterCase::UPPERCASE];
+        yield 'uppercase word' => ['method' => 'asWord', 'letterCase' => LetterCase::UPPERCASE];
     }
 
+    /**
+     * @param 'asEmpty'|'asTilde'|'asWord' $method
+     */
     #[DataProvider('provideInvalidCombinationThrowsCases')]
     public function testInvalidCombinationThrows(
-        NullType $type,
+        string $method,
         ?LetterCase $letterCase,
         string $expectedMessage,
     ): void {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        new NullFormat()->withType($type)->withLetterCase($letterCase);
+        new NullFormat()->{$method}()->withLetterCase($letterCase);
     }
 
     /**
-     * @return iterable<string, array{type: NullType, letterCase: null|LetterCase, expectedMessage: string}>
+     * @return iterable<string, array{
+     *     method: 'asEmpty'|'asTilde'|'asWord',
+     *     letterCase: null|LetterCase,
+     *     expectedMessage: string,
+     * }>
      */
     public static function provideInvalidCombinationThrowsCases(): iterable
     {
         yield 'empty with a letter casing' => [
-            'type' => NullType::EMPTY,
+            'method' => 'asEmpty',
             'letterCase' => LetterCase::LOWERCASE,
             'expectedMessage' => 'NullFormat $letterCase must be null when $type is EMPTY.',
         ];
 
         yield 'tilde with a letter casing' => [
-            'type' => NullType::TILDE,
+            'method' => 'asTilde',
             'letterCase' => LetterCase::UPPERCASE,
             'expectedMessage' => 'NullFormat $letterCase must be null when $type is TILDE.',
         ];
 
         yield 'word without a letter casing' => [
-            'type' => NullType::WORD,
+            'method' => 'asWord',
             'letterCase' => null,
             'expectedMessage' => 'NullFormat $letterCase must not be null when $type is WORD.',
         ];
     }
 
-    #[DataProvider('provideWithTypeNormalizesTheLetterCaseCases')]
-    public function testWithTypeNormalizesTheLetterCase(
+    /**
+     * @param 'asEmpty'|'asTilde'|'asWord' $method
+     */
+    #[DataProvider('provideAsCases')]
+    public function testAs(
         NullFormat $format,
-        NullType $type,
+        string $method,
+        NullType $expectedType,
         ?LetterCase $expectedLetterCase,
     ): void {
-        $changed = $format->withType($type);
+        $changed = $format->{$method}();
 
-        $this->assertNotSame($format, $changed, 'withType() should return a new format.');
-        $this->assertSame($type, $changed->type, 'withType() should change the type.');
+        $this->assertNotSame($format, $changed, 'The asX() methods should return a new format.');
+        $this->assertSame($expectedType, $changed->type, 'The new format should carry the type of the method.');
         $this->assertSame(
             $expectedLetterCase,
             $changed->letterCase,
-            'withType() should give the new type the letter casing it needs and drop the one it can not have.',
+            'The asX() methods should give the new type the letter casing it needs and drop the one it can not have.',
         );
     }
 
     /**
-     * @return iterable<string, array{format: NullFormat, type: NullType, expectedLetterCase: null|LetterCase}>
+     * @return iterable<string, array{
+     *     format: NullFormat,
+     *     method: 'asEmpty'|'asTilde'|'asWord',
+     *     expectedType: NullType,
+     *     expectedLetterCase: null|LetterCase,
+     * }>
      */
-    public static function provideWithTypeNormalizesTheLetterCaseCases(): iterable
+    public static function provideAsCases(): iterable
     {
         yield 'word to empty' => [
             'format' => new NullFormat()->withLetterCase(LetterCase::UPPERCASE),
-            'type' => NullType::EMPTY,
+            'method' => 'asEmpty',
+            'expectedType' => NullType::EMPTY,
             'expectedLetterCase' => null,
         ];
 
         yield 'word to tilde' => [
             'format' => new NullFormat()->withLetterCase(LetterCase::UPPERCASE),
-            'type' => NullType::TILDE,
+            'method' => 'asTilde',
+            'expectedType' => NullType::TILDE,
             'expectedLetterCase' => null,
         ];
 
         yield 'empty to word' => [
-            'format' => new NullFormat()->withType(NullType::EMPTY)->withLetterCase(null),
-            'type' => NullType::WORD,
+            'format' => new NullFormat()->asEmpty()->withLetterCase(null),
+            'method' => 'asWord',
+            'expectedType' => NullType::WORD,
             'expectedLetterCase' => LetterCase::LOWERCASE,
         ];
 
         yield 'word to word keeps the letter casing' => [
             'format' => new NullFormat()->withLetterCase(LetterCase::CAPITALIZED),
-            'type' => NullType::WORD,
+            'method' => 'asWord',
+            'expectedType' => NullType::WORD,
             'expectedLetterCase' => LetterCase::CAPITALIZED,
         ];
     }
@@ -155,7 +177,7 @@ final class NullFormatTest extends TestCase
 
     public function testWithLetterCaseValidatesTheNewCombination(): void
     {
-        $format = new NullFormat()->withType(NullType::TILDE)->withLetterCase(null);
+        $format = new NullFormat()->asTilde()->withLetterCase(null);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('NullFormat $letterCase must be null when $type is TILDE.');

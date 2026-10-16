@@ -46,7 +46,7 @@ class YamlNull extends YamlNode
     {
         // `[a, ]` reads back as `[a]`. This forces `[a, null]`.
         if ($this->format->type === NullType::EMPTY && $this->parent instanceof YamlFlowSequenceItem) {
-            $this->format = $this->format->withType(NullType::WORD);
+            $this->format = $this->format->asWord();
         }
     }
 }

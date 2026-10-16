@@ -127,12 +127,11 @@ The other arguments are optional. Pass them by name. One of them is the **format
 written:
 
 ```php
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Format\StringFormat;
 
 $slogan = new YamlString(
     'Tools for people who build things',
-    format: new StringFormat()->withType(StringType::SINGLE_QUOTED),
+    format: new StringFormat()->asSingleQuoted(),
 );
 ```
 

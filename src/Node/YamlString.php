@@ -52,7 +52,7 @@ class YamlString extends YamlNode
      */
     protected function fitFormatToData(mixed $oldData, mixed $newData): void
     {
-        $format = $this->format->withType($this->findFittingType($newData));
+        $format = $this->findFittingFormat($newData);
         if ($format->type !== StringType::LITERAL && $format->type !== StringType::FOLDED) {
             new \ReflectionProperty($this, 'format')->setRawValue($this, $format);
 
@@ -89,13 +89,13 @@ class YamlString extends YamlNode
      */
     protected function onParentChanged(): void
     {
-        $type = $this->findFittingType($this->data);
-        if ($type !== $this->format->type) {
-            $this->format = $this->format->withType($type);
+        $format = $this->findFittingFormat($this->data);
+        if ($format->type !== $this->format->type) {
+            $this->format = $format;
         }
     }
 
-    private function findFittingType(string $data): StringType
+    private function findFittingFormat(string $data): StringFormat
     {
         // Only double quotes can escape a control character or a line break
         $needsEscaping = preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $data) === 1;
@@ -104,17 +104,18 @@ class YamlString extends YamlNode
 
         return match ($this->format->type) {
             StringType::PLAIN => match (true) {
-                $needsEscaping => StringType::DOUBLE_QUOTED,
-                $this->canBePlain($data) => StringType::PLAIN,
-                default => StringType::SINGLE_QUOTED,
+                $needsEscaping => $this->format->asDoubleQuoted(),
+                $this->canBePlain($data) => $this->format,
+                default => $this->format->asSingleQuoted(),
             },
-            StringType::SINGLE_QUOTED => $needsEscaping ? StringType::DOUBLE_QUOTED : StringType::SINGLE_QUOTED,
-            StringType::DOUBLE_QUOTED => StringType::DOUBLE_QUOTED,
+            StringType::SINGLE_QUOTED => $needsEscaping ? $this->format->asDoubleQuoted() : $this->format,
+            StringType::DOUBLE_QUOTED => $this->format,
 
             // A block scalar has no spelling in a flow collection and can not escape a control character
             StringType::LITERAL, StringType::FOLDED => match (true) {
-                $isInFlowCollection, preg_match('/[\x00-\x08\x0B-\x1F\x7F]/', $data) === 1 => StringType::DOUBLE_QUOTED,
-                default => $this->format->type,
+                $isInFlowCollection,
+                preg_match('/[\x00-\x08\x0B-\x1F\x7F]/', $data) === 1 => $this->format->asDoubleQuoted(),
+                default => $this->format,
             },
         };
     }

@@ -68,26 +68,26 @@ write a changed node in the same style. Each node class has its own format class
 `StringFormat` for `YamlString`:
 
 ```php
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Parser;
 
 $documents = new Parser()->parseString("name: Acme Shop\n");
 $name = $documents[0]['name'];
 
 $name->format->type;    // StringType::PLAIN
-$name->format = $name->format->withType(StringType::SINGLE_QUOTED);
+$name->format = $name->format->asSingleQuoted();
 $name->wasChanged;      // true
 ```
 
 A format takes no constructor arguments. Each of its properties starts with the default value on its declaration and
-is `public private(set)`, so code outside the class can't write it. A `withX()` method returns a copy with one property
-changed, and the code assigns this copy to the node. The setter of `format` checks the class of the new format and
+is `public private(set)`, so code outside the class can't write it. Each method of a format returns a changed copy,
+and the code assigns this copy to the node. The setter of `format` checks the class of the new format and
 marks the node as changed. A format of the wrong class throws an `\InvalidArgumentException` such as
 `YamlString format must be a StringFormat.` The `AliasFormat` of a `YamlAlias` has no properties, because an alias is
 always written as `*name`.
 
-`withType()` changes the other properties of a format so that they fit the new type. The other `withX()` methods
-throw an `\InvalidArgumentException` when the type doesn't allow the new value, such as
+An `asX()` method, such as `asSingleQuoted()`, switches the type and changes the other properties of the format so
+that they fit the new type. There is one for each case of the type enum. A `withX()` method sets one property and
+throws an `\InvalidArgumentException` when the type doesn't allow the new value, such as
 `StringFormat $chomping must be null when $type is PLAIN.` `Anchor`, `Tag` and `Comment` in `src/Node/` are built the
 same way. `Anchor` and `Tag` take their name and their start offset in the constructor, and `Comment` takes its
 text. You set every other property of the three with a `withX()` method.

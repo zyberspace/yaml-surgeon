@@ -85,12 +85,12 @@ final class YamlNumberTest extends TestCase
     public function testAFormatChangeThatThrowsLeavesTheNumberUnchanged(): void
     {
         $format = $this->createStub(NumberFormat::class);
-        $format->method('withType')->willThrowException(new \InvalidArgumentException());
+        $format->method('withSign')->willThrowException(new \InvalidArgumentException());
 
         $yamlNumber = new YamlNumber(23, format: $format, yaml: $this->createStub(YamlReference::class));
 
         try {
-            $yamlNumber->format = $yamlNumber->format->withType(NumberType::HEXADECIMAL);
+            $yamlNumber->format = $yamlNumber->format->withSign(NumberSign::NEGATIVE);
         } catch (\InvalidArgumentException) {
             // The format throws before the assignment, which is the point of the test
         }
@@ -148,17 +148,17 @@ final class YamlNumberTest extends TestCase
 
     #[DataProvider('provideChangingTheDataBringsTheFormatInLineCases')]
     public function testChangingTheDataBringsTheFormatInLine(
-        NumberType $type,
+        NumberFormat $format,
         NumberSign $sign,
         float|int $data,
         NumberType $expectedType,
         NumberSign $expectedSign,
     ): void {
-        $format = new NumberFormat()
-            ->withType($type)
-            ->withSign($sign)
-        ;
-        $yamlNumber = new YamlNumber(1, format: $format, yaml: $this->createStub(YamlReference::class));
+        $yamlNumber = new YamlNumber(
+            1,
+            format: $format->withSign($sign),
+            yaml: $this->createStub(YamlReference::class),
+        );
 
         $yamlNumber->data = $data;
 
@@ -168,7 +168,7 @@ final class YamlNumberTest extends TestCase
 
     /**
      * @return iterable<string, array{
-     *     type: NumberType,
+     *     format: NumberFormat,
      *     sign: NumberSign,
      *     data: float|int,
      *     expectedType: NumberType,
@@ -178,7 +178,7 @@ final class YamlNumberTest extends TestCase
     public static function provideChangingTheDataBringsTheFormatInLineCases(): iterable
     {
         yield 'an integer stays an integer' => [
-            'type' => NumberType::INTEGER,
+            'format' => new NumberFormat()->asInteger(),
             'sign' => NumberSign::POSITIVE,
             'data' => 5,
             'expectedType' => NumberType::INTEGER,
@@ -186,7 +186,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'a negative integer gets a minus sign' => [
-            'type' => NumberType::INTEGER,
+            'format' => new NumberFormat()->asInteger(),
             'sign' => NumberSign::POSITIVE,
             'data' => -5,
             'expectedType' => NumberType::INTEGER,
@@ -194,7 +194,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'a positive integer loses its minus sign' => [
-            'type' => NumberType::INTEGER,
+            'format' => new NumberFormat()->asInteger(),
             'sign' => NumberSign::NEGATIVE,
             'data' => 5,
             'expectedType' => NumberType::INTEGER,
@@ -202,7 +202,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'zero keeps its minus sign' => [
-            'type' => NumberType::INTEGER,
+            'format' => new NumberFormat()->asInteger(),
             'sign' => NumberSign::NEGATIVE,
             'data' => 0,
             'expectedType' => NumberType::INTEGER,
@@ -210,7 +210,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'zero keeps having no sign' => [
-            'type' => NumberType::INTEGER,
+            'format' => new NumberFormat()->asInteger(),
             'sign' => NumberSign::NONE,
             'data' => 0,
             'expectedType' => NumberType::INTEGER,
@@ -218,7 +218,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'an integer that becomes a float' => [
-            'type' => NumberType::INTEGER,
+            'format' => new NumberFormat()->asInteger(),
             'sign' => NumberSign::NONE,
             'data' => 3.5,
             'expectedType' => NumberType::FLOAT,
@@ -226,7 +226,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'a hexadecimal stays a hexadecimal' => [
-            'type' => NumberType::HEXADECIMAL,
+            'format' => new NumberFormat()->asHexadecimal(),
             'sign' => NumberSign::NONE,
             'data' => 26,
             'expectedType' => NumberType::HEXADECIMAL,
@@ -234,7 +234,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'a hexadecimal can be zero' => [
-            'type' => NumberType::HEXADECIMAL,
+            'format' => new NumberFormat()->asHexadecimal(),
             'sign' => NumberSign::NONE,
             'data' => 0,
             'expectedType' => NumberType::HEXADECIMAL,
@@ -242,7 +242,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'a negative hexadecimal becomes an integer' => [
-            'type' => NumberType::HEXADECIMAL,
+            'format' => new NumberFormat()->asHexadecimal(),
             'sign' => NumberSign::NONE,
             'data' => -26,
             'expectedType' => NumberType::INTEGER,
@@ -250,7 +250,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'a negative octal becomes an integer' => [
-            'type' => NumberType::OCTAL,
+            'format' => new NumberFormat()->asOctal(),
             'sign' => NumberSign::NONE,
             'data' => -12,
             'expectedType' => NumberType::INTEGER,
@@ -258,7 +258,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'a hexadecimal that becomes a float' => [
-            'type' => NumberType::HEXADECIMAL,
+            'format' => new NumberFormat()->asHexadecimal(),
             'sign' => NumberSign::NONE,
             'data' => 2.5,
             'expectedType' => NumberType::FLOAT,
@@ -266,7 +266,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'a float stays a float' => [
-            'type' => NumberType::FLOAT,
+            'format' => new NumberFormat()->asFloat(),
             'sign' => NumberSign::NEGATIVE,
             'data' => -1.5,
             'expectedType' => NumberType::FLOAT,
@@ -274,7 +274,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'an exponential stays an exponential' => [
-            'type' => NumberType::EXPONENTIAL,
+            'format' => new NumberFormat()->asExponential(),
             'sign' => NumberSign::NONE,
             'data' => 1.5,
             'expectedType' => NumberType::EXPONENTIAL,
@@ -282,7 +282,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'a float that becomes an integer' => [
-            'type' => NumberType::FLOAT,
+            'format' => new NumberFormat()->asFloat(),
             'sign' => NumberSign::NONE,
             'data' => 2,
             'expectedType' => NumberType::INTEGER,
@@ -290,7 +290,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'an exponential that becomes infinity' => [
-            'type' => NumberType::EXPONENTIAL,
+            'format' => new NumberFormat()->asExponential(),
             'sign' => NumberSign::NONE,
             'data' => -INF,
             'expectedType' => NumberType::INFINITY,
@@ -298,7 +298,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'a float that becomes not a number' => [
-            'type' => NumberType::FLOAT,
+            'format' => new NumberFormat()->asFloat(),
             'sign' => NumberSign::NEGATIVE,
             'data' => NAN,
             'expectedType' => NumberType::NOT_A_NUMBER,
@@ -306,7 +306,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'infinity stays infinity' => [
-            'type' => NumberType::INFINITY,
+            'format' => new NumberFormat()->asInfinity(),
             'sign' => NumberSign::NEGATIVE,
             'data' => INF,
             'expectedType' => NumberType::INFINITY,
@@ -314,7 +314,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'infinity that becomes a float' => [
-            'type' => NumberType::INFINITY,
+            'format' => new NumberFormat()->asInfinity(),
             'sign' => NumberSign::NONE,
             'data' => 1.5,
             'expectedType' => NumberType::FLOAT,
@@ -322,7 +322,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'not a number stays not a number' => [
-            'type' => NumberType::NOT_A_NUMBER,
+            'format' => new NumberFormat()->asNotANumber(),
             'sign' => NumberSign::NONE,
             'data' => NAN,
             'expectedType' => NumberType::NOT_A_NUMBER,
@@ -330,7 +330,7 @@ final class YamlNumberTest extends TestCase
         ];
 
         yield 'not a number that becomes an integer' => [
-            'type' => NumberType::NOT_A_NUMBER,
+            'format' => new NumberFormat()->asNotANumber(),
             'sign' => NumberSign::NONE,
             'data' => -3,
             'expectedType' => NumberType::INTEGER,

@@ -30,10 +30,10 @@ class StringFormat
     public private(set) ?int $indentationIndicator = null;
 
     /**
-     * True when the chomping indicator comes first, as in `|-2`, and false for `|2-`. Null unless the header writes
-     * both.
+     * True when the chomping indicator comes first, as in `|-2`, and false for `|2-`. Only read when the header writes
+     * both indicators.
      */
-    public private(set) ?bool $chompingBeforeIndentation = null;
+    public private(set) bool $chompingBeforeIndentation = false;
 
     /**
      * How many spaces indent the body, counted from the node the block scalar hangs under, the way the indentation
@@ -57,92 +57,108 @@ class StringFormat
      */
     public private(set) ?int $lineBreakColumn = null;
 
-    public function withType(StringType $type): self
+    /**
+     * Writes the string without quotes, as in `foo`. Sets {@see $chomping}, {@see $indentationIndicator} and
+     * {@see $bodyIndentation} to null.
+     */
+    public function asPlain(): self
     {
-        $chomping = $this->chomping ?? ChompingIndicator::CLIP;
-        $writesBothIndicators = $chomping !== ChompingIndicator::CLIP && $this->indentationIndicator !== null;
-
-        return match ($type) {
-            StringType::PLAIN, StringType::SINGLE_QUOTED, StringType::DOUBLE_QUOTED => clone ($this, [
-                'type' => $type,
-                'chomping' => null,
-                'indentationIndicator' => null,
-                'chompingBeforeIndentation' => null,
-                'bodyIndentation' => null,
-            ]),
-            StringType::LITERAL => clone ($this, [
-                'type' => $type,
-                'chomping' => $chomping,
-                'chompingBeforeIndentation' => $writesBothIndicators
-                    ? $this->chompingBeforeIndentation ?? false
-                    : null,
-                'continuationIndent' => null,
-                'lineBreakColumn' => null,
-            ]),
-            StringType::FOLDED => clone ($this, [
-                'type' => $type,
-                'chomping' => $chomping,
-                'chompingBeforeIndentation' => $writesBothIndicators
-                    ? $this->chompingBeforeIndentation ?? false
-                    : null,
-                'continuationIndent' => null,
-            ]),
-        };
+        return clone ($this, [
+            'type' => StringType::PLAIN,
+            'chomping' => null,
+            'indentationIndicator' => null,
+            'bodyIndentation' => null,
+        ]);
     }
 
     /**
-     * Brings {@see $chompingBeforeIndentation} in line, so it becomes false when the header starts to write both
-     * indicators, and null when it stops.
-     *
-     * @throws \InvalidArgumentException When the type has no block scalar body. Call {@see withType()} first to switch
-     *                                   the type, if needed.
+     * Writes the string in single quotes, as in `'foo'`. Sets {@see $chomping}, {@see $indentationIndicator} and
+     * {@see $bodyIndentation} to null.
+     */
+    public function asSingleQuoted(): self
+    {
+        return clone ($this, [
+            'type' => StringType::SINGLE_QUOTED,
+            'chomping' => null,
+            'indentationIndicator' => null,
+            'bodyIndentation' => null,
+        ]);
+    }
+
+    /**
+     * Writes the string in double quotes, as in `"foo"`. Sets {@see $chomping}, {@see $indentationIndicator} and
+     * {@see $bodyIndentation} to null.
+     */
+    public function asDoubleQuoted(): self
+    {
+        return clone ($this, [
+            'type' => StringType::DOUBLE_QUOTED,
+            'chomping' => null,
+            'indentationIndicator' => null,
+            'bodyIndentation' => null,
+        ]);
+    }
+
+    /**
+     * Writes the string as a literal block scalar, as in `|`, which keeps every line break. Sets {@see $chomping} to
+     * clip when it was null, and {@see $continuationIndent} and {@see $lineBreakColumn} to null.
+     */
+    public function asLiteral(): self
+    {
+        return clone ($this, [
+            'type' => StringType::LITERAL,
+            'chomping' => $this->chomping ?? ChompingIndicator::CLIP,
+            'continuationIndent' => null,
+            'lineBreakColumn' => null,
+        ]);
+    }
+
+    /**
+     * Writes the string as a folded block scalar, as in `>`, which breaks long lines. Sets {@see $chomping} to clip
+     * when it was null, and {@see $continuationIndent} to null.
+     */
+    public function asFolded(): self
+    {
+        return clone ($this, [
+            'type' => StringType::FOLDED,
+            'chomping' => $this->chomping ?? ChompingIndicator::CLIP,
+            'continuationIndent' => null,
+        ]);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the type has no block scalar body, or the type has one and null is
+     *                                   passed. Call {@see asLiteral()} or {@see asFolded()} first to switch the type,
+     *                                   if needed.
      */
     public function withChomping(?ChompingIndicator $chomping): self
     {
-        $writesBothIndicators = $chomping !== ChompingIndicator::CLIP && $this->indentationIndicator !== null;
-        $format = clone ($this, [
-            'chomping' => $chomping,
-            'chompingBeforeIndentation' => $writesBothIndicators ? $this->chompingBeforeIndentation ?? false : null,
-        ]);
+        $format = clone ($this, ['chomping' => $chomping]);
         $format->guard();
 
         return $format;
     }
 
     /**
-     * Brings {@see $chompingBeforeIndentation} in line, so it becomes false when the header starts to write both
-     * indicators, and null when it stops.
-     *
      * @throws \InvalidArgumentException When the type has no block scalar header, or the indicator is negative. Call
-     *                                   {@see withType()} first to switch the type, if needed.
+     *                                   {@see asLiteral()} or {@see asFolded()} first to switch the type, if needed.
      */
     public function withIndentationIndicator(?int $indentationIndicator): self
     {
-        $writesBothIndicators = $this->chomping !== ChompingIndicator::CLIP && $indentationIndicator !== null;
-        $format = clone ($this, [
-            'indentationIndicator' => $indentationIndicator,
-            'chompingBeforeIndentation' => $writesBothIndicators ? $this->chompingBeforeIndentation ?? false : null,
-        ]);
+        $format = clone ($this, ['indentationIndicator' => $indentationIndicator]);
         $format->guard();
 
         return $format;
     }
 
-    /**
-     * @throws \InvalidArgumentException When an order is passed but the header does not write both indicators, or when
-     *                                   the header writes both and null is passed.
-     */
-    public function withChompingBeforeIndentation(?bool $chompingBeforeIndentation): self
+    public function withChompingBeforeIndentation(bool $chompingBeforeIndentation): self
     {
-        $format = clone ($this, ['chompingBeforeIndentation' => $chompingBeforeIndentation]);
-        $format->guard();
-
-        return $format;
+        return clone ($this, ['chompingBeforeIndentation' => $chompingBeforeIndentation]);
     }
 
     /**
-     * @throws \InvalidArgumentException When the type has no block scalar body to indent. Call {@see withType()} first
-     *                                   to switch the type, if needed.
+     * @throws \InvalidArgumentException When the type has no block scalar body to indent. Call {@see asLiteral()} or
+     *                                   {@see asFolded()} first to switch the type, if needed.
      */
     public function withBodyIndentation(?int $bodyIndentation): self
     {
@@ -154,7 +170,8 @@ class StringFormat
 
     /**
      * @throws \InvalidArgumentException When the type records a block scalar body indentation instead, or when the
-     *                                   indent is negative. Call {@see withType()} first to switch the type, if needed.
+     *                                   indent is negative. Call one of the asX() methods first to switch the type, if
+     *                                   needed.
      */
     public function withContinuationIndent(?int $continuationIndent): self
     {
@@ -165,8 +182,8 @@ class StringFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type is literal, or when the column is not positive. Call
-     *                                   {@see withType()} first to switch the type, if needed.
+     * @throws \InvalidArgumentException When the type is literal, or when the column is not positive. Call one of the
+     *                                   asX() methods first to switch the type, if needed.
      */
     public function withLineBreakColumn(?int $lineBreakColumn): self
     {
@@ -191,7 +208,7 @@ class StringFormat
     }
 
     /**
-     * `foo` has no header and no body, so the four block scalar properties stay null. Only a scalar spanning lines
+     * `foo` has no header and no body, so the three block scalar properties stay null. Only a scalar spanning lines
      * records something, the indentation of its continuation lines and the column its lines break at.
      */
     private function guardPlain(): void
@@ -200,7 +217,7 @@ class StringFormat
     }
 
     /**
-     * `'foo'` has no header and no body, so the four block scalar properties stay null. Only a scalar spanning lines
+     * `'foo'` has no header and no body, so the three block scalar properties stay null. Only a scalar spanning lines
      * records something, the indentation of its continuation lines and the column its lines break at.
      */
     private function guardSingleQuoted(): void
@@ -209,7 +226,7 @@ class StringFormat
     }
 
     /**
-     * `"foo"` has no header and no body, so the four block scalar properties stay null. Only a scalar spanning lines
+     * `"foo"` has no header and no body, so the three block scalar properties stay null. Only a scalar spanning lines
      * records something, the indentation of its continuation lines and the column its lines break at.
      */
     private function guardDoubleQuoted(): void
@@ -218,9 +235,9 @@ class StringFormat
     }
 
     /**
-     * `|` and `|-2` always record a chomping behavior. They record an indentation indicator and an order only when
-     * written, and the body's indentation whenever the body has one. A body is no continuation line, so
-     * `$continuationIndent` stays null. The body keeps its line breaks, so there is no column to break it at.
+     * `|` and `|-2` always record a chomping behavior. They record an indentation indicator only when written, and the
+     * body's indentation whenever the body has one. A body is no continuation line, so `$continuationIndent` stays
+     * null. The body keeps its line breaks, so there is no column to break it at.
      */
     private function guardLiteral(): void
     {
@@ -272,7 +289,6 @@ class StringFormat
             );
         }
 
-        $this->guardChompingBeforeIndentationMatchesHeader();
         $this->guardLineBreakColumnIsPositive();
     }
 
@@ -298,31 +314,6 @@ class StringFormat
                 'StringFormat $continuationIndent must be null when $type is %s.',
                 $this->type->name,
             ));
-        }
-
-        $this->guardChompingBeforeIndentationMatchesHeader();
-    }
-
-    /**
-     * Only a header that writes both indicators has an order to record. A clipping block scalar writes no chomping
-     * indicator at all, so `|2` has no order either.
-     */
-    private function guardChompingBeforeIndentationMatchesHeader(): void
-    {
-        $writesBothIndicators = $this->chomping !== null
-            && $this->chomping !== ChompingIndicator::CLIP
-            && $this->indentationIndicator !== null;
-
-        if ($writesBothIndicators && $this->chompingBeforeIndentation === null) {
-            throw new \InvalidArgumentException(
-                'StringFormat $chompingBeforeIndentation must not be null when the header writes both indicators.',
-            );
-        }
-
-        if (!$writesBothIndicators && $this->chompingBeforeIndentation !== null) {
-            throw new \InvalidArgumentException(
-                'StringFormat $chompingBeforeIndentation must be null unless the header writes both indicators.',
-            );
         }
     }
 

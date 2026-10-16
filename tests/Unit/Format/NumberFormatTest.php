@@ -29,16 +29,19 @@ final class NumberFormatTest extends TestCase
         $this->assertNull($format->exponentSign, 'A new number should have no exponent sign.');
     }
 
+    /**
+     * @param 'asExponential'|'asFloat'|'asHexadecimal'|'asInfinity'|'asInteger'|'asNotANumber'|'asOctal' $method
+     */
     #[DataProvider('provideValidCombinationCases')]
     public function testValidCombination(
-        NumberType $type,
+        string $method,
         NumberSign $sign,
         bool $splitByUnderscore,
         ?LetterCase $letterCase,
         ?NumberSign $exponentSign,
     ): void {
         $format = new NumberFormat()
-            ->withType($type)
+            ->{$method}()
             ->withSign($sign)
             ->withSplitByUnderscore($splitByUnderscore)
             ->withLetterCase($letterCase)
@@ -49,11 +52,6 @@ final class NumberFormatTest extends TestCase
             $sign,
             $format->sign,
             'The format should keep the sign it was given.',
-        );
-        $this->assertSame(
-            $type,
-            $format->type,
-            'The format should keep the type it was given.',
         );
         $this->assertSame(
             $splitByUnderscore,
@@ -74,7 +72,7 @@ final class NumberFormatTest extends TestCase
 
     /**
      * @return iterable<string, array{
-     *     type: NumberType,
+     *     method: 'asExponential'|'asFloat'|'asHexadecimal'|'asInfinity'|'asInteger'|'asNotANumber'|'asOctal',
      *     sign: NumberSign,
      *     splitByUnderscore: bool,
      *     letterCase: null|LetterCase,
@@ -84,7 +82,7 @@ final class NumberFormatTest extends TestCase
     public static function provideValidCombinationCases(): iterable
     {
         yield 'integer' => [
-            'type' => NumberType::INTEGER,
+            'method' => 'asInteger',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => null,
@@ -92,7 +90,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'signed integer split by an underscore' => [
-            'type' => NumberType::INTEGER,
+            'method' => 'asInteger',
             'sign' => NumberSign::POSITIVE,
             'splitByUnderscore' => true,
             'letterCase' => null,
@@ -100,7 +98,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'float' => [
-            'type' => NumberType::FLOAT,
+            'method' => 'asFloat',
             'sign' => NumberSign::NEGATIVE,
             'splitByUnderscore' => true,
             'letterCase' => null,
@@ -108,7 +106,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'exponential' => [
-            'type' => NumberType::EXPONENTIAL,
+            'method' => 'asExponential',
             'sign' => NumberSign::NEGATIVE,
             'splitByUnderscore' => true,
             'letterCase' => LetterCase::LOWERCASE,
@@ -116,7 +114,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'octal' => [
-            'type' => NumberType::OCTAL,
+            'method' => 'asOctal',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => true,
             'letterCase' => null,
@@ -124,7 +122,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'hexadecimal' => [
-            'type' => NumberType::HEXADECIMAL,
+            'method' => 'asHexadecimal',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => true,
             'letterCase' => LetterCase::UPPERCASE,
@@ -132,7 +130,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'infinity' => [
-            'type' => NumberType::INFINITY,
+            'method' => 'asInfinity',
             'sign' => NumberSign::NEGATIVE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::UPPERCASE,
@@ -140,7 +138,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'capitalized infinity' => [
-            'type' => NumberType::INFINITY,
+            'method' => 'asInfinity',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::CAPITALIZED,
@@ -148,7 +146,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'not a number' => [
-            'type' => NumberType::NOT_A_NUMBER,
+            'method' => 'asNotANumber',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::LOWERCASE,
@@ -156,7 +154,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'capitalized not a number' => [
-            'type' => NumberType::NOT_A_NUMBER,
+            'method' => 'asNotANumber',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::CAPITALIZED,
@@ -164,9 +162,12 @@ final class NumberFormatTest extends TestCase
         ];
     }
 
+    /**
+     * @param 'asExponential'|'asFloat'|'asHexadecimal'|'asInfinity'|'asInteger'|'asNotANumber'|'asOctal' $method
+     */
     #[DataProvider('provideInvalidCombinationThrowsCases')]
     public function testInvalidCombinationThrows(
-        NumberType $type,
+        string $method,
         NumberSign $sign,
         bool $splitByUnderscore,
         ?LetterCase $letterCase,
@@ -177,7 +178,7 @@ final class NumberFormatTest extends TestCase
         $this->expectExceptionMessage($expectedMessage);
 
         new NumberFormat()
-            ->withType($type)
+            ->{$method}()
             ->withSign($sign)
             ->withSplitByUnderscore($splitByUnderscore)
             ->withLetterCase($letterCase)
@@ -187,7 +188,7 @@ final class NumberFormatTest extends TestCase
 
     /**
      * @return iterable<string, array{
-     *     type: NumberType,
+     *     method: 'asExponential'|'asFloat'|'asHexadecimal'|'asInfinity'|'asInteger'|'asNotANumber'|'asOctal',
      *     sign: NumberSign,
      *     splitByUnderscore: bool,
      *     letterCase: null|LetterCase,
@@ -198,7 +199,7 @@ final class NumberFormatTest extends TestCase
     public static function provideInvalidCombinationThrowsCases(): iterable
     {
         yield 'integer with an exponent sign' => [
-            'type' => NumberType::INTEGER,
+            'method' => 'asInteger',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => null,
@@ -207,7 +208,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'integer with a letter casing' => [
-            'type' => NumberType::INTEGER,
+            'method' => 'asInteger',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::LOWERCASE,
@@ -216,7 +217,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'float with an exponent sign' => [
-            'type' => NumberType::FLOAT,
+            'method' => 'asFloat',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => null,
@@ -225,7 +226,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'float with a letter casing' => [
-            'type' => NumberType::FLOAT,
+            'method' => 'asFloat',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::UPPERCASE,
@@ -234,7 +235,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'exponential without an exponent sign' => [
-            'type' => NumberType::EXPONENTIAL,
+            'method' => 'asExponential',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::LOWERCASE,
@@ -243,7 +244,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'exponential without a letter casing' => [
-            'type' => NumberType::EXPONENTIAL,
+            'method' => 'asExponential',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => null,
@@ -252,7 +253,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'capitalized exponential' => [
-            'type' => NumberType::EXPONENTIAL,
+            'method' => 'asExponential',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::CAPITALIZED,
@@ -261,7 +262,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'octal with a positive sign' => [
-            'type' => NumberType::OCTAL,
+            'method' => 'asOctal',
             'sign' => NumberSign::POSITIVE,
             'splitByUnderscore' => false,
             'letterCase' => null,
@@ -270,7 +271,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'octal with a negative sign' => [
-            'type' => NumberType::OCTAL,
+            'method' => 'asOctal',
             'sign' => NumberSign::NEGATIVE,
             'splitByUnderscore' => false,
             'letterCase' => null,
@@ -279,7 +280,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'octal with an exponent sign' => [
-            'type' => NumberType::OCTAL,
+            'method' => 'asOctal',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => null,
@@ -288,7 +289,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'octal with a letter casing' => [
-            'type' => NumberType::OCTAL,
+            'method' => 'asOctal',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::LOWERCASE,
@@ -297,7 +298,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'hexadecimal with a sign' => [
-            'type' => NumberType::HEXADECIMAL,
+            'method' => 'asHexadecimal',
             'sign' => NumberSign::NEGATIVE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::UPPERCASE,
@@ -306,7 +307,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'hexadecimal with an exponent sign' => [
-            'type' => NumberType::HEXADECIMAL,
+            'method' => 'asHexadecimal',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::UPPERCASE,
@@ -315,7 +316,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'hexadecimal without a letter casing' => [
-            'type' => NumberType::HEXADECIMAL,
+            'method' => 'asHexadecimal',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => null,
@@ -324,7 +325,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'capitalized hexadecimal' => [
-            'type' => NumberType::HEXADECIMAL,
+            'method' => 'asHexadecimal',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::CAPITALIZED,
@@ -333,7 +334,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'infinity with an exponent sign' => [
-            'type' => NumberType::INFINITY,
+            'method' => 'asInfinity',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::LOWERCASE,
@@ -342,7 +343,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'infinity without a letter casing' => [
-            'type' => NumberType::INFINITY,
+            'method' => 'asInfinity',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => null,
@@ -351,7 +352,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'infinity split by an underscore' => [
-            'type' => NumberType::INFINITY,
+            'method' => 'asInfinity',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => true,
             'letterCase' => LetterCase::LOWERCASE,
@@ -360,7 +361,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'not a number with a sign' => [
-            'type' => NumberType::NOT_A_NUMBER,
+            'method' => 'asNotANumber',
             'sign' => NumberSign::POSITIVE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::LOWERCASE,
@@ -369,7 +370,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'not a number with an exponent sign' => [
-            'type' => NumberType::NOT_A_NUMBER,
+            'method' => 'asNotANumber',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => LetterCase::LOWERCASE,
@@ -378,7 +379,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'not a number without a letter casing' => [
-            'type' => NumberType::NOT_A_NUMBER,
+            'method' => 'asNotANumber',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => false,
             'letterCase' => null,
@@ -387,7 +388,7 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'not a number split by an underscore' => [
-            'type' => NumberType::NOT_A_NUMBER,
+            'method' => 'asNotANumber',
             'sign' => NumberSign::NONE,
             'splitByUnderscore' => true,
             'letterCase' => LetterCase::LOWERCASE,
@@ -411,28 +412,28 @@ final class NumberFormatTest extends TestCase
         $this->assertSame(NumberSign::NONE, $format->sign, 'withSign() should leave the original format untouched.');
     }
 
-    public function testWithTypeReturnsANewFormatWithOnlyTheTypeChanged(): void
+    public function testAsFloatReturnsANewFormatWithOnlyTheTypeChanged(): void
     {
         $format = new NumberFormat()->withSign(NumberSign::NEGATIVE)->withSplitByUnderscore(true);
 
-        $changed = $format->withType(NumberType::FLOAT);
+        $changed = $format->asFloat();
 
-        $this->assertNotSame($format, $changed, 'withType() should return a new format.');
-        $this->assertSame(NumberType::FLOAT, $changed->type, 'withType() should change the type.');
-        $this->assertSame(NumberSign::NEGATIVE, $changed->sign, 'withType() should keep the sign.');
-        $this->assertTrue($changed->splitByUnderscore, 'withType() should keep the underscore flag.');
-        $this->assertNull($changed->letterCase, 'withType() should keep the letter casing.');
-        $this->assertNull($changed->exponentSign, 'withType() should keep the exponent sign.');
+        $this->assertNotSame($format, $changed, 'asFloat() should return a new format.');
+        $this->assertSame(NumberType::FLOAT, $changed->type, 'asFloat() should change the type.');
+        $this->assertSame(NumberSign::NEGATIVE, $changed->sign, 'asFloat() should keep the sign.');
+        $this->assertTrue($changed->splitByUnderscore, 'asFloat() should keep the underscore flag.');
+        $this->assertNull($changed->letterCase, 'asFloat() should keep the letter casing.');
+        $this->assertNull($changed->exponentSign, 'asFloat() should keep the exponent sign.');
         $this->assertSame(
             NumberType::INTEGER,
             $format->type,
-            'withType() should leave the original format untouched.',
+            'asFloat() should leave the original format untouched.',
         );
     }
 
     public function testWithSplitByUnderscoreReturnsANewFormatWithOnlyTheUnderscoreFlagChanged(): void
     {
-        $format = new NumberFormat()->withType(NumberType::HEXADECIMAL)->withLetterCase(LetterCase::UPPERCASE);
+        $format = new NumberFormat()->asHexadecimal()->withLetterCase(LetterCase::UPPERCASE);
 
         $changed = $format->withSplitByUnderscore(true);
 
@@ -455,7 +456,7 @@ final class NumberFormatTest extends TestCase
     public function testWithLetterCaseReturnsANewFormatWithOnlyTheLetterCasingChanged(): void
     {
         $format = new NumberFormat()
-            ->withType(NumberType::HEXADECIMAL)
+            ->asHexadecimal()
             ->withSplitByUnderscore(true)
             ->withLetterCase(LetterCase::LOWERCASE)
         ;
@@ -482,7 +483,7 @@ final class NumberFormatTest extends TestCase
     public function testWithExponentSignReturnsANewFormatWithOnlyTheExponentSignChanged(): void
     {
         $format = new NumberFormat()
-            ->withType(NumberType::EXPONENTIAL)
+            ->asExponential()
             ->withSign(NumberSign::POSITIVE)
             ->withSplitByUnderscore(true)
             ->withLetterCase(LetterCase::UPPERCASE)
@@ -512,52 +513,61 @@ final class NumberFormatTest extends TestCase
         );
     }
 
-    #[DataProvider('provideWithTypeNormalizesTheOtherPropertiesCases')]
-    public function testWithTypeNormalizesTheOtherProperties(
+    /**
+     * @param 'asExponential'|'asFloat'|'asHexadecimal'|'asInfinity'|'asInteger'|'asNotANumber'|'asOctal' $method
+     */
+    #[DataProvider('provideAsCases')]
+    public function testAs(
         NumberFormat $format,
-        NumberType $type,
+        string $method,
+        NumberType $expectedType,
         NumberSign $expectedSign,
         bool $expectedSplitByUnderscore,
         ?LetterCase $expectedLetterCase,
         ?NumberSign $expectedExponentSign,
     ): void {
-        $changed = $format->withType($type);
+        $changed = $format->{$method}();
 
-        $this->assertSame($type, $changed->type, 'withType() should change the type.');
-        $this->assertSame($expectedSign, $changed->sign, 'withType() should drop a sign the new type can not carry.');
+        $this->assertSame($expectedType, $changed->type, 'The new format should carry the type of the method.');
+        $this->assertSame(
+            $expectedSign,
+            $changed->sign,
+            'The asX() methods should drop a sign the new type can not carry.',
+        );
         $this->assertSame(
             $expectedSplitByUnderscore,
             $changed->splitByUnderscore,
-            'withType() should drop the underscore flag on a type without digits.',
+            'The asX() methods should drop the underscore flag on a type without digits.',
         );
         $this->assertSame(
             $expectedLetterCase,
             $changed->letterCase,
-            'withType() should give the new type the letter casing it needs and drop the one it can not have.',
+            'The asX() methods should give the new type the letter casing it needs and drop the one it can not have.',
         );
         $this->assertSame(
             $expectedExponentSign,
             $changed->exponentSign,
-            'withType() should give the new type the exponent sign it needs and drop the one it can not have.',
+            'The asX() methods should give the new type the exponent sign it needs and drop the one it can not have.',
         );
     }
 
     /**
      * @return iterable<string, array{
      *     format: NumberFormat,
-     *     type: NumberType,
+     *     method: 'asExponential'|'asFloat'|'asHexadecimal'|'asInfinity'|'asInteger'|'asNotANumber'|'asOctal',
+     *     expectedType: NumberType,
      *     expectedSign: NumberSign,
      *     expectedSplitByUnderscore: bool,
      *     expectedLetterCase: null|LetterCase,
      *     expectedExponentSign: null|NumberSign,
      * }>
      */
-    public static function provideWithTypeNormalizesTheOtherPropertiesCases(): iterable
+    public static function provideAsCases(): iterable
     {
         $integer = new NumberFormat()->withSign(NumberSign::NEGATIVE)->withSplitByUnderscore(true);
 
         $exponential = new NumberFormat()
-            ->withType(NumberType::EXPONENTIAL)
+            ->asExponential()
             ->withSign(NumberSign::POSITIVE)
             ->withSplitByUnderscore(true)
             ->withLetterCase(LetterCase::UPPERCASE)
@@ -565,14 +575,15 @@ final class NumberFormatTest extends TestCase
         ;
 
         $capitalizedInfinity = new NumberFormat()
-            ->withType(NumberType::INFINITY)
+            ->asInfinity()
             ->withSign(NumberSign::NEGATIVE)
             ->withLetterCase(LetterCase::CAPITALIZED)
         ;
 
         yield 'integer to float' => [
             'format' => $integer,
-            'type' => NumberType::FLOAT,
+            'method' => 'asFloat',
+            'expectedType' => NumberType::FLOAT,
             'expectedSign' => NumberSign::NEGATIVE,
             'expectedSplitByUnderscore' => true,
             'expectedLetterCase' => null,
@@ -581,7 +592,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'integer to exponential' => [
             'format' => $integer,
-            'type' => NumberType::EXPONENTIAL,
+            'method' => 'asExponential',
+            'expectedType' => NumberType::EXPONENTIAL,
             'expectedSign' => NumberSign::NEGATIVE,
             'expectedSplitByUnderscore' => true,
             'expectedLetterCase' => LetterCase::LOWERCASE,
@@ -590,7 +602,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'integer to octal' => [
             'format' => $integer,
-            'type' => NumberType::OCTAL,
+            'method' => 'asOctal',
+            'expectedType' => NumberType::OCTAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => true,
             'expectedLetterCase' => null,
@@ -599,7 +612,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'integer to hexadecimal' => [
             'format' => $integer,
-            'type' => NumberType::HEXADECIMAL,
+            'method' => 'asHexadecimal',
+            'expectedType' => NumberType::HEXADECIMAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => true,
             'expectedLetterCase' => LetterCase::LOWERCASE,
@@ -608,7 +622,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'integer to infinity' => [
             'format' => $integer,
-            'type' => NumberType::INFINITY,
+            'method' => 'asInfinity',
+            'expectedType' => NumberType::INFINITY,
             'expectedSign' => NumberSign::NEGATIVE,
             'expectedSplitByUnderscore' => false,
             'expectedLetterCase' => LetterCase::LOWERCASE,
@@ -617,7 +632,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'integer to not a number' => [
             'format' => $integer,
-            'type' => NumberType::NOT_A_NUMBER,
+            'method' => 'asNotANumber',
+            'expectedType' => NumberType::NOT_A_NUMBER,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
             'expectedLetterCase' => LetterCase::LOWERCASE,
@@ -626,7 +642,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'exponential to integer' => [
             'format' => $exponential,
-            'type' => NumberType::INTEGER,
+            'method' => 'asInteger',
+            'expectedType' => NumberType::INTEGER,
             'expectedSign' => NumberSign::POSITIVE,
             'expectedSplitByUnderscore' => true,
             'expectedLetterCase' => null,
@@ -635,7 +652,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'exponential to hexadecimal keeps the letter casing' => [
             'format' => $exponential,
-            'type' => NumberType::HEXADECIMAL,
+            'method' => 'asHexadecimal',
+            'expectedType' => NumberType::HEXADECIMAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => true,
             'expectedLetterCase' => LetterCase::UPPERCASE,
@@ -644,7 +662,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'exponential to infinity keeps the letter casing' => [
             'format' => $exponential,
-            'type' => NumberType::INFINITY,
+            'method' => 'asInfinity',
+            'expectedType' => NumberType::INFINITY,
             'expectedSign' => NumberSign::POSITIVE,
             'expectedSplitByUnderscore' => false,
             'expectedLetterCase' => LetterCase::UPPERCASE,
@@ -653,7 +672,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'exponential to not a number keeps the letter casing' => [
             'format' => $exponential,
-            'type' => NumberType::NOT_A_NUMBER,
+            'method' => 'asNotANumber',
+            'expectedType' => NumberType::NOT_A_NUMBER,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
             'expectedLetterCase' => LetterCase::UPPERCASE,
@@ -662,7 +682,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'exponential to exponential keeps the exponent sign' => [
             'format' => $exponential,
-            'type' => NumberType::EXPONENTIAL,
+            'method' => 'asExponential',
+            'expectedType' => NumberType::EXPONENTIAL,
             'expectedSign' => NumberSign::POSITIVE,
             'expectedSplitByUnderscore' => true,
             'expectedLetterCase' => LetterCase::UPPERCASE,
@@ -670,8 +691,9 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'hexadecimal to exponential keeps the letter casing' => [
-            'format' => new NumberFormat()->withType(NumberType::HEXADECIMAL)->withLetterCase(LetterCase::UPPERCASE),
-            'type' => NumberType::EXPONENTIAL,
+            'format' => new NumberFormat()->asHexadecimal()->withLetterCase(LetterCase::UPPERCASE),
+            'method' => 'asExponential',
+            'expectedType' => NumberType::EXPONENTIAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
             'expectedLetterCase' => LetterCase::UPPERCASE,
@@ -680,7 +702,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'exponential to float' => [
             'format' => $exponential,
-            'type' => NumberType::FLOAT,
+            'method' => 'asFloat',
+            'expectedType' => NumberType::FLOAT,
             'expectedSign' => NumberSign::POSITIVE,
             'expectedSplitByUnderscore' => true,
             'expectedLetterCase' => null,
@@ -689,7 +712,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'capitalized infinity to exponential lowers the letter casing' => [
             'format' => $capitalizedInfinity,
-            'type' => NumberType::EXPONENTIAL,
+            'method' => 'asExponential',
+            'expectedType' => NumberType::EXPONENTIAL,
             'expectedSign' => NumberSign::NEGATIVE,
             'expectedSplitByUnderscore' => false,
             'expectedLetterCase' => LetterCase::LOWERCASE,
@@ -698,7 +722,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'capitalized infinity to hexadecimal lowers the letter casing' => [
             'format' => $capitalizedInfinity,
-            'type' => NumberType::HEXADECIMAL,
+            'method' => 'asHexadecimal',
+            'expectedType' => NumberType::HEXADECIMAL,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
             'expectedLetterCase' => LetterCase::LOWERCASE,
@@ -707,7 +732,8 @@ final class NumberFormatTest extends TestCase
 
         yield 'capitalized infinity to not a number keeps the letter casing' => [
             'format' => $capitalizedInfinity,
-            'type' => NumberType::NOT_A_NUMBER,
+            'method' => 'asNotANumber',
+            'expectedType' => NumberType::NOT_A_NUMBER,
             'expectedSign' => NumberSign::NONE,
             'expectedSplitByUnderscore' => false,
             'expectedLetterCase' => LetterCase::CAPITALIZED,
@@ -730,17 +756,17 @@ final class NumberFormatTest extends TestCase
     public static function provideWithSignValidatesTheNewCombinationCases(): iterable
     {
         yield 'octal' => [
-            'format' => new NumberFormat()->withType(NumberType::OCTAL),
+            'format' => new NumberFormat()->asOctal(),
             'expectedMessage' => 'NumberFormat $sign must be NONE when $type is OCTAL.',
         ];
 
         yield 'hexadecimal' => [
-            'format' => new NumberFormat()->withType(NumberType::HEXADECIMAL)->withLetterCase(LetterCase::LOWERCASE),
+            'format' => new NumberFormat()->asHexadecimal()->withLetterCase(LetterCase::LOWERCASE),
             'expectedMessage' => 'NumberFormat $sign must be NONE when $type is HEXADECIMAL.',
         ];
 
         yield 'not a number' => [
-            'format' => new NumberFormat()->withType(NumberType::NOT_A_NUMBER)->withLetterCase(LetterCase::LOWERCASE),
+            'format' => new NumberFormat()->asNotANumber()->withLetterCase(LetterCase::LOWERCASE),
             'expectedMessage' => 'NumberFormat $sign must be NONE when $type is NOT_A_NUMBER.',
         ];
     }
@@ -763,14 +789,14 @@ final class NumberFormatTest extends TestCase
     {
         yield 'infinity' => [
             'format' => new NumberFormat()
-                ->withType(NumberType::INFINITY)
+                ->asInfinity()
                 ->withSign(NumberSign::NEGATIVE)
                 ->withLetterCase(LetterCase::LOWERCASE),
             'expectedMessage' => 'NumberFormat $splitByUnderscore must be false when $type is INFINITY.',
         ];
 
         yield 'not a number' => [
-            'format' => new NumberFormat()->withType(NumberType::NOT_A_NUMBER)->withLetterCase(LetterCase::LOWERCASE),
+            'format' => new NumberFormat()->asNotANumber()->withLetterCase(LetterCase::LOWERCASE),
             'expectedMessage' => 'NumberFormat $splitByUnderscore must be false when $type is NOT_A_NUMBER.',
         ];
     }
@@ -799,25 +825,25 @@ final class NumberFormatTest extends TestCase
         ];
 
         yield 'a casing on a float' => [
-            'format' => new NumberFormat()->withType(NumberType::FLOAT),
+            'format' => new NumberFormat()->asFloat(),
             'letterCase' => LetterCase::LOWERCASE,
             'expectedMessage' => 'NumberFormat $letterCase must be null when $type is FLOAT.',
         ];
 
         yield 'a casing on an octal' => [
-            'format' => new NumberFormat()->withType(NumberType::OCTAL),
+            'format' => new NumberFormat()->asOctal(),
             'letterCase' => LetterCase::UPPERCASE,
             'expectedMessage' => 'NumberFormat $letterCase must be null when $type is OCTAL.',
         ];
 
         yield 'no casing on a hexadecimal' => [
-            'format' => new NumberFormat()->withType(NumberType::HEXADECIMAL)->withLetterCase(LetterCase::UPPERCASE),
+            'format' => new NumberFormat()->asHexadecimal()->withLetterCase(LetterCase::UPPERCASE),
             'letterCase' => null,
             'expectedMessage' => 'NumberFormat $letterCase must not be null when $type is HEXADECIMAL.',
         ];
 
         yield 'a capitalized casing on a hexadecimal' => [
-            'format' => new NumberFormat()->withType(NumberType::HEXADECIMAL)->withLetterCase(LetterCase::UPPERCASE),
+            'format' => new NumberFormat()->asHexadecimal()->withLetterCase(LetterCase::UPPERCASE),
             'letterCase' => LetterCase::CAPITALIZED,
             'expectedMessage' => 'NumberFormat $letterCase must not be CAPITALIZED when $type is HEXADECIMAL.',
         ];
@@ -841,14 +867,14 @@ final class NumberFormatTest extends TestCase
     public static function provideWithExponentSignValidatesTheNewCombinationCases(): iterable
     {
         yield 'an exponent sign on a float' => [
-            'format' => new NumberFormat()->withType(NumberType::FLOAT)->withSign(NumberSign::NEGATIVE),
+            'format' => new NumberFormat()->asFloat()->withSign(NumberSign::NEGATIVE),
             'exponentSign' => NumberSign::NEGATIVE,
             'expectedMessage' => 'NumberFormat $exponentSign must be null unless $type is EXPONENTIAL.',
         ];
 
         yield 'no exponent sign on an exponential' => [
             'format' => new NumberFormat()
-                ->withType(NumberType::EXPONENTIAL)
+                ->asExponential()
                 ->withLetterCase(LetterCase::LOWERCASE)
                 ->withExponentSign(NumberSign::NEGATIVE),
             'exponentSign' => null,
@@ -859,7 +885,7 @@ final class NumberFormatTest extends TestCase
     public function testARejectedChangeLeavesTheOriginalFormatUntouched(): void
     {
         $format = new NumberFormat()
-            ->withType(NumberType::HEXADECIMAL)
+            ->asHexadecimal()
             ->withSplitByUnderscore(true)
             ->withLetterCase(LetterCase::UPPERCASE)
         ;
@@ -883,11 +909,11 @@ final class NumberFormatTest extends TestCase
 
     public function testAFloatBecomesExponentialWithASingleCall(): void
     {
-        $float = new NumberFormat()->withType(NumberType::FLOAT)->withSign(NumberSign::NEGATIVE);
+        $float = new NumberFormat()->asFloat()->withSign(NumberSign::NEGATIVE);
 
-        $exponential = $float->withType(NumberType::EXPONENTIAL);
+        $exponential = $float->asExponential();
 
-        $this->assertSame(NumberType::EXPONENTIAL, $exponential->type, 'withType() should change the type.');
+        $this->assertSame(NumberType::EXPONENTIAL, $exponential->type, 'asExponential() should change the type.');
         $this->assertSame(
             NumberSign::NONE,
             $exponential->exponentSign,

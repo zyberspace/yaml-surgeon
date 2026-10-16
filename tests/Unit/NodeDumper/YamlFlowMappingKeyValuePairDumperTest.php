@@ -209,6 +209,8 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
     {
         yield 'plain key' => ['key' => 'a', 'keyType' => StringType::PLAIN];
 
+        yield 'single-quoted key' => ['key' => 'a', 'keyType' => StringType::SINGLE_QUOTED];
+
         yield 'double-quoted key' => ['key' => 'a', 'keyType' => StringType::DOUBLE_QUOTED];
 
         yield 'plain key behind a string tag that would read as a number without it' => [

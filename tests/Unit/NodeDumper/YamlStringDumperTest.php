@@ -10,7 +10,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
@@ -65,7 +64,7 @@ final class YamlStringDumperTest extends TestCase
     }
 
     #[DataProvider('provideDumpRegeneratesTheStringCases')]
-    public function testDumpRegeneratesTheString(StringType $type, string $data, string $expectedYaml): void
+    public function testDumpRegeneratesTheString(StringFormat $format, string $data, string $expectedYaml): void
     {
         $node = $this->createStub(YamlString::class);
         $reflection = new \ReflectionObject($node);
@@ -73,7 +72,7 @@ final class YamlStringDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
         $reflection->getProperty('data')->setRawValue($node, $data);
-        $reflection->getProperty('format')->setRawValue($node, new StringFormat()->withType($type));
+        $reflection->getProperty('format')->setRawValue($node, $format);
 
         $this->assertSame(
             [$expectedYaml],
@@ -83,150 +82,150 @@ final class YamlStringDumperTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{type: StringType, data: string, expectedYaml: string}>
+     * @return iterable<string, array{format: StringFormat, data: string, expectedYaml: string}>
      */
     public static function provideDumpRegeneratesTheStringCases(): iterable
     {
         yield 'plain' => [
-            'type' => StringType::PLAIN,
+            'format' => new StringFormat()->asPlain(),
             'data' => 'foo bar',
             'expectedYaml' => 'foo bar',
         ];
 
         yield 'single-quoted' => [
-            'type' => StringType::SINGLE_QUOTED,
+            'format' => new StringFormat()->asSingleQuoted(),
             'data' => 'foo',
             'expectedYaml' => '\'foo\'',
         ];
 
         yield 'single-quoted with a single quote' => [
-            'type' => StringType::SINGLE_QUOTED,
+            'format' => new StringFormat()->asSingleQuoted(),
             'data' => 'it\'s',
             'expectedYaml' => '\'it\'\'s\'',
         ];
 
         yield 'single-quoted with a backslash' => [
-            'type' => StringType::SINGLE_QUOTED,
+            'format' => new StringFormat()->asSingleQuoted(),
             'data' => 'C:\x',
             'expectedYaml' => '\'C:\x\'',
         ];
 
         yield 'double-quoted' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => 'foo',
             'expectedYaml' => '"foo"',
         ];
 
         yield 'double-quoted with a double quote' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => 'a"b',
             'expectedYaml' => '"a\"b"',
         ];
 
         yield 'double-quoted with a backslash' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => 'a\b',
             'expectedYaml' => '"a\\\b"',
         ];
 
         yield 'double-quoted with a character that is not ASCII' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => 'aäb',
             'expectedYaml' => '"aäb"',
         ];
 
         yield 'double-quoted with a nul byte' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\0b",
             'expectedYaml' => '"a\0b"',
         ];
 
         yield 'double-quoted with the first character escaped as hex' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\x01b",
             'expectedYaml' => '"a\x01b"',
         ];
 
         yield 'double-quoted with the last character before the bell' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\x06b",
             'expectedYaml' => '"a\x06b"',
         ];
 
         yield 'double-quoted with a bell' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\x07b",
             'expectedYaml' => '"a\ab"',
         ];
 
         yield 'double-quoted with a backspace' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\x08b",
             'expectedYaml' => '"a\bb"',
         ];
 
         yield 'double-quoted with a line break' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\nb",
             'expectedYaml' => '"a\nb"',
         ];
 
         yield 'double-quoted with a vertical tab' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\vb",
             'expectedYaml' => '"a\vb"',
         ];
 
         yield 'double-quoted with a form feed' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\fb",
             'expectedYaml' => '"a\fb"',
         ];
 
         yield 'double-quoted with a carriage return' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\rb",
             'expectedYaml' => '"a\rb"',
         ];
 
         yield 'double-quoted with the first character behind the carriage return' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\x0Eb",
             'expectedYaml' => '"a\x0Eb"',
         ];
 
         yield 'double-quoted with the last character before the escape' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\x1Ab",
             'expectedYaml' => '"a\x1Ab"',
         ];
 
         yield 'double-quoted with an escape' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\eb",
             'expectedYaml' => '"a\eb"',
         ];
 
         yield 'double-quoted with the first character behind the escape' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\x1Cb",
             'expectedYaml' => '"a\x1Cb"',
         ];
 
         yield 'double-quoted with the last control character' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\x1Fb",
             'expectedYaml' => '"a\x1Fb"',
         ];
 
         yield 'double-quoted with a space and a tilde' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => 'a ~b',
             'expectedYaml' => '"a ~b"',
         ];
 
         yield 'double-quoted with a delete character' => [
-            'type' => StringType::DOUBLE_QUOTED,
+            'format' => new StringFormat()->asDoubleQuoted(),
             'data' => "a\x7Fb",
             'expectedYaml' => '"a\x7Fb"',
         ];
@@ -316,7 +315,7 @@ final class YamlStringDumperTest extends TestCase
         $reflection->getProperty('format')->setRawValue(
             $node,
             new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2),
         );
@@ -384,7 +383,7 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'single-quoted scalar starting and ending with a line break' => [
-            'format' => new StringFormat()->withType(StringType::SINGLE_QUOTED)->withContinuationIndent(2),
+            'format' => new StringFormat()->asSingleQuoted()->withContinuationIndent(2),
             'data' => "\nfoo\n",
             'lineBreak' => LineBreak::LF,
             'expectedYaml' => "'\n\n    foo\n\n    '",
@@ -398,7 +397,7 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'double-quoted scalar' => [
-            'format' => new StringFormat()->withType(StringType::DOUBLE_QUOTED)->withContinuationIndent(2),
+            'format' => new StringFormat()->asDoubleQuoted()->withContinuationIndent(2),
             'data' => "foo\nbar",
             'lineBreak' => LineBreak::LF,
             'expectedYaml' => '"foo\nbar"',
@@ -444,7 +443,7 @@ final class YamlStringDumperTest extends TestCase
     {
         yield 'literal' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2),
             'data' => "foo\nbar\n",
@@ -455,7 +454,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'literal below an indented key' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2),
             'data' => "foo\n",
@@ -466,7 +465,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'literal in a CRLF file' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2),
             'data' => "foo\nbar\n",
@@ -476,7 +475,7 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'literal without a recorded body indentation' => [
-            'format' => new StringFormat()->withType(StringType::LITERAL)->withChomping(ChompingIndicator::CLIP),
+            'format' => new StringFormat()->asLiteral()->withChomping(ChompingIndicator::CLIP),
             'data' => "foo\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -485,7 +484,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'literal with a blank line and a line of spaces' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2),
             'data' => "foo\n\n  \nbar\n",
@@ -495,7 +494,7 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'literal without a body' => [
-            'format' => new StringFormat()->withType(StringType::LITERAL)->withChomping(ChompingIndicator::CLIP),
+            'format' => new StringFormat()->asLiteral()->withChomping(ChompingIndicator::CLIP),
             'data' => '',
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -504,7 +503,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'literal that strips' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::STRIP)
                 ->withBodyIndentation(2),
             'data' => 'foo',
@@ -515,7 +514,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'literal that keeps' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::KEEP)
                 ->withBodyIndentation(2),
             'data' => "foo\n\n",
@@ -526,7 +525,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'indentation indicator' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withIndentationIndicator(2)
                 ->withBodyIndentation(2),
@@ -538,7 +537,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'indentation indicator in front of the chomping indicator' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::STRIP)
                 ->withIndentationIndicator(2)
                 ->withChompingBeforeIndentation(false)
@@ -551,7 +550,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'chomping indicator in front of the indentation indicator' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::KEEP)
                 ->withIndentationIndicator(2)
                 ->withChompingBeforeIndentation(true)
@@ -564,7 +563,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'indentation indicator that differs from the body indentation' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withIndentationIndicator(4)
                 ->withBodyIndentation(2),
@@ -576,7 +575,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'indentation indicator of zero' => [
             'format' => new StringFormat()
-                ->withType(StringType::LITERAL)
+                ->asLiteral()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withIndentationIndicator(0)
                 ->withBodyIndentation(3),
@@ -588,7 +587,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2),
             'data' => "foo bar\n",
@@ -599,7 +598,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded with a line break' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::STRIP)
                 ->withBodyIndentation(2),
             'data' => "foo\nbar",
@@ -610,7 +609,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded with two line breaks in a row' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::STRIP)
                 ->withBodyIndentation(2),
             'data' => "foo\n\nbar",
@@ -621,7 +620,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded starting with a line break' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::STRIP)
                 ->withBodyIndentation(2),
             'data' => "\nfoo",
@@ -632,7 +631,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded with a line indented deeper' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::STRIP)
                 ->withBodyIndentation(2),
             'data' => "foo\n bar\nbaz",
@@ -643,7 +642,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded with a line indented deeper behind a blank line' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::STRIP)
                 ->withBodyIndentation(2),
             'data' => "foo\n\n  bar",
@@ -654,7 +653,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded starting with a line indented deeper' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::STRIP)
                 ->withIndentationIndicator(2)
                 ->withChompingBeforeIndentation(false)
@@ -667,7 +666,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded starting with a line indented deeper on its first line' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::STRIP)
                 ->withIndentationIndicator(2)
                 ->withChompingBeforeIndentation(false)
@@ -680,7 +679,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded with a line indented deeper in front of a blank line' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::STRIP)
                 ->withBodyIndentation(2),
             'data' => "foo\n bar\n\nbaz",
@@ -691,7 +690,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded that keeps' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::KEEP)
                 ->withBodyIndentation(2),
             'data' => "foo\nbar\n\n",
@@ -701,7 +700,7 @@ final class YamlStringDumperTest extends TestCase
         ];
 
         yield 'folded without a body' => [
-            'format' => new StringFormat()->withType(StringType::FOLDED)->withChomping(ChompingIndicator::KEEP),
+            'format' => new StringFormat()->asFolded()->withChomping(ChompingIndicator::KEEP),
             'data' => "\n",
             'indent' => 0,
             'lineBreak' => LineBreak::LF,
@@ -710,7 +709,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded with a line that ends at its line break column' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2)
                 ->withLineBreakColumn(20),
@@ -722,7 +721,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded with a line one character past its line break column' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2)
                 ->withLineBreakColumn(20),
@@ -734,7 +733,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'folded keeps a line indented deeper whole' => [
             'format' => new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::STRIP)
                 ->withBodyIndentation(2)
                 ->withLineBreakColumn(11),
@@ -821,7 +820,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'two spaces in a row are no place to break' => [
             'format' => new StringFormat()
-                ->withType(StringType::SINGLE_QUOTED)
+                ->asSingleQuoted()
                 ->withContinuationIndent(2)
                 ->withLineBreakColumn(20),
             'data' => 'aaaaaaa  bbbbbbbb  c',
@@ -840,7 +839,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'a double-quoted line counts its quote and its escapes' => [
             'format' => new StringFormat()
-                ->withType(StringType::DOUBLE_QUOTED)
+                ->asDoubleQuoted()
                 ->withContinuationIndent(2)
                 ->withLineBreakColumn(20),
             'data' => 'aaaaaa"b c',
@@ -851,7 +850,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'a comment sign does not start a line' => [
             'format' => new StringFormat()
-                ->withType(StringType::SINGLE_QUOTED)
+                ->asSingleQuoted()
                 ->withContinuationIndent(2)
                 ->withLineBreakColumn(20),
             'data' => 'aaaaaaa #bbb c',
@@ -862,7 +861,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'a comment sign inside a word does not keep it on the line' => [
             'format' => new StringFormat()
-                ->withType(StringType::SINGLE_QUOTED)
+                ->asSingleQuoted()
                 ->withContinuationIndent(2)
                 ->withLineBreakColumn(20),
             'data' => 'aaaaaaa bb#b',
@@ -881,7 +880,7 @@ final class YamlStringDumperTest extends TestCase
 
         yield 'a document end marker does not start a line' => [
             'format' => new StringFormat()
-                ->withType(StringType::DOUBLE_QUOTED)
+                ->asDoubleQuoted()
                 ->withContinuationIndent(2)
                 ->withLineBreakColumn(20),
             'data' => 'aaaaaaaa ...b',

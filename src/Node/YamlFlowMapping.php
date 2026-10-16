@@ -278,7 +278,7 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
     {
         // Without braces, `[a: b, c: d]` would read back as two mappings and `[]` as no mapping at all
         if (!$this->format->hasBraces && \count($newData) !== 1) {
-            new \ReflectionProperty($this, 'format')->setRawValue($this, $this->format->withHasBraces(true));
+            new \ReflectionProperty($this, 'format')->setRawValue($this, $this->format->asBraced());
         }
     }
 
@@ -299,7 +299,7 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
     {
         // Only an entry of a flow sequence can hold a mapping without braces, as in `[a: b]`
         if (!$this->format->hasBraces && !$this->parent instanceof YamlFlowSequenceItem) {
-            $this->format = $this->format->withHasBraces(true);
+            $this->format = $this->format->asBraced();
         }
     }
 

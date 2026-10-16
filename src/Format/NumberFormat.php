@@ -40,54 +40,103 @@ class NumberFormat
      */
     public private(set) ?NumberSign $exponentSign = null;
 
-    public function withType(NumberType $type): self
+    /**
+     * Writes an integer, as in `42`. Sets {@see $letterCase} and {@see $exponentSign} to null.
+     */
+    public function asInteger(): self
     {
-        return match ($type) {
-            NumberType::INTEGER, NumberType::FLOAT => clone ($this, [
-                'type' => $type,
-                'letterCase' => null,
-                'exponentSign' => null,
-            ]),
-            NumberType::EXPONENTIAL => clone ($this, [
-                'type' => $type,
-                'letterCase' => $this->letterCase === LetterCase::UPPERCASE
-                    ? LetterCase::UPPERCASE
-                    : LetterCase::LOWERCASE,
-                'exponentSign' => $this->exponentSign ?? NumberSign::NONE,
-            ]),
-            NumberType::OCTAL => clone ($this, [
-                'type' => $type,
-                'sign' => NumberSign::NONE,
-                'letterCase' => null,
-                'exponentSign' => null,
-            ]),
-            NumberType::HEXADECIMAL => clone ($this, [
-                'type' => $type,
-                'sign' => NumberSign::NONE,
-                'letterCase' => $this->letterCase === LetterCase::UPPERCASE
-                    ? LetterCase::UPPERCASE
-                    : LetterCase::LOWERCASE,
-                'exponentSign' => null,
-            ]),
-            NumberType::INFINITY => clone ($this, [
-                'type' => $type,
-                'splitByUnderscore' => false,
-                'letterCase' => $this->letterCase ?? LetterCase::LOWERCASE,
-                'exponentSign' => null,
-            ]),
-            NumberType::NOT_A_NUMBER => clone ($this, [
-                'type' => $type,
-                'sign' => NumberSign::NONE,
-                'splitByUnderscore' => false,
-                'letterCase' => $this->letterCase ?? LetterCase::LOWERCASE,
-                'exponentSign' => null,
-            ]),
-        };
+        return clone ($this, [
+            'type' => NumberType::INTEGER,
+            'letterCase' => null,
+            'exponentSign' => null,
+        ]);
     }
 
     /**
-     * @throws \InvalidArgumentException When the type can not carry a sign. Call {@see withType()} first to switch the
-     *                                   type, if needed.
+     * Writes a float, as in `1.5`. Sets {@see $letterCase} and {@see $exponentSign} to null.
+     */
+    public function asFloat(): self
+    {
+        return clone ($this, [
+            'type' => NumberType::FLOAT,
+            'letterCase' => null,
+            'exponentSign' => null,
+        ]);
+    }
+
+    /**
+     * Writes a float with an exponent, as in `1.5e3`. Keeps an uppercase {@see $letterCase} and sets any other to
+     * lowercase. Sets {@see $exponentSign} to none when it was null.
+     */
+    public function asExponential(): self
+    {
+        return clone ($this, [
+            'type' => NumberType::EXPONENTIAL,
+            'letterCase' => $this->letterCase === LetterCase::UPPERCASE ? LetterCase::UPPERCASE : LetterCase::LOWERCASE,
+            'exponentSign' => $this->exponentSign ?? NumberSign::NONE,
+        ]);
+    }
+
+    /**
+     * Writes a hexadecimal integer, as in `0xff`. Sets {@see $sign} to none and {@see $exponentSign} to null. Keeps an
+     * uppercase {@see $letterCase} and sets any other to lowercase.
+     */
+    public function asHexadecimal(): self
+    {
+        return clone ($this, [
+            'type' => NumberType::HEXADECIMAL,
+            'sign' => NumberSign::NONE,
+            'letterCase' => $this->letterCase === LetterCase::UPPERCASE ? LetterCase::UPPERCASE : LetterCase::LOWERCASE,
+            'exponentSign' => null,
+        ]);
+    }
+
+    /**
+     * Writes an octal integer, as in `0o755`. Sets {@see $sign} to none, and {@see $letterCase} and
+     * {@see $exponentSign} to null.
+     */
+    public function asOctal(): self
+    {
+        return clone ($this, [
+            'type' => NumberType::OCTAL,
+            'sign' => NumberSign::NONE,
+            'letterCase' => null,
+            'exponentSign' => null,
+        ]);
+    }
+
+    /**
+     * Writes infinity, as in `.inf`. Sets {@see $splitByUnderscore} to false and {@see $exponentSign} to null. Sets
+     * {@see $letterCase} to lowercase when it was null.
+     */
+    public function asInfinity(): self
+    {
+        return clone ($this, [
+            'type' => NumberType::INFINITY,
+            'splitByUnderscore' => false,
+            'letterCase' => $this->letterCase ?? LetterCase::LOWERCASE,
+            'exponentSign' => null,
+        ]);
+    }
+
+    /**
+     * Writes not a number, as in `.nan`. Sets {@see $sign} to none, {@see $splitByUnderscore} to false and
+     * {@see $exponentSign} to null. Sets {@see $letterCase} to lowercase when it was null.
+     */
+    public function asNotANumber(): self
+    {
+        return clone ($this, [
+            'type' => NumberType::NOT_A_NUMBER,
+            'sign' => NumberSign::NONE,
+            'splitByUnderscore' => false,
+            'letterCase' => $this->letterCase ?? LetterCase::LOWERCASE,
+            'exponentSign' => null,
+        ]);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the type can not carry a sign. Call one of the asX() methods first to
+     *                                   switch the type, if needed.
      */
     public function withSign(NumberSign $sign): self
     {
@@ -98,8 +147,8 @@ class NumberFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the type has no digits to split. Call {@see withType()} first to switch
-     *                                   the type, if needed.
+     * @throws \InvalidArgumentException When the type has no digits to split. Call one of the asX() methods first to
+     *                                   switch the type, if needed.
      */
     public function withSplitByUnderscore(bool $splitByUnderscore): self
     {
@@ -112,7 +161,7 @@ class NumberFormat
     /**
      * @throws \InvalidArgumentException When the type has no letters and a value is passed, when the type needs a
      *                                   casing and null is passed, or when the type has no capitalized spelling. Call
-     *                                   {@see withType()} first to switch the type, if needed.
+     *                                   one of the asX() methods first to switch the type, if needed.
      */
     public function withLetterCase(?LetterCase $letterCase): self
     {
@@ -124,8 +173,8 @@ class NumberFormat
 
     /**
      * @throws \InvalidArgumentException When the type has no exponent and a sign is passed, or when the type is
-     *                                   exponential and null is passed. Call {@see withType()} first to switch the
-     *                                   type, if needed.
+     *                                   exponential and null is passed. Call {@see asExponential()} first to switch
+     *                                   the type, if needed.
      */
     public function withExponentSign(?NumberSign $exponentSign): self
     {

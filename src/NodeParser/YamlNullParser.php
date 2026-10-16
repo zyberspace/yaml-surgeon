@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Enum\LetterCase;
-use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\Node\YamlNode;
@@ -73,8 +72,8 @@ class YamlNullParser implements NodeParserInterface
 
         // A casing beyond the three the core schema lists, as in `nUlL`, is not kept
         $format = match (true) {
-            $source === '' => new NullFormat()->withType(NullType::EMPTY),
-            $source === '~' => new NullFormat()->withType(NullType::TILDE),
+            $source === '' => new NullFormat()->asEmpty(),
+            $source === '~' => new NullFormat()->asTilde(),
             $source === 'NULL' => new NullFormat()->withLetterCase(LetterCase::UPPERCASE),
             ctype_upper($source[0]) => new NullFormat()->withLetterCase(LetterCase::CAPITALIZED),
             default => new NullFormat(),

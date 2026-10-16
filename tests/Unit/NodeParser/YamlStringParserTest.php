@@ -953,7 +953,7 @@ final class YamlStringParserTest extends TestCase
         StringType $expectedType,
         ?ChompingIndicator $expectedChomping,
         ?int $expectedIndentationIndicator,
-        ?bool $expectedChompingBeforeIndentation,
+        bool $expectedChompingBeforeIndentation,
         ?int $expectedBodyIndentation,
     ): void {
         $stringNode = new YamlStringParser()->parse($this->createYaml($yaml, setLength: true));
@@ -989,7 +989,7 @@ final class YamlStringParserTest extends TestCase
      *     expectedType: StringType,
      *     expectedChomping: null|ChompingIndicator,
      *     expectedIndentationIndicator: null|int,
-     *     expectedChompingBeforeIndentation: null|bool,
+     *     expectedChompingBeforeIndentation: bool,
      *     expectedBodyIndentation: null|int
      * }>
      */
@@ -1000,7 +1000,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::PLAIN,
             'expectedChomping' => null,
             'expectedIndentationIndicator' => null,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => null,
         ];
 
@@ -1009,7 +1009,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::SINGLE_QUOTED,
             'expectedChomping' => null,
             'expectedIndentationIndicator' => null,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => null,
         ];
 
@@ -1018,7 +1018,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::DOUBLE_QUOTED,
             'expectedChomping' => null,
             'expectedIndentationIndicator' => null,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => null,
         ];
 
@@ -1027,7 +1027,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::PLAIN,
             'expectedChomping' => null,
             'expectedIndentationIndicator' => null,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => null,
         ];
 
@@ -1036,7 +1036,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::LITERAL,
             'expectedChomping' => ChompingIndicator::CLIP,
             'expectedIndentationIndicator' => null,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => 2,
         ];
 
@@ -1045,7 +1045,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::FOLDED,
             'expectedChomping' => ChompingIndicator::STRIP,
             'expectedIndentationIndicator' => null,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => 2,
         ];
 
@@ -1054,7 +1054,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::LITERAL,
             'expectedChomping' => ChompingIndicator::KEEP,
             'expectedIndentationIndicator' => null,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => 2,
         ];
 
@@ -1063,7 +1063,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::LITERAL,
             'expectedChomping' => ChompingIndicator::CLIP,
             'expectedIndentationIndicator' => 2,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => 2,
         ];
 
@@ -1072,7 +1072,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::LITERAL,
             'expectedChomping' => ChompingIndicator::CLIP,
             'expectedIndentationIndicator' => 0,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => 2,
         ];
 
@@ -1081,7 +1081,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::LITERAL,
             'expectedChomping' => ChompingIndicator::CLIP,
             'expectedIndentationIndicator' => 10,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => 10,
         ];
 
@@ -1108,7 +1108,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::LITERAL,
             'expectedChomping' => ChompingIndicator::CLIP,
             'expectedIndentationIndicator' => null,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => 6,
         ];
 
@@ -1117,7 +1117,7 @@ final class YamlStringParserTest extends TestCase
             'expectedType' => StringType::LITERAL,
             'expectedChomping' => ChompingIndicator::KEEP,
             'expectedIndentationIndicator' => null,
-            'expectedChompingBeforeIndentation' => null,
+            'expectedChompingBeforeIndentation' => false,
             'expectedBodyIndentation' => null,
         ];
     }

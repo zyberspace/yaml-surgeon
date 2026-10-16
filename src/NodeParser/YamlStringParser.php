@@ -205,12 +205,15 @@ class YamlStringParser implements NodeParserInterface
                 : $this->unescapeDoubleQuoted($content);
         }
 
+        $format = match ($type) {
+            StringType::PLAIN => new StringFormat()->asPlain(),
+            StringType::SINGLE_QUOTED => new StringFormat()->asSingleQuoted(),
+            StringType::DOUBLE_QUOTED => new StringFormat()->asDoubleQuoted(),
+        };
+
         return new YamlString(
             $string,
-            format: new StringFormat()
-                ->withType($type)
-                ->withContinuationIndent($continuationIndent)
-                ->withLineBreakColumn($lineBreakColumn),
+            format: $format->withContinuationIndent($continuationIndent)->withLineBreakColumn($lineBreakColumn),
             lineComment: $lineComment,
             trailingComment: $trailingComment,
             parent: $parent,
@@ -368,8 +371,7 @@ class YamlStringParser implements NodeParserInterface
 
         return new YamlString(
             $this->chomp($text, $chomping),
-            format: new StringFormat()
-                ->withType($type)
+            format: ($type === StringType::LITERAL ? new StringFormat()->asLiteral() : new StringFormat()->asFolded())
                 ->withChomping($chomping)
                 ->withIndentationIndicator($indentationIndicator)
                 ->withChompingBeforeIndentation($chompingBeforeIndentation)
@@ -386,10 +388,9 @@ class YamlStringParser implements NodeParserInterface
     /**
      * Reads the header line of a block scalar, such as `|`, `>-`, `|2` or `>+2`, without its trailing comment.
      *
-     * @return array{0: StringType, 1: ChompingIndicator, 2: null|int, 3: null|bool} The style, the chomping behavior,
-     *                                                                               the indentation indicator and the
-     *                                                                               order the two indicators were
-     *                                                                               written in.
+     * @return array{0: StringType, 1: ChompingIndicator, 2: null|int, 3: bool} The style, the chomping behavior, the
+     *                                                                          indentation indicator and the order the
+     *                                                                          two indicators were written in.
      *
      * @throws ParserException When the line is no valid header.
      */
@@ -418,9 +419,7 @@ class YamlStringParser implements NodeParserInterface
             $chomping,
             $indentationIndicator,
             // A clipping block scalar writes no chomping indicator, so only "|-2" and "|2-" have an order to record
-            $chomping !== ChompingIndicator::CLIP && $indentationIndicator !== null
-                ? !ctype_digit($modifiers[0])
-                : null,
+            $chomping !== ChompingIndicator::CLIP && $indentationIndicator !== null && !ctype_digit($modifiers[0]),
         ];
     }
 

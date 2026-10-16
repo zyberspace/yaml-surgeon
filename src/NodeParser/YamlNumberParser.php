@@ -127,8 +127,16 @@ class YamlNumberParser implements NodeParserInterface
         // The sign is "+", "-" or none
         $sign = $this->readSign(substr($source, 0, 1));
 
-        $format = new NumberFormat()
-            ->withType($type)
+        $format = match ($type) {
+            NumberType::INTEGER => new NumberFormat()->asInteger(),
+            NumberType::FLOAT => new NumberFormat()->asFloat(),
+            NumberType::EXPONENTIAL => new NumberFormat()->asExponential(),
+            NumberType::HEXADECIMAL => new NumberFormat()->asHexadecimal(),
+            NumberType::OCTAL => new NumberFormat()->asOctal(),
+            NumberType::INFINITY => new NumberFormat()->asInfinity(),
+            NumberType::NOT_A_NUMBER => new NumberFormat()->asNotANumber(),
+        };
+        $format = $format
             ->withSign($sign)
             ->withSplitByUnderscore(str_contains($source, '_'))
             ->withLetterCase(match ($type) {

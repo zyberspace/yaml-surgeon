@@ -50,6 +50,30 @@ class FlowCollectionFormat
     public private(set) string $paddingBeforeCloser = '';
 
     /**
+     * Gives a flow mapping inside a flow sequence its own braces, so `[a: b]` becomes `[{a: b}]`. A new format has
+     * braces already.
+     */
+    public function asBraced(): self
+    {
+        return clone ($this, ['hasBraces' => true]);
+    }
+
+    /**
+     * Takes the braces off a flow mapping inside a flow sequence, so `[{a: b}]` becomes `[a: b]`. YAML allows this
+     * only for a mapping with a single pair. Only braces can hold a trailing comma or padding, so this also sets
+     * {@see $hasTrailingComma} to false and both paddings to '', and `[{a: b, }]` becomes `[a: b]`.
+     */
+    public function asBraceless(): self
+    {
+        return clone ($this, [
+            'hasBraces' => false,
+            'hasTrailingComma' => false,
+            'paddingBeforeClosingComment' => '',
+            'paddingBeforeCloser' => '',
+        ]);
+    }
+
+    /**
      * @throws \InvalidArgumentException When the value is negative.
      */
     public function withIndentation(int $indentation): self
@@ -61,26 +85,8 @@ class FlowCollectionFormat
     }
 
     /**
-     * Dropping the braces drops everything they can hold, so this is the one setter that normalizes and does not
-     * refuse.
-     */
-    public function withHasBraces(bool $hasBraces): self
-    {
-        if ($hasBraces) {
-            return clone ($this, ['hasBraces' => true]);
-        }
-
-        return clone ($this, [
-            'hasBraces' => false,
-            'hasTrailingComma' => false,
-            'paddingBeforeClosingComment' => '',
-            'paddingBeforeCloser' => '',
-        ]);
-    }
-
-    /**
      * @throws \InvalidArgumentException When the collection has no braces to hold a comma. Call
-     *                                   {@see withHasBraces()} first.
+     *                                   {@see asBraced()} first.
      */
     public function withHasTrailingComma(bool $hasTrailingComma): self
     {
@@ -92,7 +98,7 @@ class FlowCollectionFormat
 
     /**
      * @throws \InvalidArgumentException When the padding is not whitespace, does not end in a line break, or the
-     *                                   collection has no braces to hold it. Call {@see withHasBraces()} first, if
+     *                                   collection has no braces to hold it. Call {@see asBraced()} first, if
      *                                   needed.
      */
     public function withPaddingBeforeClosingComment(string $paddingBeforeClosingComment): self
@@ -105,7 +111,7 @@ class FlowCollectionFormat
 
     /**
      * @throws \InvalidArgumentException When the padding is not whitespace, or the collection has no braces to hold
-     *                                   it. Call {@see withHasBraces()} first, if needed.
+     *                                   it. Call {@see asBraced()} first, if needed.
      */
     public function withPaddingBeforeCloser(string $paddingBeforeCloser): self
     {

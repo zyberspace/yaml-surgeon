@@ -10,7 +10,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
-use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\DocumentFormat;
@@ -1040,7 +1039,7 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('format')->setRawValue(
             $child,
             new StringFormat()
-                ->withType(StringType::FOLDED)
+                ->asFolded()
                 ->withChomping(ChompingIndicator::CLIP)
                 ->withBodyIndentation(2),
         );

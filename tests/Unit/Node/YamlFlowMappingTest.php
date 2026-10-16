@@ -1018,7 +1018,7 @@ final class YamlFlowMappingTest extends TestCase
         $bracedFormat = $this->createStub(FlowCollectionFormat::class);
         $format = $this->createMock(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, false);
-        $format->expects($this->once())->method('withHasBraces')->with(true)->willReturn($bracedFormat);
+        $format->expects($this->once())->method('asBraced')->willReturn($bracedFormat);
 
         $yamlFlowMapping = new YamlFlowMapping(
             [$this->createStub(YamlFlowMappingKeyValuePair::class)],
@@ -1051,8 +1051,7 @@ final class YamlFlowMappingTest extends TestCase
         $parent = $this->createStub(YamlNode::class);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
 
-        $yamlFlowMapping = new YamlFlowMapping(format: new FlowCollectionFormat()
-            ->withHasBraces(false), parent: $parent);
+        $yamlFlowMapping = new YamlFlowMapping(format: new FlowCollectionFormat()->asBraceless(), parent: $parent);
 
         $this->assertTrue($yamlFlowMapping->format->hasBraces, 'An empty mapping should get braces.');
         $this->assertFalse($parent->wasChanged, 'Fitting the format should not mark the parent as changed.');
@@ -1063,7 +1062,7 @@ final class YamlFlowMappingTest extends TestCase
     {
         $format = $this->createMock(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, $hasBraces);
-        $format->expects($this->never())->method('withHasBraces');
+        $format->expects($this->never())->method('asBraced');
 
         $yamlFlowMapping = new YamlFlowMapping(format: $format, yaml: $this->createStub(YamlReference::class));
         $yamlFlowMapping->data = array_fill(0, $pairCount, $this->createStub(YamlFlowMappingKeyValuePair::class));
@@ -1117,7 +1116,7 @@ final class YamlFlowMappingTest extends TestCase
         $bracedFormat = $this->createStub(FlowCollectionFormat::class);
         $format = $this->createMock(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, false);
-        $format->expects($this->once())->method('withHasBraces')->with(true)->willReturn($bracedFormat);
+        $format->expects($this->once())->method('asBraced')->willReturn($bracedFormat);
 
         $yamlFlowMapping = new YamlFlowMapping(
             [$this->createStub(YamlFlowMappingKeyValuePair::class)],
@@ -1154,7 +1153,7 @@ final class YamlFlowMappingTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($item, null);
         $format = $this->createMock(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, false);
-        $format->expects($this->never())->method('withHasBraces');
+        $format->expects($this->never())->method('asBraced');
 
         $yamlFlowMapping = new YamlFlowMapping(
             [$this->createStub(YamlFlowMappingKeyValuePair::class)],
@@ -1173,7 +1172,7 @@ final class YamlFlowMappingTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($pair, null);
         $format = $this->createMock(FlowCollectionFormat::class);
         new \ReflectionProperty(FlowCollectionFormat::class, 'hasBraces')->setValue($format, true);
-        $format->expects($this->never())->method('withHasBraces');
+        $format->expects($this->never())->method('asBraced');
 
         $yamlFlowMapping = new YamlFlowMapping(format: $format);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($yamlFlowMapping, $pair);
