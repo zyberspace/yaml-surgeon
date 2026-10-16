@@ -11,7 +11,6 @@ use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\SequenceItemFormat;
-use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
@@ -20,7 +19,6 @@ use YamlSurgeon\Node\YamlSequenceItem;
  * @internal
  */
 #[CoversClass(YamlSequence::class)]
-#[UsesClass(Comment::class)]
 #[UsesClass(YamlSequenceItem::class)]
 #[UsesClass(SequenceItemFormat::class)]
 final class YamlSequenceTest extends TestCase
@@ -312,49 +310,6 @@ final class YamlSequenceTest extends TestCase
         $this->assertSame($newFormat, $node->format, 'The node should carry the format it was given.');
         $this->assertTrue($node->wasChanged, 'Changing the format marks the node as changed.');
         $this->assertTrue($parent->wasChanged, 'Changing the format marks the parent as changed too.');
-    }
-
-    public function testAClosingCommentIsKeptWithoutMarkingTheNodeAsChanged(): void
-    {
-        $closingComment = new Comment(comment: 'done')->withSpacesBefore(0);
-
-        $node = new YamlSequence(
-            format: $this->createStub(BlockCollectionFormat::class),
-            closingComment: $closingComment,
-        );
-
-        $this->assertSame(
-            $closingComment,
-            $node->closingComment,
-            'The node should keep the closing comment it was parsed with.',
-        );
-        $this->assertFalse($node->wasChanged, 'A freshly parsed node is not changed.');
-    }
-
-    public function testSettingAClosingCommentMarksTheNodeAsChanged(): void
-    {
-        $closingComment = new Comment(comment: 'done')->withSpacesBefore(0);
-
-        $node = new YamlSequence(format: $this->createStub(BlockCollectionFormat::class));
-        $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
-
-        $node->closingComment = $closingComment;
-
-        $this->assertSame($closingComment, $node->closingComment, 'The node should carry the comment it was given.');
-        $this->assertTrue($node->wasChanged, 'Setting a closing comment marks the node as changed.');
-    }
-
-    public function testAClosingCommentCanBeRemoved(): void
-    {
-        $node = new YamlSequence(
-            format: $this->createStub(BlockCollectionFormat::class),
-            closingComment: new Comment(comment: 'done')->withSpacesBefore(0),
-        );
-
-        $node->closingComment = null;
-
-        $this->assertNull($node->closingComment, 'The closing comment should be gone.');
-        $this->assertTrue($node->wasChanged, 'Removing the closing comment marks the node as changed.');
     }
 
     public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void

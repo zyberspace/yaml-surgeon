@@ -99,10 +99,8 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
 
         $entries = [];
         $setParentCallbacks = [];
-        $blocksEnd = $yaml->start;
         $firstBlockIndent = null;
         foreach ($this->blockParser->parseBlocks($yaml, $firstLineIndentOption) as $block) {
-            $blocksEnd = $block->start + $block->length;
             $firstBlockIndent ??= $block->indent;
 
             $blockYaml = $yaml->newFromSelf(start: $block->start, length: $block->length);
@@ -134,17 +132,8 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
             $setParentCallbacks[] = $setParent;
         }
 
-        // The blank and comment lines behind the last entry are in no block, because no entry follows them
-        $closingYaml = $yaml->newFromSelf(
-            $blocksEnd,
-            $yaml->length === null ? null : $yaml->start + $yaml->length - $blocksEnd,
-        );
-        [, $closingComment] = $this->stripLineComments($closingYaml);
-
         // A root collection and a collection without entries have no key or "-" to count from
-        $format = new BlockCollectionFormat()
-            ->withBlankLinesBehindLastEntry($this->readBlankLinesInFront($closingYaml))
-        ;
+        $format = new BlockCollectionFormat();
         if ($parentIndent !== null && $firstBlockIndent !== null) {
             $format = $format->withIndentation($firstBlockIndent - $parentIndent);
         }
@@ -152,7 +141,6 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
         $mapping = new YamlMapping(
             $entries,
             format: $format,
-            closingComment: $closingComment,
             parent: $parent,
             yaml: $yaml,
         );

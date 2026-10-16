@@ -349,19 +349,14 @@ $compose['services']['worker'] = $worker;
 +        image: php:8.5
 ```
 
-`BlockCollectionFormat` has two properties:
+`BlockCollectionFormat` has one property:
 
-| Property                    | Type     | Default | Values                                                                        |
-| --------------------------- | -------- | ------- | ----------------------------------------------------------------------------- |
-| `indentation`               | `int`    | `2`     | A number of spaces, such as `4`                                               |
-| `blankLinesBehindLastEntry` | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line)<br>`"\n\n"` (two blank lines) |
+| Property      | Type  | Default | Values                          |
+| ------------- | ----- | ------- | ------------------------------- |
+| `indentation` | `int` | `2`     | A number of spaces, such as `4` |
 
 `indentation` counts the spaces from the key or the `-` that holds the collection. A sequence in the column of its
 key, as in `locales:` over `- en`, has the indentation `0`.
-
-`blankLinesBehindLastEntry` writes blank lines between the last entry and the
-[closing comment](04-comments.md#comments-at-the-end-of-a-file). Only the collection at the top of a document has them,
-because anywhere else they belong to the entry that follows.
 
 ### Flow Collections
 

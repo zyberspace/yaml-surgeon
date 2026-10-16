@@ -134,6 +134,32 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             );
         }
 
+        // Without a trailing comma, the comment lines in front of the closer are at the end of the last pair. They
+        // move to the padding, unless they continue the trailing comment of the value. A value without content keeps
+        // them as its own comment lines.
+        if (!$hasTrailingComma && $previousIndex !== null) {
+            $pairYaml = $entryYamls[$previousIndex];
+            $colon = $this->findPairColon($pairYaml);
+            [$valueYaml] = $this->stripNodeProperties(
+                $colon === null ? $pairYaml : $pairYaml->newFromSelf($colon + 1, $padding->start - $colon - 1),
+                true,
+                true,
+            );
+            if ($this->hasContent($valueYaml)) {
+                $contentEnd = $this->findContentEnd($pairYaml);
+                [$behindComment] = $this->stripCommentBehindSeparator(
+                    $pairYaml->newFromSelf($contentEnd, $padding->start - $contentEnd),
+                    $this->columnOf($contentYaml, $contentEnd, $firstLineColumn),
+                );
+                $behind = (string) $behindComment;
+                if (str_contains($behind, '#')) {
+                    $cut = $behindComment->start + strcspn($behind, "\r\n");
+                    $entryYamls[$previousIndex] = $pairYaml->newFromSelf($pairYaml->start, $cut - $pairYaml->start);
+                    $padding = $padding->newFromSelf($cut, $padding->start - $cut);
+                }
+            }
+        }
+
         [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
 
         // The first pair on a line of its own shows how far the pairs sit to the right of the key or "-"

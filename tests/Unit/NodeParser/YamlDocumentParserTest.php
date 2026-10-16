@@ -893,8 +893,8 @@ final class YamlDocumentParserTest extends TestCase
     /**
      * @param class-string<YamlNode<mixed>> $nodeClass
      */
-    #[DataProvider('provideARootBlockCollectionKeepsTheLinesBehindItCases')]
-    public function testARootBlockCollectionKeepsTheLinesBehindIt(string $nodeClass): void
+    #[DataProvider('provideARootBlockCollectionGivesTheLinesBehindItToTheDocumentCases')]
+    public function testARootBlockCollectionGivesTheLinesBehindItToTheDocument(string $nodeClass): void
     {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
@@ -902,8 +902,14 @@ final class YamlDocumentParserTest extends TestCase
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
 
+        $block = $this->createStub(BlockInterface::class);
+        $block->method(PropertyHook::get('start'))->willReturn(0);
+        $block->method(PropertyHook::get('length'))->willReturn(5);
+        $blocks = $this->createStub(BlockCollectionInterface::class);
+        $blocks->method('count')->willReturn(1);
+        $blocks->method(PropertyHook::get('last'))->willReturn($block);
         $blockParser = $this->createMock(BlockParserInterface::class);
-        $blockParser->expects($this->never())->method('parseBlocks');
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blocks);
 
         $document = new YamlDocumentParser($blockParser)->setNodeParsers($nodeParsers)->parse(
             $this->createYaml("a: 1\n\n# c\n", setLength: true),
@@ -912,18 +918,26 @@ final class YamlDocumentParserTest extends TestCase
 
         $this->assertInstanceOf(YamlDocument::class, $document);
         $this->assertSame(
-            "a: 1\n\n# c\n",
+            "a: 1\n",
             (string) $document->data->yaml,
-            'A root block collection should read the lines behind its last entry itself.',
+            'A root block collection should end where its last entry ends.',
         );
-        $this->assertSame('', $document->format->blankLinesBehindRootNode, 'The document should hold no blank lines.');
-        $this->assertNull($document->closingComment, 'The document should hold no comment lines.');
+        $this->assertSame(
+            "\n",
+            $document->format->blankLinesBehindRootNode,
+            'The document should hold the blank lines behind a root block collection.',
+        );
+        $this->assertSame(
+            'c',
+            $document->closingComment?->comment,
+            'The document should hold the comment lines behind a root block collection.',
+        );
     }
 
     /**
      * @return iterable<string, array{nodeClass: class-string<YamlNode<mixed>>}>
      */
-    public static function provideARootBlockCollectionKeepsTheLinesBehindItCases(): iterable
+    public static function provideARootBlockCollectionGivesTheLinesBehindItToTheDocumentCases(): iterable
     {
         yield 'a mapping' => [
             'nodeClass' => YamlMapping::class,

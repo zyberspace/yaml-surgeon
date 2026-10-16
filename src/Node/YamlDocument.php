@@ -17,8 +17,8 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     use ForwardingArrayAccessTrait;
 
     /**
-     * Holds the comment lines behind a root node that is no block collection, such as `# end` of `[1, 2]` over
-     * `# end`. A root block collection holds its own in its `$closingComment`.
+     * Holds the comment lines behind the root node, such as `# end` of `[1, 2]` over `# end`, or of `a: 1` over
+     * `# end`.
      */
     public ?Comment $closingComment {
         set {

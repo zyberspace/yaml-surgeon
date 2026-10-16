@@ -101,6 +101,28 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
             );
         }
 
+        // Without a trailing comma, the comment lines in front of the closer are at the end of the last entry. They
+        // move to the padding, unless they continue the trailing comment of the value. A value without content keeps
+        // them as its own comment lines.
+        $lastIndex = \count($entryYamls) - 1;
+        if (!$hasTrailingComma && $lastIndex >= 0) {
+            $entryYaml = $entryYamls[$lastIndex];
+            [$valueYaml] = $this->stripNodeProperties($entryYaml, true, true);
+            if ($this->hasContent($valueYaml)) {
+                $contentEnd = $this->findContentEnd($entryYaml);
+                [$behindComment] = $this->stripCommentBehindSeparator(
+                    $entryYaml->newFromSelf($contentEnd, $padding->start - $contentEnd),
+                    $this->columnOf($contentYaml, $contentEnd, $firstLineColumn),
+                );
+                $behind = (string) $behindComment;
+                if (str_contains($behind, '#')) {
+                    $cut = $behindComment->start + strcspn($behind, "\r\n");
+                    $entryYamls[$lastIndex] = $entryYaml->newFromSelf($entryYaml->start, $cut - $entryYaml->start);
+                    $padding = $padding->newFromSelf($cut, $padding->start - $cut);
+                }
+            }
+        }
+
         [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
 
         // The first item on a line of its own shows how far the items sit to the right of the key or "-"

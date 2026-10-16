@@ -35,7 +35,6 @@ class NodeConverter
         $flowMapping = new YamlFlowMapping(
             lineComment: $mapping->lineComment,
             trailingComment: $mapping->trailingComment,
-            closingComment: $mapping->closingComment,
         );
         $flowMapping->possibleAnchors = $mapping->possibleAnchors;
         $flowMapping->anchor = $mapping->anchor;
@@ -105,7 +104,6 @@ class NodeConverter
         $flowSequence = new YamlFlowSequence(
             lineComment: $sequence->lineComment,
             trailingComment: $sequence->trailingComment,
-            closingComment: $sequence->closingComment,
         );
         $flowSequence->possibleAnchors = $sequence->possibleAnchors;
         $flowSequence->anchor = $sequence->anchor;
@@ -147,14 +145,16 @@ class NodeConverter
     /**
      * Converts a flow mapping ({@see YamlFlowMapping}) into a block mapping ({@see YamlMapping}).
      *
-     * Every flow collection below the mapping is converted as well, unless $deepConvert is false.
+     * Every flow collection below the mapping is converted as well, unless $deepConvert is false. The closing comment
+     * becomes the trailing comment of the last value, and joins the trailing comment that value already has.
+     *
+     * @throws \InvalidArgumentException If the mapping has a closing comment but no entries.
      */
     public function flowMappingToBlockMapping(YamlFlowMapping $mapping, bool $deepConvert = true): YamlMapping
     {
         $blockMapping = new YamlMapping(
             lineComment: $mapping->lineComment,
             trailingComment: $mapping->trailingComment,
-            closingComment: $mapping->closingComment,
         );
         $blockMapping->possibleAnchors = $mapping->possibleAnchors;
         $blockMapping->anchor = $mapping->anchor;
@@ -201,6 +201,22 @@ class NodeConverter
         }
         $blockMapping->data = $entries;
 
+        // Block style has no "}" to write the closing comment in front of, so it moves behind the last value
+        $closingComment = $mapping->closingComment;
+        if ($closingComment !== null) {
+            $lastEntry = array_last($entries);
+            if ($lastEntry === null) {
+                throw new \InvalidArgumentException(
+                    'A flow mapping without entries has no place for its closing comment in block style.',
+                );
+            }
+
+            $trailingComment = $lastEntry->value->trailingComment;
+            $lastEntry->value->trailingComment = $trailingComment === null
+                ? $closingComment->withSpacesBefore(1)->withBlankLines([])
+                : $trailingComment->withComment($trailingComment->comment."\n".$closingComment->comment);
+        }
+
         // The anchor index of the document still lists the flow mapping
         if ($mapping->anchor !== null) {
             $document = $mapping->parent;
@@ -216,14 +232,16 @@ class NodeConverter
     /**
      * Converts a flow sequence ({@see YamlFlowSequence}) into a block sequence ({@see YamlSequence}).
      *
-     * Every flow collection below the sequence is converted as well, unless $deepConvert is false.
+     * Every flow collection below the sequence is converted as well, unless $deepConvert is false. The closing comment
+     * becomes the trailing comment of the last value, and joins the trailing comment that value already has.
+     *
+     * @throws \InvalidArgumentException If the sequence has a closing comment but no entries.
      */
     public function flowSequenceToBlockSequence(YamlFlowSequence $sequence, bool $deepConvert = true): YamlSequence
     {
         $blockSequence = new YamlSequence(
             lineComment: $sequence->lineComment,
             trailingComment: $sequence->trailingComment,
-            closingComment: $sequence->closingComment,
         );
         $blockSequence->possibleAnchors = $sequence->possibleAnchors;
         $blockSequence->anchor = $sequence->anchor;
@@ -250,6 +268,22 @@ class NodeConverter
             $items[] = $blockItem;
         }
         $blockSequence->data = $items;
+
+        // Block style has no "]" to write the closing comment in front of, so it moves behind the last value
+        $closingComment = $sequence->closingComment;
+        if ($closingComment !== null) {
+            $lastEntry = array_last($items);
+            if ($lastEntry === null) {
+                throw new \InvalidArgumentException(
+                    'A flow sequence without entries has no place for its closing comment in block style.',
+                );
+            }
+
+            $trailingComment = $lastEntry->value->trailingComment;
+            $lastEntry->value->trailingComment = $trailingComment === null
+                ? $closingComment->withSpacesBefore(1)->withBlankLines([])
+                : $trailingComment->withComment($trailingComment->comment."\n".$closingComment->comment);
+        }
 
         // The anchor index of the document still lists the flow sequence
         if ($sequence->anchor !== null) {

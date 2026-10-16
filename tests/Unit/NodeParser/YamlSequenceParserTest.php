@@ -15,7 +15,6 @@ use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\SequenceItemFormat;
-use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
@@ -35,7 +34,6 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlSequence::class)]
 #[UsesClass(YamlSequenceItem::class)]
 #[UsesClass(BlockCollectionFormat::class)]
-#[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
@@ -561,136 +559,5 @@ final class YamlSequenceParserTest extends TestCase
         );
 
         $parser->parse($this->createYaml("- foo\n"), null, [YamlStringParser::OPTION_PARENT_INDENT => '2']);
-    }
-
-    #[DataProvider('provideParseReadsTheBlankAndCommentLinesBehindTheLastEntryCases')]
-    public function testParseReadsTheBlankAndCommentLinesBehindTheLastEntry(
-        string $yaml,
-        ?int $length,
-        string $expectedBlankLines,
-        ?string $expectedComment,
-    ): void {
-        $block = new class implements BlockInterface {
-            /**
-             * @var string[]
-             */
-            public array $possibleAnchors = [];
-
-            public bool $locked = true;
-
-            public int $indent = 0;
-
-            public int $start = 0;
-
-            public int $length = 5;
-
-            public function read(?int $limit = null): never
-            {
-                throw new \BadMethodCallException('Not implemented');
-            }
-
-            public function lock(): never
-            {
-                throw new \BadMethodCallException('Not implemented');
-            }
-        };
-        $blockCollection = $this->createMock(BlockCollectionInterface::class);
-        $blockCollection->expects($this->exactly(2))->method('valid')->willReturnOnConsecutiveCalls(true, false);
-        $blockCollection->expects($this->once())->method('current')->willReturn($block);
-        $blockParser = $this->createStub(BlockParserInterface::class);
-        $blockParser->method('parseBlocks')->willReturn($blockCollection);
-
-        $entryParser = $this->createStub(YamlSequenceItemParser::class);
-        $entryParser->method('willReturn')->willReturn(YamlSequenceItem::class);
-        $nodeParsers = $this->createStub(NodeParserCollection::class);
-        $nodeParsers->method('getParser')->willReturn($entryParser);
-
-        $parser = new YamlSequenceParser($blockParser)->setNodeParsers($nodeParsers);
-        $sequence = $parser->parse(new YamlReference(new YamlDataHolder($yaml), length: $length));
-
-        $this->assertInstanceOf(YamlSequence::class, $sequence);
-        $this->assertSame(
-            $expectedBlankLines,
-            $sequence->format->blankLinesBehindLastEntry,
-            'The blank lines in front of the closing comment should be read into the format.',
-        );
-        if ($expectedComment === null) {
-            $this->assertNull($sequence->closingComment, 'Without comment lines behind the last entry there is none.');
-
-            return;
-        }
-
-        $this->assertInstanceOf(
-            Comment::class,
-            $sequence->closingComment,
-            'The comment lines behind the last entry should be read into the closing comment.',
-        );
-        $this->assertSame($expectedComment, $sequence->closingComment->comment, 'The comment content should be read.');
-    }
-
-    /**
-     * @return iterable<string, array{
-     *     yaml: string,
-     *     length: null|int,
-     *     expectedBlankLines: string,
-     *     expectedComment: null|string,
-     * }>
-     */
-    public static function provideParseReadsTheBlankAndCommentLinesBehindTheLastEntryCases(): iterable
-    {
-        yield 'nothing behind the last entry' => [
-            'yaml' => "- ab\n",
-            'length' => 5,
-            'expectedBlankLines' => '',
-            'expectedComment' => null,
-        ];
-
-        yield 'blank line behind the last entry' => [
-            'yaml' => "- ab\n\n",
-            'length' => 6,
-            'expectedBlankLines' => "\n",
-            'expectedComment' => null,
-        ];
-
-        yield 'comment lines behind the last entry' => [
-            'yaml' => <<<'YAML'
-                - ab
-                # last
-
-                # more
-
-                YAML,
-            'length' => 20,
-            'expectedBlankLines' => '',
-            'expectedComment' => "last\nmore",
-        ];
-
-        yield 'comment line in front of the end of the YAML string' => [
-            'yaml' => "- ab\n# last\n# outside\n",
-            'length' => 12,
-            'expectedBlankLines' => '',
-            'expectedComment' => 'last',
-        ];
-
-        yield 'comment line running to the end of the stream' => [
-            'yaml' => "- ab\n# last\n",
-            'length' => null,
-            'expectedBlankLines' => '',
-            'expectedComment' => 'last',
-        ];
-
-        yield 'blank lines in front of the comment lines' => [
-            'yaml' => "- ab\n\n  \n# last\n",
-            'length' => null,
-            'expectedBlankLines' => "\n  \n",
-            'expectedComment' => 'last',
-        ];
-
-        yield 'blank line beyond the end of the YAML string' => [
-            'yaml' => "- ab\n\n\n",
-            'length' => 6,
-            'expectedBlankLines' => "\n",
-            'expectedComment' => null,
-        ];
     }
 }

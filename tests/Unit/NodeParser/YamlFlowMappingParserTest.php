@@ -11,7 +11,9 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
@@ -29,7 +31,9 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlFlowMappingParser::class)]
+#[UsesClass(Anchor::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(Tag::class)]
 #[UsesClass(FlowCollectionFormat::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
 #[UsesClass(ParserException::class)]
@@ -247,6 +251,170 @@ final class YamlFlowMappingParserTest extends TestCase
             'expectedPaddingBeforeClosingComment' => "\n",
             'expectedPaddingBeforeCloser' => '',
             'expectedClosingComment' => 'done',
+        ];
+    }
+
+    #[DataProvider('provideParseGivesTheCommentLinesBehindTheLastPairToTheMappingCases')]
+    public function testParseGivesTheCommentLinesBehindTheLastPairToTheMapping(
+        string $yaml,
+        string $expectedLastPair,
+        string $expectedPaddingBeforeClosingComment,
+        ?string $expectedClosingComment,
+    ): void {
+        $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $mapping = $parser->parse($this->createYaml($yaml, setLength: true));
+
+        $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
+        $this->assertSame(
+            $expectedLastPair,
+            (string) array_last($mapping->data)?->yaml,
+            'The last pair should end where its value and the comment trailing it end.',
+        );
+        $this->assertFalse($mapping->format->hasTrailingComma, 'No comma follows the last pair.');
+        $this->assertSame(
+            $expectedPaddingBeforeClosingComment,
+            $mapping->format->paddingBeforeClosingComment,
+            'The format should record the whitespace in front of the closing comment.',
+        );
+        $this->assertSame('', $mapping->format->paddingBeforeCloser, 'The closer opens its line.');
+        $this->assertSame(
+            $expectedClosingComment,
+            $mapping->closingComment?->comment,
+            'The comment lines behind the value of the last pair should be the closing comment.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     expectedLastPair: string,
+     *     expectedPaddingBeforeClosingComment: string,
+     *     expectedClosingComment: null|string,
+     * }>
+     */
+    public static function provideParseGivesTheCommentLinesBehindTheLastPairToTheMappingCases(): iterable
+    {
+        yield 'no pair' => [
+            'yaml' => "{\n  # c\n}",
+            'expectedLastPair' => '',
+            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedClosingComment' => 'c',
+        ];
+
+        yield 'no comment line' => [
+            'yaml' => "{a: b\n}",
+            'expectedLastPair' => "a: b\n",
+            'expectedPaddingBeforeClosingComment' => '',
+            'expectedClosingComment' => null,
+        ];
+
+        yield 'a scalar' => [
+            'yaml' => <<<'YAML'
+                {a: b
+                  # c
+                }
+                YAML,
+            'expectedLastPair' => 'a: b',
+            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedClosingComment' => 'c',
+        ];
+
+        yield 'spaces behind the value' => [
+            'yaml' => "{a: b  \n  # c\n}",
+            'expectedLastPair' => 'a: b  ',
+            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedClosingComment' => 'c',
+        ];
+
+        yield 'a flow collection' => [
+            'yaml' => <<<'YAML'
+                {a: [1]
+                  # c
+                }
+                YAML,
+            'expectedLastPair' => 'a: [1]',
+            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedClosingComment' => 'c',
+        ];
+
+        yield 'a value glued to the colon of a quoted key' => [
+            'yaml' => <<<'YAML'
+                {"a":b
+                  # c
+                }
+                YAML,
+            'expectedLastPair' => '"a":b',
+            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedClosingComment' => 'c',
+        ];
+
+        yield 'a value below a comment line' => [
+            'yaml' => <<<'YAML'
+                {a:
+                  # c
+                  b
+                  # d
+                }
+                YAML,
+            'expectedLastPair' => "a:\n  # c\n  b",
+            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedClosingComment' => 'd',
+        ];
+
+        yield 'a comment line continuing the trailing comment' => [
+            'yaml' => <<<'YAML'
+                {a: b # t
+                      # u
+                }
+                YAML,
+            'expectedLastPair' => "a: b # t\n      # u\n",
+            'expectedPaddingBeforeClosingComment' => '',
+            'expectedClosingComment' => null,
+        ];
+
+        yield 'a key without a colon' => [
+            'yaml' => <<<'YAML'
+                {a
+                  # c
+                }
+                YAML,
+            'expectedLastPair' => 'a',
+            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedClosingComment' => 'c',
+        ];
+
+        yield 'no value, which keeps the comment lines' => [
+            'yaml' => <<<'YAML'
+                {a:
+                  # c
+                }
+                YAML,
+            'expectedLastPair' => "a:\n  # c\n",
+            'expectedPaddingBeforeClosingComment' => '',
+            'expectedClosingComment' => null,
+        ];
+
+        yield 'only an anchor, which keeps the comment lines' => [
+            'yaml' => <<<'YAML'
+                {a: &y
+                  # c
+                }
+                YAML,
+            'expectedLastPair' => "a: &y\n  # c\n",
+            'expectedPaddingBeforeClosingComment' => '',
+            'expectedClosingComment' => null,
+        ];
+
+        yield 'only a tag, which keeps the comment lines' => [
+            'yaml' => <<<'YAML'
+                {a: !t
+                  # c
+                }
+                YAML,
+            'expectedLastPair' => "a: !t\n  # c\n",
+            'expectedPaddingBeforeClosingComment' => '',
+            'expectedClosingComment' => null,
         ];
     }
 

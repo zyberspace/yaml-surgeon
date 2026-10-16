@@ -81,7 +81,7 @@
             ignore: [
                 // The set of seen keys is only read with isset(), which is true for false as well. So the value
                 // stored for a key makes no difference and no test can kill this mutant.
-                "YamlSurgeon\\Node\\YamlMapping::guardUniqueKeys::348",
+                "YamlSurgeon\\Node\\YamlMapping::guardUniqueKeys::331",
                 "YamlSurgeon\\Node\\YamlFlowMapping::guardUniqueKeys::385"
             ],
         },

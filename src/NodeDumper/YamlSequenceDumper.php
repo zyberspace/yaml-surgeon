@@ -15,7 +15,6 @@ use YamlSurgeon\Node\YamlSequence;
 class YamlSequenceDumper extends AbstractNodeDumper implements NodeDumperInterface
 {
     use CopyFromSourceTrait;
-    use WriteCommentsTrait;
 
     public function willDump(): string
     {
@@ -67,26 +66,6 @@ class YamlSequenceDumper extends AbstractNodeDumper implements NodeDumperInterfa
                     $lastChunk = $chunk;
                 }
             }
-        }
-
-        if ($node->format->blankLinesBehindLastEntry !== '') {
-            if (!str_ends_with($lastChunk, "\n")) {
-                yield $lineBreak->value;
-            }
-
-            $lastChunk = $node->format->blankLinesBehindLastEntry;
-
-            yield $lastChunk;
-        }
-
-        if ($node->closingComment !== null) {
-            if (!str_ends_with($lastChunk, "\n")) {
-                yield $lineBreak->value;
-            }
-
-            $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
-
-            yield $this->writeLineComment($node->closingComment, $shift, $lineBreak);
         }
     }
 }

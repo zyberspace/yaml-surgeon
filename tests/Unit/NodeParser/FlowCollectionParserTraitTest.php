@@ -424,6 +424,44 @@ final class FlowCollectionParserTraitTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideFindContentEndCases')]
+    public function testFindContentEnd(string $yaml, int $expectedContentEnd): void
+    {
+        $scanner = new class {
+            use FlowCollectionParserTrait;
+
+            public function contentEnd(YamlReference $yaml): int
+            {
+                return $this->findContentEnd($yaml);
+            }
+        };
+        $this->assertSame(
+            2 + $expectedContentEnd,
+            $scanner->contentEnd($this->createYaml('[ '.$yaml, setLength: true)->newFromSelf(2, \strlen($yaml))),
+            'The offset behind the last content should count from the start of the YAML.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedContentEnd: int}>
+     */
+    public static function provideFindContentEndCases(): iterable
+    {
+        yield 'no content' => ['yaml' => "\n# c\n", 'expectedContentEnd' => 0];
+
+        yield 'a plain scalar in front of a comment' => ['yaml' => '1  # c', 'expectedContentEnd' => 1];
+
+        yield 'a quoted scalar holding a comment' => ['yaml' => "'a # b'\n# c", 'expectedContentEnd' => 7];
+
+        yield 'a quoted scalar spanning lines' => ['yaml' => "'a\n# b'\n# c", 'expectedContentEnd' => 7];
+
+        yield 'an escaped quote' => ['yaml' => '"a\"" # c', 'expectedContentEnd' => 5];
+
+        yield 'an anchor on a line of its own' => ['yaml' => "\n  &x\n  # c", 'expectedContentEnd' => 5];
+
+        yield 'a nested collection' => ['yaml' => '[1, 2] # c', 'expectedContentEnd' => 6];
+    }
+
     #[DataProvider('provideFindPairColonCases')]
     public function testFindPairColon(string $yaml, ?int $expectedColon): void
     {

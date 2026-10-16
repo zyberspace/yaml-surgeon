@@ -45,9 +45,8 @@ class DocumentFormat
 
     /**
      * The blank lines behind the root node, in front of the closing comment, such as the "\n\n" of `[1, 2]` over two
-     * blank lines, or the "\n" of `foo` over a blank line over `# end`. A root block collection holds its own in {@see
-     * BlockCollectionFormat::$blankLinesBehindLastEntry}, so they are empty for it. They are also empty when the root
-     * node ends the document, or when the closing comment follows it directly.
+     * blank lines, or the "\n" of `a: 1` over a blank line over `# end`. They are empty when the root node ends the
+     * document, or when the closing comment follows it directly.
      */
     public private(set) string $blankLinesBehindRootNode = '';
 

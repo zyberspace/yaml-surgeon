@@ -36,16 +36,17 @@ class FlowCollectionFormat
     public private(set) bool $hasTrailingComma = false;
 
     /**
-     * The whitespace from the last separator up to and including the line break in front of the closing comment. It is
-     * empty when the comment trails the last entry's own line, and when there is no comment. The spaces between that
-     * line break and the '#' sign belong to the comment, so no byte has two owners.
+     * The whitespace in front of the closing comment, up to and including the line break in front of it. It starts
+     * behind the last comma, or behind the last entry when no comma follows it, as the "\n" of `[1` over `# c` over
+     * `]`. It is empty when the comment starts on the line of the opener or of the last comma, and when there is no
+     * comment. The spaces between that line break and the '#' sign belong to the comment, so no byte has two owners.
      */
     public private(set) string $paddingBeforeClosingComment = '';
 
     /**
-     * The whitespace in front of the closer, counted from the closing comment's last line break, or from the last
-     * separator when there is no such comment. It holds the whole inside of an empty collection, which is how `[]` and
-     * `[   ]` differ.
+     * The whitespace in front of the closer, counted from the closing comment's last line break, or from the last comma
+     * when there is no such comment. Without either, the whitespace belongs to the last entry, so `[1 ]` has none. It
+     * holds the whole inside of an empty collection, which is how `[]` and `[   ]` differ.
      */
     public private(set) string $paddingBeforeCloser = '';
 

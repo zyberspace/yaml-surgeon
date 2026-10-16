@@ -6,27 +6,21 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
-use YamlSurgeon\Format\BlockCollectionFormat;
-use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\NodeDumper\NodeDumperCollection;
 use YamlSurgeon\NodeDumper\NodeDumperInterface;
 use YamlSurgeon\NodeDumper\YamlSequenceDumper;
-use YamlSurgeon\YamlDataHolder;
 use YamlSurgeon\YamlReference;
 
 /**
  * @internal
  */
 #[CoversClass(YamlSequenceDumper::class)]
-#[UsesClass(YamlDataHolder::class)]
-#[UsesClass(YamlReference::class)]
 final class YamlSequenceDumperTest extends TestCase
 {
     public function testWillDump(): void
@@ -71,10 +65,6 @@ final class YamlSequenceDumperTest extends TestCase
         $sequence = $this->createStub(YamlSequence::class);
         $reflection = new \ReflectionObject($sequence);
         $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $format = $this->createStub(BlockCollectionFormat::class);
-        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
         $reflection->getProperty('data')->setRawValue($sequence, [$first, $second]);
 
         $itemDumper = $this->createMock(NodeDumperInterface::class);
@@ -144,10 +134,6 @@ final class YamlSequenceDumperTest extends TestCase
         $sequence = $this->createStub(YamlSequence::class);
         $reflection = new \ReflectionObject($sequence);
         $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $format = $this->createStub(BlockCollectionFormat::class);
-        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
         $reflection->getProperty('data')->setRawValue($sequence, []);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
@@ -186,10 +172,6 @@ final class YamlSequenceDumperTest extends TestCase
         $reflection = new \ReflectionObject($sequence);
         $reflection->getProperty('yaml')->setValue($sequence, $yaml);
         $reflection->getProperty('wasChanged')->setValue($sequence, true);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $format = $this->createStub(BlockCollectionFormat::class);
-        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
         $reflection->getProperty('data')->setRawValue($sequence, [$item]);
 
         $itemDumper = $this->createMock(NodeDumperInterface::class);
@@ -219,10 +201,6 @@ final class YamlSequenceDumperTest extends TestCase
         $sequence = $this->createStub(YamlSequence::class);
         $reflection = new \ReflectionObject($sequence);
         $reflection->getProperty('yaml')->setValue($sequence, $yaml);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $format = $this->createStub(BlockCollectionFormat::class);
-        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
         $reflection->getProperty('data')->setRawValue($sequence, [$item]);
 
         $itemDumper = $this->createMock(NodeDumperInterface::class);
@@ -251,209 +229,5 @@ final class YamlSequenceDumperTest extends TestCase
         $this->expectExceptionMessage('YamlSequenceDumper requires the node dumper collection to be set.');
 
         iterator_to_array(new YamlSequenceDumper()->dump($sequence, false), false);
-    }
-
-    /**
-     * @param list<string> $entryChunks
-     * @param list<string> $expectedChunks
-     */
-    #[DataProvider('provideDumpWritesTheClosingCommentBehindTheLastEntryCases')]
-    public function testDumpWritesTheClosingCommentBehindTheLastEntry(array $entryChunks, array $expectedChunks): void
-    {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, "end\n");
-        $reflection->getProperty('spacesBefore')->setRawValue($comment, 2);
-        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
-
-        $entry = $this->createStub(YamlSequenceItem::class);
-
-        $sequence = $this->createStub(YamlSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, $comment);
-        $format = $this->createStub(BlockCollectionFormat::class);
-        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
-        $reflection->getProperty('data')->setRawValue($sequence, [$entry]);
-
-        $entryDumper = $this->createStub(NodeDumperInterface::class);
-        $entryDumper->method('dump')->willReturn($entryChunks);
-
-        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
-        $nodeDumpers->method('getDumper')->willReturn($entryDumper);
-
-        $this->assertSame(
-            $expectedChunks,
-            iterator_to_array(
-                new YamlSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false, LineBreak::CRLF),
-                false,
-            ),
-            'The closing comment should start on the line below the last entry.',
-        );
-    }
-
-    /**
-     * @return iterable<string, array{entryChunks: list<string>, expectedChunks: list<string>}>
-     */
-    public static function provideDumpWritesTheClosingCommentBehindTheLastEntryCases(): iterable
-    {
-        yield 'entry without a line break' => [
-            'entryChunks' => ['- a', ''],
-            'expectedChunks' => ['- a', '', "\r\n", "  # end\r\n  #\r\n"],
-        ];
-
-        yield 'entry ending in a line break' => [
-            'entryChunks' => ["- a\r\n"],
-            'expectedChunks' => ["- a\r\n", "  # end\r\n  #\r\n"],
-        ];
-    }
-
-    /**
-     * @param list<string> $entryChunks
-     * @param list<string> $expectedChunks
-     */
-    #[DataProvider('provideDumpWritesTheBlankLinesBehindTheLastEntryCases')]
-    public function testDumpWritesTheBlankLinesBehindTheLastEntry(array $entryChunks, array $expectedChunks): void
-    {
-        $entry = $this->createStub(YamlSequenceItem::class);
-
-        $sequence = $this->createStub(YamlSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $format = $this->createStub(BlockCollectionFormat::class);
-        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue(
-            $format,
-            "\r\n\r\n",
-        );
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
-        $reflection->getProperty('data')->setRawValue($sequence, [$entry]);
-
-        $entryDumper = $this->createStub(NodeDumperInterface::class);
-        $entryDumper->method('dump')->willReturn($entryChunks);
-
-        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
-        $nodeDumpers->method('getDumper')->willReturn($entryDumper);
-
-        $this->assertSame(
-            $expectedChunks,
-            iterator_to_array(
-                new YamlSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false, LineBreak::CRLF),
-                false,
-            ),
-            'The blank lines should start on the line below the last entry.',
-        );
-    }
-
-    /**
-     * @return iterable<string, array{entryChunks: list<string>, expectedChunks: list<string>}>
-     */
-    public static function provideDumpWritesTheBlankLinesBehindTheLastEntryCases(): iterable
-    {
-        yield 'entry without a line break' => [
-            'entryChunks' => ['- a', ''],
-            'expectedChunks' => ['- a', '', "\r\n", "\r\n\r\n"],
-        ];
-
-        yield 'entry ending in a line break' => [
-            'entryChunks' => ["- a\r\n"],
-            'expectedChunks' => ["- a\r\n", "\r\n\r\n"],
-        ];
-    }
-
-    public function testDumpWritesTheBlankLinesInFrontOfTheClosingComment(): void
-    {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, 'end');
-        $reflection->getProperty('spacesBefore')->setRawValue($comment, 0);
-        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
-
-        $entry = $this->createStub(YamlSequenceItem::class);
-
-        $sequence = $this->createStub(YamlSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, $comment);
-        $format = $this->createStub(BlockCollectionFormat::class);
-        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, "\n");
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
-        $reflection->getProperty('data')->setRawValue($sequence, [$entry]);
-
-        $entryDumper = $this->createStub(NodeDumperInterface::class);
-        $entryDumper->method('dump')->willReturn(['- a']);
-
-        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
-        $nodeDumpers->method('getDumper')->willReturn($entryDumper);
-
-        $this->assertSame(
-            ['- a', "\n", "\n", "# end\n"],
-            iterator_to_array(new YamlSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false), false),
-            'The closing comment should follow the blank lines without a line break of its own.',
-        );
-    }
-
-    public function testDumpWritesTheClosingCommentBelowAnEmptySequence(): void
-    {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, 'end');
-        $reflection->getProperty('spacesBefore')->setRawValue($comment, 0);
-        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
-
-        $sequence = $this->createStub(YamlSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, $comment);
-        $format = $this->createStub(BlockCollectionFormat::class);
-        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
-        $reflection->getProperty('data')->setRawValue($sequence, []);
-
-        $this->assertSame(
-            ['[]', "\n", "# end\n"],
-            iterator_to_array(
-                new YamlSequenceDumper()
-                    ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                    ->dump($sequence, false),
-                false,
-            ),
-            'The closing comment of an empty sequence should start on the line below its brackets.',
-        );
-    }
-
-    public function testDumpMovesTheClosingCommentWithTheSequence(): void
-    {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, 'end');
-        $reflection->getProperty('spacesBefore')->setRawValue($comment, 2);
-        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
-
-        $sequence = $this->createStub(YamlSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue(
-            $sequence,
-            new YamlReference(new YamlDataHolder("x:\n  - a\n"), 3, 6),
-        );
-        $reflection->getProperty('originalParent')->setValue($sequence, null);
-        $reflection->getProperty('wasChanged')->setValue($sequence, true);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, $comment);
-        $format = $this->createStub(BlockCollectionFormat::class);
-        new \ReflectionProperty(BlockCollectionFormat::class, 'blankLinesBehindLastEntry')->setValue($format, '');
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
-        $reflection->getProperty('data')->setRawValue($sequence, []);
-
-        $this->assertSame(
-            ['    []', "\n", "    # end\n"],
-            iterator_to_array(
-                new YamlSequenceDumper()
-                    ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                    ->dump($sequence, false, LineBreak::LF, 4),
-                false,
-            ),
-            'A sequence moved from column two to column four should move its closing comment by two columns.',
-        );
     }
 }

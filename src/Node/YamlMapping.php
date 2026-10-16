@@ -22,18 +22,6 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
     public array $possibleAnchors = [];
 
     /**
-     * Holds the comment lines behind the last entry, which no entry reads. They only occur at the end of a document,
-     * because anywhere else they belong to the entry that follows them.
-     */
-    public ?Comment $closingComment {
-        set {
-            $this->closingComment = $value;
-
-            $this->markAsChanged();
-        }
-    }
-
-    /**
      * @var iterable<int|string>
      */
     public iterable $keys {
@@ -79,14 +67,9 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
         BlockCollectionFormat $format = new BlockCollectionFormat(),
         ?Comment $lineComment = null,
         ?Comment $trailingComment = null,
-        ?Comment $closingComment = null,
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial closing comment without marking the node as changed
-        $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('closingComment')->setRawValue($this, $closingComment);
-
         parent::__construct($data, $format, $lineComment, $trailingComment, $parent, $yaml);
     }
 

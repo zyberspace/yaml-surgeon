@@ -127,28 +127,23 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
             }
         }
 
-        // A block collection reads the blank and comment lines behind its last entry itself. Behind any other root
-        // node they belong to the document. They join no block, because no block follows them.
-        $format = new DocumentFormat();
-        $closingComment = null;
-        if (!$isBlockCollection) {
-            // The root node sits in column -1 (YAML 1.2.2 section 9.1.3), so the body of a block scalar may start in
-            // column 0, as in example 9.5. A comment line in that column is then body text.
-            [$content] = $this->stripLineComments($childNode->yaml ?? $body);
-            $blocks = \in_array(substr(trim($content->firstLine ?? ''), 0, 1), ['|', '>'], true)
-                ? $this->blockParser->parseBlocks($content, -1)
-                : $this->blockParser->parseBlocks($body, $firstLineColumn);
-            $contentEnd = \count($blocks) === 0 ? $body->start : $blocks->last->start + $blocks->last->length;
+        // The blank and comment lines behind the root node belong to the document. They join no block, because no
+        // block follows them. The root node sits in column -1 (YAML 1.2.2 section 9.1.3), so the body of a block
+        // scalar may start in column 0, as in example 9.5. A comment line in that column is then body text.
+        [$content] = $this->stripLineComments($childNode->yaml ?? $body);
+        $blocks = \in_array(substr(trim($content->firstLine ?? ''), 0, 1), ['|', '>'], true)
+            ? $this->blockParser->parseBlocks($content, -1)
+            : $this->blockParser->parseBlocks($body, $firstLineColumn);
+        $contentEnd = \count($blocks) === 0 ? $body->start : $blocks->last->start + $blocks->last->length;
 
-            $closingYaml = $body->newFromSelf($contentEnd, $body->start + $body->length - $contentEnd);
-            [, $closingComment] = $this->stripLineComments($closingYaml);
-            $format = new DocumentFormat()->withBlankLinesBehindRootNode($this->readBlankLinesInFront($closingYaml));
+        $closingYaml = $body->newFromSelf($contentEnd, $body->start + $body->length - $contentEnd);
+        [, $closingComment] = $this->stripLineComments($closingYaml);
+        $blankLinesBehindRootNode = $this->readBlankLinesInFront($closingYaml);
 
-            [$childNode, $setChildNodeParent] = $this->createLazyYamlNode(
-                $body->newFromSelf($body->start, $contentEnd - $body->start),
-                parserOptions: $childOptions,
-            );
-        }
+        [$childNode, $setChildNodeParent] = $this->createLazyYamlNode(
+            $body->newFromSelf($body->start, $contentEnd - $body->start),
+            parserOptions: $childOptions,
+        );
 
         // Read the whitespace in front of the root node, its properties or its comment lines. In front of a block
         // collection without properties, the blank lines and the comment lines belong to its first entry.
@@ -200,7 +195,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
             ->withWhitespaceBeforeRootNode($whitespaceBeforeRootNode)
             ->withIsRootNodeCommentInFrontOfProperties($propertiesComment !== null)
             ->withIsRootNodeTrailingCommentBehindMarker(isset($childOptions[self::OPTION_TRAILING_COMMENT]))
-            ->withBlankLinesBehindRootNode($format->blankLinesBehindRootNode)
+            ->withBlankLinesBehindRootNode($blankLinesBehindRootNode)
         ;
 
         $document = new YamlDocument(

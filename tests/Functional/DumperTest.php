@@ -680,6 +680,51 @@ final class DumperTest extends TestCase
                 YAML,
         ];
 
+        yield 'flow collections edited in front of comment lines without a trailing comma' => [
+            'yaml' => <<<'YAML'
+                scalar: {a: b
+                  # behind the scalar
+                }
+                nested: {a: [1]
+                  # behind the collection
+                }
+                list: [1, 2 # two
+                            # still two
+                  # end
+                ]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowMapping $scalar */
+                $scalar = $documents[0]['scalar'];
+                $scalar['a']->data = 'c';
+
+                /** @var YamlFlowMapping $nested */
+                $nested = $documents[0]['nested'];
+
+                /** @var YamlFlowSequence $inner */
+                $inner = $nested['a'];
+                $inner[0]->data = 5;
+
+                /** @var YamlFlowSequence $list */
+                $list = $documents[0]['list'];
+                $list[1]->data = 3;
+            },
+            'expectedYaml' => <<<'YAML'
+                scalar: {a: c
+                  # behind the scalar
+                }
+                nested: {a: [5]
+                  # behind the collection
+                }
+                list: [1, 3 # two
+                            # still two
+                  # end
+                ]
+
+                YAML,
+        ];
+
         yield 'comments added to a flow sequence' => [
             'yaml' => <<<'YAML'
                 s: [1, 2]
@@ -862,10 +907,7 @@ final class DumperTest extends TestCase
             'edit' => static function (YamlDocumentCollection $documents): void {
                 $documents[0]['a']->data = 2;
                 $documents[1][0]->data = 'y';
-
-                /** @var YamlSequence $sequence */
-                $sequence = $documents[1]->data;
-                $sequence->format = $sequence->format->withBlankLinesBehindLastEntry("\n");
+                $documents[1]->format = $documents[1]->format->withBlankLinesBehindRootNode("\n");
             },
             'expectedYaml' => <<<'YAML'
                 a: 2

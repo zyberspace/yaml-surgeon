@@ -72,8 +72,7 @@ $documents[0]['ports'][1]->trailingComment->comment; // 'HTTPS'
 
 ### Comments at the End of a File
 
-Comment lines below the last entry of a file belong to no entry. They are the **closing comment** of the collection
-at the top of the document:
+Comment lines at the end of a file describe no node. They are the **closing comment** of the document:
 
 ```yaml
 shop:
@@ -84,12 +83,8 @@ shop:
 ```
 
 ```php
-$documents[0]->data->closingComment->comment; // "Removed in version 2:\nlegacy: true"
+$documents[0]->closingComment->comment; // "Removed in version 2:\nlegacy: true"
 ```
-
-`$documents[0]->data` is the node at the top of the document, here the mapping that holds `shop`. When that node is a
-scalar or a flow collection, the comment lines below it belong to the document instead, in
-`$documents[0]->closingComment`.
 
 ## Changing a Comment
 
@@ -140,10 +135,10 @@ trailing comment stands one space behind its value, with one space between the `
 comment, `spacesBefore` is the column of the `#` sign. Pass the indentation of the key below the comment to
 `withSpacesBefore()`, or the `#` sign stands one space from the start of the line.
 
-To add comment lines below the last entry of a file, set the closing comment:
+To add comment lines at the end of a file, set the closing comment of the document:
 
 ```php
-$documents[0]->data->closingComment = new Comment('End of the shop settings')->withSpacesBefore(0);
+$documents[0]->closingComment = new Comment('End of the shop settings')->withSpacesBefore(0);
 ```
 
 With `withSpacesBefore(0)`, the line `# End of the shop settings` starts in the first column, below `locales`.

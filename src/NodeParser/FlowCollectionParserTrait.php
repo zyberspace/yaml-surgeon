@@ -169,6 +169,15 @@ trait FlowCollectionParserTrait
     }
 
     /**
+     * Returns the offset behind the last character of the selected YAML that is neither whitespace nor part of a
+     * comment. A quoted scalar ends at its closing quote, so `'a` over `# b'` ends behind that quote.
+     */
+    protected function findContentEnd(YamlReference $yaml): int
+    {
+        return $yaml->start + $this->walkFlow((string) $yaml)['contentEnd'];
+    }
+
+    /**
      * Cuts the padding behind a flow collection's last entry into the whitespace in front of its closing comment, the
      * comment lines themselves, and the whitespace behind them.
      *
@@ -231,6 +240,7 @@ trait FlowCollectionParserTrait
      *     pairColon: null|int,
      *     mismatch: null|array{0: string, 1: string},
      *     isInComment: bool,
+     *     contentEnd: int,
      * }
      */
     private function walkFlow(string $yaml, bool $stopWhenClosed = false): array
@@ -247,6 +257,7 @@ trait FlowCollectionParserTrait
         $mismatch = null;
         $quoteEnd = null;
         $isInComment = false;
+        $contentEnd = 0;
         $previousCharacter = '';
         $previousNonSpace = '';
         $length = \strlen($yaml);
@@ -274,6 +285,7 @@ trait FlowCollectionParserTrait
                     } else {
                         $quote = null;
                         $quoteEnd = $i + 1;
+                        $contentEnd = $i + 1;
                         $previousCharacter = $character;
                         $previousNonSpace = $character;
                     }
@@ -319,6 +331,7 @@ trait FlowCollectionParserTrait
                     $i--;
                 }
 
+                $contentEnd = $i + 1;
                 $previousNonSpace = '';
 
                 continue;
@@ -356,6 +369,7 @@ trait FlowCollectionParserTrait
                 }
             }
 
+            $contentEnd = $i + 1;
             $previousCharacter = $character;
             $previousNonSpace = $character;
         }
@@ -370,6 +384,7 @@ trait FlowCollectionParserTrait
             'pairColon' => $pairColon,
             'mismatch' => $mismatch,
             'isInComment' => $isInComment,
+            'contentEnd' => $contentEnd,
         ];
     }
 

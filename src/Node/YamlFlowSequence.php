@@ -25,10 +25,10 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
     public array $possibleAnchors = [];
 
     /**
-     * Holds a comment behind the last entry, as in `[1, 2, # done` on one line and `]` on the next. Neither of the two
-     * comment properties every node has can hold it. {@see YamlNode::$lineComment} is the run in front of a node, and
-     * {@see YamlNode::$trailingComment} is the comment behind its closer. Without this property the comment would
-     * survive only as bytes.
+     * Holds the comment lines in front of the closer, such as `# done` of `[1, 2` over `# done` over `]`. A comment
+     * behind the last comma belongs to the entry in front of it, so `[1, 2, # done` over `]` has none. Neither of the
+     * two comment properties every node has can hold these lines. {@see YamlNode::$lineComment} holds the lines in
+     * front of a node, and {@see YamlNode::$trailingComment} the comment behind its closer.
      */
     public ?Comment $closingComment {
         set {
