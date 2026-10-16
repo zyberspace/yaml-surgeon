@@ -22,6 +22,14 @@ using open source projects that contain AI-generated code.*
 3. [Why YAML Surgeon](#why-yaml-surgeon)
 4. [Usage](#usage)
 5. [Documentation](#documentation)
+   1. [Reading YAML](docs/01-reading.md)
+   2. [Editing YAML](docs/02-editing.md)
+   3. [Writing YAML](docs/03-writing.md)
+   4. [Comments](docs/04-comments.md)
+   5. [Anchors, Aliases and Tags](docs/05-anchors-and-tags.md)
+   6. [Formatting](docs/06-formatting.md)
+   7. [How to Edit the Front Matter of a Markdown File](docs/07-front-matter.md)
+   8. [Supported YAML](docs/08-yaml-support.md)
 6. [Test Coverage](#test-coverage)
 7. [Related Projects](#related-projects)
 8. [Contributing](#contributing)
@@ -178,6 +186,9 @@ Without its own `host`, `replica` now takes `db.example.com` from the merge key.
 Documentation
 -------------
 
+New to YAML Surgeon? Start with [Reading YAML](docs/01-reading.md) and follow the link at the end of each page. If you
+already know the basics, pick the page you need from the list below.
+
 - [Reading YAML](docs/01-reading.md): Parse a file or a string and read its values.
 - [Editing YAML](docs/02-editing.md): Change, add, remove and rename values, and create new nodes.
 - [Writing YAML](docs/03-writing.md): Save your changes to a file or get them as a string.
@@ -264,7 +275,8 @@ I started YAML Surgeon without AI, and for a long time it stayed that way. The c
 [`9de48ed`](https://github.com/zyberspace/yaml-surgeon/commit/9de48ed37796d80fbcf1c8349e2f49c729a73deb) on August 9,
 2026, was the first one made with AI.
 
-I needed this library for a project of my own, an editor for YAML config files. But every PHP YAML parser out there
+The need to edit YAMl files while keeping their previous formatting came from another project, an editor for YAML
+config files. But every PHP YAML parser out there
 deleted the comments and reset the formatting when it saved a file. So I set out to write my own, and YAML Surgeon is
 actually my third attempt over the last few years. Only recently have a few other libraries appeared with the same
 idea.
