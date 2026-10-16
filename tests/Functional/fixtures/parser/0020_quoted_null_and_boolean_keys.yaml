@@ -4,5 +4,5 @@
 'false': a single quoted boolean key stays a string
 "Null": quoting keeps the casing variants apart as well
 nested:
-  "TRUE": a quoted evaluable key in a nested mapping
+  "TRUE": a quoted boolean key in a nested mapping
   nullable: an unquoted key that only starts like null

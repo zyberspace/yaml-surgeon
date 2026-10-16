@@ -218,8 +218,8 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
     }
 
     /**
-     * Refuses an evaluable key, as block style does. A PHP array key is a string or an integer, and refusing the key
-     * keeps {@see YamlFlowMappingKeyValuePair::$key} from widening.
+     * Refuses a null, boolean or float key, as block style does. A PHP array key is a string or an integer, and
+     * refusing the key keeps {@see YamlFlowMappingKeyValuePair::$key} from widening.
      */
     private function readKey(YamlReference $keyYaml, YamlReference $yaml, ?Tag $keyTag): int|string
     {
@@ -240,10 +240,8 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
                 YamlStringParser::OPTION_NO_BLOCK_SCALAR => true,
                 self::OPTION_TAG => $keyTag,
             ])->data,
-            $nullParser->supports($keyYaml), $booleanParser->supports($keyYaml) => throw new ParserException(
-                'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
-                $yaml,
-            ),
+            $nullParser->supports($keyYaml) => $nullParser->parse($keyYaml)->data,
+            $booleanParser->supports($keyYaml) => $booleanParser->parse($keyYaml)->data,
             $numberParser->supports($keyYaml) => $numberParser->parse($keyYaml)->data,
             $stringParser->supports($keyYaml) => $stringParser->parse(
                 $keyYaml,
@@ -253,10 +251,11 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         };
 
         if (!\is_string($key) && !\is_int($key)) {
-            throw new ParserException(\sprintf(
-                'Mapping key has to be a string or an integer, %s given.',
-                get_debug_type($key),
-            ), $yaml);
+            throw new ParserException(
+                'Can not parse mapping key "'.addslashes($keyYaml->read()).'". A key has to be a string or an integer. '
+                .'Quote the key instead.',
+                $yaml,
+            );
         }
 
         return $key;

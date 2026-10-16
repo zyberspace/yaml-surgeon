@@ -256,14 +256,14 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage(
-            'Can not parse mapping key "foo". Key has to either be a string or an integer, but was parsed to NULL',
+            'Can not parse mapping key "foo". A key has to be a string or an integer. Quote the key instead.',
         );
 
         $parser->parse($this->createYaml('foo: bar', setLength: true), $this->createStub(YamlMapping::class));
     }
 
     #[DataProvider('provideParseThrowsErrorOnInvalidKeyTypeCases')]
-    public function testParseThrowsErrorOnInvalidKeyType(mixed $notAllowedKeyValue, string $expectedType): void
+    public function testParseThrowsErrorOnInvalidKeyType(mixed $notAllowedKeyValue): void
     {
         $keyNode = $this->createStub(YamlNumber::class);
         new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, $notAllowedKeyValue);
@@ -276,30 +276,26 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(\sprintf(
-            'Can not parse mapping key "foo". Key has to either be a string or an integer, but was parsed to %s',
-            $expectedType,
-        ));
+        $this->expectExceptionMessage(<<<'MESSAGE'
+            Can not parse mapping key "foo". A key has to be a string or an integer. Quote the key instead.
+            """
+            foo: bar"""
+            MESSAGE);
 
         $parser->parse($this->createYaml('foo: bar', setLength: true), $this->createStub(YamlMapping::class));
     }
 
     /**
-     * @return iterable<array{
-     *     notAllowedKeyValue: mixed,
-     *     expectedType: string,
-     * }>
+     * @return iterable<string, array{notAllowedKeyValue: mixed}>
      */
     public static function provideParseThrowsErrorOnInvalidKeyTypeCases(): iterable
     {
-        yield [
+        yield 'null' => [
             'notAllowedKeyValue' => null,
-            'expectedType' => 'NULL', // \gettype(null);
         ];
 
-        yield [
+        yield 'float' => [
             'notAllowedKeyValue' => 24.0,
-            'expectedType' => 'float', // Special case for \gettype(24.0) === 'double'
         ];
     }
 
@@ -321,7 +317,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
         $this->expectException(ParserException::class);
         $this->expectExceptionMessage(
-            'Can not parse mapping key "foo". Key has to either be a string or an integer, but was parsed to NULL',
+            'Can not parse mapping key "foo". A key has to be a string or an integer. Quote the key instead.',
         );
 
         $parser->parse($this->createYaml('foo: bar', setLength: true), $this->createStub(YamlMapping::class));
@@ -333,16 +329,26 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         bool $nullParserSupportsKey,
         string $expectedMessage,
     ): void {
+        $nullNode = $this->createStub(YamlNull::class);
+        new \ReflectionObject($nullNode)->getProperty('data')->setRawValue($nullNode, null);
         $yamlNullParser = $this->createMock(YamlNullParser::class);
         $yamlNullParser->expects($this->once())->method('supports')->willReturn($nullParserSupportsKey);
+        $yamlNullParser->expects($nullParserSupportsKey ? $this->once() : $this->never())->method('parse')
+            ->willReturn($nullNode)
+        ;
 
         // The match arm stops at the first parser that claims the key, so the boolean parser is only asked once the
         // null parser has declined
+        $booleanNode = $this->createStub(YamlBoolean::class);
+        new \ReflectionObject($booleanNode)->getProperty('data')->setRawValue($booleanNode, true);
         $yamlBooleanParser = $this->createMock(YamlBooleanParser::class);
         $yamlBooleanParser
             ->expects($nullParserSupportsKey ? $this->never() : $this->once())
             ->method('supports')
             ->willReturn(true)
+        ;
+        $yamlBooleanParser->expects($nullParserSupportsKey ? $this->never() : $this->once())->method('parse')
+            ->willReturn($booleanNode)
         ;
 
         $yamlNumberParser = $this->createMock(YamlNumberParser::class);
@@ -372,7 +378,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'yaml' => "null: 1\n",
             'nullParserSupportsKey' => true,
             'expectedMessage' => <<<'MESSAGE'
-                Non-string keys are not supported. Quote your evaluable mapping keys instead.
+                Can not parse mapping key "null". A key has to be a string or an integer. Quote the key instead.
                 """
                 null: 1
                 """
@@ -383,7 +389,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'yaml' => "true: 1\n",
             'nullParserSupportsKey' => false,
             'expectedMessage' => <<<'MESSAGE'
-                Non-string keys are not supported. Quote your evaluable mapping keys instead.
+                Can not parse mapping key "true". A key has to be a string or an integer. Quote the key instead.
                 """
                 true: 1
                 """
@@ -394,7 +400,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'yaml' => "false: 1\n",
             'nullParserSupportsKey' => false,
             'expectedMessage' => <<<'MESSAGE'
-                Non-string keys are not supported. Quote your evaluable mapping keys instead.
+                Can not parse mapping key "false". A key has to be a string or an integer. Quote the key instead.
                 """
                 false: 1
                 """
@@ -2540,7 +2546,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         ?YamlNullParser $yamlNullParser = null,
         ?YamlBooleanParser $yamlBooleanParser = null,
     ): MockObject&NodeParserCollection {
-        // Only the tests about evaluable keys care about these two, so they decline by default
+        // Only the tests about null and boolean keys care about these two, so they decline by default
         $yamlNullParser ??= $this->createStub(YamlNullParser::class);
         $yamlBooleanParser ??= $this->createStub(YamlBooleanParser::class);
 

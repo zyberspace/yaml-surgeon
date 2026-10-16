@@ -768,14 +768,16 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             'expectedMessage' => 'Can not parse flow mapping entry "a:1". '.$noColon,
         ];
 
-        yield 'an evaluable key' => [
+        yield 'a null key' => [
             'yaml' => 'null: 1',
-            'expectedMessage' => 'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
+            'expectedMessage' => 'Can not parse mapping key "null". A key has to be a string or an integer. Quote the key '
+                .'instead.',
         ];
 
         yield 'a boolean key' => [
             'yaml' => 'true: 1',
-            'expectedMessage' => 'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
+            'expectedMessage' => 'Can not parse mapping key "true". A key has to be a string or an integer. Quote the key '
+                .'instead.',
         ];
 
         $onlyPlain = 'Only a plain value may carry a colon.';
@@ -879,7 +881,11 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Mapping key has to be a string or an integer, float given.');
+        $this->expectExceptionMessage(<<<'MESSAGE'
+            Can not parse mapping key "1.5". A key has to be a string or an integer. Quote the key instead.
+            """
+            1.5: 1"""
+            MESSAGE);
 
         $parser->parse($this->createYaml('1.5: 1', setLength: true), $this->createStub(YamlFlowMapping::class));
     }
@@ -1155,15 +1161,21 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         ?YamlStringParser $stringParser = null,
         ?NodeParserInterface $detectedParser = null,
     ): NodeParserCollection {
+        $nullNode = $this->createStub(YamlNull::class);
+        new \ReflectionObject($nullNode)->getProperty('data')->setRawValue($nullNode, null);
         $nullParser = $this->createStub(YamlNullParser::class);
         $nullParser->method('supports')->willReturnCallback(
             static fn (YamlReference $yaml): bool => \in_array(trim((string) $yaml), ['', 'null', '~'], true),
         );
+        $nullParser->method('parse')->willReturn($nullNode);
 
+        $booleanNode = $this->createStub(YamlBoolean::class);
+        new \ReflectionObject($booleanNode)->getProperty('data')->setRawValue($booleanNode, true);
         $booleanParser = $this->createStub(YamlBooleanParser::class);
         $booleanParser->method('supports')->willReturnCallback(
             static fn (YamlReference $yaml): bool => \in_array(trim((string) $yaml), ['true', 'false'], true),
         );
+        $booleanParser->method('parse')->willReturn($booleanNode);
 
         if ($numberParser === null) {
             $numberParser = $this->createStub(YamlNumberParser::class);

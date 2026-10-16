@@ -108,10 +108,8 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
                 ...$keyParserOptions,
                 self::OPTION_TAG => $keyTag,
             ])->data,
-            $nullParser->supports($keyYaml), $booleanParser->supports($keyYaml) => throw new ParserException(
-                'Non-string keys are not supported. Quote your evaluable mapping keys instead.',
-                $yaml,
-            ),
+            $nullParser->supports($keyYaml) => $nullParser->parse($keyYaml)->data,
+            $booleanParser->supports($keyYaml) => $booleanParser->parse($keyYaml)->data,
             $numberParser->supports($keyYaml) => $numberParser->parse($keyYaml)->data,
             // Symfony refuses an alias as a block mapping key, even when its anchor exists
             str_starts_with(ltrim((string) $keyYaml, ' '), '*') => throw new ParserException(
@@ -131,16 +129,11 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         };
 
         if (!\is_string($key) && !\is_int($key)) {
-            $type = \gettype($key);
-
-            throw new ParserException(\sprintf(
-                'Can not parse mapping key "%s". Key has to either be a string or an integer, but was parsed to %s',
-                addslashes($keyYaml->read()),
-                match ($type) {
-                    'double' => 'float',
-                    default => $type,
-                },
-            ));
+            throw new ParserException(
+                'Can not parse mapping key "'.addslashes($keyYaml->read()).'". A key has to be a string or an integer. '
+                .'Quote the key instead.',
+                $yaml,
+            );
         }
 
         // Next skip all whitespace to find the position of the value
