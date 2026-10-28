@@ -31,6 +31,19 @@ final class DocumentCollectionFormatTest extends TestCase
         $format = new DocumentCollectionFormat();
 
         $this->assertSame(LineBreak::LF, $format->lineBreak, 'A new file should use the "\n" line break.');
+        $this->assertFalse($format->hasByteOrderMark, 'A new file should start without a byte order mark.');
+    }
+
+    public function testWithHasByteOrderMarkReturnsANewFormatWithTheMarkChanged(): void
+    {
+        $format = new DocumentCollectionFormat()->withLineBreak(LineBreak::CRLF);
+
+        $changed = $format->withHasByteOrderMark(true);
+
+        $this->assertNotSame($format, $changed, 'withHasByteOrderMark() should return a new format.');
+        $this->assertTrue($changed->hasByteOrderMark, 'withHasByteOrderMark() should change the byte order mark.');
+        $this->assertSame(LineBreak::CRLF, $changed->lineBreak, 'withHasByteOrderMark() should keep the line break.');
+        $this->assertFalse($format->hasByteOrderMark, 'withHasByteOrderMark() should leave the original untouched.');
     }
 
     public function testWithLineBreakReturnsANewFormatWithTheLineBreakChanged(): void

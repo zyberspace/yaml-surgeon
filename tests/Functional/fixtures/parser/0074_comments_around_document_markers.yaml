@@ -1,0 +1,14 @@
+# The first document
+--- # one
+a: 1
+... # end of one
+
+# Above the second document
+--- # two
+b: 2
+# Behind the second document
+...
+--- !!str three
+...
+
+# Behind the last document

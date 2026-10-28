@@ -8,7 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Node\YamlAlias;
@@ -23,6 +23,7 @@ use YamlSurgeon\NodeDumper\YamlFlowMappingMergeKeyDumper;
  */
 #[CoversClass(YamlFlowMappingMergeKeyDumper::class)]
 #[UsesClass(AbstractFlowMappingKeyValuePairDumper::class)]
+#[UsesClass(DumpOptions::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
 final class YamlFlowMappingMergeKeyDumperTest extends TestCase
 {
@@ -55,7 +56,7 @@ final class YamlFlowMappingMergeKeyDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, 5)
+            ->with($value, new DumpOptions(), 0, 5)
             ->willReturn(['*base'])
         ;
 
@@ -65,7 +66,7 @@ final class YamlFlowMappingMergeKeyDumperTest extends TestCase
         $this->assertSame(
             [' <<:', ' *base', ''],
             iterator_to_array(
-                new YamlFlowMappingMergeKeyDumper()->setNodeDumpers($nodeDumpers)->dump($mergeKey, false),
+                new YamlFlowMappingMergeKeyDumper()->setNodeDumpers($nodeDumpers)->dump($mergeKey, new DumpOptions()),
                 false,
             ),
             'A merge key should be written as a plain "<<", with a space between its colon and its value.',
@@ -80,6 +81,6 @@ final class YamlFlowMappingMergeKeyDumperTest extends TestCase
         $this->expectException(DumperException::class);
         $this->expectExceptionMessage('YamlFlowMappingMergeKeyDumper requires the node dumper collection to be set.');
 
-        iterator_to_array(new YamlFlowMappingMergeKeyDumper()->dump($mergeKey, false), false);
+        iterator_to_array(new YamlFlowMappingMergeKeyDumper()->dump($mergeKey, new DumpOptions()), false);
     }
 }

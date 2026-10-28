@@ -100,21 +100,26 @@ Check that the file starts with front matter before you read values from it:
 ```php
 $documents = new Parser()->parseFile('blog/posts/2026-03-14-hello-yaml.md');
 
-if (!str_starts_with($documents[0]->documentHeader, '---') || count($documents) < 2) {
+if (count($documents) < 2 || !str_starts_with($documents[0]->raw, '---')) {
     throw new \RuntimeException('The post has no front matter.');
 }
 ```
 
-The parser also reads a Markdown file without front matter. In that case, the first document is the Markdown itself.
-A `---` line in the Markdown, such as a horizontal rule, can still split the file into two documents, so the number
-of documents alone doesn't prove that the file has front matter. The `documentHeader` property of the first document
-holds the lines in front of its content. In a file with front matter, it starts with the `---` line that opens the
-front matter. The first half of the check tests for that line.
-
-The second half of the check catches a file that opens its front matter with `---` but never closes it. Without the
+The first half of the check catches a file that opens its front matter with `---` but never closes it. Without the
 closing `---` line, the whole file is one document, so `count($documents)` is `1` and the Markdown is part of the
 first document. In the example post, reading `title` from that document throws a `ParserException`, because the
 parser tries to read the Markdown as YAML too.
+
+The second half of the check catches a file without front matter. The parser reads such a file too, and its first
+document is the Markdown itself. A `---` line in the Markdown, such as a horizontal rule, can still split the file
+into two documents, so the number of documents alone doesn't prove that the file has front matter. `raw` returns the
+first document as it is in the file, and in a file with front matter, it starts with the `---` line that opens the
+front matter.
+
+The count comes first because `raw` reads the whole first document into a string, which is the whole Markdown in a
+file without front matter. Don't check `hasStartMarker` instead of `raw`. When only headings and blank lines stand
+above the first `---` line, the parser reads the headings as YAML comments in front of a start marker. Then
+`hasStartMarker` is `true`, although the file has no front matter.
 
 ## Checking the Result
 

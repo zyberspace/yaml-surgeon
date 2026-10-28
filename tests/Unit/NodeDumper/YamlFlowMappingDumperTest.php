@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
@@ -28,6 +28,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlFlowMappingDumper::class)]
+#[UsesClass(DumpOptions::class)]
 #[UsesClass(FlowCollectionFormat::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -56,7 +57,9 @@ final class YamlFlowMappingDumperTest extends TestCase
         $this->assertSame(
             ["  {a: 1,\n", "  b: 2} # c\n"],
             iterator_to_array(
-                new YamlFlowMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, false, LineBreak::LF, 2),
+                new YamlFlowMappingDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($mapping, new DumpOptions(), 2),
                 false,
             ),
             'An unchanged mapping should be copied from its source, moved to its indentation.',
@@ -89,7 +92,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $pairDumper = $this->createMock(NodeDumperInterface::class);
         $pairDumper->expects($this->once())
             ->method('dump')
-            ->with($pair, $forceRecreate, LineBreak::LF, 0, 1)
+            ->with($pair, new DumpOptions(forceRecreate: $forceRecreate), 0, 1)
             ->willReturn(['a: 1'])
         ;
 
@@ -99,7 +102,9 @@ final class YamlFlowMappingDumperTest extends TestCase
         $this->assertSame(
             ['{', 'a: 1', '}'],
             iterator_to_array(
-                new YamlFlowMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, $forceRecreate),
+                new YamlFlowMappingDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($mapping, new DumpOptions(forceRecreate: $forceRecreate)),
                 false,
             ),
             'A changed mapping, or any mapping in a forced dump, should be regenerated instead of copied.',
@@ -122,6 +127,8 @@ final class YamlFlowMappingDumperTest extends TestCase
     #[DataProvider('provideDumpWritesThePairsBetweenTheBracesCases')]
     public function testDumpWritesThePairsBetweenTheBraces(FlowCollectionFormat $format, array $expectedChunks): void
     {
+        $options = new DumpOptions();
+
         $value = $this->createStub(YamlNode::class);
         new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($value, null);
 
@@ -143,8 +150,8 @@ final class YamlFlowMappingDumperTest extends TestCase
         $pairDumper->expects($this->exactly(2))
             ->method('dump')
             ->willReturnMap([
-                [$first, false, LineBreak::CRLF, 4, 8, ['a: 1']],
-                [$second, false, LineBreak::CRLF, 4, 13, [' b: 2']],
+                [$first, $options, 4, 8, ['a: 1']],
+                [$second, $options, 4, 13, [' b: 2']],
             ])
         ;
 
@@ -156,7 +163,7 @@ final class YamlFlowMappingDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowMappingDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($mapping, false, LineBreak::CRLF, 4, 7),
+                    ->dump($mapping, $options, 4, 7),
                 false,
             ),
             'The pairs should be written between the braces, with a comma between two of them.',
@@ -209,7 +216,10 @@ final class YamlFlowMappingDumperTest extends TestCase
 
         $this->assertSame(
             ['a: 1'],
-            iterator_to_array(new YamlFlowMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, false), false),
+            iterator_to_array(
+                new YamlFlowMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, new DumpOptions()),
+                false,
+            ),
             'The single pair of `[a: 1]` should be written without braces, which belong to the sequence around it.',
         );
     }
@@ -231,7 +241,10 @@ final class YamlFlowMappingDumperTest extends TestCase
 
         $this->assertSame(
             ['{', '   }'],
-            iterator_to_array(new YamlFlowMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, false), false),
+            iterator_to_array(
+                new YamlFlowMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, new DumpOptions()),
+                false,
+            ),
             'An empty mapping should keep the padding between its braces.',
         );
     }
@@ -269,7 +282,7 @@ final class YamlFlowMappingDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowMappingDumper()
                     ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                    ->dump($mapping, false, LineBreak::LF, 4, 7),
+                    ->dump($mapping, new DumpOptions(), 4, 7),
                 false,
             ),
             'A mapping moved from column two to column four should move the closer on its own line by two columns.',
@@ -314,7 +327,7 @@ final class YamlFlowMappingDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowMappingDumper()
                     ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                    ->dump($mapping, false, LineBreak::LF, 4, 7),
+                    ->dump($mapping, new DumpOptions(), 4, 7),
                 false,
             ),
             'A mapping moved from column two to column four should move the closing comment and the closer by two '
@@ -330,7 +343,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $this->expectException(DumperException::class);
         $this->expectExceptionMessage('YamlFlowMappingDumper requires the node dumper collection to be set.');
 
-        iterator_to_array(new YamlFlowMappingDumper()->dump($mapping, false), false);
+        iterator_to_array(new YamlFlowMappingDumper()->dump($mapping, new DumpOptions()), false);
     }
 
     public function testDumpLeavesItsOwnCommentsToItsEntry(): void
@@ -349,7 +362,7 @@ final class YamlFlowMappingDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowMappingDumper()
                     ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                    ->dump($mapping, false),
+                    ->dump($mapping, new DumpOptions()),
                 false,
             ),
             'The entry or the document that holds the mapping should write the comments around it.',
@@ -366,6 +379,8 @@ final class YamlFlowMappingDumperTest extends TestCase
         array $secondChunks,
         array $expectedChunks,
     ): void {
+        $options = new DumpOptions();
+
         $comment = $this->createStub(Comment::class);
         $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, "c\nd");
@@ -403,8 +418,8 @@ final class YamlFlowMappingDumperTest extends TestCase
         $pairDumper->expects($this->exactly(2))
             ->method('dump')
             ->willReturnMap([
-                [$first, false, LineBreak::LF, 2, 4, ['a: 1']],
-                [$second, false, LineBreak::LF, 2, 6, $secondChunks],
+                [$first, $options, 2, 4, ['a: 1']],
+                [$second, $options, 2, 6, $secondChunks],
             ])
         ;
 
@@ -416,7 +431,7 @@ final class YamlFlowMappingDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowMappingDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($mapping, false, LineBreak::LF, 2, 3),
+                    ->dump($mapping, $options, 2, 3),
                 false,
             ),
             'The comment behind the comma should end the line, so the next pair should start on a line of its own.',
@@ -484,7 +499,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $pairDumper = $this->createMock(NodeDumperInterface::class);
         $pairDumper->expects($this->once())
             ->method('dump')
-            ->with($pair, false, LineBreak::LF, 2, 4)
+            ->with($pair, new DumpOptions(), 2, 4)
             ->willReturn(['a: 1'])
         ;
 
@@ -496,7 +511,7 @@ final class YamlFlowMappingDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowMappingDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($mapping, false, LineBreak::LF, 2, 3),
+                    ->dump($mapping, new DumpOptions(), 2, 3),
                 false,
             ),
             'The comment of the last pair should end the line, so the closer should start the next one.',
@@ -529,6 +544,8 @@ final class YamlFlowMappingDumperTest extends TestCase
         array $secondChunks,
         array $expectedChunks,
     ): void {
+        $options = new DumpOptions();
+
         $comment = $this->createStub(Comment::class);
         $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'c');
@@ -564,8 +581,8 @@ final class YamlFlowMappingDumperTest extends TestCase
 
         $pairDumper = $this->createStub(NodeDumperInterface::class);
         $pairDumper->method('dump')->willReturnMap([
-            [$first, false, LineBreak::LF, 0, 1, $firstChunks],
-            [$second, false, LineBreak::LF, 0, $secondColumn, $secondChunks],
+            [$first, $options, 0, 1, $firstChunks],
+            [$second, $options, 0, $secondColumn, $secondChunks],
         ]);
 
         $nodeDumpers = $this->createStub(NodeDumperCollection::class);
@@ -573,7 +590,10 @@ final class YamlFlowMappingDumperTest extends TestCase
 
         $this->assertSame(
             $expectedChunks,
-            iterator_to_array(new YamlFlowMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, false), false),
+            iterator_to_array(
+                new YamlFlowMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, $options),
+                false,
+            ),
             'The comment lines of a pair should start a new line behind a comma, unless the pair in front ends in a '
             .'comment.',
         );
@@ -651,7 +671,9 @@ final class YamlFlowMappingDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlFlowMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, false, LineBreak::LF, 2),
+                new YamlFlowMappingDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($mapping, new DumpOptions(), 2),
                 false,
             ),
             'The closing comment should start a line of its own, unless it can stand behind the opener.',

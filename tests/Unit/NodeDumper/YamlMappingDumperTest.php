@@ -6,8 +6,9 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
@@ -21,6 +22,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlMappingDumper::class)]
+#[UsesClass(DumpOptions::class)]
 final class YamlMappingDumperTest extends TestCase
 {
     public function testWillDump(): void
@@ -45,7 +47,7 @@ final class YamlMappingDumperTest extends TestCase
         $this->assertSame(
             ["  a: 1\n", "  b: 2\n"],
             iterator_to_array(
-                new YamlMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, false, LineBreak::LF, 2),
+                new YamlMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, new DumpOptions(), 2),
                 false,
             ),
             'An unchanged mapping should be copied from its source, moved to its indentation.',
@@ -59,6 +61,8 @@ final class YamlMappingDumperTest extends TestCase
     #[DataProvider('provideDumpRegeneratesTheMappingCases')]
     public function testDumpRegeneratesTheMapping(int $column, array $firstChunks, array $expectedChunks): void
     {
+        $options = new DumpOptions();
+
         $first = $this->createStub(YamlMappingKeyValuePair::class);
         $second = $this->createStub(YamlMappingKeyValuePair::class);
 
@@ -71,8 +75,8 @@ final class YamlMappingDumperTest extends TestCase
         $pairDumper->expects($this->exactly(2))
             ->method('dump')
             ->willReturnMap([
-                [$first, false, LineBreak::CRLF, 4, $column, $firstChunks],
-                [$second, false, LineBreak::CRLF, 4, 0, ["    b: 2\r\n"]],
+                [$first, $options, 4, $column, $firstChunks],
+                [$second, $options, 4, 0, ["    b: 2\n"]],
             ])
         ;
 
@@ -88,7 +92,7 @@ final class YamlMappingDumperTest extends TestCase
             iterator_to_array(
                 new YamlMappingDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($mapping, false, LineBreak::CRLF, 4, $column),
+                    ->dump($mapping, $options, 4, $column),
                 false,
             ),
             'A mapping without a source should write its pairs one below the other.',
@@ -102,26 +106,26 @@ final class YamlMappingDumperTest extends TestCase
     {
         yield 'pair ending in a line break' => [
             'column' => 0,
-            'firstChunks' => ["    a: 1\r\n"],
-            'expectedChunks' => ["    a: 1\r\n", "    b: 2\r\n"],
+            'firstChunks' => ["    a: 1\n"],
+            'expectedChunks' => ["    a: 1\n", "    b: 2\n"],
         ];
 
         yield 'pair without a line break' => [
             'column' => 0,
             'firstChunks' => ['    a: 1'],
-            'expectedChunks' => ['    a: 1', "\r\n", "    b: 2\r\n"],
+            'expectedChunks' => ['    a: 1', "\n", "    b: 2\n"],
         ];
 
         yield 'pair followed by an empty chunk' => [
             'column' => 0,
             'firstChunks' => ['    a:', ''],
-            'expectedChunks' => ['    a:', '', "\r\n", "    b: 2\r\n"],
+            'expectedChunks' => ['    a:', '', "\n", "    b: 2\n"],
         ];
 
         yield 'first pair behind an indicator' => [
             'column' => 4,
-            'firstChunks' => ["a: 1\r\n"],
-            'expectedChunks' => ["a: 1\r\n", "    b: 2\r\n"],
+            'firstChunks' => ["a: 1\n"],
+            'expectedChunks' => ["a: 1\n", "    b: 2\n"],
         ];
     }
 
@@ -144,7 +148,7 @@ final class YamlMappingDumperTest extends TestCase
             iterator_to_array(
                 new YamlMappingDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($mapping, false, LineBreak::LF, 2, $column),
+                    ->dump($mapping, new DumpOptions(), 2, $column),
                 false,
             ),
             'A block mapping without a pair has no spelling, so it should be written as "{}".',
@@ -177,7 +181,7 @@ final class YamlMappingDumperTest extends TestCase
         $pairDumper = $this->createMock(NodeDumperInterface::class);
         $pairDumper->expects($this->once())
             ->method('dump')
-            ->with($pair, false, LineBreak::LF, 0, 0)
+            ->with($pair, new DumpOptions(), 0, 0)
             ->willReturn(["a: 1\n"])
         ;
 
@@ -186,7 +190,10 @@ final class YamlMappingDumperTest extends TestCase
 
         $this->assertSame(
             ["a: 1\n"],
-            iterator_to_array(new YamlMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, false), false),
+            iterator_to_array(
+                new YamlMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, new DumpOptions()),
+                false,
+            ),
             'A changed mapping should be regenerated instead of copied.',
         );
     }
@@ -206,7 +213,7 @@ final class YamlMappingDumperTest extends TestCase
         $pairDumper = $this->createMock(NodeDumperInterface::class);
         $pairDumper->expects($this->once())
             ->method('dump')
-            ->with($pair, true, LineBreak::LF, 0, 0)
+            ->with($pair, new DumpOptions(forceRecreate: true), 0, 0)
             ->willReturn(["a: 1\n"])
         ;
 
@@ -215,7 +222,12 @@ final class YamlMappingDumperTest extends TestCase
 
         $this->assertSame(
             ["a: 1\n"],
-            iterator_to_array(new YamlMappingDumper()->setNodeDumpers($nodeDumpers)->dump($mapping, true), false),
+            iterator_to_array(
+                new YamlMappingDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($mapping, new DumpOptions(forceRecreate: true)),
+                false,
+            ),
             'A forced dump should regenerate the mapping and pass the flag on to its pairs.',
         );
     }
@@ -228,6 +240,6 @@ final class YamlMappingDumperTest extends TestCase
         $this->expectException(DumperException::class);
         $this->expectExceptionMessage('YamlMappingDumper requires the node dumper collection to be set.');
 
-        iterator_to_array(new YamlMappingDumper()->dump($mapping, false), false);
+        iterator_to_array(new YamlMappingDumper()->dump($mapping, new DumpOptions()), false);
     }
 }

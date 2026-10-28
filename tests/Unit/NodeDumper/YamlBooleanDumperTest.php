@@ -8,8 +8,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\LetterCase;
-use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Format\BooleanFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlBoolean;
@@ -22,6 +22,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlBooleanDumper::class)]
 #[UsesClass(BooleanFormat::class)]
+#[UsesClass(DumpOptions::class)]
 final class YamlBooleanDumperTest extends TestCase
 {
     public function testWillDump(): void
@@ -41,7 +42,7 @@ final class YamlBooleanDumperTest extends TestCase
 
         $this->assertSame(
             ["  True # c\n"],
-            iterator_to_array(new YamlBooleanDumper()->dump($node, false, LineBreak::LF, 2), false),
+            iterator_to_array(new YamlBooleanDumper()->dump($node, new DumpOptions(), 2), false),
             'An unchanged boolean should be copied from its source, moved to its indentation.',
         );
     }
@@ -58,7 +59,7 @@ final class YamlBooleanDumperTest extends TestCase
 
         $this->assertSame(
             ["  True # c\n"],
-            iterator_to_array(new YamlBooleanDumper()->dump($node, false), false),
+            iterator_to_array(new YamlBooleanDumper()->dump($node, new DumpOptions()), false),
             'Without a position, an unchanged boolean should be copied as it sits at the start of a line.',
         );
     }
@@ -76,7 +77,7 @@ final class YamlBooleanDumperTest extends TestCase
 
         $this->assertSame(
             [$expectedYaml],
-            iterator_to_array(new YamlBooleanDumper()->dump($node, false), false),
+            iterator_to_array(new YamlBooleanDumper()->dump($node, new DumpOptions()), false),
             'A boolean without a source should be written in the casing of its format.',
         );
     }
@@ -119,7 +120,7 @@ final class YamlBooleanDumperTest extends TestCase
 
         $this->assertSame(
             ['true'],
-            iterator_to_array(new YamlBooleanDumper()->dump($node, false), false),
+            iterator_to_array(new YamlBooleanDumper()->dump($node, new DumpOptions()), false),
             'A changed boolean should be regenerated instead of copied.',
         );
     }
@@ -139,7 +140,7 @@ final class YamlBooleanDumperTest extends TestCase
 
         $this->assertSame(
             ['true'],
-            iterator_to_array(new YamlBooleanDumper()->dump($node, true), false),
+            iterator_to_array(new YamlBooleanDumper()->dump($node, new DumpOptions(forceRecreate: true)), false),
             'A forced dump should regenerate an unchanged boolean.',
         );
     }
@@ -156,7 +157,7 @@ final class YamlBooleanDumperTest extends TestCase
 
         $this->assertSame(
             ['true'],
-            iterator_to_array(new YamlBooleanDumper()->dump($node, false), false),
+            iterator_to_array(new YamlBooleanDumper()->dump($node, new DumpOptions()), false),
             'A boolean should be written without its comments, because the pair, the item or the document around it '
                 .'writes them.',
         );

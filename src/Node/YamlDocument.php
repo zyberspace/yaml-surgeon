@@ -17,6 +17,87 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     use ForwardingArrayAccessTrait;
 
     /**
+     * Holds the directives above the `---` line, in the order written, such as `%YAML 1.2`.
+     *
+     * @var list<Directive>
+     */
+    public array $directives {
+        set {
+            $this->guardDirectives($value);
+            $this->guardStartMarker(
+                $this->hasStartMarker,
+                $value,
+                $this->startMarkerLineComment,
+                $this->startMarkerTrailingComment,
+                $this->format,
+            );
+
+            $this->directives = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    /**
+     * Holds the comment lines directly above the `---` line, such as `# Production settings` of
+     * `# Production settings` over `---`. Above the first directive they belong to the directive.
+     */
+    public ?Comment $startMarkerLineComment {
+        set {
+            $this->guardStartMarker(
+                $this->hasStartMarker,
+                $this->directives,
+                $value,
+                $this->startMarkerTrailingComment,
+                $this->format,
+            );
+
+            $this->startMarkerLineComment = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    /**
+     * Whether the document starts with a `---` line. A document needs one for its directives, and the first document
+     * of a file can leave it out.
+     */
+    public bool $hasStartMarker {
+        set {
+            $this->guardStartMarker(
+                $value,
+                $this->directives,
+                $this->startMarkerLineComment,
+                $this->startMarkerTrailingComment,
+                $this->format,
+            );
+
+            $this->hasStartMarker = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    /**
+     * Holds the comment behind `---` on its line, such as `# main` of `--- # main`.
+     */
+    public ?Comment $startMarkerTrailingComment {
+        set {
+            $this->guardStartMarker(
+                $this->hasStartMarker,
+                $this->directives,
+                $this->startMarkerLineComment,
+                $value,
+                $this->format,
+            );
+
+            $this->startMarkerTrailingComment = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    /**
      * Holds the comment lines behind the root node, such as `# end` of `[1, 2]` over `# end`, or of `a: 1` over
      * `# end`.
      */
@@ -28,17 +109,46 @@ class YamlDocument extends YamlNode implements \ArrayAccess
         }
     }
 
-    public string $documentHeader {
+    /**
+     * Whether the document ends with a `...` line.
+     */
+    public bool $hasEndMarker {
         set {
-            $this->documentHeader = $value;
+            $this->guardEndMarker(
+                $value,
+                $this->endMarkerTrailingComment,
+                $this->endMarkerClosingComment,
+                $this->format,
+            );
+
+            $this->hasEndMarker = $value;
 
             $this->markAsChanged();
         }
     }
 
-    public string $documentFooter {
+    /**
+     * Holds the comment behind `...` on its line, such as `# end` of `... # end`.
+     */
+    public ?Comment $endMarkerTrailingComment {
         set {
-            $this->documentFooter = $value;
+            $this->guardEndMarker($this->hasEndMarker, $value, $this->endMarkerClosingComment, $this->format);
+
+            $this->endMarkerTrailingComment = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    /**
+     * Holds the comment lines behind the `...` line of the last document, such as `# Generated` of `...` over
+     * `# Generated`. Behind any other document they belong to the document that follows.
+     */
+    public ?Comment $endMarkerClosingComment {
+        set {
+            $this->guardEndMarker($this->hasEndMarker, $this->endMarkerTrailingComment, $value, $this->format);
+
+            $this->endMarkerClosingComment = $value;
 
             $this->markAsChanged();
         }
@@ -63,21 +173,38 @@ class YamlDocument extends YamlNode implements \ArrayAccess
 
     /**
      * @param YamlNode<mixed> $data
+     * @param list<Directive> $directives
+     *
+     * @throws \InvalidArgumentException On directives that can not share one document, or on comments and blank lines
+     *                                   of a marker the document does not have.
      */
     public function __construct(
         YamlNode $data = new YamlNull(),
         DocumentFormat $format = new DocumentFormat(),
-        string $documentHeader = '',
-        string $documentFooter = '',
+        array $directives = [],
+        ?Comment $startMarkerLineComment = null,
+        bool $hasStartMarker = false,
+        ?Comment $startMarkerTrailingComment = null,
         ?Comment $closingComment = null,
+        bool $hasEndMarker = false,
+        ?Comment $endMarkerTrailingComment = null,
+        ?Comment $endMarkerClosingComment = null,
         ?YamlDocumentCollection $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial values without marking the node as changed
+        $this->guardDirectives($directives);
+
+        // Set the initial values without marking the node as changed. The parent constructor guards them together
+        // with the format.
         $reflection = new \ReflectionClass($this);
-        $reflection->getProperty('documentHeader')->setRawValue($this, $documentHeader);
-        $reflection->getProperty('documentFooter')->setRawValue($this, $documentFooter);
+        $reflection->getProperty('directives')->setRawValue($this, $directives);
+        $reflection->getProperty('startMarkerLineComment')->setRawValue($this, $startMarkerLineComment);
+        $reflection->getProperty('hasStartMarker')->setRawValue($this, $hasStartMarker);
+        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($this, $startMarkerTrailingComment);
         $reflection->getProperty('closingComment')->setRawValue($this, $closingComment);
+        $reflection->getProperty('hasEndMarker')->setRawValue($this, $hasEndMarker);
+        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($this, $endMarkerTrailingComment);
+        $reflection->getProperty('endMarkerClosingComment')->setRawValue($this, $endMarkerClosingComment);
 
         parent::__construct($data, $format, parent: $parent, yaml: $yaml);
     }
@@ -126,6 +253,20 @@ class YamlDocument extends YamlNode implements \ArrayAccess
         if (!$format instanceof DocumentFormat) {
             throw new \InvalidArgumentException('YamlDocument format must be a DocumentFormat.');
         }
+
+        $this->guardStartMarker(
+            $this->hasStartMarker,
+            $this->directives,
+            $this->startMarkerLineComment,
+            $this->startMarkerTrailingComment,
+            $format,
+        );
+        $this->guardEndMarker(
+            $this->hasEndMarker,
+            $this->endMarkerTrailingComment,
+            $this->endMarkerClosingComment,
+            $format,
+        );
     }
 
     /**
@@ -135,6 +276,101 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
         $this->adoptChild($newData);
+    }
+
+    /**
+     * @param list<Directive> $directives
+     *
+     * @throws \InvalidArgumentException On directives that YAML 1.2.2 section 6.8.1 and 6.8.2 forbid in one document.
+     */
+    private function guardDirectives(array $directives): void
+    {
+        $hasYamlDirective = false;
+        $tagHandles = [];
+        foreach ($directives as $directive) {
+            preg_match('/%(\S*) *(\S*)/', $directive->text, $matches);
+            [, $name, $parameter] = $matches;
+
+            if ($name === 'YAML') {
+                if ($hasYamlDirective) {
+                    throw new \InvalidArgumentException('A YamlDocument can not have more than one %YAML directive.');
+                }
+
+                if (explode('.', $parameter)[0] !== '1') {
+                    throw new \InvalidArgumentException(\sprintf(
+                        'A YamlDocument can not have the directive "%s", because YAML Surgeon reads YAML 1 only.',
+                        $directive->text,
+                    ));
+                }
+
+                $hasYamlDirective = true;
+            }
+
+            if ($name === 'TAG') {
+                if (isset($tagHandles[$parameter])) {
+                    throw new \InvalidArgumentException(\sprintf(
+                        'A YamlDocument can not have more than one %%TAG directive for the handle "%s".',
+                        $parameter,
+                    ));
+                }
+
+                $tagHandles[$parameter] = $directive;
+            }
+        }
+    }
+
+    /**
+     * @param list<Directive> $directives
+     *
+     * @throws \InvalidArgumentException When the document has no `---` line, but has directives, or comments, blank
+     *                                   lines or spaces that only exist around a `---` line.
+     */
+    private function guardStartMarker(
+        bool $hasStartMarker,
+        array $directives,
+        ?Comment $startMarkerLineComment,
+        ?Comment $startMarkerTrailingComment,
+        DocumentFormat $format,
+    ): void {
+        if (
+            !$hasStartMarker
+            && (
+                $directives !== []
+                || $startMarkerLineComment !== null
+                || $startMarkerTrailingComment !== null
+                || $format->blankLinesBeforeStartMarker !== ''
+                || $format->whitespaceBehindStartMarker !== ''
+            )
+        ) {
+            throw new \InvalidArgumentException(
+                'A YamlDocument without a "---" line can not have directives, nor comments, blank lines or spaces '
+                .'around that line.',
+            );
+        }
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the document has no `...` line, but has comments or blank lines that
+     *                                   only exist around a `...` line.
+     */
+    private function guardEndMarker(
+        bool $hasEndMarker,
+        ?Comment $endMarkerTrailingComment,
+        ?Comment $endMarkerClosingComment,
+        DocumentFormat $format,
+    ): void {
+        if (
+            !$hasEndMarker
+            && (
+                $endMarkerTrailingComment !== null
+                || $endMarkerClosingComment !== null
+                || $format->blankLinesBehindEndMarker !== ''
+            )
+        ) {
+            throw new \InvalidArgumentException(
+                'A YamlDocument without a "..." line can not have comments or blank lines behind that line.',
+            );
+        }
     }
 
     /**

@@ -1,0 +1,13 @@
+# License: MIT
+%YAML 1.2 # needs 1.2
+          # or later
+# Tags of the app
+%TAG !app! tag:example.com,2026:
+
+# Production settings
+--- # main
+host: example.com
+user: !app!user admin
+... # end
+# Generated, do not edit
+

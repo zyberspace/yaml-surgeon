@@ -8,8 +8,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\LetterCase;
-use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Node\Comment;
@@ -22,6 +22,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlNumberDumper::class)]
+#[UsesClass(DumpOptions::class)]
 #[UsesClass(NumberFormat::class)]
 final class YamlNumberDumperTest extends TestCase
 {
@@ -42,7 +43,7 @@ final class YamlNumberDumperTest extends TestCase
 
         $this->assertSame(
             ["  0x1A # c\n"],
-            iterator_to_array(new YamlNumberDumper()->dump($node, false, LineBreak::LF, 2), false),
+            iterator_to_array(new YamlNumberDumper()->dump($node, new DumpOptions(), 2), false),
             'An unchanged number should be copied from its source, moved to its indentation.',
         );
     }
@@ -59,7 +60,7 @@ final class YamlNumberDumperTest extends TestCase
 
         $this->assertSame(
             ["  0x1A # c\n"],
-            iterator_to_array(new YamlNumberDumper()->dump($node, false), false),
+            iterator_to_array(new YamlNumberDumper()->dump($node, new DumpOptions()), false),
             'Without a position, an unchanged number should be copied as it sits at the start of a line.',
         );
     }
@@ -77,7 +78,7 @@ final class YamlNumberDumperTest extends TestCase
 
         $this->assertSame(
             [$expectedYaml],
-            iterator_to_array(new YamlNumberDumper()->dump($node, false), false),
+            iterator_to_array(new YamlNumberDumper()->dump($node, new DumpOptions()), false),
             'A number without a source should be written in the spelling of its format.',
         );
     }
@@ -436,7 +437,7 @@ final class YamlNumberDumperTest extends TestCase
 
         $this->assertSame(
             ['1'],
-            iterator_to_array(new YamlNumberDumper()->dump($node, false), false),
+            iterator_to_array(new YamlNumberDumper()->dump($node, new DumpOptions()), false),
             'A changed number should be regenerated instead of copied.',
         );
     }
@@ -459,7 +460,7 @@ final class YamlNumberDumperTest extends TestCase
 
         $this->assertSame(
             ['1'],
-            iterator_to_array(new YamlNumberDumper()->dump($node, true), false),
+            iterator_to_array(new YamlNumberDumper()->dump($node, new DumpOptions(forceRecreate: true)), false),
             'A forced dump should regenerate an unchanged number.',
         );
     }
@@ -479,7 +480,7 @@ final class YamlNumberDumperTest extends TestCase
 
         $this->assertSame(
             ['1'],
-            iterator_to_array(new YamlNumberDumper()->dump($node, false), false),
+            iterator_to_array(new YamlNumberDumper()->dump($node, new DumpOptions()), false),
             'A number should be written without its comments, because the pair, the item or the document around it '
                 .'writes them.',
         );

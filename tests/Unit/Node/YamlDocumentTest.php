@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
@@ -12,6 +13,7 @@ use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Directive;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlMapping;
@@ -29,6 +31,7 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(YamlDocument::class)]
 #[UsesClass(Anchor::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(Directive::class)]
 #[UsesClass(DocumentFormat::class)]
 #[UsesClass(NullFormat::class)]
 #[UsesClass(YamlNull::class)]
@@ -40,8 +43,13 @@ final class YamlDocumentTest extends TestCase
 
         $this->assertInstanceOf(YamlNull::class, $document->data, 'A new document should be empty.');
         $this->assertNull($document->data->parent, 'A new document should not adopt its root node.');
-        $this->assertSame('', $document->documentHeader, 'A new document should have no header.');
-        $this->assertSame('', $document->documentFooter, 'A new document should have no footer.');
+        $this->assertSame([], $document->directives, 'A new document should have no directives.');
+        $this->assertFalse($document->hasStartMarker, 'A new document should start without a "---" line.');
+        $this->assertNull($document->startMarkerLineComment, 'A new document should have no comment above "---".');
+        $this->assertNull($document->startMarkerTrailingComment, 'A new document should have no comment behind "---".');
+        $this->assertFalse($document->hasEndMarker, 'A new document should end without a "..." line.');
+        $this->assertNull($document->endMarkerTrailingComment, 'A new document should have no comment behind "...".');
+        $this->assertNull($document->endMarkerClosingComment, 'A new document should have no comment below "...".');
         $this->assertNull($document->closingComment, 'A new document should have no closing comment.');
         $this->assertNull($document->parent, 'A new document should belong to no collection yet.');
     }
@@ -60,7 +68,8 @@ final class YamlDocumentTest extends TestCase
         $document->data = '';
     }
 
-    public function testChangingDocumentHeaderMarksDocumentAsChanged(): void
+    #[DataProvider('provideChangingAMarkerPropertyMarksTheDocumentAsChangedCases')]
+    public function testChangingAMarkerPropertyMarksTheDocumentAsChanged(string $property, mixed $value): void
     {
         // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
         $collection = $this->createStub(YamlDocumentCollection::class);
@@ -69,36 +78,425 @@ final class YamlDocumentTest extends TestCase
         $document = new YamlDocument(
             $this->createStub(YamlNode::class),
             format: $this->createStub(DocumentFormat::class),
-            documentHeader: "---\n",
+            hasStartMarker: true,
+            hasEndMarker: true,
             parent: $collection,
         );
 
-        $this->assertSame("---\n", $document->documentHeader);
-        $this->assertFalse($document->wasChanged);
+        $this->assertFalse($document->wasChanged, 'A freshly parsed document is not changed.');
 
-        $document->documentHeader = "%YAML 1.2\n---\n";
-        $this->assertSame("%YAML 1.2\n---\n", $document->documentHeader);
-        $this->assertTrue($document->wasChanged);
+        $document->{$property} = $value;
+
+        $this->assertSame($value, $document->{$property}, 'The document should carry the value it was given.');
+        $this->assertTrue($document->wasChanged, 'Changing the property marks the document as changed.');
+        $this->assertTrue($collection->wasChanged, 'Changing the property marks the collection as changed too.');
     }
 
-    public function testChangingDocumentFooterMarksDocumentAsChanged(): void
+    /**
+     * @return iterable<string, array{property: string, value: mixed}>
+     */
+    public static function provideChangingAMarkerPropertyMarksTheDocumentAsChangedCases(): iterable
     {
-        // The stub skips the constructor, so its own parent has to be initialized before markAsChanged() reads it
-        $collection = $this->createStub(YamlDocumentCollection::class);
-        new \ReflectionObject($collection)->getProperty('parent')->setRawValue($collection, null);
+        yield 'directives' => ['property' => 'directives', 'value' => [new Directive('%YAML 1.2')]];
+
+        yield 'start marker' => ['property' => 'hasStartMarker', 'value' => false];
+
+        yield 'comment above the start marker' => ['property' => 'startMarkerLineComment', 'value' => new Comment('c')];
+
+        yield 'comment behind the start marker' => [
+            'property' => 'startMarkerTrailingComment',
+            'value' => new Comment('c'),
+        ];
+
+        yield 'end marker' => ['property' => 'hasEndMarker', 'value' => false];
+
+        yield 'comment behind the end marker' => [
+            'property' => 'endMarkerTrailingComment',
+            'value' => new Comment('c'),
+        ];
+
+        yield 'comment below the end marker' => ['property' => 'endMarkerClosingComment', 'value' => new Comment('c')];
+    }
+
+    /**
+     * @param array{
+     *     format?: DocumentFormat,
+     *     directives?: list<Directive>,
+     *     hasStartMarker?: bool,
+     *     startMarkerLineComment?: Comment,
+     *     startMarkerTrailingComment?: Comment,
+     *     hasEndMarker?: bool,
+     *     endMarkerTrailingComment?: Comment,
+     *     endMarkerClosingComment?: Comment,
+     * } $arguments
+     */
+    #[DataProvider('provideAPartOfAMissingMarkerThrowsCases')]
+    public function testAPartOfAMissingMarkerThrows(array $arguments, string $expectedMessage): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        new YamlDocument(...$arguments);
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     arguments: array{
+     *         format?: DocumentFormat,
+     *         directives?: list<Directive>,
+     *         hasStartMarker?: bool,
+     *         startMarkerLineComment?: Comment,
+     *         startMarkerTrailingComment?: Comment,
+     *         hasEndMarker?: bool,
+     *         endMarkerTrailingComment?: Comment,
+     *         endMarkerClosingComment?: Comment,
+     *     },
+     *     expectedMessage: string,
+     * }>
+     */
+    public static function provideAPartOfAMissingMarkerThrowsCases(): iterable
+    {
+        $startMessage = 'A YamlDocument without a "---" line can not have directives, nor comments, blank lines or '
+            .'spaces around that line.';
+        $endMessage = 'A YamlDocument without a "..." line can not have comments or blank lines behind that line.';
+
+        yield 'directives' => [
+            'arguments' => ['directives' => [new Directive('%YAML 1.2')]],
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'comment above the start marker' => [
+            'arguments' => ['startMarkerLineComment' => new Comment('c')],
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'comment behind the start marker' => [
+            'arguments' => ['startMarkerTrailingComment' => new Comment('c')],
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'blank lines above the start marker' => [
+            'arguments' => ['format' => new DocumentFormat()->withBlankLinesBeforeStartMarker("\n")],
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'spaces behind the start marker' => [
+            'arguments' => ['format' => new DocumentFormat()->withWhitespaceBehindStartMarker(' ')],
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'comment behind the end marker' => [
+            'arguments' => ['endMarkerTrailingComment' => new Comment('c')],
+            'expectedMessage' => $endMessage,
+        ];
+
+        yield 'comment below the end marker' => [
+            'arguments' => ['endMarkerClosingComment' => new Comment('c')],
+            'expectedMessage' => $endMessage,
+        ];
+
+        yield 'blank lines behind the end marker' => [
+            'arguments' => ['format' => new DocumentFormat()->withBlankLinesBehindEndMarker("\n")],
+            'expectedMessage' => $endMessage,
+        ];
+    }
+
+    public function testEveryPartOfBothMarkersIsAcceptedWithTheMarkers(): void
+    {
+        $directives = [new Directive('%YAML 1.2')];
+        $format = new DocumentFormat()
+            ->withBlankLinesBeforeStartMarker("\n")
+            ->withWhitespaceBehindStartMarker(' ')
+            ->withBlankLinesBehindEndMarker("\n")
+        ;
 
         $document = new YamlDocument(
-            $this->createStub(YamlNode::class),
-            format: $this->createStub(DocumentFormat::class),
-            parent: $collection,
+            format: $format,
+            directives: $directives,
+            hasStartMarker: true,
+            startMarkerLineComment: new Comment('a'),
+            startMarkerTrailingComment: new Comment('b'),
+            hasEndMarker: true,
+            endMarkerTrailingComment: new Comment('c'),
+            endMarkerClosingComment: new Comment('d'),
         );
 
-        $this->assertSame('', $document->documentFooter);
-        $this->assertFalse($document->wasChanged);
+        $this->assertSame($directives, $document->directives, 'The document should keep its directives.');
+        $this->assertSame($format, $document->format, 'The document should keep its format.');
+        $this->assertSame('a', $document->startMarkerLineComment?->comment, 'The comment above "---" should stay.');
+        $this->assertSame(
+            'b',
+            $document->startMarkerTrailingComment?->comment,
+            'The comment behind "---" should stay.',
+        );
+        $this->assertSame('c', $document->endMarkerTrailingComment?->comment, 'The comment behind "..." should stay.');
+        $this->assertSame('d', $document->endMarkerClosingComment?->comment, 'The comment below "..." should stay.');
+    }
 
-        $document->documentFooter = "...\n";
-        $this->assertSame("...\n", $document->documentFooter);
-        $this->assertTrue($document->wasChanged);
+    /**
+     * @param array{
+     *     format?: DocumentFormat,
+     *     directives?: list<Directive>,
+     *     hasStartMarker?: bool,
+     *     startMarkerLineComment?: Comment,
+     *     startMarkerTrailingComment?: Comment,
+     *     hasEndMarker?: bool,
+     *     endMarkerTrailingComment?: Comment,
+     *     endMarkerClosingComment?: Comment,
+     * } $arguments
+     */
+    #[DataProvider('provideASetterGuardsTheMarkerItNeedsCases')]
+    public function testASetterGuardsTheMarkerItNeeds(
+        array $arguments,
+        string $property,
+        mixed $value,
+        string $expectedMessage,
+    ): void {
+        $document = new YamlDocument(...$arguments);
+
+        try {
+            $document->{$property} = $value;
+            $this->fail('The setter should have thrown.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertSame($expectedMessage, $exception->getMessage(), 'The setter should name the missing marker.');
+        }
+
+        $this->assertNotSame($value, $document->{$property}, 'A value the guard refuses should not be set.');
+        $this->assertFalse($document->wasChanged, 'A value the guard refuses should not mark the document.');
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     arguments: array{
+     *         format?: DocumentFormat,
+     *         directives?: list<Directive>,
+     *         hasStartMarker?: bool,
+     *         startMarkerLineComment?: Comment,
+     *         startMarkerTrailingComment?: Comment,
+     *         hasEndMarker?: bool,
+     *         endMarkerTrailingComment?: Comment,
+     *         endMarkerClosingComment?: Comment,
+     *     },
+     *     property: string,
+     *     value: mixed,
+     *     expectedMessage: string,
+     * }>
+     */
+    public static function provideASetterGuardsTheMarkerItNeedsCases(): iterable
+    {
+        $startMessage = 'A YamlDocument without a "---" line can not have directives, nor comments, blank lines or '
+            .'spaces around that line.';
+        $endMessage = 'A YamlDocument without a "..." line can not have comments or blank lines behind that line.';
+
+        yield 'removing the start marker of a document with directives' => [
+            'arguments' => ['directives' => [new Directive('%YAML 1.2')], 'hasStartMarker' => true],
+            'property' => 'hasStartMarker',
+            'value' => false,
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'removing the start marker of a document with a comment above it' => [
+            'arguments' => ['startMarkerLineComment' => new Comment('c'), 'hasStartMarker' => true],
+            'property' => 'hasStartMarker',
+            'value' => false,
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'removing the start marker of a document with a comment behind it' => [
+            'arguments' => ['startMarkerTrailingComment' => new Comment('c'), 'hasStartMarker' => true],
+            'property' => 'hasStartMarker',
+            'value' => false,
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'removing the start marker of a document with blank lines above it' => [
+            'arguments' => [
+                'format' => new DocumentFormat()->withBlankLinesBeforeStartMarker("\n"),
+                'hasStartMarker' => true,
+            ],
+            'property' => 'hasStartMarker',
+            'value' => false,
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'adding directives without a start marker' => [
+            'arguments' => [],
+            'property' => 'directives',
+            'value' => [new Directive('%YAML 1.2')],
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'adding a comment above a missing start marker' => [
+            'arguments' => [],
+            'property' => 'startMarkerLineComment',
+            'value' => new Comment('c'),
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'adding a comment behind a missing start marker' => [
+            'arguments' => [],
+            'property' => 'startMarkerTrailingComment',
+            'value' => new Comment('c'),
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'adding spaces behind a missing start marker' => [
+            'arguments' => [],
+            'property' => 'format',
+            'value' => new DocumentFormat()->withWhitespaceBehindStartMarker(' '),
+            'expectedMessage' => $startMessage,
+        ];
+
+        yield 'removing the end marker of a document with a comment behind it' => [
+            'arguments' => ['endMarkerTrailingComment' => new Comment('c'), 'hasEndMarker' => true],
+            'property' => 'hasEndMarker',
+            'value' => false,
+            'expectedMessage' => $endMessage,
+        ];
+
+        yield 'removing the end marker of a document with a comment below it' => [
+            'arguments' => ['endMarkerClosingComment' => new Comment('c'), 'hasEndMarker' => true],
+            'property' => 'hasEndMarker',
+            'value' => false,
+            'expectedMessage' => $endMessage,
+        ];
+
+        yield 'removing the end marker of a document with blank lines below it' => [
+            'arguments' => [
+                'format' => new DocumentFormat()->withBlankLinesBehindEndMarker("\n"),
+                'hasEndMarker' => true,
+            ],
+            'property' => 'hasEndMarker',
+            'value' => false,
+            'expectedMessage' => $endMessage,
+        ];
+
+        yield 'adding a comment behind a missing end marker' => [
+            'arguments' => [],
+            'property' => 'endMarkerTrailingComment',
+            'value' => new Comment('c'),
+            'expectedMessage' => $endMessage,
+        ];
+
+        yield 'adding a comment below a missing end marker' => [
+            'arguments' => [],
+            'property' => 'endMarkerClosingComment',
+            'value' => new Comment('c'),
+            'expectedMessage' => $endMessage,
+        ];
+
+        yield 'adding blank lines below a missing end marker' => [
+            'arguments' => [],
+            'property' => 'format',
+            'value' => new DocumentFormat()->withBlankLinesBehindEndMarker("\n"),
+            'expectedMessage' => $endMessage,
+        ];
+    }
+
+    /**
+     * @param list<string> $directives
+     */
+    #[DataProvider('provideDirectivesThatCanShareADocumentCases')]
+    public function testDirectivesThatCanShareADocument(array $directives): void
+    {
+        $directives = array_map(static fn (string $text): Directive => new Directive($text), $directives);
+
+        $document = new YamlDocument(directives: $directives, hasStartMarker: true);
+        $document->directives = $directives;
+
+        $this->assertSame($directives, $document->directives, 'The document should keep the directives.');
+    }
+
+    /**
+     * @return iterable<string, array{directives: list<string>}>
+     */
+    public static function provideDirectivesThatCanShareADocumentCases(): iterable
+    {
+        yield 'version 1.2' => ['directives' => ['%YAML 1.2']];
+
+        yield 'version 1.1, which YAML 1.2 reads too' => ['directives' => ['%YAML 1.1']];
+
+        yield 'a later minor version' => ['directives' => ['%YAML 1.3']];
+
+        yield 'the directive OpenCV writes, which names no version' => ['directives' => ['%YAML:1.0', '%YAML:1.0']];
+
+        yield 'a version and two handles' => [
+            'directives' => ['%YAML 1.2', '%TAG !a! tag:a.com,2026:', '%TAG !b! tag:a.com,2026:'],
+        ];
+
+        yield 'unknown directives' => ['directives' => ['%FOO  bar baz', '%FOO  bar baz']];
+    }
+
+    /**
+     * @param list<string> $directives
+     */
+    #[DataProvider('provideDirectivesThatCanNotShareADocumentCases')]
+    public function testDirectivesThatCanNotShareADocumentThrowInTheConstructor(
+        array $directives,
+        string $expectedMessage,
+    ): void {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        new YamlDocument(
+            directives: array_map(static fn (string $text): Directive => new Directive($text), $directives),
+            hasStartMarker: true,
+        );
+    }
+
+    /**
+     * @param list<string> $directives
+     */
+    #[DataProvider('provideDirectivesThatCanNotShareADocumentCases')]
+    public function testDirectivesThatCanNotShareADocumentThrowInTheSetter(
+        array $directives,
+        string $expectedMessage,
+    ): void {
+        $document = new YamlDocument(hasStartMarker: true);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $document->directives = array_map(static fn (string $text): Directive => new Directive($text), $directives);
+    }
+
+    /**
+     * @return iterable<string, array{directives: list<string>, expectedMessage: string}>
+     */
+    public static function provideDirectivesThatCanNotShareADocumentCases(): iterable
+    {
+        yield 'two versions' => [
+            'directives' => ['%YAML 1.2', '%YAML 1.2'],
+            'expectedMessage' => 'A YamlDocument can not have more than one %YAML directive.',
+        ];
+
+        yield 'two versions apart' => [
+            'directives' => ['%YAML 1.1', '%TAG !a! tag:a.com,2026:', '%YAML 1.2'],
+            'expectedMessage' => 'A YamlDocument can not have more than one %YAML directive.',
+        ];
+
+        yield 'version 2' => [
+            'directives' => ['%YAML 2.0'],
+            'expectedMessage' => 'A YamlDocument can not have the directive "%YAML 2.0", because YAML Surgeon reads '
+                .'YAML 1 only.',
+        ];
+
+        yield 'version 11' => [
+            'directives' => ['%YAML 11.0'],
+            'expectedMessage' => 'A YamlDocument can not have the directive "%YAML 11.0", because YAML Surgeon reads '
+                .'YAML 1 only.',
+        ];
+
+        yield 'no version' => [
+            'directives' => ['%YAML'],
+            'expectedMessage' => 'A YamlDocument can not have the directive "%YAML", because YAML Surgeon reads YAML 1 '
+                .'only.',
+        ];
+
+        yield 'two prefixes for one handle' => [
+            'directives' => ['%TAG !a! tag:a.com,2026:', '%TAG !a! tag:b.com,2026:'],
+            'expectedMessage' => 'A YamlDocument can not have more than one %TAG directive for the handle "!a!".',
+        ];
     }
 
     public function testChangingTheFormatMarksTheDocumentAsChanged(): void
@@ -192,7 +590,7 @@ final class YamlDocumentTest extends TestCase
         $document = new YamlDocument(
             $this->createStub(YamlNode::class),
             format: $this->createStub(DocumentFormat::class),
-            documentHeader: "---\n",
+            hasStartMarker: true,
             parent: $this->createStub(YamlDocumentCollection::class),
             yaml: $reference,
         );
@@ -306,7 +704,7 @@ final class YamlDocumentTest extends TestCase
         $second = new YamlDocument(
             $secondBody,
             format: $this->createStub(DocumentFormat::class),
-            documentHeader: "---\n",
+            hasStartMarker: true,
             parent: $collection,
         );
 
@@ -433,7 +831,7 @@ final class YamlDocumentTest extends TestCase
         $document = new YamlDocument(
             $body,
             format: $this->createStub(DocumentFormat::class),
-            documentHeader: '--- ',
+            hasStartMarker: true,
             parent: $this->createStub(YamlDocumentCollection::class),
         );
 

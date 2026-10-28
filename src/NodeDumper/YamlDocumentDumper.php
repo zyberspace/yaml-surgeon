@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlDocument;
@@ -22,6 +22,11 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
     use WriteCommentsTrait;
     use WriteNodePropertiesTrait;
 
+    public function __construct(
+        private readonly DirectiveDumperInterface $directiveDumper = new DirectiveDumper(),
+    ) {
+    }
+
     public function willDump(): string
     {
         return YamlDocument::class;
@@ -32,12 +37,16 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
      */
     public function dump(
         YamlNode $node,
-        bool $forceRecreate,
-        LineBreak $lineBreak = LineBreak::LF,
+        DumpOptions $options,
         int $indent = 0,
         int $column = 0,
     ): iterable {
-        if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
+        if (
+            !$options->forceRecreate
+            && !$node->wasChanged
+            && $node->yaml !== null
+            && ($options->withDirectives || $node->directives === [])
+        ) {
             yield from $node->yaml->lines();
 
             return;
@@ -49,7 +58,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
 
         $child = $node->data;
         $format = $node->format;
-        $isChildCopied = !$forceRecreate && !$child->wasChanged && $child->yaml !== null;
+        $isChildCopied = !$options->forceRecreate && !$child->wasChanged && $child->yaml !== null;
         $isBlockCollection = ($child instanceof YamlMapping || $child instanceof YamlSequence) && $child->data !== [];
 
         // A root node moved from deep inside another file keeps the shape it had there
@@ -71,47 +80,53 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             $lineComment = null;
         }
 
-        // A block collection starts on the line below its properties, so its comment stands behind the marker or behind
-        // the properties. With properties, the format records which of the two it was.
-        $isCommentBehindMarker = $properties === '' || $format->isRootNodeTrailingCommentBehindMarker;
-        $markerComment = $isBlockCollection && $isCommentBehindMarker ? $child->trailingComment : null;
-        $propertiesComment = $isBlockCollection && !$isCommentBehindMarker ? $child->trailingComment : null;
+        // A block collection starts on the line below its properties, so its comment stands behind its properties, or
+        // behind the marker without them
+        $markerComment = $isBlockCollection && $properties === '' ? $child->trailingComment : null;
+        $propertiesComment = $isBlockCollection && $properties !== '' ? $child->trailingComment : null;
 
-        $header = $node->documentHeader;
-        $markerLineStart = strrpos(rtrim($header, "\r\n"), "\n");
-        $markerLineStart = $markerLineStart === false ? 0 : $markerLineStart + 1;
-        $hasMarker = preg_match('/^---(?:\s|$)/', substr($header, $markerLineStart)) === 1;
-        $isMarkerLineOpen = $hasMarker && !str_ends_with($header, "\n");
-        $headerComment = '';
-
-        // A root node takes an anchor only behind "---" on the marker's line, and the comment behind the marker moves
-        // behind the anchor. A block collection takes the comment behind "---" as its own.
-        if (($child->anchor !== null || $markerComment !== null) && !$isMarkerLineOpen) {
-            if ($hasMarker) {
-                $headerComment = substr(rtrim(substr($header, $markerLineStart), "\r\n"), 3);
-                $header = substr($header, 0, $markerLineStart);
-            }
-
-            $header .= '--- ';
-            $isMarkerLineOpen = true;
+        // Without a "---" line, a document holds no directives and nothing above that line
+        $prefix = '';
+        foreach ($options->withDirectives ? $node->directives : [] as $directive) {
+            $prefix .= $this->directiveDumper->dump($directive);
         }
 
-        // Properties on a line below the marker stay there, and the comments of the marker's line then stand in front
-        // of them
+        $prefix .= $format->blankLinesBeforeStartMarker;
+        if ($node->startMarkerLineComment !== null) {
+            $prefix .= $this->writeLineComment($node->startMarkerLineComment, 0);
+        }
+
+        // A root node takes an anchor only behind "---" on the marker's line, and the comment behind the marker moves
+        // behind the anchor. A block collection without properties takes the comment behind "---".
+        $isMarkerLineOpen = $node->startMarkerTrailingComment === null && $format->whitespaceBehindStartMarker !== '';
+        $isMarkerAdded = !$isMarkerLineOpen && ($child->anchor !== null || $markerComment !== null);
+        $headerComment = $isMarkerAdded ? $node->startMarkerTrailingComment : null;
+        $header = match (true) {
+            $isMarkerLineOpen => $prefix.'---'.$format->whitespaceBehindStartMarker,
+            $isMarkerAdded => $prefix.'--- ',
+            $node->hasStartMarker => $prefix.'---'.(
+                $node->startMarkerTrailingComment === null
+                    ? ''
+                    : $this->writeTrailingComment($node->startMarkerTrailingComment, 3)
+            )."\n",
+            default => '',
+        };
+        $isMarkerLineOpen = $isMarkerLineOpen || $isMarkerAdded;
+
+        // Properties on a line below the marker stay there
         $isPropertiesBelowMarker = $child->anchor === null
             && (!$isMarkerLineOpen || str_contains($format->whitespaceAfterHeader, "\n"));
-        $hasMarkerLineComments = $headerComment !== '' || $markerComment !== null;
         $isLineEnded = false;
-        if ($hasMarkerLineComments && ($properties === '' || $isPropertiesBelowMarker)) {
-            $header = rtrim($header, ' ').$headerComment;
-            if ($markerComment !== null) {
-                $header .= $this->writeTrailingComment(
-                    $markerComment,
-                    \strlen(array_last(explode("\n", $header))),
-                    $lineBreak,
-                );
+        if ($markerComment !== null) {
+            $header = rtrim($header, ' ');
+            foreach ([$headerComment, $markerComment] as $comment) {
+                if ($comment !== null) {
+                    $header .= $this->writeTrailingComment(
+                        $comment,
+                        \strlen(array_last(explode("\n", $header))),
+                    );
+                }
             }
-            $hasMarkerLineComments = false;
             $isLineEnded = true;
         } elseif (
             $isMarkerLineOpen
@@ -121,7 +136,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         ) {
             // Neither comment lines nor a block collection can start behind "--- ", so the root node moves to the line
             // below
-            $header = rtrim($header, ' ').$lineBreak->value;
+            $header = rtrim($header, ' ')."\n";
         }
 
         $chunks = [$header];
@@ -136,18 +151,21 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
                 $lastLineBreak = strrpos($inFront, "\n");
                 $indentationStart = $lastLineBreak === false ? 0 : $lastLineBreak + 1;
                 $inFront = substr($inFront, 0, $indentationStart)
-                    .$this->writeLineComment($lineComment, $shift, $lineBreak)
+                    .$this->writeLineComment($lineComment, $shift)
                     .substr($inFront, $indentationStart);
                 $lineComment = null;
             }
-            $written = $inFront.$properties.$headerComment;
-            $line = array_last(explode("\n", $line.$written));
-            $isLineEnded = $hasMarkerLineComments || $propertiesComment !== null;
-            if ($markerComment !== null && $hasMarkerLineComments) {
-                $written .= $this->writeTrailingComment($markerComment, \strlen($line), $lineBreak);
+            $written = $inFront.$properties;
+            if ($headerComment !== null) {
+                $written .= $this->writeTrailingComment(
+                    $headerComment,
+                    \strlen(array_last(explode("\n", $line.$written))),
+                );
             }
+            $line = array_last(explode("\n", $line.$written));
+            $isLineEnded = $headerComment !== null || $propertiesComment !== null;
             if ($propertiesComment !== null) {
-                $written .= $this->writeTrailingComment($propertiesComment, \strlen($line), $lineBreak);
+                $written .= $this->writeTrailingComment($propertiesComment, \strlen($line));
             }
 
             $chunks[] = $written;
@@ -157,11 +175,11 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         $isCommentWritten = $lineComment !== null;
         if ($lineComment !== null) {
             $written = match (true) {
-                $isLineEnded => $lineBreak->value,
+                $isLineEnded => "\n",
                 $properties === '' => '',
                 !str_contains($whitespace, "\n") => $whitespace === '' ? ' ' : $whitespace,
                 default => rtrim($whitespace, ' '),
-            }.$this->writeLineComment($lineComment, $shift, $lineBreak);
+            }.$this->writeLineComment($lineComment, $shift);
 
             $chunks[] = $written;
             $line = '';
@@ -171,13 +189,11 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         $isBelowProperties = str_contains($whitespace, "\n");
         $separator = match (true) {
             $isCommentWritten => $format->whitespaceBeforeRootNode,
-            $isLineEnded => $lineBreak->value.($isChildCopied ? '' : $format->whitespaceBeforeRootNode),
+            $isLineEnded => "\n".($isChildCopied ? '' : $format->whitespaceBeforeRootNode),
             $isBelowProperties => rtrim($whitespace, ' ').($isChildCopied ? '' : $format->whitespaceBeforeRootNode),
-            $properties !== '' => $isBlockCollection ? $lineBreak->value : ($whitespace === '' ? ' ' : $whitespace),
+            $properties !== '' => $isBlockCollection ? "\n" : ($whitespace === '' ? ' ' : $whitespace),
             $isChildCopied => '',
-            $isMarkerLineOpen && !str_contains($format->whitespaceAfterHeader, "\n") => str_ends_with($header, ' ')
-                ? ''
-                : ' ',
+            $isMarkerLineOpen && !str_contains($format->whitespaceAfterHeader, "\n") => '',
             default => $format->whitespaceAfterHeader,
         };
 
@@ -197,7 +213,13 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         $childDumper = $this->nodeDumpers->getDumper($child::class);
         $rootColumn = $isBlockCollection ? 0 : \strlen(array_last(explode("\n", $line.$separator)));
         $lastChunk = array_last($chunks);
-        foreach ($childDumper->dump($child, $forceRecreate, $lineBreak, $rootIndent, $rootColumn) as $chunk) {
+        $childChunks = $childDumper->dump(
+            $child,
+            $options,
+            $rootIndent,
+            $rootColumn,
+        );
+        foreach ($childChunks as $chunk) {
             if ($chunk !== '') {
                 if ($chunks === []) {
                     $chunk = $separator.$chunk;
@@ -227,14 +249,14 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             )
             && !($isChildCopied && $this->isTrailingCommentInSource($child))
         ) {
-            $lastChunk = $this->writeTrailingComment($child->trailingComment, \strlen($line), $lineBreak);
+            $lastChunk = $this->writeTrailingComment($child->trailingComment, \strlen($line));
 
             yield $lastChunk;
         }
 
         // A regenerated scalar ends without a line break, and so does a header with content behind "--- "
         if ($lastChunk !== '' && !str_ends_with($lastChunk, "\n")) {
-            yield $lineBreak->value;
+            yield "\n";
         }
 
         if ($node->format->blankLinesBehindRootNode !== '') {
@@ -242,9 +264,20 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         }
 
         if ($node->closingComment !== null) {
-            yield $this->writeLineComment($node->closingComment, 0, $lineBreak);
+            yield $this->writeLineComment($node->closingComment, 0);
         }
 
-        yield $node->documentFooter;
+        if ($node->hasEndMarker) {
+            $footer = '...';
+            if ($node->endMarkerTrailingComment !== null) {
+                $footer .= $this->writeTrailingComment($node->endMarkerTrailingComment, 3);
+            }
+            $footer .= "\n".$format->blankLinesBehindEndMarker;
+            if ($node->endMarkerClosingComment !== null) {
+                $footer .= $this->writeLineComment($node->endMarkerClosingComment, 0);
+            }
+
+            yield $footer;
+        }
     }
 }

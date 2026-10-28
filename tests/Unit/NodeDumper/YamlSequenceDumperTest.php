@@ -6,8 +6,9 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
@@ -21,6 +22,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlSequenceDumper::class)]
+#[UsesClass(DumpOptions::class)]
 final class YamlSequenceDumperTest extends TestCase
 {
     public function testWillDump(): void
@@ -45,7 +47,7 @@ final class YamlSequenceDumperTest extends TestCase
         $this->assertSame(
             ["  - 1\n", "  - 2\n"],
             iterator_to_array(
-                new YamlSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false, LineBreak::LF, 2),
+                new YamlSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, new DumpOptions(), 2),
                 false,
             ),
             'An unchanged sequence should be copied from its source, moved to its indentation.',
@@ -59,6 +61,8 @@ final class YamlSequenceDumperTest extends TestCase
     #[DataProvider('provideDumpRegeneratesTheSequenceCases')]
     public function testDumpRegeneratesTheSequence(int $column, array $firstChunks, array $expectedChunks): void
     {
+        $options = new DumpOptions();
+
         $first = $this->createStub(YamlSequenceItem::class);
         $second = $this->createStub(YamlSequenceItem::class);
 
@@ -71,8 +75,8 @@ final class YamlSequenceDumperTest extends TestCase
         $itemDumper->expects($this->exactly(2))
             ->method('dump')
             ->willReturnMap([
-                [$first, false, LineBreak::CRLF, 4, $column, $firstChunks],
-                [$second, false, LineBreak::CRLF, 4, 0, ["    - 2\r\n"]],
+                [$first, $options, 4, $column, $firstChunks],
+                [$second, $options, 4, 0, ["    - 2\n"]],
             ])
         ;
 
@@ -88,7 +92,7 @@ final class YamlSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlSequenceDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($sequence, false, LineBreak::CRLF, 4, $column),
+                    ->dump($sequence, $options, 4, $column),
                 false,
             ),
             'A sequence without a source should write its items one below the other.',
@@ -102,26 +106,26 @@ final class YamlSequenceDumperTest extends TestCase
     {
         yield 'item ending in a line break' => [
             'column' => 0,
-            'firstChunks' => ["    - 1\r\n"],
-            'expectedChunks' => ["    - 1\r\n", "    - 2\r\n"],
+            'firstChunks' => ["    - 1\n"],
+            'expectedChunks' => ["    - 1\n", "    - 2\n"],
         ];
 
         yield 'item without a line break' => [
             'column' => 0,
             'firstChunks' => ['    - 1'],
-            'expectedChunks' => ['    - 1', "\r\n", "    - 2\r\n"],
+            'expectedChunks' => ['    - 1', "\n", "    - 2\n"],
         ];
 
         yield 'item followed by an empty chunk' => [
             'column' => 0,
             'firstChunks' => ['    -', ''],
-            'expectedChunks' => ['    -', '', "\r\n", "    - 2\r\n"],
+            'expectedChunks' => ['    -', '', "\n", "    - 2\n"],
         ];
 
         yield 'first item behind an indicator' => [
             'column' => 4,
-            'firstChunks' => ["- 1\r\n"],
-            'expectedChunks' => ["- 1\r\n", "    - 2\r\n"],
+            'firstChunks' => ["- 1\n"],
+            'expectedChunks' => ["- 1\n", "    - 2\n"],
         ];
     }
 
@@ -144,7 +148,7 @@ final class YamlSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlSequenceDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($sequence, false, LineBreak::LF, 2, $column),
+                    ->dump($sequence, new DumpOptions(), 2, $column),
                 false,
             ),
             'A block sequence without an item has no spelling, so it should be written as "[]".',
@@ -177,7 +181,7 @@ final class YamlSequenceDumperTest extends TestCase
         $itemDumper = $this->createMock(NodeDumperInterface::class);
         $itemDumper->expects($this->once())
             ->method('dump')
-            ->with($item, false, LineBreak::LF, 0, 0)
+            ->with($item, new DumpOptions(), 0, 0)
             ->willReturn(["- 1\n"])
         ;
 
@@ -186,7 +190,10 @@ final class YamlSequenceDumperTest extends TestCase
 
         $this->assertSame(
             ["- 1\n"],
-            iterator_to_array(new YamlSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false), false),
+            iterator_to_array(
+                new YamlSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, new DumpOptions()),
+                false,
+            ),
             'A changed sequence should be regenerated instead of copied.',
         );
     }
@@ -206,7 +213,7 @@ final class YamlSequenceDumperTest extends TestCase
         $itemDumper = $this->createMock(NodeDumperInterface::class);
         $itemDumper->expects($this->once())
             ->method('dump')
-            ->with($item, true, LineBreak::LF, 0, 0)
+            ->with($item, new DumpOptions(forceRecreate: true), 0, 0)
             ->willReturn(["- 1\n"])
         ;
 
@@ -215,7 +222,12 @@ final class YamlSequenceDumperTest extends TestCase
 
         $this->assertSame(
             ["- 1\n"],
-            iterator_to_array(new YamlSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, true), false),
+            iterator_to_array(
+                new YamlSequenceDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($sequence, new DumpOptions(forceRecreate: true)),
+                false,
+            ),
             'A forced dump should regenerate the sequence and pass the flag on to its items.',
         );
     }
@@ -228,6 +240,6 @@ final class YamlSequenceDumperTest extends TestCase
         $this->expectException(DumperException::class);
         $this->expectExceptionMessage('YamlSequenceDumper requires the node dumper collection to be set.');
 
-        iterator_to_array(new YamlSequenceDumper()->dump($sequence, false), false);
+        iterator_to_array(new YamlSequenceDumper()->dump($sequence, new DumpOptions()), false);
     }
 }

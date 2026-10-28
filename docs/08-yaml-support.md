@@ -2,8 +2,10 @@
 
 1. [Supported Syntax](#supported-syntax)
 2. [Mapping Keys](#mapping-keys)
-3. [Differences from `symfony/yaml`](#differences-from-symfonyyaml)
-4. [Learn More](#learn-more)
+3. [Directives](#directives)
+4. [File Encoding](#file-encoding)
+5. [Differences from `symfony/yaml`](#differences-from-symfonyyaml)
+6. [Learn More](#learn-more)
 
 YAML Surgeon reads [YAML 1.2](https://yaml.org/spec/1.2.2/), the current version of the YAML specification. It returns
 the same values as `symfony/yaml` for most files, so you can switch libraries without changing your YAML. This page
@@ -18,6 +20,7 @@ YAML Surgeon reads every part of YAML that a configuration file uses:
 - Integers, floats, hexadecimal (`0x1A`) and octal (`0o14`) numbers, `.inf` and `.nan`;
 - Booleans and nulls;
 - Several documents in one file, separated by `---`;
+- Directives above the `---` line of a document, such as `%YAML 1.2`;
 - Anchors, aliases and merge keys (`<<`);
 - Tags such as `!!str` and custom tags such as `!vault`;
 - Comments on any line.
@@ -38,23 +41,56 @@ in `'true': 1`.
 A mapping must not hold the same key twice. When a second `host` key follows the first, YAML Surgeon throws
 `Duplicate key "host" detected.`
 
+## Directives
+
+A directive is a line that starts with a `%` sign, above the `---` line of a document. It holds no data and tells the
+parser how to read the document below it:
+
+```yaml
+%YAML 1.2
+%TAG !acme! tag:example.com,2026:
+---
+owner: !acme!user alice
+```
+
+`%YAML 1.2` names the version of YAML that the document is written in. `%TAG` makes `!acme!` a handle, a short form of
+the tag prefix `tag:example.com,2026:`. YAML Surgeon keeps every directive and writes it back. It doesn't expand a tag
+through a `%TAG` directive, so the tag of `owner` stays `!acme!user`.
+
+A document may hold one `%YAML` directive for YAML 1, such as `%YAML 1.1` or `%YAML 1.2`, and one `%TAG` directive per
+handle. For a second directive of either kind or for another YAML version, YAML Surgeon throws a `ParserException`,
+such as `A YamlDocument can not have more than one %YAML directive.`
+
+## File Encoding
+
+YAML Surgeon reads UTF-8, with or without a byte order mark. A byte order mark is the three bytes `EF BB BF` that some
+editors write at the start of a file. YAML Surgeon keeps it out of the values and writes it back when it writes the
+file.
+
+YAML Surgeon throws a `ParserException` for a file in UTF-16 or UTF-32 and names the encoding in the message, such as
+`The YAML is encoded in UTF-16LE, but YAML Surgeon reads UTF-8 only.` Convert the file to UTF-8 before you read it. For
+bytes that are not valid UTF-8, the message names the line of the first invalid byte, as in
+`The YAML is not valid UTF-8 on line 3.`
+
 ## Differences from `symfony/yaml`
 
 YAML Surgeon follows the YAML 1.2 specification in places where `symfony/yaml` doesn't. When you read a file with
 YAML Surgeon instead of `symfony/yaml`, these values change:
 
-| YAML                        | YAML Surgeon                                                             | `symfony/yaml`                                            |
-| --------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------- |
-| `date: 2026-03-14`          | the string `'2026-03-14'`                                                | the timestamp `1773446400`                                |
-| `offset: -0`                | the integer `0`                                                          | the string `'-0'`                                         |
-| `limit: .iNf`               | the string `'.iNf'`, because only `.inf`, `.Inf` and `.INF` are infinite | `INF`                                                     |
-| `id: 100000000000000000000` | the float `1.0E+20`                                                      | the string `'100000000000000000000'`                      |
-| <pre>ids: [1<br>2]</pre>    | `['1 2']`                                                                | `[12]`                                                    |
-| `'<<': {x: 1}`              | the key `'<<'`, because only `<<` without quotes is a merge key          | the merged key `x`                                        |
-| `--- production`            | the string `'production'`                                                | `null`                                                    |
-| `emoji: "\ud83d\ude00"`     | the emoji 😀                                                             | invalid UTF-8                                             |
-| `region: !aws eu-west-1`    | `'eu-west-1'` tagged `!aws`                                              | an exception, or a `TaggedValue` with `PARSE_CUSTOM_TAGS` |
-| `tags: !!seq`               | an empty sequence                                                        | an exception                                              |
+| YAML                                            | YAML Surgeon                                                             | `symfony/yaml`                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `date: 2026-03-14`                              | the string `'2026-03-14'`                                                | the timestamp `1773446400`                                |
+| `offset: -0`                                    | the integer `0`                                                          | the string `'-0'`                                         |
+| `limit: .iNf`                                   | the string `'.iNf'`, because only `.inf`, `.Inf` and `.INF` are infinite | `INF`                                                     |
+| `id: 100000000000000000000`                     | the float `1.0E+20`                                                      | the string `'100000000000000000000'`                      |
+| <pre>ids: [1<br>2]</pre>                        | `['1 2']`                                                                | `[12]`                                                    |
+| `'<<': {x: 1}`                                  | the key `'<<'`, because only `<<` without quotes is a merge key          | the merged key `x`                                        |
+| `--- production`                                | the string `'production'`                                                | `null`                                                    |
+| `emoji: "\ud83d\ude00"`                         | the emoji 😀                                                             | invalid UTF-8                                             |
+| `region: !aws eu-west-1`                        | `'eu-west-1'` tagged `!aws`                                              | an exception, or a `TaggedValue` with `PARSE_CUSTOM_TAGS` |
+| `tags: !!seq`                                   | an empty sequence                                                        | an exception                                              |
+| a byte order mark in front of `name: app`       | the key `'name'`                                                         | the key `"\u{FEFF}name"`                                  |
+| `%TAG !acme! tag:example.com,2026:` above `---` | the directive, written back                                              | an exception                                              |
 
 `symfony/yaml` reads some mistakes without a warning and returns a changed value. YAML Surgeon throws a
 `ParserException` for them instead:

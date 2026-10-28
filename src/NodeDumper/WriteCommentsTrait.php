@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
-use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
@@ -24,7 +23,7 @@ trait WriteCommentsTrait
      * @param int $shift The number of columns the nearest block collection moved. The comment lines move by the same
      *                   number.
      */
-    protected function writeLineComment(Comment $comment, int $shift, LineBreak $lineBreak): string
+    protected function writeLineComment(Comment $comment, int $shift): string
     {
         $indentation = str_repeat(' ', max(0, $comment->spacesBefore + $shift));
 
@@ -33,7 +32,7 @@ trait WriteCommentsTrait
         foreach ($lines as $index => $line) {
             $written .= $comment->blankLines[$index] ?? '';
             $written .= $indentation.'#'.($line === '' ? '' : str_repeat(' ', $comment->leadingSpaces).$line);
-            $written .= $lineBreak->value;
+            $written .= "\n";
         }
 
         return $written.($comment->blankLines[\count($lines)] ?? '');
@@ -45,14 +44,14 @@ trait WriteCommentsTrait
      *
      * @param int $column The column the comment starts at, in front of its spaces.
      */
-    protected function writeTrailingComment(Comment $comment, int $column, LineBreak $lineBreak): string
+    protected function writeTrailingComment(Comment $comment, int $column): string
     {
         // Without a space in front of it, a '#' sign opens no comment
         $spacesBefore = max(1, $comment->spacesBefore);
 
         $written = '';
         foreach (explode("\n", $comment->comment) as $index => $line) {
-            $written .= $index === 0 ? '' : $lineBreak->value.str_repeat(' ', $column);
+            $written .= $index === 0 ? '' : "\n".str_repeat(' ', $column);
             $written .= str_repeat(' ', $spacesBefore).'#';
             $written .= $line === '' ? '' : str_repeat(' ', $comment->leadingSpaces).$line;
         }
@@ -94,15 +93,14 @@ trait WriteCommentsTrait
         string $yaml,
         bool $isLineEnded,
         bool $canTakeComment,
-        LineBreak $lineBreak,
         int $indentation,
     ): string {
         $content = ltrim($yaml, ' ');
 
         return match (true) {
             str_starts_with($content, "\n"), str_starts_with($content, "\r") => $yaml,
-            $isLineEnded => $lineBreak->value.str_repeat(' ', $indentation).$content,
-            !$canTakeComment && str_starts_with($content, '#') => $lineBreak->value.str_repeat(' ', $indentation)
+            $isLineEnded => "\n".str_repeat(' ', $indentation).$content,
+            !$canTakeComment && str_starts_with($content, '#') => "\n".str_repeat(' ', $indentation)
                 .$content,
             default => $yaml,
         };

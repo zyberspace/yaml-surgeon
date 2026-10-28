@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
@@ -26,12 +26,11 @@ class YamlSequenceDumper extends AbstractNodeDumper implements NodeDumperInterfa
      */
     public function dump(
         YamlNode $node,
-        bool $forceRecreate,
-        LineBreak $lineBreak = LineBreak::LF,
+        DumpOptions $options,
         int $indent = 0,
         int $column = 0,
     ): iterable {
-        if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
+        if (!$options->forceRecreate && !$node->wasChanged && $node->yaml !== null) {
             yield from $this->copyFromSource($node, $indent, $column);
 
             return;
@@ -52,14 +51,20 @@ class YamlSequenceDumper extends AbstractNodeDumper implements NodeDumperInterfa
 
         foreach ($node->data as $index => $entry) {
             if ($index > 0 && !str_ends_with($lastChunk, "\n")) {
-                yield $lineBreak->value;
+                yield "\n";
             }
 
             // Only the first entry can start behind an indicator, as in `- - a`
             $entryColumn = $index === 0 ? $column : 0;
 
             $entryDumper = $this->nodeDumpers->getDumper($entry::class);
-            foreach ($entryDumper->dump($entry, $forceRecreate, $lineBreak, $indent, $entryColumn) as $chunk) {
+            $entryChunks = $entryDumper->dump(
+                $entry,
+                $options,
+                $indent,
+                $entryColumn,
+            );
+            foreach ($entryChunks as $chunk) {
                 yield $chunk;
 
                 if ($chunk !== '') {

@@ -3,6 +3,7 @@
 1. [Where a Comment Belongs](#where-a-comment-belongs)
    1. [Comments in Flow Collections](#comments-in-flow-collections)
    2. [Comments at the End of a File](#comments-at-the-end-of-a-file)
+   3. [Comments Next to the Document Markers](#comments-next-to-the-document-markers)
 2. [Changing a Comment](#changing-a-comment)
 3. [Adding a Comment](#adding-a-comment)
 4. [Removing a Comment](#removing-a-comment)
@@ -85,6 +86,34 @@ shop:
 ```php
 $documents[0]->closingComment->comment; // "Removed in version 2:\nlegacy: true"
 ```
+
+### Comments Next to the Document Markers
+
+The `---` line starts a document and the `...` line ends it. The comments next to these two lines belong to the
+document:
+
+```yaml
+# Production settings
+--- # main
+host: example.com
+... # end
+# Generated, do not edit
+```
+
+```php
+$documents[0]->startMarkerLineComment->comment;     // 'Production settings'
+$documents[0]->startMarkerTrailingComment->comment; // 'main'
+$documents[0]->endMarkerTrailingComment->comment;   // 'end'
+$documents[0]->endMarkerClosingComment->comment;    // 'Generated, do not edit'
+```
+
+Comment lines below the `...` line of the last document are its `endMarkerClosingComment`, while comment lines above
+that `...` line stay its `closingComment`. Below any other `...` line, comment lines belong to the document that
+follows, the same way as comment lines at the top of a file.
+
+Each [directive](08-yaml-support.md#directives) above the `---` line, such as `%YAML 1.2`, is a
+`YamlSurgeon\Node\Directive` object in `$documents[0]->directives`. A directive has a `lineComment` and a
+`trailingComment` of its own.
 
 ## Changing a Comment
 

@@ -368,10 +368,45 @@ $documents[] = new YamlDocument($staging);
 +name: staging
 ```
 
-The new document has no header, so `Dumper` writes the `---` line that separates it from the document in front of it.
-To write other text in front of the content or behind it, pass it to the constructor as `documentHeader` or
-`documentFooter`. For example, `documentFooter: "...\n"` writes the `...` line that ends a document. A header takes
-the place of the `---` line, so it must end with one, as in `documentHeader: "# staging\n---\n"`.
+The new document has no `---` line of its own, so `Dumper` writes one to separate it from the document in front of it.
+Set `hasStartMarker` to `true` for a `---` line that belongs to the document, and `hasEndMarker` for a `...` line that
+ends it. Each comment next to these two lines has a property on the document, as
+[Comments Next to the Document Markers](04-comments.md#comments-next-to-the-document-markers) shows. This example adds
+a comment line above the `---` line:
+
+```php
+use YamlSurgeon\Node\Comment;
+
+$documents[] = new YamlDocument(
+    $staging,
+    hasStartMarker: true,
+    startMarkerLineComment: new Comment('Staging')->withSpacesBefore(0),
+);
+```
+
+```diff
+ database:
+   host: db.example.com
+   port: 5432
++...
++# Staging
++---
++name: staging
+```
+
+`withSpacesBefore(0)` starts the comment in the first column. `Dumper` also writes a `...` line, because without it
+the parser would read the comment as the last line of the document in front of it.
+
+The comments next to the `---` line and the [directives](08-yaml-support.md#directives) of a document, such as
+`%YAML 1.2`, need that line. Creating a document without a `---` line that holds one of them throws an
+`InvalidArgumentException`, and so does setting `hasStartMarker` to `false` on such a document:
+
+```text
+A YamlDocument without a "---" line can not have directives, nor comments, blank lines or spaces around that line.
+```
+
+Remove the comment before you set `hasStartMarker` to `false`. In the same way, the comments behind the `...` line
+need `hasEndMarker`.
 
 ## Creating a File from Scratch
 

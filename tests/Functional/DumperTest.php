@@ -1361,7 +1361,7 @@ final class DumperTest extends TestCase
 
         $this->assertSame(
             $expectedYaml,
-            new Dumper()->asString($a['b'], $forceRecreate),
+            new Dumper()->asString($a['b'], forceRecreate: $forceRecreate),
             'A node dumped on its own should keep the comments and properties its pair writes otherwise.',
         );
     }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Node\YamlNode;
 
 /**
@@ -22,20 +22,17 @@ interface NodeDumperInterface
      *
      * An unchanged node is copied from its source. Any other node is regenerated from its data and formats.
      *
-     * @param T         $node
-     * @param bool      $forceRecreate Regenerates the node even when it is unchanged.
-     * @param LineBreak $lineBreak     The line break of the file, written wherever the dumper generates one.
-     * @param int       $indent        The column the keys or "-" indicators of the nearest block collection sit at,
-     *                                 that collection being the node itself or the one it belongs to.
-     * @param int       $column        The column the caller left the line at, as behind `- ` or `k: `. It is 0 at the
-     *                                 start of a line, where the node writes its own indentation.
+     * @param T   $node
+     * @param int $indent The column the keys or "-" indicators of the nearest block collection sit at, that
+     *                    collection being the node itself or the one it belongs to.
+     * @param int $column The column the caller left the line at, as behind `- ` or `k: `. It is 0 at the start of a
+     *                    line, where the node writes its own indentation.
      *
      * @return iterable<string>
      */
     public function dump(
         YamlNode $node,
-        bool $forceRecreate,
-        LineBreak $lineBreak = LineBreak::LF,
+        DumpOptions $options,
         int $indent = 0,
         int $column = 0,
     ): iterable;

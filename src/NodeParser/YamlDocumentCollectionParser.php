@@ -36,7 +36,7 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
 
     /**
      * @throws ParserException If a parent is provided. The interface allows a parent, but a YamlDocumentCollection is
-     *                         the root element and can never have one.
+     *                         the root element and can never have one. Also if the YAML is not UTF-8.
      */
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
@@ -89,8 +89,28 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
             $setParentCallbacks[] = $setParent;
         };
 
+        // YAML 1.2.2 section 5.2 tells the encoding from the first four bytes, with or without a byte order mark
+        $head = $yaml->newFromSelf($yaml->start, 4)->read();
+        $unsupportedEncoding = match (true) {
+            str_starts_with($head, "\x00\x00\xFE\xFF"), str_starts_with($head, "\x00\x00\x00") => 'UTF-32BE',
+            str_starts_with($head, "\xFF\xFE\x00\x00"), substr($head, 1) === "\x00\x00\x00" => 'UTF-32LE',
+            str_starts_with($head, "\xFE\xFF"), str_starts_with($head, "\x00") => 'UTF-16BE',
+            str_starts_with($head, "\xFF\xFE"), substr($head, 1, 1) === "\x00" => 'UTF-16LE',
+            default => null,
+        };
+        if ($unsupportedEncoding !== null) {
+            throw new ParserException(\sprintf(
+                'The YAML is encoded in %s, but YAML Surgeon reads UTF-8 only.',
+                $unsupportedEncoding,
+            ));
+        }
+
+        $byteOrderMark = "\xEF\xBB\xBF";
+        $hasByteOrderMark = str_starts_with($head, $byteOrderMark);
+
         $position = $yaml->start;
-        $regionStart = $yaml->start;
+        $regionStart = $hasByteOrderMark ? $yaml->start + \strlen($byteOrderMark) : $yaml->start;
+        $lineNumber = 0;
         $regionHeader = '';
         $prefixStart = null;
         $prefixText = '';
@@ -102,10 +122,24 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
         foreach ($yaml->lines() as $line) {
             $lineStart = $position;
             $position += \strlen($line);
+            $lineNumber++;
+
+            // A line break never splits a UTF-8 character, so checking line by line finds every invalid byte
+            if (preg_match('//u', $line) !== 1) {
+                throw new ParserException(\sprintf('The YAML is not valid UTF-8 on line %d.', $lineNumber));
+            }
 
             // The first line decides the line break of the whole file
-            if ($lineStart === $yaml->start && str_ends_with($line, "\r\n")) {
-                $lineBreak = LineBreak::CRLF;
+            if ($lineStart === $yaml->start) {
+                if (str_ends_with($line, "\r\n")) {
+                    $lineBreak = LineBreak::CRLF;
+                }
+
+                // The byte order mark belongs to the file and not to the first document
+                if ($hasByteOrderMark) {
+                    $lineStart = $regionStart;
+                    $line = substr($line, \strlen($byteOrderMark));
+                }
             }
 
             // Directives, comments and blank lines are held back, because they may introduce the document that
@@ -201,7 +235,7 @@ class YamlDocumentCollectionParser extends AbstractNodeParser implements NodePar
 
         $collection = new YamlDocumentCollection(
             $documents,
-            format: new DocumentCollectionFormat()->withLineBreak($lineBreak),
+            format: new DocumentCollectionFormat()->withLineBreak($lineBreak)->withHasByteOrderMark($hasByteOrderMark),
             yaml: $yaml,
         );
         foreach ($setParentCallbacks as $setParent) {

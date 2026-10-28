@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Dumper;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
@@ -16,6 +17,7 @@ use YamlSurgeon\Format\DocumentCollectionFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Directive;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
@@ -30,6 +32,7 @@ use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\NodeDumper\DirectiveDumperInterface;
 use YamlSurgeon\NodeDumper\NodeDumperCollection;
 use YamlSurgeon\NodeDumper\NodeDumperInterface;
 use YamlSurgeon\Tests\Support\InMemoryFileWrapper;
@@ -43,6 +46,7 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(DumperException::class)]
 #[UsesClass(Anchor::class)]
 #[UsesClass(DocumentCollectionFormat::class)]
+#[UsesClass(DumpOptions::class)]
 #[UsesClass(StringFormat::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -55,13 +59,12 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat()
-            ->withLineBreak(LineBreak::CRLF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($documents, $forceRecreate, LineBreak::CRLF)
+            ->with($documents, new DumpOptions(forceRecreate: $forceRecreate))
             ->willReturn(["foo: bar\n", "---\n", "baz: qux\n"])
         ;
 
@@ -74,7 +77,7 @@ final class DumperTest extends TestCase
 
         $this->assertSame(
             "foo: bar\n---\nbaz: qux\n",
-            new Dumper($nodeDumpers)->asString($documents, $forceRecreate),
+            new Dumper($nodeDumpers)->asString($documents, forceRecreate: $forceRecreate),
             'The dumper should join the chunks the node dumper yields.',
         );
     }
@@ -86,13 +89,12 @@ final class DumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         $reflection = new \ReflectionObject($documents);
         $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat()
-            ->withLineBreak(LineBreak::CRLF));
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($documents, $forceRecreate, LineBreak::CRLF)
+            ->with($documents, new DumpOptions(forceRecreate: $forceRecreate))
             ->willReturn(["foo: bar\n", "---\n", "baz: qux\n"])
         ;
 
@@ -103,7 +105,7 @@ final class DumperTest extends TestCase
             ->willReturn($nodeDumper)
         ;
 
-        new Dumper($nodeDumpers)->writeFile($documents, $filename, $forceRecreate);
+        new Dumper($nodeDumpers)->writeFile($documents, $filename, forceRecreate: $forceRecreate);
 
         $this->assertSame(
             "foo: bar\n---\nbaz: qux\n",
@@ -128,6 +130,45 @@ final class DumperTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideEveryLineEndsWithTheLineBreakOfTheDocumentCollectionCases')]
+    public function testEveryLineEndsWithTheLineBreakOfTheDocumentCollection(
+        LineBreak $lineBreak,
+        string $expectedYaml,
+    ): void {
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue(
+            $documents,
+            new DocumentCollectionFormat()->withLineBreak($lineBreak),
+        );
+
+        $nodeDumper = $this->createStub(NodeDumperInterface::class);
+        $nodeDumper->method('dump')->willReturn(["a: 1\r\n", "b:\n  - 2\r\n", "\n"]);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
+
+        $this->assertSame(
+            $expectedYaml,
+            new Dumper($nodeDumpers)->asString($documents),
+            'Every line should end with the line break of the document collection, the copied lines included.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{lineBreak: LineBreak, expectedYaml: string}>
+     */
+    public static function provideEveryLineEndsWithTheLineBreakOfTheDocumentCollectionCases(): iterable
+    {
+        yield 'line feeds' => ['lineBreak' => LineBreak::LF, 'expectedYaml' => "a: 1\nb:\n  - 2\n\n"];
+
+        yield 'carriage returns and line feeds' => [
+            'lineBreak' => LineBreak::CRLF,
+            'expectedYaml' => "a: 1\r\nb:\r\n  - 2\r\n\r\n",
+        ];
+    }
+
     public function testAsStringDoesNotRegenerateByDefault(): void
     {
         $documents = $this->createStub(YamlDocumentCollection::class);
@@ -137,7 +178,11 @@ final class DumperTest extends TestCase
             ->withLineBreak(LineBreak::CRLF));
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
-        $nodeDumper->expects($this->once())->method('dump')->with($documents, false, LineBreak::CRLF)->willReturn([]);
+        $nodeDumper->expects($this->once())
+            ->method('dump')
+            ->with($documents, new DumpOptions())
+            ->willReturn([])
+        ;
 
         $nodeDumpers = $this->createStub(NodeDumperCollection::class);
         $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
@@ -168,7 +213,7 @@ final class DumperTest extends TestCase
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($node, false, LineBreak::CRLF, 0, 0)
+            ->with($node, new DumpOptions(), 0, 0)
             ->willReturn(['x'])
         ;
 
@@ -199,7 +244,7 @@ final class DumperTest extends TestCase
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($node, false, LineBreak::LF, 0, 0)
+            ->with($node, new DumpOptions(), 0, 0)
             ->willReturn(['x'])
         ;
 
@@ -210,6 +255,213 @@ final class DumperTest extends TestCase
             "x\n",
             new Dumper($nodeDumpers)->asString($node),
             'A node outside a file should end in a line feed.',
+        );
+    }
+
+    #[DataProvider('provideTheDirectivesOfItsDocumentStandAboveANodeCases')]
+    public function testTheDirectivesOfItsDocumentStandAboveANode(
+        ?Anchor $anchor,
+        bool $isBlockCollection,
+        int $expectedColumn,
+        string $expectedYaml,
+    ): void {
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+
+        $directives = [$this->createStub(Directive::class), $this->createStub(Directive::class)];
+
+        $directiveDumper = $this->createMock(DirectiveDumperInterface::class);
+        $directiveDumper->expects($this->exactly(2))
+            ->method('dump')
+            ->willReturnMap([
+                [$directives[0], "%YAML 1.2\n"],
+                [$directives[1], "%TAG !e! tag:e.com,2026:\n"],
+            ])
+        ;
+
+        $document = $this->createStub(YamlDocument::class);
+        $reflection = new \ReflectionObject($document);
+        $reflection->getProperty('parent')->setValue($document, $documents);
+        $reflection->getProperty('directives')->setRawValue($document, $directives);
+
+        $trailingComment = $this->createStub(Comment::class);
+        $reflection = new \ReflectionClass(Comment::class);
+        $reflection->getProperty('comment')->setRawValue($trailingComment, 'c');
+        $reflection->getProperty('spacesBefore')->setRawValue($trailingComment, 1);
+        $reflection->getProperty('leadingSpaces')->setRawValue($trailingComment, 1);
+
+        $node = $this->createStub($isBlockCollection ? YamlMapping::class : YamlNull::class);
+        $reflection = new \ReflectionObject($node);
+        $reflection->getProperty('parent')->setValue($node, $document);
+        $reflection->getProperty('yaml')->setValue($node, null);
+        $reflection->getProperty('lineComment')->setRawValue($node, null);
+        $reflection->getProperty('trailingComment')->setRawValue($node, $isBlockCollection ? $trailingComment : null);
+        $reflection->getProperty('anchor')->setRawValue($node, $anchor);
+        $reflection->getProperty('tag')->setRawValue($node, null);
+        if ($isBlockCollection) {
+            $reflection->getProperty('data')->setRawValue($node, [$this->createStub(YamlNode::class)]);
+        }
+
+        $nodeDumper = $this->createMock(NodeDumperInterface::class);
+        $nodeDumper->expects($this->once())
+            ->method('dump')
+            ->with($node, new DumpOptions(), 0, $expectedColumn)
+            ->willReturn([$isBlockCollection ? "a: 1\n" : 'x'])
+        ;
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
+
+        $this->assertSame(
+            $expectedYaml,
+            new Dumper($nodeDumpers, $directiveDumper)->asString($node),
+            'A tag of the node can depend on a directive, so the directives should stand above the node.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     anchor: ?Anchor,
+     *     isBlockCollection: bool,
+     *     expectedColumn: int,
+     *     expectedYaml: string,
+     * }>
+     */
+    public static function provideTheDirectivesOfItsDocumentStandAboveANodeCases(): iterable
+    {
+        yield 'a scalar' => [
+            'anchor' => null,
+            'isBlockCollection' => false,
+            'expectedColumn' => 0,
+            'expectedYaml' => "%YAML 1.2\n%TAG !e! tag:e.com,2026:\n---\nx\n",
+        ];
+
+        yield 'an anchored scalar' => [
+            'anchor' => new Anchor(name: 'a'),
+            'isBlockCollection' => false,
+            'expectedColumn' => 7,
+            'expectedYaml' => "%YAML 1.2\n%TAG !e! tag:e.com,2026:\n--- &a x\n",
+        ];
+
+        yield 'a block collection with a trailing comment' => [
+            'anchor' => null,
+            'isBlockCollection' => true,
+            'expectedColumn' => 0,
+            'expectedYaml' => "%YAML 1.2\n%TAG !e! tag:e.com,2026:\n--- # c\na: 1\n",
+        ];
+    }
+
+    public function testTheDirectivesOfItsDocumentStandAboveAnEntry(): void
+    {
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat()
+            ->withLineBreak(LineBreak::CRLF));
+
+        $directive = $this->createStub(Directive::class);
+
+        $directiveDumper = $this->createMock(DirectiveDumperInterface::class);
+        $directiveDumper->expects($this->once())->method('dump')->with($directive)->willReturn("%YAML 1.2\n");
+
+        $document = $this->createStub(YamlDocument::class);
+        $reflection = new \ReflectionObject($document);
+        $reflection->getProperty('parent')->setValue($document, $documents);
+        $reflection->getProperty('directives')->setRawValue($document, [$directive]);
+
+        $mapping = $this->createStub(YamlMapping::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($mapping, $document);
+
+        $entry = $this->createStub(YamlMappingKeyValuePair::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($entry, $mapping);
+
+        $nodeDumper = $this->createStub(NodeDumperInterface::class);
+        $nodeDumper->method('dump')->willReturn(["a: 1\r\n"]);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
+
+        $this->assertSame(
+            "%YAML 1.2\r\n---\r\na: 1\r\n",
+            new Dumper($nodeDumpers, $directiveDumper)->asString($entry),
+            'The directives of the document should stand above an entry too, with the line break of the file.',
+        );
+    }
+
+    #[DataProvider('provideTheDirectivesOfItsDocumentCanBeLeftOutCases')]
+    public function testTheDirectivesOfItsDocumentCanBeLeftOut(bool $writesFile): void
+    {
+        $documents = $this->createStub(YamlDocumentCollection::class);
+        $reflection = new \ReflectionObject($documents);
+        $reflection->getProperty('parent')->setValue($documents, null);
+        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+
+        $directiveDumper = $this->createMock(DirectiveDumperInterface::class);
+        $directiveDumper->expects($this->never())->method('dump');
+
+        $document = $this->createStub(YamlDocument::class);
+        $reflection = new \ReflectionObject($document);
+        $reflection->getProperty('parent')->setValue($document, $documents);
+        $reflection->getProperty('directives')->setRawValue($document, [$this->createStub(Directive::class)]);
+
+        $node = $this->createStub(YamlNull::class);
+        $reflection = new \ReflectionObject($node);
+        $reflection->getProperty('parent')->setValue($node, $document);
+        $reflection->getProperty('yaml')->setValue($node, null);
+        $reflection->getProperty('lineComment')->setRawValue($node, null);
+        $reflection->getProperty('trailingComment')->setRawValue($node, null);
+        $reflection->getProperty('anchor')->setRawValue($node, null);
+        $reflection->getProperty('tag')->setRawValue($node, null);
+
+        $nodeDumper = $this->createStub(NodeDumperInterface::class);
+        $nodeDumper->method('dump')->willReturn(["x\n"]);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
+
+        if ($writesFile) {
+            $filename = tempnam(sys_get_temp_dir(), 'DumperTest');
+            new Dumper($nodeDumpers, $directiveDumper)->writeFile($node, $filename, withDirectives: false);
+            $yaml = file_get_contents($filename);
+            unlink($filename);
+        } else {
+            $yaml = new Dumper($nodeDumpers, $directiveDumper)->asString($node, withDirectives: false);
+        }
+
+        $this->assertSame("x\n", $yaml, 'The YAML should hold the node without the directives of its document.');
+    }
+
+    /**
+     * @return iterable<string, array{writesFile: bool}>
+     */
+    public static function provideTheDirectivesOfItsDocumentCanBeLeftOutCases(): iterable
+    {
+        yield 'as a string' => ['writesFile' => false];
+
+        yield 'to a file' => ['writesFile' => true];
+    }
+
+    public function testADocumentIsLeftToItsDumperWithoutItsDirectives(): void
+    {
+        $document = $this->createStub(YamlDocument::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($document, null);
+
+        $documentDumper = $this->createMock(NodeDumperInterface::class);
+        $documentDumper->expects($this->once())
+            ->method('dump')
+            ->with($document, new DumpOptions(withDirectives: false))
+            ->willReturn(["a: 1\n"])
+        ;
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($documentDumper);
+
+        $this->assertSame(
+            "a: 1\n",
+            new Dumper($nodeDumpers)->asString($document, withDirectives: false),
+            'The document dumper should be told to leave out the directives.',
         );
     }
 
@@ -225,7 +477,7 @@ final class DumperTest extends TestCase
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($node, true, LineBreak::LF)
+            ->with($node, new DumpOptions(forceRecreate: true))
             ->willReturn(['a: 1'])
         ;
 
@@ -234,7 +486,7 @@ final class DumperTest extends TestCase
 
         $this->assertSame(
             'a: 1',
-            new Dumper($nodeDumpers)->asString($node, true),
+            new Dumper($nodeDumpers)->asString($node, forceRecreate: true),
             'A document or an entry writes the comments and properties of its value itself.',
         );
     }
@@ -315,7 +567,7 @@ final class DumperTest extends TestCase
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($node, false, LineBreak::LF, 0, 7)
+            ->with($node, new DumpOptions(), 0, 7)
             ->willReturn(['x'])
         ;
 
@@ -353,7 +605,7 @@ final class DumperTest extends TestCase
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($node, false, LineBreak::LF, 0, 0)
+            ->with($node, new DumpOptions(), 0, 0)
             ->willReturn(['x'])
         ;
 
@@ -417,7 +669,7 @@ final class DumperTest extends TestCase
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($node, false, LineBreak::LF, 0, 0)
+            ->with($node, new DumpOptions(), 0, 0)
             ->willReturn(["a: 1\n"])
         ;
 
@@ -507,7 +759,7 @@ final class DumperTest extends TestCase
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($node, $forceRecreate, LineBreak::LF, 0, $expectedColumn)
+            ->with($node, new DumpOptions(forceRecreate: $forceRecreate), 0, $expectedColumn)
             ->willReturn([$expectedColumn > 0 ? 'x' : "x\n"])
         ;
 
@@ -516,7 +768,7 @@ final class DumperTest extends TestCase
 
         $this->assertSame(
             $expectedYaml,
-            new Dumper($nodeDumpers)->asString($node, $forceRecreate),
+            new Dumper($nodeDumpers)->asString($node, forceRecreate: $forceRecreate),
             'The tag should stand in front of the node, which stays on the line below the tag only when it must.',
         );
     }
@@ -744,7 +996,7 @@ final class DumperTest extends TestCase
 
         $this->assertSame(
             "# c\nx # d\n",
-            new Dumper($nodeDumpers)->asString($node, $forceRecreate),
+            new Dumper($nodeDumpers)->asString($node, forceRecreate: $forceRecreate),
             'Each comment should be written once, by the copy of the node when its source holds it.',
         );
     }
@@ -876,7 +1128,7 @@ final class DumperTest extends TestCase
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($node, false, LineBreak::LF, 0, 0)
+            ->with($node, new DumpOptions(), 0, 0)
             ->willReturn(["a: 1\n"])
         ;
 
@@ -1012,7 +1264,11 @@ final class DumperTest extends TestCase
             ->withLineBreak(LineBreak::CRLF));
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
-        $nodeDumper->expects($this->once())->method('dump')->with($documents, false, LineBreak::CRLF)->willReturn([]);
+        $nodeDumper->expects($this->once())
+            ->method('dump')
+            ->with($documents, new DumpOptions())
+            ->willReturn([])
+        ;
 
         $nodeDumpers = $this->createStub(NodeDumperCollection::class);
         $nodeDumpers->method('getDumper')->willReturn($nodeDumper);

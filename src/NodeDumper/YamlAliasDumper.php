@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlNode;
 
@@ -25,12 +25,11 @@ class YamlAliasDumper implements NodeDumperInterface
      */
     public function dump(
         YamlNode $node,
-        bool $forceRecreate,
-        LineBreak $lineBreak = LineBreak::LF,
+        DumpOptions $options,
         int $indent = 0,
         int $column = 0,
     ): iterable {
-        if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
+        if (!$options->forceRecreate && !$node->wasChanged && $node->yaml !== null) {
             yield from $this->copyFromSource($node, $indent, $column);
 
             return;

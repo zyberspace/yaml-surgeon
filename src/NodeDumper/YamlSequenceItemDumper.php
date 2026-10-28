@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
@@ -35,12 +35,11 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
      */
     public function dump(
         YamlNode $node,
-        bool $forceRecreate,
-        LineBreak $lineBreak = LineBreak::LF,
+        DumpOptions $options,
         int $indent = 0,
         int $column = 0,
     ): iterable {
-        if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
+        if (!$options->forceRecreate && !$node->wasChanged && $node->yaml !== null) {
             yield from $this->copyFromSource($node, $indent, $column);
 
             return;
@@ -53,7 +52,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         $value = $node->value;
         $format = $node->format;
         $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
-        $isValueCopied = !$forceRecreate && !$value->wasChanged && $value->yaml !== null;
+        $isValueCopied = !$options->forceRecreate && !$value->wasChanged && $value->yaml !== null;
         $isBlockCollection = ($value instanceof YamlMapping || $value instanceof YamlSequence) && $value->data !== [];
         [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
         $isCommentInFrontOfProperties = $format->isValueCommentInFrontOfProperties && $properties !== '';
@@ -81,7 +80,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             $column !== 0
             && ($format->blankLinesBefore !== '' || $node->lineComment !== null || $valueLineComment !== null)
         ) {
-            yield $lineBreak->value;
+            yield "\n";
 
             $column = 0;
         }
@@ -92,7 +91,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
 
         foreach ([$node->lineComment, $valueLineComment] as $lineComment) {
             if ($lineComment !== null) {
-                yield $this->writeLineComment($lineComment, $shift, $lineBreak);
+                yield $this->writeLineComment($lineComment, $shift);
             }
         }
 
@@ -104,7 +103,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         // indentation, at the distance it had to its key or "-". A document's root node has no such distance, so a
         // copy of it moves behind the indicator.
         $isLineBelowIndicator = str_contains($format->whitespaceAfterIndicator, "\n");
-        $isCopiedFromBelow = !$forceRecreate
+        $isCopiedFromBelow = !$options->forceRecreate
             && !$value->wasChanged
             && $value->yaml !== null
             && (
@@ -144,7 +143,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         $isLineEnded = false;
         if ($indicatorLineComments !== []) {
             foreach ($indicatorLineComments as $trailingComment) {
-                yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
+                yield $this->writeTrailingComment($trailingComment, \strlen($line));
             }
 
             $isLineEnded = true;
@@ -154,19 +153,19 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         // A scalar below a comment takes the step of the sequence around the item. A sequence in the column of its
         // key has no step, but the scalar has to stand right of the "-". An item outside a sequence gets the default.
         $parentStep = max(1, $node->parent->format->indentation ?? 2);
-        $lineBreakAndIndent = $lineBreak->value.str_repeat(' ', $indent + $parentStep);
+        $lineBreakAndIndent = "\n".str_repeat(' ', $indent + $parentStep);
 
         if ($properties !== '') {
             if ($isCommentInFrontOfProperties && $valueCommentBehindIndicator !== null) {
                 $lastLineBreak = strrpos($whitespaceAfterIndicator, "\n");
                 [$inFront, $whitespaceAfterIndicator] = $lastLineBreak === false
-                    ? [$lineBreak->value, substr($lineBreakAndIndent, \strlen($lineBreak->value))]
+                    ? ["\n", substr($lineBreakAndIndent, 1)]
                     : [
                         substr($whitespaceAfterIndicator, 0, $lastLineBreak + 1),
                         substr($whitespaceAfterIndicator, $lastLineBreak + 1),
                     ];
 
-                yield $inFront.$this->writeLineComment($valueCommentBehindIndicator, $shift, $lineBreak);
+                yield $inFront.$this->writeLineComment($valueCommentBehindIndicator, $shift);
 
                 $line = '';
                 $valueCommentBehindIndicator = null;
@@ -181,7 +180,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
 
             if ($propertiesLineComments !== []) {
                 foreach ($propertiesLineComments as $trailingComment) {
-                    yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
+                    yield $this->writeTrailingComment($trailingComment, \strlen($line));
                 }
 
                 $isLineEnded = true;
@@ -195,11 +194,11 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             $inFront = match (true) {
                 $properties === '' => str_contains($format->whitespaceAfterIndicator, "\n")
                     ? rtrim($format->whitespaceAfterIndicator, ' ')
-                    : $lineBreak->value,
+                    : "\n",
                 str_contains($whitespace, "\n") => rtrim($whitespace, ' '),
                 default => $whitespace === '' ? ' ' : $whitespace,
             };
-            $written = $inFront.$this->writeLineComment($valueCommentBehindIndicator, $shift, $lineBreak);
+            $written = $inFront.$this->writeLineComment($valueCommentBehindIndicator, $shift);
 
             yield $written;
 
@@ -212,14 +211,14 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         $valueIndent = $indent;
         $separator = match (true) {
             $valueCommentBehindIndicator !== null => $format->whitespaceBeforeValue === ''
-                ? substr($lineBreakAndIndent, \strlen($lineBreak->value))
+                ? substr($lineBreakAndIndent, 1)
                 : substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1),
             $isLineEnded && !$startsLine => $isLineBelowIndicator
                 ? $whitespaceAfterIndicator
                 : $lineBreakAndIndent,
-            $isLineEnded => $lineBreak->value,
-            $properties === '' => $startsLine ? $lineBreak->value : $whitespaceAfterIndicator,
-            $startsLine => $isBelowProperties ? $whitespace : $lineBreak->value,
+            $isLineEnded => "\n",
+            $properties === '' => $startsLine ? "\n" : $whitespaceAfterIndicator,
+            $startsLine => $isBelowProperties ? $whitespace : "\n",
             $isBelowProperties && $format->whitespaceBeforeValue !== '' => rtrim($whitespace, ' ')
                 .substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1),
             default => $isBelowProperties ? ' ' : $whitespace,
@@ -240,10 +239,16 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
 
         // An empty value writes nothing, so it gets no separator either
         $valueDumper = $this->nodeDumpers->getDumper($value::class);
-        foreach ($valueDumper->dump($value, $forceRecreate, $lineBreak, $valueIndent, $valueColumn) as $chunk) {
+        $valueChunks = $valueDumper->dump(
+            $value,
+            $options,
+            $valueIndent,
+            $valueColumn,
+        );
+        foreach ($valueChunks as $chunk) {
             if ($chunk !== '') {
                 // A value that moves to the line below leaves no space behind the indicator
-                $written = (str_starts_with($chunk, $lineBreak->value) ? rtrim($separator, ' ') : $separator).$chunk;
+                $written = (str_starts_with($chunk, "\n") ? rtrim($separator, ' ') : $separator).$chunk;
 
                 yield $written;
 
@@ -262,7 +267,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
             )
             && !($isValueCopied && $this->isTrailingCommentInSource($value))
         ) {
-            yield $this->writeTrailingComment($value->trailingComment, \strlen($line), $lineBreak);
+            yield $this->writeTrailingComment($value->trailingComment, \strlen($line));
         }
     }
 }

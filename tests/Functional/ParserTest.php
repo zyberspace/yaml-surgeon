@@ -79,6 +79,16 @@ final class ParserTest extends TestCase
         // Symfony throws `ParseException: The built-in tag "!!map" is not implemented`. The PHP YAML extension reads
         // the tag in front of the comment, as we do.
         '0069_comments_behind_a_root_tag.yaml',
+        // Symfony keeps the byte order mark in the first line, so it reads `\u{FEFF}# Settings of the app` as content
+        // and throws `ParseException: Mapping values are not allowed in multi-line blocks`. The PHP YAML extension
+        // removes the mark, as we do.
+        '0072_byte_order_mark.yaml',
+        // Symfony throws `ParseException: Mapping values are not allowed in multi-line blocks` on a comment behind
+        // `%YAML`, and it refuses a `%TAG` directive outright. The PHP YAML extension reads both, as we do.
+        '0073_directives_with_comments.yaml',
+        // Symfony throws `ParseException: Unable to parse … near "... # end of one"`, because the file holds several
+        // documents
+        '0074_comments_around_document_markers.yaml',
     ];
 
     /**

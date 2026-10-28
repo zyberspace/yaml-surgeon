@@ -57,14 +57,25 @@ final class DocumentFormatTest extends TestCase
             $format->isRootNodeCommentInFrontOfProperties,
             'The comment lines of a new root node should not stand in front of its properties.',
         );
-        $this->assertFalse(
-            $format->isRootNodeTrailingCommentBehindMarker,
-            'The trailing comment of a new root node should stand behind its properties.',
-        );
         $this->assertSame(
             '',
             $format->blankLinesBehindRootNode,
             'A new document should have no blank lines behind its root node.',
+        );
+        $this->assertSame(
+            '',
+            $format->blankLinesBeforeStartMarker,
+            'A new document should have no blank lines above its "---" line.',
+        );
+        $this->assertSame(
+            '',
+            $format->whitespaceBehindStartMarker,
+            'The root node of a new document should not start on the "---" line.',
+        );
+        $this->assertSame(
+            '',
+            $format->blankLinesBehindEndMarker,
+            'A new document should have no blank lines below its "..." line.',
         );
     }
 
@@ -170,24 +181,6 @@ final class DocumentFormatTest extends TestCase
         $this->assertFalse($format->isRootNodeCommentInFrontOfProperties, 'The original format should not change.');
     }
 
-    public function testWithIsRootNodeTrailingCommentBehindMarker(): void
-    {
-        $format = new DocumentFormat();
-
-        $newFormat = $format->withIsRootNodeTrailingCommentBehindMarker(true);
-
-        $this->assertNotSame(
-            $format,
-            $newFormat,
-            'withIsRootNodeTrailingCommentBehindMarker() should return a new format.',
-        );
-        $this->assertTrue(
-            $newFormat->isRootNodeTrailingCommentBehindMarker,
-            'The new format should carry the place of the trailing comment it was given.',
-        );
-        $this->assertFalse($format->isRootNodeTrailingCommentBehindMarker, 'The original format should not change.');
-    }
-
     public function testWithWhitespaceBeforeRootNode(): void
     {
         $format = new DocumentFormat();
@@ -201,6 +194,75 @@ final class DocumentFormatTest extends TestCase
             'The new format should carry the whitespace it was given.',
         );
         $this->assertSame('', $format->whitespaceBeforeRootNode, 'The original format should not change.');
+    }
+
+    #[DataProvider('provideEveryBlankLinesSetterKeepsItsValueCases')]
+    public function testEveryBlankLinesSetterKeepsItsValue(string $setter, string $property): void
+    {
+        $format = new DocumentFormat();
+
+        $newFormat = $format->{$setter}("\r\n  \n");
+
+        $this->assertNotSame($format, $newFormat, 'The setter should return a new format.');
+        $this->assertSame("\r\n  \n", $newFormat->{$property}, 'The new format should carry the blank lines.');
+        $this->assertSame('', $format->{$property}, 'The original format should not change.');
+        $this->assertSame('', $format->{$setter}('')->{$property}, 'No blank lines at all should be valid too.');
+    }
+
+    #[DataProvider('provideEveryBlankLinesSetterKeepsItsValueCases')]
+    public function testEveryBlankLinesSetterGuardsAgainstSpacesAtTheEnd(string $setter, string $property): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf(
+            'DocumentFormat $%s must end in a line break when it is not empty.',
+            $property,
+        ));
+
+        new DocumentFormat()->{$setter}("\n  ");
+    }
+
+    /**
+     * @return iterable<string, array{setter: string, property: string}>
+     */
+    public static function provideEveryBlankLinesSetterKeepsItsValueCases(): iterable
+    {
+        yield 'behind the root node' => [
+            'setter' => 'withBlankLinesBehindRootNode',
+            'property' => 'blankLinesBehindRootNode',
+        ];
+
+        yield 'above the start marker' => [
+            'setter' => 'withBlankLinesBeforeStartMarker',
+            'property' => 'blankLinesBeforeStartMarker',
+        ];
+
+        yield 'behind the end marker' => [
+            'setter' => 'withBlankLinesBehindEndMarker',
+            'property' => 'blankLinesBehindEndMarker',
+        ];
+    }
+
+    public function testWithWhitespaceBehindStartMarker(): void
+    {
+        $format = new DocumentFormat();
+
+        $newFormat = $format->withWhitespaceBehindStartMarker('   ');
+
+        $this->assertNotSame($format, $newFormat, 'withWhitespaceBehindStartMarker() should return a new format.');
+        $this->assertSame(
+            '   ',
+            $newFormat->whitespaceBehindStartMarker,
+            'The new format should carry the spaces it was given.',
+        );
+        $this->assertSame('', $format->whitespaceBehindStartMarker, 'The original format should not change.');
+    }
+
+    public function testWithWhitespaceBehindStartMarkerGuardsAgainstALineBreak(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('DocumentFormat $whitespaceBehindStartMarker must be spaces only.');
+
+        new DocumentFormat()->withWhitespaceBehindStartMarker(" \n");
     }
 
     #[DataProvider('provideEveryWhitespaceSetterValidatesItsValueCases')]
@@ -232,6 +294,21 @@ final class DocumentFormatTest extends TestCase
         yield 'behind the root node' => [
             'setter' => 'withBlankLinesBehindRootNode',
             'expectedMessage' => 'DocumentFormat $blankLinesBehindRootNode must be whitespace only.',
+        ];
+
+        yield 'above the start marker' => [
+            'setter' => 'withBlankLinesBeforeStartMarker',
+            'expectedMessage' => 'DocumentFormat $blankLinesBeforeStartMarker must be whitespace only.',
+        ];
+
+        yield 'behind the start marker' => [
+            'setter' => 'withWhitespaceBehindStartMarker',
+            'expectedMessage' => 'DocumentFormat $whitespaceBehindStartMarker must be spaces only.',
+        ];
+
+        yield 'behind the end marker' => [
+            'setter' => 'withBlankLinesBehindEndMarker',
+            'expectedMessage' => 'DocumentFormat $blankLinesBehindEndMarker must be whitespace only.',
         ];
     }
 }

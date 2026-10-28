@@ -119,9 +119,17 @@ decides on its own how to write its node:
 - It writes a changed node from its data and its format.
 
 A changed collection writes its own structure and hands each child to the dumper of that child. So the unchanged
-children inside a changed collection are still copied. The dumpers yield the YAML in chunks, so `writeFile()` never
-holds a large file in memory. Every line break a dumper generates is the line break of the first line of the file,
-which `DocumentCollectionFormat` records. A copied line keeps its own line break.
+children inside a changed collection are still copied. `Dumper` turns the arguments of `asString()` and `writeFile()`
+into one `DumpOptions` object, and each node dumper passes this object to the dumpers of its children. One of these
+options is `forceRecreate`, which makes every dumper write its node from its data and its format, even an unchanged
+node.
+
+The dumpers yield the YAML in chunks, so `writeFile()` never holds a large file in memory. The node dumpers write `\n`
+line breaks, while a copied line still ends with the line break of their source YAML. `Dumper` turns every `\n` and
+`\r\n` in these chunks into the line break set in the parent document collection, in
+`DocumentCollectionFormat::$lineBreak`. The parser reads this line break from the first line of the file. So a file
+with `\r\n` line breaks keeps them in the lines a dumper writes as well. A node without a document collection above it,
+such as a node built in code, gets `\n` line breaks.
 
 ## Learn More
 

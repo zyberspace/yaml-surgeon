@@ -9,8 +9,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\ChompingIndicator;
-use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\BlockCollectionFormat;
@@ -39,6 +39,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlSequenceItemDumper::class)]
 #[UsesClass(Anchor::class)]
+#[UsesClass(DumpOptions::class)]
 #[UsesClass(StringFormat::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -69,7 +70,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ["  - 1 # c\n"],
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'An unchanged item should be copied from its source, moved to its indentation.',
@@ -103,7 +104,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, $forceRecreate, LineBreak::LF, 0, 2)
+            ->with($value, new DumpOptions(forceRecreate: $forceRecreate), 0, 2)
             ->willReturn(['x'])
         ;
 
@@ -113,7 +114,9 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ['-', ' x'],
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, $forceRecreate),
+                new YamlSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(forceRecreate: $forceRecreate)),
                 false,
             ),
             'A changed item, or any item in a forced dump, should be regenerated instead of copied.',
@@ -159,7 +162,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::CRLF, 2, 4)
+            ->with($value, new DumpOptions(), 2, 4)
             ->willReturn($valueChunks)
         ;
 
@@ -171,7 +174,7 @@ final class YamlSequenceItemDumperTest extends TestCase
             iterator_to_array(
                 new YamlSequenceItemDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($item, false, LineBreak::CRLF, 2, $column),
+                    ->dump($item, new DumpOptions(), 2, $column),
                 false,
             ),
             'A scalar value should be written behind its indicator, with a space in front of its first chunk.',
@@ -243,7 +246,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, $forceRecreate, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(forceRecreate: $forceRecreate), 0, $expectedColumn)
             ->willReturn([$expectedColumn > 0 ? 'v' : "  v\n"])
         ;
 
@@ -253,7 +256,9 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, $forceRecreate),
+                new YamlSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(forceRecreate: $forceRecreate)),
                 false,
             ),
             'A value should start on the line the format records, unless it is a copy that can not move there.',
@@ -368,7 +373,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, 2)
+            ->with($value, new DumpOptions(), 0, 2)
             ->willReturn(["v\n"])
         ;
 
@@ -377,7 +382,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             ['-', " v\n"],
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
+                false,
+            ),
             'A copied value from behind its indicator should stay behind its indicator.',
         );
     }
@@ -412,7 +420,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 4, 4)
+            ->with($value, new DumpOptions(), 4, 4)
             ->willReturn(["a: 1\n"])
         ;
 
@@ -422,7 +430,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ['  -', " a: 1\n"],
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'A new block collection should start behind its indicator, two columns further in.',
@@ -462,7 +470,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, 2)
+            ->with($value, new DumpOptions(), 0, 2)
             ->willReturn(['[]'])
         ;
 
@@ -471,7 +479,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             ['-', ' []'],
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
+                false,
+            ),
             'An empty block collection is written in flow style, which stands behind its indicator.',
         );
     }
@@ -516,7 +527,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, $expectedIndent, $expectedColumn)
+            ->with($value, new DumpOptions(), $expectedIndent, $expectedColumn)
             ->willReturn([$valueChunk])
         ;
 
@@ -526,7 +537,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'A regenerated collection should keep the line and the step it had under its item.',
@@ -617,7 +628,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 1, 0)
+            ->with($value, new DumpOptions(), 1, 0)
             ->willReturn([" - a\n"])
         ;
 
@@ -626,7 +637,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             ['-', "\n - a\n"],
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
+                false,
+            ),
             'A sequence at the column of its key has no step, so below an indicator it should move one column in.',
         );
     }
@@ -661,7 +675,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(), 0, $expectedColumn)
             ->willReturn($valueChunks)
         ;
 
@@ -670,7 +684,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             $expectedChunks,
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
+                false,
+            ),
             'The properties of a scalar should stand between the indicator and the scalar.',
         );
     }
@@ -747,7 +764,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, $expectedIndent, $expectedIndent)
+            ->with($value, new DumpOptions(), $expectedIndent, $expectedIndent)
             ->willReturn(["a: 1\n"])
         ;
 
@@ -757,7 +774,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'A new block collection should start one space behind its properties, and its further lines in that '
@@ -821,7 +838,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ['    -', " &a\n      !t", ' x'],
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 4),
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions(), 4),
                 false,
             ),
             'A sequence moved from column two to column four should move the tag below the anchor by two columns.',
@@ -866,7 +883,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 10, 10)
+            ->with($value, new DumpOptions(), 10, 10)
             ->willReturn(["b: 1\n"])
         ;
 
@@ -876,7 +893,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ['  -', ' &a', "    b: 1\n"],
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'A collection behind its properties should keep the column it had behind its indicator.',
@@ -914,7 +931,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 2, 0)
+            ->with($value, new DumpOptions(), 2, 0)
             ->willReturn(["  b: 1\n"])
         ;
 
@@ -923,7 +940,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             ['-', ' &a', "  \n  b: 1\n"],
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
+                false,
+            ),
             'A collection on the line below its properties should stay there.',
         );
     }
@@ -967,7 +987,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ["  # item\n", "  # value\n", '  -', ' x'],
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'The comment lines of the item and of its value should stand in front of the indicator.',
@@ -1024,7 +1044,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(), 0, $expectedColumn)
             ->willReturn([$expectedColumn > 0 ? 'v' : "  # own\n  v # end\n"])
         ;
 
@@ -1033,7 +1053,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             $expectedChunks,
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
+                false,
+            ),
             'A copied value that holds its comments should write them itself, and the item should write the others.',
         );
     }
@@ -1083,7 +1106,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ["\n\n", '  -'],
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'The blank lines in front of the item should be written back.',
@@ -1119,7 +1142,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(), 0, $expectedColumn)
             ->willReturn(['x'])
         ;
 
@@ -1128,7 +1151,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             $expectedChunks,
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
+                false,
+            ),
             'The properties should stand where the whitespace behind the indicator puts them.',
         );
     }
@@ -1209,7 +1235,9 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::CRLF, 2, 2),
+                new YamlSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(), 2, 2),
                 false,
             ),
             'Behind another indicator, the blank lines and the comment lines should start the item on the next line.',
@@ -1227,24 +1255,24 @@ final class YamlSequenceItemDumperTest extends TestCase
     public static function provideDumpMovesTheItemBelowAnotherIndicatorForItsBlankLinesAndCommentLinesCases(): iterable
     {
         yield 'blank lines' => [
-            'blankLinesBefore' => "\r\n",
+            'blankLinesBefore' => "\n",
             'hasItemComment' => false,
             'hasValueComment' => false,
-            'expectedChunks' => ["\r\n", "\r\n", '  -'],
+            'expectedChunks' => ["\n", "\n", '  -'],
         ];
 
         yield 'comment lines of the item' => [
             'blankLinesBefore' => '',
             'hasItemComment' => true,
             'hasValueComment' => false,
-            'expectedChunks' => ["\r\n", "  # item\r\n", '  -'],
+            'expectedChunks' => ["\n", "  # item\n", '  -'],
         ];
 
         yield 'comment lines of the value' => [
             'blankLinesBefore' => '',
             'hasItemComment' => false,
             'hasValueComment' => true,
-            'expectedChunks' => ["\r\n", "  # value\r\n", '  -'],
+            'expectedChunks' => ["\n", "  # value\n", '  -'],
         ];
     }
 
@@ -1292,7 +1320,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'The trailing comment should follow the value, and each further line should start with its \'#\' sign '
@@ -1364,7 +1392,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             $expectedChunks,
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
+                false,
+            ),
             'The comment of an empty value should stand behind the "-" or behind the tag, as the format records.',
         );
     }
@@ -1442,7 +1473,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             ['-', ' |', "\n  x"],
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
+                false,
+            ),
             'The comment behind the header of a block scalar should be left to the scalar.',
         );
     }
@@ -1479,7 +1513,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 4, 0)
+            ->with($value, new DumpOptions(), 4, 0)
             ->willReturn(["    a: 1\n"])
         ;
 
@@ -1489,7 +1523,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ['  -', ' !t', " # c\n       # d", "\n    a: 1\n"],
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'A comment behind the indicator ends the line, so a block collection should start on the next one.',
@@ -1540,7 +1574,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 2, $expectedColumn)
+            ->with($value, new DumpOptions(), 2, $expectedColumn)
             ->willReturn(['x'])
         ;
 
@@ -1550,7 +1584,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ['  -', '   # c', $expectedSeparator.'x'],
             iterator_to_array(
-                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'A comment behind the indicator ends the line, so the scalar should start on the next one.',
@@ -1589,7 +1623,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $this->expectException(DumperException::class);
         $this->expectExceptionMessage('YamlSequenceItemDumper requires the node dumper collection to be set.');
 
-        iterator_to_array(new YamlSequenceItemDumper()->dump($item, false), false);
+        iterator_to_array(new YamlSequenceItemDumper()->dump($item, new DumpOptions()), false);
     }
 
     /**
@@ -1631,7 +1665,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(), 0, $expectedColumn)
             ->willReturn(['v'])
         ;
 
@@ -1640,7 +1674,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             $expectedChunks,
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($entry, new DumpOptions()),
+                false,
+            ),
             'The comment lines of the value should stand where its format records them.',
         );
     }
@@ -1806,7 +1843,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             ['-', "\n  # c\n", '  !t', "\n  # d\n  a: 1\n"],
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
+                false,
+            ),
             'The comment above the tag is not in the source of the copied value, so the item should write it.',
         );
     }
@@ -1854,7 +1894,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             ["# c\n", '-', ' a: 1'],
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($entry, new DumpOptions()),
+                false,
+            ),
             'The comment lines of a block collection should stand in front of the "-".',
         );
     }
@@ -1907,7 +1950,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, $isBlockCollection ? 2 : 0, $expectedColumn)
+            ->with($value, new DumpOptions(), $isBlockCollection ? 2 : 0, $expectedColumn)
             ->willReturn([$isBlockCollection ? '  a: 1' : 'v'])
         ;
 
@@ -1916,7 +1959,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             $expectedChunks,
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($entry, new DumpOptions()),
+                false,
+            ),
             'The comment should stand in front of properties on a line below, and behind properties on its line.',
         );
     }
@@ -2025,7 +2071,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(), 0, $expectedColumn)
             ->willReturn(['v'])
         ;
 
@@ -2034,7 +2080,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             $expectedChunks,
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($entry, new DumpOptions()),
+                false,
+            ),
             'A scalar should start at the line and the indentation its format records.',
         );
     }
@@ -2129,7 +2178,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 2, 0)
+            ->with($value, new DumpOptions(), 2, 0)
             ->willReturn(['  a: 1'])
         ;
 
@@ -2138,7 +2187,10 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $this->assertSame(
             ['-', ' !t', ' # c', "\n  a: 1"],
-            iterator_to_array(new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false), false),
+            iterator_to_array(
+                new YamlSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
+                false,
+            ),
             'A block collection from a line below its tag should stay on that line, below the comment of the tag.',
         );
     }

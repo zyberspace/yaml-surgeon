@@ -13,8 +13,11 @@
    1. [Block Collections](#block-collections)
    2. [Flow Collections](#flow-collections)
 8. [Keys and Entries](#keys-and-entries)
-9. [Spellings YAML Surgeon Does Not Keep](#spellings-yaml-surgeon-does-not-keep)
-10. [Learn More](#learn-more)
+9. [Documents and Document Collections](#documents-and-document-collections)
+   1. [Document Collections](#document-collections)
+   2. [Documents](#documents)
+10. [Spellings YAML Surgeon Does Not Keep](#spellings-yaml-surgeon-does-not-keep)
+11. [Learn More](#learn-more)
 
 Every node has a **format**, an object that records how the node's value is written in the file. The same string can
 be written as `Acme Shop`, `'Acme Shop'` or `"Acme Shop"`, and the format of the node says which one.
@@ -455,6 +458,108 @@ Its four other properties work like those of a mapping entry, with `Indicator` i
 The entries of flow collections have a `FlowMappingKeyValuePairFormat` or a `FlowSequenceItemFormat`, which record the
 spaces around each entry. A `FlowMappingKeyValuePairFormat` records the quotes of the key in `keyType` as well.
 
+## Documents and Document Collections
+
+The format of a document collection records the byte order mark and the line breaks of the file. The format of a
+document records the blank lines and spaces around its `---` and `...` lines and around its **root node**, the node
+that holds the content of the document.
+
+### Document Collections
+
+A `YamlDocumentCollection` has a `DocumentCollectionFormat`. Some editors on Windows write a byte order mark, the
+bytes `EF BB BF`, in front of the first line of a file. This example writes the file without it:
+
+```php
+use YamlSurgeon\Dumper;
+
+$documents = new Parser()->parseFile('config/shop.yaml');
+
+$documents->format = $documents->format->withHasByteOrderMark(false);
+new Dumper()->writeFile($documents, 'config/shop.yaml');
+```
+
+The parser sets `hasByteOrderMark` when the file starts with these bytes, and `Dumper` writes them only when it is
+`true`. `DocumentCollectionFormat` has these properties:
+
+| Property           | Type        | Default | Values                                                                                              |
+| ------------------ | ----------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `hasByteOrderMark` | `bool`      | `false` | `false` (the file starts with its first line)<br>`true` (the file starts with the bytes `EF BB BF`) |
+| `lineBreak`        | `LineBreak` | `LF`    | `LF` (`\n`)<br>`CRLF` (`\r\n`)                                                                      |
+
+The parser reads `lineBreak` from the end of the first line, and keeps `LF` for a file without a line break. `Dumper`
+ends every line it writes with this line break, so change `lineBreak` to convert a file to Windows line breaks:
+
+```php
+use YamlSurgeon\Enum\LineBreak;
+
+$documents->format = $documents->format->withLineBreak(LineBreak::CRLF);
+new Dumper()->writeFile($documents, 'config/shop.yaml');
+```
+
+Every line of the file then ends with `\r\n`, including the lines of the nodes you didn't change.
+
+### Documents
+
+A `YamlDocument` has a `DocumentFormat`. This example adds a document with a blank line above its `---` line:
+
+```php
+use YamlSurgeon\Format\DocumentFormat;
+use YamlSurgeon\Node\YamlDocument;
+
+$staging = new YamlMapping();
+$staging['name'] = new YamlString('staging');
+
+$documents[] = new YamlDocument(
+    $staging,
+    format: new DocumentFormat()->withBlankLinesBeforeStartMarker("\n"),
+    hasStartMarker: true,
+);
+```
+
+```diff
+ database:
+   host: db.example.com
+   port: 5432
++...
++
++---
++name: staging
+```
+
+Without a `...` line, the blank line would belong to the document in front of it, so `Dumper` writes one.
+
+`DocumentFormat` has these properties, in the order they appear in the file:
+
+| Property                               | Type     | Default | Values                                                                                                                |
+| -------------------------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `blankLinesBeforeStartMarker`          | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line above `---`)                                                           |
+| `whitespaceBehindStartMarker`          | `string` | `''`    | `''` when the root node starts below `---`<br>Spaces, such as `' '` (`--- Acme Shop`)                                 |
+| `whitespaceAfterHeader`                | `string` | `''`    | `''` (`---` over `Acme Shop`)<br>Whitespace, such as `"\n  "` (`---` over a blank line over `  Acme Shop`)            |
+| `whitespaceBeforeRootNode`             | `string` | `''`    | `''` (`--- !vault prod/api_key`)<br>Whitespace, such as `'  '` (`--- !vault` over `  prod/api_key`)                   |
+| `isRootNodeCommentInFrontOfProperties` | `bool`   | `false` | `false` (`--- !vault` over `# API key` over `prod/api_key`)<br>`true` (`# API key` over `!vault` over `prod/api_key`) |
+| `blankLinesBehindRootNode`             | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line above the closing comment)                                             |
+| `blankLinesBehindEndMarker`            | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line below `...`)                                                           |
+
+`whitespaceAfterHeader` holds the whitespace between the `---` line and what follows it: the root node, its anchor or
+tag, or its comment lines. Without a `---` line, it holds the whitespace at the start of the document.
+`whitespaceBeforeRootNode` holds the whitespace in front of a root node that starts a line of its own below its
+anchor, its tag or its comment lines. `isRootNodeCommentInFrontOfProperties` records whether the comment lines of the
+root node stand above its anchor and tag or below them.
+
+`blankLinesBehindRootNode` holds the blank lines in front of the **closing comment**, the comment lines at the end of
+the document, as [Comments at the End of a File](04-comments.md#comments-at-the-end-of-a-file) shows.
+
+The `---` and `...` lines themselves are the `hasStartMarker` and `hasEndMarker` properties of the document, as
+[Adding and Removing Documents](02-editing.md#adding-and-removing-documents) shows. The blank lines and spaces around
+a `---` line need that line, so a document without one throws an `\InvalidArgumentException` for a format with
+`blankLinesBeforeStartMarker` or `whitespaceBehindStartMarker`:
+
+```text
+A YamlDocument without a "---" line can not have directives, nor comments, blank lines or spaces around that line.
+```
+
+A document without a `...` line throws for `blankLinesBehindEndMarker` the same way.
+
 ## Spellings YAML Surgeon Does Not Keep
 
 A format records the style of a value, but not every way to spell it. YAML Surgeon leaves out the spellings in the
@@ -487,29 +592,33 @@ The `NumberFormat` of the node records that the number is a float, but not how m
 
 YAML Surgeon writes one spelling for each of these cases:
 
-| Spelling                                                                | In the file                                    | YAML Surgeon writes      |
-| ----------------------------------------------------------------------- | ---------------------------------------------- | ------------------------ |
-| A casing other than lowercase, uppercase or capitalized                 | `nUlL`, `TrUe`, `0xaB`                         | `null`, `True`, `0xab`   |
-| Underscores in other places than every third digit                      | `12_34`, `1_2.3_4`, `0x1_A`                    | `1_234`, `12.34`, `0x1A` |
-| Leading zeros in front of another digit                                 | `00.5`, `0x00FF`, `0o014`                      | `0.5`, `0xFF`, `0o14`    |
-| Trailing zeros behind another digit after the point                     | `1.50`, `1.50e3`                               | `1.5`, `1.5e3`           |
-| No digit in front of or behind the point                                | `.5`, `1.`                                     | `0.5`, `1.0`             |
-| An exponent in another form than `1.5e3` or `1e3`                       | `15e2`, `1.0e3`, `1e03`                        | `1.5e3`, `1e3`, `1e3`    |
-| More digits than a PHP `float` holds                                    | `0.12345678901234567890`                       | `0.12345678901234568`    |
-| An escape for a character YAML can print                                | `"a\tb"`, `"\/"`, `"\x41"`, `"\u00e4"`, `"\_"` | The character itself     |
-| A long escape or lowercase hex for a control character                  | `"\x1b"`, `"\u000a"`, `"\x7f"`                 | `"\e"`, `"\n"`, `"\x7F"` |
-| A blank line in double quotes, which YAML reads as single `\n`          | <pre>"first<br><br>  second"</pre>             | `"first\nsecond"`        |
-| A `\` at a line end, which drops the line break from the text           | <pre>"first \\<br>  second"</pre>              | `"first second"`         |
-| A folded string or a string over several lines broken at another column | Column 60 or 100                               | Column 80 or 120         |
-| A line break that differs from the one of the first line                | `\n` when the first line ends with `\r\n`      | `\r\n`                   |
+| Spelling                                                                | In the file                                                         | YAML Surgeon writes                                               |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| A casing other than lowercase, uppercase or capitalized                 | `nUlL`, `TrUe`, `0xaB`                                              | `null`, `True`, `0xab`                                            |
+| Underscores in other places than every third digit                      | `12_34`, `1_2.3_4`, `0x1_A`                                         | `1_234`, `12.34`, `0x1A`                                          |
+| Leading zeros in front of another digit                                 | `00.5`, `0x00FF`, `0o014`                                           | `0.5`, `0xFF`, `0o14`                                             |
+| Trailing zeros behind another digit after the point                     | `1.50`, `1.50e3`                                                    | `1.5`, `1.5e3`                                                    |
+| No digit in front of or behind the point                                | `.5`, `1.`                                                          | `0.5`, `1.0`                                                      |
+| An exponent in another form than `1.5e3` or `1e3`                       | `15e2`, `1.0e3`, `1e03`                                             | `1.5e3`, `1e3`, `1e3`                                             |
+| More digits than a PHP `float` holds                                    | `0.12345678901234567890`                                            | `0.12345678901234568`                                             |
+| An escape for a character YAML can print                                | `"a\tb"`, `"\/"`, `"\x41"`, `"\u00e4"`, `"\_"`                      | The character itself                                              |
+| A long escape or lowercase hex for a control character                  | `"\x1b"`, `"\u000a"`, `"\x7f"`                                      | `"\e"`, `"\n"`, `"\x7F"`                                          |
+| A blank line in double quotes, which YAML reads as single `\n`          | <pre>"first<br><br>  second"</pre>                                  | `"first\nsecond"`                                                 |
+| A `\` at a line end, which drops the line break from the text           | <pre>"first \\<br>  second"</pre>                                   | `"first second"`                                                  |
+| A folded string or a string over several lines broken at another column | Column 60 or 100                                                    | Column 80 or 120                                                  |
+| A line break that differs from the one of the first line                | `\n` when the first line ends with `\r\n`                           | `\r\n`                                                            |
+| Spaces at the end of a line                                             | `shop:` followed by a space                                         | `shop:`                                                           |
+| Comment lines that start in different columns                           | <pre># Supported locales<br>  # The first one is the default.</pre> | <pre># Supported locales<br># The first one is the default.</pre> |
 
 In mixed case, the first letter decides the casing, and in a hexadecimal number the first letter behind `0x`. An
-underscore splits the digits into groups of three, or of four in a hexadecimal number.
+underscore splits the digits into groups of three, or of four in a hexadecimal number. In a comment over several
+lines, the first line decides the column of every line.
 [What Changes in the Output](03-writing.md#what-changes-in-the-output) explains how YAML Surgeon picks the column a
 string breaks its lines at.
 
 The table applies to every node that YAML Surgeon writes from its value and its format, which is each node you change.
 A node you don't change keeps its spelling, because the dumper copies it from the file, keeping its original format.
+Line breaks are the exception, because every line of the output ends with the `lineBreak` of the document collection.
 
 ## Learn More
 

@@ -6,9 +6,10 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlNode;
@@ -19,6 +20,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlAliasDumper::class)]
+#[UsesClass(DumpOptions::class)]
 final class YamlAliasDumperTest extends TestCase
 {
     public function testWillDump(): void
@@ -38,7 +40,7 @@ final class YamlAliasDumperTest extends TestCase
 
         $this->assertSame(
             ["  *base # c\n"],
-            iterator_to_array(new YamlAliasDumper()->dump($node, false, LineBreak::LF, 2), false),
+            iterator_to_array(new YamlAliasDumper()->dump($node, new DumpOptions(), 2), false),
             'An unchanged alias should be copied from its source, moved to its indentation.',
         );
     }
@@ -55,7 +57,7 @@ final class YamlAliasDumperTest extends TestCase
 
         $this->assertSame(
             ["  *base\n"],
-            iterator_to_array(new YamlAliasDumper()->dump($node, false), false),
+            iterator_to_array(new YamlAliasDumper()->dump($node, new DumpOptions()), false),
             'Without a position, an unchanged alias should be copied as it sits at the start of a line.',
         );
     }
@@ -77,7 +79,10 @@ final class YamlAliasDumperTest extends TestCase
 
         $this->assertSame(
             ['*base'],
-            iterator_to_array(new YamlAliasDumper()->dump($node, $forceRecreate), false),
+            iterator_to_array(
+                new YamlAliasDumper()->dump($node, new DumpOptions(forceRecreate: $forceRecreate)),
+                false,
+            ),
             'A changed alias, or any alias in a forced dump, should be written from its name without a lookup.',
         );
     }
@@ -103,7 +108,7 @@ final class YamlAliasDumperTest extends TestCase
 
         $this->assertSame(
             ['*base'],
-            iterator_to_array(new YamlAliasDumper()->dump($node, false), false),
+            iterator_to_array(new YamlAliasDumper()->dump($node, new DumpOptions()), false),
             'An alias should be written without its comments, because the pair, the item or the document around it '
                 .'writes them.',
         );

@@ -9,8 +9,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\ChompingIndicator;
-use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
@@ -42,6 +42,7 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(AbstractMappingKeyValuePairDumper::class)]
 #[CoversClass(YamlMappingKeyValuePairDumper::class)]
 #[UsesClass(Anchor::class)]
+#[UsesClass(DumpOptions::class)]
 #[UsesClass(StringFormat::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -76,7 +77,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ["  a: 1 # c\n"],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false, LineBreak::LF, 2),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions(), 2),
                 false,
             ),
             'An unchanged pair should be copied from its source, moved to its indentation.',
@@ -115,7 +118,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, $forceRecreate, LineBreak::LF, 0, 3)
+            ->with($value, new DumpOptions(forceRecreate: $forceRecreate), 0, 3)
             ->willReturn(['x'])
         ;
 
@@ -125,7 +128,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['5:', ' x'],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, $forceRecreate),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions(forceRecreate: $forceRecreate)),
                 false,
             ),
             'A changed pair, or any pair in a forced dump, should be regenerated instead of copied.',
@@ -176,7 +181,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::CRLF, 2, 5)
+            ->with($value, new DumpOptions(), 2, 5)
             ->willReturn($valueChunks)
         ;
 
@@ -188,7 +193,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
             iterator_to_array(
                 new YamlMappingKeyValuePairDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($pair, false, LineBreak::CRLF, 2, $column),
+                    ->dump($pair, new DumpOptions(), 2, $column),
                 false,
             ),
             'A scalar value should be written behind its key, with a space in front of its first chunk.',
@@ -264,7 +269,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, $forceRecreate, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(forceRecreate: $forceRecreate), 0, $expectedColumn)
             ->willReturn([$expectedColumn > 0 ? 'v' : "  v\n"])
         ;
 
@@ -274,7 +279,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, $forceRecreate),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions(forceRecreate: $forceRecreate)),
                 false,
             ),
             'A value should start on the line the format records, unless it is a copy that can not move there.',
@@ -394,7 +401,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, 3)
+            ->with($value, new DumpOptions(), 0, 3)
             ->willReturn(["v\n"])
         ;
 
@@ -404,7 +411,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['5:', " v\n"],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'A copied value from behind its key should stay behind its key.',
@@ -446,19 +453,19 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::CRLF, 4, 0)
-            ->willReturn(["    a: 1\r\n"])
+            ->with($value, new DumpOptions(), 4, 0)
+            ->willReturn(["    a: 1\n"])
         ;
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->once())->method('getDumper')->with($value::class)->willReturn($valueDumper);
 
         $this->assertSame(
-            ['  5:', "\r\n    a: 1\r\n"],
+            ['  5:', "\n    a: 1\n"],
             iterator_to_array(
                 new YamlMappingKeyValuePairDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($pair, false, LineBreak::CRLF, 2),
+                    ->dump($pair, new DumpOptions(), 2),
                 false,
             ),
             'A new block collection should start on the line below its key, two columns further in.',
@@ -502,7 +509,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, 3)
+            ->with($value, new DumpOptions(), 0, 3)
             ->willReturn(['{}'])
         ;
 
@@ -512,7 +519,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['5:', ' {}'],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'An empty block collection is written in flow style, which stands behind its key.',
@@ -550,7 +557,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 6, 0)
+            ->with($value, new DumpOptions(), 6, 0)
             ->willReturn(["      a: 2\n"])
         ;
 
@@ -560,7 +567,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['  5:', "\n      a: 2\n"],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false, LineBreak::LF, 2),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions(), 2),
                 false,
             ),
             'A collection four columns below its key should stay four columns below it.',
@@ -596,7 +605,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
                     static fn (YamlString $keyNode): bool => $keyNode->data === $key
                         && $keyNode->format->type === $keyType,
                 ),
-                true,
+                new DumpOptions(forceRecreate: true),
             )
             ->willReturnCallback(static function (): \Generator {
                 yield '<';
@@ -620,7 +629,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['<key>:'],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'A string key should be written in the quoting its format records.',
@@ -676,7 +685,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['  !!str  5:', ' x'],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false, LineBreak::LF, 2),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions(), 2),
                 false,
             ),
             'The tag of the key should stand in front of the key, with the whitespace that followed it.',
@@ -719,7 +730,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(), 0, $expectedColumn)
             ->willReturn($valueChunks)
         ;
 
@@ -729,7 +740,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'The properties of a scalar should stand between the key and the scalar, in the order they were written.',
@@ -851,7 +862,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['    5:', " &a\n      !t", ' x'],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false, LineBreak::LF, 4),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions(), 4),
                 false,
             ),
             'A mapping moved from column two to column four should move the tag below the anchor by two columns.',
@@ -886,7 +899,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, 0)
+            ->with($value, new DumpOptions(), 0, 0)
             ->willReturn(["  v\n"])
         ;
 
@@ -896,7 +909,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['5:', ' &a', "\n  v\n"],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'A copied value on the line below its properties should stay there.',
@@ -937,17 +950,19 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::CRLF, 2, 0)
-            ->willReturn(["  a: 1\r\n"])
+            ->with($value, new DumpOptions(), 2, 0)
+            ->willReturn(["  a: 1\n"])
         ;
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->once())->method('getDumper')->with($value::class)->willReturn($valueDumper);
 
         $this->assertSame(
-            ['5:', ' !!map', $expectedSeparator."  a: 1\r\n"],
+            ['5:', ' !!map', $expectedSeparator."  a: 1\n"],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false, LineBreak::CRLF),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions()),
                 false,
             ),
             'A block collection should start on the line below its properties.',
@@ -961,7 +976,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
     {
         yield 'line break of the properties' => ['whitespace' => "  \n", 'expectedSeparator' => "  \n"];
 
-        yield 'properties that end in a space' => ['whitespace' => ' ', 'expectedSeparator' => "\r\n"];
+        yield 'properties that end in a space' => ['whitespace' => ' ', 'expectedSeparator' => "\n"];
     }
 
     /**
@@ -1012,7 +1027,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false, LineBreak::LF, 2),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions(), 2),
                 false,
             ),
             'The comment lines of the pair and of its value should stand in front of the key.',
@@ -1084,7 +1101,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'A copied value that holds its comment lines should write them itself, and the pair should write the '
@@ -1154,7 +1171,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['5:', "\n  # c\n  !t", "\n  # d\n  a: 1\n"],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'The comment above the tag is not in the source of the copied value, so the pair should write it.',
@@ -1199,7 +1216,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['5:', ' v'],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'The pair should write no comment lines for a value that has none.',
@@ -1238,7 +1255,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ["\n\n", '  5  :'],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false, LineBreak::LF, 2),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions(), 2),
                 false,
             ),
             'The blank lines in front of the pair and the whitespace in front of the colon should be written back.',
@@ -1278,7 +1297,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(), 0, $expectedColumn)
             ->willReturn(['x'])
         ;
 
@@ -1288,7 +1307,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'The properties should stand where the whitespace behind the colon puts them.',
@@ -1373,7 +1392,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
             iterator_to_array(
                 new YamlMappingKeyValuePairDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($pair, false, LineBreak::CRLF, 2, 2),
+                    ->dump($pair, new DumpOptions(), 2, 2),
                 false,
             ),
             'Behind an indicator, the blank lines and the comment lines should start the pair on the next line.',
@@ -1391,24 +1410,24 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
     public static function provideDumpMovesThePairBelowAnIndicatorForItsBlankLinesAndCommentLinesCases(): iterable
     {
         yield 'blank lines' => [
-            'blankLinesBefore' => "\r\n",
+            'blankLinesBefore' => "\n",
             'hasPairComment' => false,
             'hasValueComment' => false,
-            'expectedChunks' => ["\r\n", "\r\n", '  5:'],
+            'expectedChunks' => ["\n", "\n", '  5:'],
         ];
 
         yield 'comment lines of the pair' => [
             'blankLinesBefore' => '',
             'hasPairComment' => true,
             'hasValueComment' => false,
-            'expectedChunks' => ["\r\n", "  # pair\r\n", '  5:'],
+            'expectedChunks' => ["\n", "  # pair\n", '  5:'],
         ];
 
         yield 'comment lines of the value' => [
             'blankLinesBefore' => '',
             'hasPairComment' => false,
             'hasValueComment' => true,
-            'expectedChunks' => ["\r\n", "  # value\r\n", '  5:'],
+            'expectedChunks' => ["\n", "  # value\n", '  5:'],
         ];
     }
 
@@ -1463,7 +1482,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false, LineBreak::LF, 2),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions(), 2),
                 false,
             ),
             'The trailing comment should follow the value, and each further line should start with its \'#\' sign '
@@ -1559,7 +1580,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'The comment of an empty value should stand behind the key or behind the tag, as the format records.',
@@ -1654,7 +1675,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             $expectedComment ? ['5:', ' v', ' #'.str_repeat(' ', $leadingSpaces).$text] : ['5:', ' v'],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, $forceRecreate),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions(forceRecreate: $forceRecreate)),
                 false,
             ),
             'A copied value that holds its trailing comment should write it itself.',
@@ -1779,7 +1802,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['5:', ' x', ' # c'],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'A string that is no block scalar should get its trailing comment from the pair.',
@@ -1831,7 +1854,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['5:', ' >', "\n  x"],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'The comment behind the header of a block scalar should be left to the scalar.',
@@ -1887,7 +1910,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['5:', " &a\n  !t", " # c\n     # d", "\n  a: 1\n"],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
                 false,
             ),
             'A block collection holds the comment behind the key, so the pair should write it behind the properties.',
@@ -1949,7 +1972,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 2, $expectedColumn)
+            ->with($value, new DumpOptions(), 2, $expectedColumn)
             ->willReturn(['v'])
         ;
 
@@ -1959,7 +1982,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ['  5:', ' &a', " # c\n        # d", $expectedSeparator.'v'],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, false, LineBreak::LF, 2),
+                new YamlMappingKeyValuePairDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($pair, new DumpOptions(), 2),
                 false,
             ),
             'A comment behind the key ends the line, so the value should start on the next one.',
@@ -2039,7 +2064,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(), 0, $expectedColumn)
             ->willReturn(['v'])
         ;
 
@@ -2049,7 +2074,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, new DumpOptions()),
                 false,
             ),
             'The comment lines of the value should stand where its format records them.',
@@ -2217,7 +2242,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             ["# c\n", '5:', "\n  a: 1"],
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, new DumpOptions()),
                 false,
             ),
             'The comment lines of a block collection should stand in front of the key.',
@@ -2274,7 +2299,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, $isBlockCollection ? 2 : 0, $expectedColumn)
+            ->with($value, new DumpOptions(), $isBlockCollection ? 2 : 0, $expectedColumn)
             ->willReturn([$isBlockCollection ? '  a: 1' : 'v'])
         ;
 
@@ -2284,7 +2309,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, new DumpOptions()),
                 false,
             ),
             'The comment should stand in front of properties on a line below, and behind properties on its line.',
@@ -2397,7 +2422,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(), 0, $expectedColumn)
             ->willReturn(['v'])
         ;
 
@@ -2407,7 +2432,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, false),
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($entry, new DumpOptions()),
                 false,
             ),
             'A scalar should start at the line and the indentation its format records.',
@@ -2474,6 +2499,6 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $this->expectException(DumperException::class);
         $this->expectExceptionMessage('YamlMappingKeyValuePairDumper requires the node dumper collection to be set.');
 
-        iterator_to_array(new YamlMappingKeyValuePairDumper()->dump($pair, false), false);
+        iterator_to_array(new YamlMappingKeyValuePairDumper()->dump($pair, new DumpOptions()), false);
     }
 }

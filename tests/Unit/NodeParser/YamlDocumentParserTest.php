@@ -16,6 +16,7 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\Directive;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
@@ -37,6 +38,7 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(YamlDocumentParser::class)]
 #[UsesClass(Anchor::class)]
 #[UsesClass(Comment::class)]
+#[UsesClass(Directive::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(DocumentFormat::class)]
 #[UsesClass(YamlDocument::class)]
@@ -124,12 +126,12 @@ final class YamlDocumentParserTest extends TestCase
     /**
      * @param array<string, mixed> $options
      */
-    #[DataProvider('provideDocumentChildNodeYamlIsReturnedWithoutHeaderAndFooterCases')]
-    public function testDocumentChildNodeYamlIsReturnedWithoutHeaderAndFooter(
+    #[DataProvider('provideTheRootNodeIsReadBetweenTheMarkersCases')]
+    public function testTheRootNodeIsReadBetweenTheMarkers(
         string $yaml,
         array $options,
-        string $expectedHeader,
-        string $expectedFooter,
+        bool $expectedHasStartMarker,
+        bool $expectedHasEndMarker,
         string $expectedBody,
     ): void {
         $bodyParser = $this->createStub(NodeParserInterface::class);
@@ -145,14 +147,14 @@ final class YamlDocumentParserTest extends TestCase
 
         $this->assertInstanceOf(YamlDocument::class, $document);
         $this->assertSame(
-            $expectedHeader,
-            $document->documentHeader,
-            'Document header should be what was passed via the parser options.',
+            $expectedHasStartMarker,
+            $document->hasStartMarker,
+            'The document should have a "---" line when the header option holds one.',
         );
         $this->assertSame(
-            $expectedFooter,
-            $document->documentFooter,
-            'Document footer should be what was passed via the parser options.',
+            $expectedHasEndMarker,
+            $document->hasEndMarker,
+            'The document should have a "..." line when the footer option holds one.',
         );
         $this->assertSame(
             $expectedBody,
@@ -170,38 +172,38 @@ final class YamlDocumentParserTest extends TestCase
      * @return iterable<string, array{
      *     yaml: string,
      *     options: array<string, mixed>,
-     *     expectedHeader: string,
-     *     expectedFooter: string,
+     *     expectedHasStartMarker: bool,
+     *     expectedHasEndMarker: bool,
      *     expectedBody: string,
      * }>
      */
-    public static function provideDocumentChildNodeYamlIsReturnedWithoutHeaderAndFooterCases(): iterable
+    public static function provideTheRootNodeIsReadBetweenTheMarkersCases(): iterable
     {
         yield 'neither' => [
             'yaml' => "foo: bar\n",
             'options' => [],
-            'expectedHeader' => '',
-            'expectedFooter' => '',
+            'expectedHasStartMarker' => false,
+            'expectedHasEndMarker' => false,
             'expectedBody' => "foo: bar\n",
         ];
 
-        yield 'header only' => [
+        yield 'start marker only' => [
             'yaml' => "---\nfoo: bar\n",
             'options' => [
                 YamlDocumentParser::OPTION_DOCUMENT_HEADER => "---\n",
             ],
-            'expectedHeader' => "---\n",
-            'expectedFooter' => '',
+            'expectedHasStartMarker' => true,
+            'expectedHasEndMarker' => false,
             'expectedBody' => "foo: bar\n",
         ];
 
-        yield 'footer only' => [
+        yield 'end marker only' => [
             'yaml' => "foo: bar\n...\n",
             'options' => [
                 YamlDocumentParser::OPTION_DOCUMENT_FOOTER => "...\n",
             ],
-            'expectedHeader' => '',
-            'expectedFooter' => "...\n",
+            'expectedHasStartMarker' => false,
+            'expectedHasEndMarker' => true,
             'expectedBody' => "foo: bar\n",
         ];
 
@@ -211,8 +213,8 @@ final class YamlDocumentParserTest extends TestCase
                 YamlDocumentParser::OPTION_DOCUMENT_HEADER => "%YAML 1.2\n---\n",
                 YamlDocumentParser::OPTION_DOCUMENT_FOOTER => "...\n",
             ],
-            'expectedHeader' => "%YAML 1.2\n---\n",
-            'expectedFooter' => "...\n",
+            'expectedHasStartMarker' => true,
+            'expectedHasEndMarker' => true,
             'expectedBody' => "foo: bar\n",
         ];
     }
@@ -256,8 +258,8 @@ final class YamlDocumentParserTest extends TestCase
         );
 
         $this->assertInstanceOf(YamlDocument::class, $document);
-        $this->assertSame('', $document->documentHeader);
-        $this->assertSame('', $document->documentFooter);
+        $this->assertFalse($document->hasStartMarker, 'Without a header option, the document has no "---" line.');
+        $this->assertFalse($document->hasEndMarker, 'Without a footer option, the document has no "..." line.');
     }
 
     #[DataProvider('provideParseThrowsErrorOnANonStringHeaderOptionCases')]
@@ -354,7 +356,7 @@ final class YamlDocumentParserTest extends TestCase
         ];
     }
 
-    public function testNullOptionsFallBackToAnEmptyString(): void
+    public function testNullOptionsMeanNoMarkers(): void
     {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
@@ -373,8 +375,8 @@ final class YamlDocumentParserTest extends TestCase
         );
 
         $this->assertInstanceOf(YamlDocument::class, $document);
-        $this->assertSame('', $document->documentHeader, 'A null header option is treated as no header.');
-        $this->assertSame('', $document->documentFooter, 'A null footer option is treated as no footer.');
+        $this->assertFalse($document->hasStartMarker, 'A null header option is treated as no "---" line.');
+        $this->assertFalse($document->hasEndMarker, 'A null footer option is treated as no "..." line.');
     }
 
     public function testTheDocumentBodyIsOfferedTheTagCut(): void
@@ -951,13 +953,12 @@ final class YamlDocumentParserTest extends TestCase
     /**
      * @param class-string<YamlNode<mixed>> $nodeClass
      */
-    #[DataProvider('provideACommentBehindABareMarkerGoesToARootBlockCollectionOrAnEmptyRootNodeCases')]
-    public function testACommentBehindABareMarkerGoesToARootBlockCollectionOrAnEmptyRootNode(
+    #[DataProvider('provideACommentBehindABareMarkerGoesToTheDocumentCases')]
+    public function testACommentBehindABareMarkerGoesToTheDocument(
         string $yaml,
         string $header,
         string $nodeClass,
-        string $expectedHeader,
-        string $expectedComment,
+        ?string $expectedComment,
         string $expectedRootNode,
         string $expectedWhitespaceAfterHeader,
     ): void {
@@ -975,14 +976,9 @@ final class YamlDocumentParserTest extends TestCase
 
         $this->assertInstanceOf(YamlDocument::class, $document);
         $this->assertSame(
-            $expectedHeader,
-            $document->documentHeader,
-            'The header should end where the comment starts.',
-        );
-        $this->assertSame(
             $expectedComment,
-            $document->data->trailingComment?->comment,
-            'The root node should hold the comment behind the marker as its trailing comment.',
+            $document->startMarkerTrailingComment?->comment,
+            'The document should hold the comment behind the marker, whatever its root node is.',
         );
         $this->assertSame(
             $expectedRootNode,
@@ -992,7 +988,7 @@ final class YamlDocumentParserTest extends TestCase
         $this->assertSame(
             $expectedWhitespaceAfterHeader,
             $document->format->whitespaceAfterHeader,
-            'The document should hold the line break behind the comment and the indentation of the line below it.',
+            'The document should hold the indentation of the line below the comment.',
         );
     }
 
@@ -1001,13 +997,12 @@ final class YamlDocumentParserTest extends TestCase
      *     yaml: string,
      *     header: string,
      *     nodeClass: class-string<YamlNode<mixed>>,
-     *     expectedHeader: string,
-     *     expectedComment: string,
+     *     expectedComment: null|string,
      *     expectedRootNode: string,
      *     expectedWhitespaceAfterHeader: string,
      * }>
      */
-    public static function provideACommentBehindABareMarkerGoesToARootBlockCollectionOrAnEmptyRootNodeCases(): iterable
+    public static function provideACommentBehindABareMarkerGoesToTheDocumentCases(): iterable
     {
         yield 'a mapping' => [
             'yaml' => <<<'YAML'
@@ -1017,10 +1012,9 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "--- # c\n",
             'nodeClass' => YamlMapping::class,
-            'expectedHeader' => '---',
             'expectedComment' => 'c',
             'expectedRootNode' => "a: 1\n",
-            'expectedWhitespaceAfterHeader' => "\n",
+            'expectedWhitespaceAfterHeader' => '',
         ];
 
         yield 'a sequence below a directive' => [
@@ -1032,10 +1026,9 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "%YAML 1.2\n--- # c\n",
             'nodeClass' => YamlSequence::class,
-            'expectedHeader' => "%YAML 1.2\n---",
             'expectedComment' => 'c',
             'expectedRootNode' => "- a\n",
-            'expectedWhitespaceAfterHeader' => "\n",
+            'expectedWhitespaceAfterHeader' => '',
         ];
 
         yield 'an indented mapping below a comment spanning lines' => [
@@ -1047,86 +1040,9 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "---   # c\n",
             'nodeClass' => YamlMapping::class,
-            'expectedHeader' => '---',
             'expectedComment' => "c\nd",
             'expectedRootNode' => "  a: 1\n",
-            'expectedWhitespaceAfterHeader' => "\n  ",
-        ];
-
-        yield 'an empty root node' => [
-            'yaml' => "--- # c\n",
-            'header' => "--- # c\n",
-            'nodeClass' => YamlNull::class,
-            'expectedHeader' => '---',
-            'expectedComment' => 'c',
-            'expectedRootNode' => '',
-            'expectedWhitespaceAfterHeader' => '',
-        ];
-
-        yield 'an empty root node at the end of the file' => [
-            'yaml' => '--- # c',
-            'header' => '--- # c',
-            'nodeClass' => YamlNull::class,
-            'expectedHeader' => '---',
-            'expectedComment' => 'c',
-            'expectedRootNode' => '',
-            'expectedWhitespaceAfterHeader' => '',
-        ];
-    }
-
-    /**
-     * @param class-string<YamlNode<mixed>> $nodeClass
-     */
-    #[DataProvider('provideTheHeaderKeepsACommentBehindTheMarkerCases')]
-    public function testTheHeaderKeepsACommentBehindTheMarker(
-        string $yaml,
-        string $header,
-        string $nodeClass,
-        string $expectedHeader,
-        string $expectedRootNode,
-    ): void {
-        $bodyParser = $this->createStub(NodeParserInterface::class);
-        $bodyParser->method('supports')->willReturn(true);
-        $bodyParser->method('willReturn')->willReturn($nodeClass);
-        $nodeParsers = $this->createStub(NodeParserCollection::class);
-        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
-
-        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
-            $this->createYaml($yaml, setLength: true),
-            $this->createStub(YamlDocumentCollection::class),
-            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
-        );
-
-        $this->assertInstanceOf(YamlDocument::class, $document);
-        $this->assertSame($expectedHeader, $document->documentHeader, 'The header should keep the comment.');
-        $this->assertSame(
-            $expectedRootNode,
-            (string) $document->data->yaml,
-            'The root node should start below the header.',
-        );
-    }
-
-    /**
-     * @return iterable<string, array{
-     *     yaml: string,
-     *     header: string,
-     *     nodeClass: class-string<YamlNode<mixed>>,
-     *     expectedHeader: string,
-     *     expectedRootNode: string,
-     * }>
-     */
-    public static function provideTheHeaderKeepsACommentBehindTheMarkerCases(): iterable
-    {
-        yield 'a mapping below a comment line holding a marker' => [
-            'yaml' => <<<'YAML'
-                # --- # c
-                a: 1
-
-                YAML,
-            'header' => "# --- # c\n",
-            'nodeClass' => YamlMapping::class,
-            'expectedHeader' => "# --- # c\n",
-            'expectedRootNode' => "a: 1\n",
+            'expectedWhitespaceAfterHeader' => '  ',
         ];
 
         yield 'a scalar, which can have a trailing comment of its own' => [
@@ -1137,21 +1053,556 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "--- # c\n",
             'nodeClass' => YamlString::class,
-            'expectedHeader' => "--- # c\n",
+            'expectedComment' => 'c',
             'expectedRootNode' => "foo\n",
+            'expectedWhitespaceAfterHeader' => '',
         ];
 
-        yield 'a mapping below a comment line that is no marker' => [
+        yield 'a mapping below its tag' => [
             'yaml' => <<<'YAML'
-                # --- # c
-                ---
+                --- # c
+                !t
                 a: 1
 
                 YAML,
-            'header' => "# --- # c\n---\n",
+            'header' => "--- # c\n",
             'nodeClass' => YamlMapping::class,
-            'expectedHeader' => "# --- # c\n---\n",
+            'expectedComment' => 'c',
             'expectedRootNode' => "a: 1\n",
+            'expectedWhitespaceAfterHeader' => '',
+        ];
+
+        yield 'a comment behind the tag below the marker' => [
+            'yaml' => <<<'YAML'
+                ---
+                !t # c
+                a: 1
+
+                YAML,
+            'header' => "---\n",
+            'nodeClass' => YamlMapping::class,
+            'expectedComment' => null,
+            'expectedRootNode' => "a: 1\n",
+            'expectedWhitespaceAfterHeader' => '',
+        ];
+
+        yield 'an empty root node' => [
+            'yaml' => "--- # c\n",
+            'header' => "--- # c\n",
+            'nodeClass' => YamlNull::class,
+            'expectedComment' => 'c',
+            'expectedRootNode' => '',
+            'expectedWhitespaceAfterHeader' => '',
+        ];
+
+        yield 'an empty root node at the end of the file' => [
+            'yaml' => '--- # c',
+            'header' => '--- # c',
+            'nodeClass' => YamlNull::class,
+            'expectedComment' => 'c',
+            'expectedRootNode' => '',
+            'expectedWhitespaceAfterHeader' => '',
+        ];
+    }
+
+    public function testACommentBehindTheMarkerEndsInFrontOfTheFooter(): void
+    {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn(YamlNull::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml("--- # c\n... # d\n", setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [
+                YamlDocumentParser::OPTION_DOCUMENT_HEADER => "--- # c\n",
+                YamlDocumentParser::OPTION_DOCUMENT_FOOTER => "... # d\n",
+            ],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame('c', $document->startMarkerTrailingComment?->comment, 'The "---" line keeps its comment.');
+        $this->assertSame('d', $document->endMarkerTrailingComment?->comment, 'The "..." line keeps its comment.');
+    }
+
+    /**
+     * @param list<array{
+     *     text: string,
+     *     blankLinesBefore: string,
+     *     lineComment: ?string,
+     *     trailingComment: ?string,
+     * }> $expectedDirectives
+     */
+    #[DataProvider('provideTheDirectivesAndTheLinesAboveTheMarkerAreReadCases')]
+    public function testTheDirectivesAndTheLinesAboveTheMarkerAreRead(
+        string $yaml,
+        string $header,
+        array $expectedDirectives,
+        string $expectedBlankLines,
+        ?string $expectedLineComment,
+    ): void {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame(
+            $expectedDirectives,
+            array_map(static fn (Directive $directive): array => [
+                'text' => $directive->text,
+                'blankLinesBefore' => $directive->blankLinesBefore,
+                'lineComment' => $directive->lineComment?->comment,
+                'trailingComment' => $directive->trailingComment?->comment,
+            ], $document->directives),
+            'Each directive should hold its text and the comments and blank lines around it.',
+        );
+        $this->assertSame(
+            $expectedBlankLines,
+            $document->format->blankLinesBeforeStartMarker,
+            'The format should hold the blank lines above the "---" line.',
+        );
+        $this->assertSame(
+            $expectedLineComment,
+            $document->startMarkerLineComment?->comment,
+            'The document should hold the comment lines above the "---" line.',
+        );
+        $this->assertSame("foo\n", (string) $document->data->yaml, 'The root node should start below the marker.');
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     header: string,
+     *     expectedDirectives: list<array{
+     *         text: string,
+     *         blankLinesBefore: string,
+     *         lineComment: ?string,
+     *         trailingComment: ?string,
+     *     }>,
+     *     expectedBlankLines: string,
+     *     expectedLineComment: ?string,
+     * }>
+     */
+    public static function provideTheDirectivesAndTheLinesAboveTheMarkerAreReadCases(): iterable
+    {
+        yield 'a bare marker' => [
+            'yaml' => "---\nfoo\n",
+            'header' => "---\n",
+            'expectedDirectives' => [],
+            'expectedBlankLines' => '',
+            'expectedLineComment' => null,
+        ];
+
+        yield 'a comment line above the marker' => [
+            'yaml' => <<<'YAML'
+                # c
+                ---
+                foo
+
+                YAML,
+            'header' => "# c\n---\n",
+            'expectedDirectives' => [],
+            'expectedBlankLines' => '',
+            'expectedLineComment' => 'c',
+        ];
+
+        yield 'a comment line that holds a marker' => [
+            'yaml' => <<<'YAML'
+                # --- # c
+                ---
+                foo
+
+                YAML,
+            'header' => "# --- # c\n---\n",
+            'expectedDirectives' => [],
+            'expectedBlankLines' => '',
+            'expectedLineComment' => '--- # c',
+        ];
+
+        yield 'blank lines around a comment line above the marker' => [
+            'yaml' => "\n# c\n\n---\nfoo\n",
+            'header' => "\n# c\n\n---\n",
+            'expectedDirectives' => [],
+            'expectedBlankLines' => "\n",
+            'expectedLineComment' => 'c',
+        ];
+
+        yield 'a directive' => [
+            'yaml' => <<<'YAML'
+                %YAML 1.2
+                ---
+                foo
+
+                YAML,
+            'header' => "%YAML 1.2\n---\n",
+            'expectedDirectives' => [
+                ['text' => '%YAML 1.2', 'blankLinesBefore' => '', 'lineComment' => null, 'trailingComment' => null],
+            ],
+            'expectedBlankLines' => '',
+            'expectedLineComment' => null,
+        ];
+
+        yield 'every line a header can hold' => [
+            'yaml' => <<<'YAML'
+
+                # License
+                %YAML 1.2 # needs 1.2
+                          # at least
+                # Tags
+                %TAG !a! tag:a.com,2026:#x
+
+                # Production
+                ---
+                foo
+
+                YAML,
+            'header' => "\n# License\n%YAML 1.2 # needs 1.2\n          # at least\n# Tags\n"
+                ."%TAG !a! tag:a.com,2026:#x\n\n# Production\n---\n",
+            'expectedDirectives' => [
+                [
+                    'text' => '%YAML 1.2',
+                    'blankLinesBefore' => "\n",
+                    'lineComment' => 'License',
+                    'trailingComment' => "needs 1.2\nat least",
+                ],
+                [
+                    'text' => '%TAG !a! tag:a.com,2026:#x',
+                    'blankLinesBefore' => '',
+                    'lineComment' => 'Tags',
+                    'trailingComment' => null,
+                ],
+            ],
+            'expectedBlankLines' => "\n",
+            'expectedLineComment' => 'Production',
+        ];
+
+        yield 'spaces behind a directive with carriage returns' => [
+            'yaml' => "%FOO  bar \r\n---\r\nfoo\n",
+            'header' => "%FOO  bar \r\n---\r\n",
+            'expectedDirectives' => [
+                ['text' => '%FOO  bar', 'blankLinesBefore' => '', 'lineComment' => null, 'trailingComment' => null],
+            ],
+            'expectedBlankLines' => '',
+            'expectedLineComment' => null,
+        ];
+    }
+
+    #[DataProvider('provideTheSpacesBehindTheMarkerAreRecordedCases')]
+    public function testTheSpacesBehindTheMarkerAreRecorded(
+        string $yaml,
+        string $header,
+        string $expectedWhitespace,
+    ): void {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame(
+            $expectedWhitespace,
+            $document->format->whitespaceBehindStartMarker,
+            'The format should hold the spaces between "---" and a root node on the same line.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, header: string, expectedWhitespace: string}>
+     */
+    public static function provideTheSpacesBehindTheMarkerAreRecordedCases(): iterable
+    {
+        yield 'one space' => ['yaml' => "--- foo\n", 'header' => '--- ', 'expectedWhitespace' => ' '];
+
+        yield 'several spaces' => ['yaml' => "---   foo\n", 'header' => '---   ', 'expectedWhitespace' => '   '];
+
+        yield 'below a directive' => [
+            'yaml' => "%YAML 1.2\n--- foo\n",
+            'header' => "%YAML 1.2\n--- ",
+            'expectedWhitespace' => ' ',
+        ];
+
+        yield 'spaces at the end of the file' => ['yaml' => '--- ', 'header' => '--- ', 'expectedWhitespace' => ''];
+
+        yield 'spaces at the end of the line' => [
+            'yaml' => "--- \nfoo\n",
+            'header' => "--- \n",
+            'expectedWhitespace' => '',
+        ];
+    }
+
+    /**
+     * @param array{blankLines: string, trailingComment: ?string, closingComment: ?string} $expected
+     */
+    #[DataProvider('provideTheLinesOfTheEndMarkerAreReadCases')]
+    public function testTheLinesOfTheEndMarkerAreRead(string $yaml, string $footer, array $expected): void
+    {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+            [YamlDocumentParser::OPTION_DOCUMENT_FOOTER => $footer],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame(
+            $expected,
+            [
+                'blankLines' => $document->format->blankLinesBehindEndMarker,
+                'trailingComment' => $document->endMarkerTrailingComment?->comment,
+                'closingComment' => $document->endMarkerClosingComment?->comment,
+            ],
+            'The document should hold the comments and the blank lines of its "..." line.',
+        );
+        $this->assertSame("foo\n", (string) $document->data->yaml, 'The root node should end above the marker.');
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     footer: string,
+     *     expected: array{blankLines: string, trailingComment: ?string, closingComment: ?string},
+     * }>
+     */
+    public static function provideTheLinesOfTheEndMarkerAreReadCases(): iterable
+    {
+        yield 'a bare marker' => [
+            'yaml' => "foo\n...\n",
+            'footer' => "...\n",
+            'expected' => ['blankLines' => '', 'trailingComment' => null, 'closingComment' => null],
+        ];
+
+        yield 'a marker at the end of the file' => [
+            'yaml' => "foo\n...",
+            'footer' => '...',
+            'expected' => ['blankLines' => '', 'trailingComment' => null, 'closingComment' => null],
+        ];
+
+        yield 'spaces behind the marker' => [
+            'yaml' => "foo\n...  \n\n",
+            'footer' => "...  \n\n",
+            'expected' => ['blankLines' => "\n", 'trailingComment' => null, 'closingComment' => null],
+        ];
+
+        yield 'every line a footer can hold' => [
+            'yaml' => <<<'YAML'
+                foo
+                ... # end
+                    # really
+                # Generated
+
+                YAML,
+            'footer' => "... # end\n    # really\n# Generated\n",
+            'expected' => ['blankLines' => '', 'trailingComment' => "end\nreally", 'closingComment' => 'Generated'],
+        ];
+
+        yield 'blank lines around the closing comment' => [
+            'yaml' => "foo\n...\n\n# Generated\n\n",
+            'footer' => "...\n\n# Generated\n\n",
+            'expected' => ['blankLines' => "\n", 'trailingComment' => null, 'closingComment' => 'Generated'],
+        ];
+    }
+
+    /**
+     * @param array{
+     *     startMarkerLineComment: ?string,
+     *     startMarkerTrailingComment: ?string,
+     *     whitespaceBehindStartMarker: string,
+     *     endMarkerTrailingComment: ?string,
+     *     endMarkerClosingComment: ?string,
+     *     rootNode: string,
+     * } $expected
+     */
+    #[DataProvider('provideTheDocumentReadsNothingOutsideItsYamlStringCases')]
+    public function testTheDocumentReadsNothingOutsideItsYamlString(
+        string $before,
+        string $yaml,
+        string $after,
+        string $header,
+        string $footer,
+        array $expected,
+    ): void {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
+            new YamlReference(new YamlDataHolder($before.$yaml.$after), \strlen($before), \strlen($yaml)),
+            $this->createStub(YamlDocumentCollection::class),
+            [
+                YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header,
+                YamlDocumentParser::OPTION_DOCUMENT_FOOTER => $footer,
+            ],
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertSame(
+            $expected,
+            [
+                'startMarkerLineComment' => $document->startMarkerLineComment?->comment,
+                'startMarkerTrailingComment' => $document->startMarkerTrailingComment?->comment,
+                'whitespaceBehindStartMarker' => $document->format->whitespaceBehindStartMarker,
+                'endMarkerTrailingComment' => $document->endMarkerTrailingComment?->comment,
+                'endMarkerClosingComment' => $document->endMarkerClosingComment?->comment,
+                'rootNode' => (string) $document->data->yaml,
+            ],
+            'A document in the middle of the YAML should read its markers and its root node from its own bytes only.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     before: string,
+     *     yaml: string,
+     *     after: string,
+     *     header: string,
+     *     footer: string,
+     *     expected: array{
+     *         startMarkerLineComment: ?string,
+     *         startMarkerTrailingComment: ?string,
+     *         whitespaceBehindStartMarker: string,
+     *         endMarkerTrailingComment: ?string,
+     *         endMarkerClosingComment: ?string,
+     *         rootNode: string,
+     *     },
+     * }>
+     */
+    public static function provideTheDocumentReadsNothingOutsideItsYamlStringCases(): iterable
+    {
+        yield 'comment lines without a header' => [
+            'before' => "foo\n",
+            'yaml' => "\n# c\nbar\n",
+            'after' => '',
+            'header' => '',
+            'footer' => '',
+            'expected' => [
+                'startMarkerLineComment' => null,
+                'startMarkerTrailingComment' => null,
+                'whitespaceBehindStartMarker' => '',
+                'endMarkerTrailingComment' => null,
+                'endMarkerClosingComment' => null,
+                'rootNode' => "\n# c\nbar\n",
+            ],
+        ];
+
+        yield 'a root node behind the marker' => [
+            'before' => "foo\n",
+            'yaml' => "--- bar\n",
+            'after' => '',
+            'header' => '--- ',
+            'footer' => '',
+            'expected' => [
+                'startMarkerLineComment' => null,
+                'startMarkerTrailingComment' => null,
+                'whitespaceBehindStartMarker' => ' ',
+                'endMarkerTrailingComment' => null,
+                'endMarkerClosingComment' => null,
+                'rootNode' => "bar\n",
+            ],
+        ];
+
+        yield 'a comment behind the marker in front of a comment line in its column' => [
+            'before' => "foo\n",
+            'yaml' => "--- # a\n",
+            'after' => "    # b\n",
+            'header' => "--- # a\n",
+            'footer' => '',
+            'expected' => [
+                'startMarkerLineComment' => null,
+                'startMarkerTrailingComment' => 'a',
+                'whitespaceBehindStartMarker' => '',
+                'endMarkerTrailingComment' => null,
+                'endMarkerClosingComment' => null,
+                'rootNode' => '',
+            ],
+        ];
+
+        yield 'a comment behind the end marker in front of a comment line in its column' => [
+            'before' => "foo\n",
+            'yaml' => "bar\n... # e\n",
+            'after' => "    # f\n",
+            'header' => '',
+            'footer' => "... # e\n",
+            'expected' => [
+                'startMarkerLineComment' => null,
+                'startMarkerTrailingComment' => null,
+                'whitespaceBehindStartMarker' => '',
+                'endMarkerTrailingComment' => 'e',
+                'endMarkerClosingComment' => null,
+                'rootNode' => "bar\n",
+            ],
+        ];
+    }
+
+    #[DataProvider('provideDirectivesThatCanNotShareADocumentThrowCases')]
+    public function testDirectivesThatCanNotShareADocumentThrow(string $header, string $expectedMessage): void
+    {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $parser = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers);
+
+        try {
+            $parser->parse(
+                $this->createYaml($header."foo\n", setLength: true),
+                $this->createStub(YamlDocumentCollection::class),
+                [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
+            );
+            $this->fail('The parser should have thrown.');
+        } catch (ParserException $exception) {
+            $this->assertSame(
+                $expectedMessage.PHP_EOL.'"""'.PHP_EOL.$header.'"""',
+                $exception->getMessage(),
+                'The parser should name the conflict and show the lines above the root node.',
+            );
+            $this->assertInstanceOf(
+                \InvalidArgumentException::class,
+                $exception->getPrevious(),
+                'The parser should keep the error of the document.',
+            );
+        }
+    }
+
+    /**
+     * @return iterable<string, array{header: string, expectedMessage: string}>
+     */
+    public static function provideDirectivesThatCanNotShareADocumentThrowCases(): iterable
+    {
+        yield 'two versions' => [
+            'header' => "%YAML 1.2\n%YAML 1.2\n---\n",
+            'expectedMessage' => 'A YamlDocument can not have more than one %YAML directive.',
+        ];
+
+        yield 'version 2' => [
+            'header' => "%YAML 2.0\n---\n",
+            'expectedMessage' => 'A YamlDocument can not have the directive "%YAML 2.0", because YAML Surgeon reads '
+                .'YAML 1 only.',
         ];
     }
 
@@ -1364,7 +1815,7 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "--- # c\n",
             'nodeClass' => YamlMapping::class,
-            'expectedWhitespaceAfterHeader' => "\n",
+            'expectedWhitespaceAfterHeader' => '',
             'expectedWhitespaceBeforeRootNode' => '',
         ];
 
@@ -1373,6 +1824,19 @@ final class YamlDocumentParserTest extends TestCase
             'header' => "---\n",
             'nodeClass' => YamlNull::class,
             'expectedWhitespaceAfterHeader' => '',
+            'expectedWhitespaceBeforeRootNode' => '',
+        ];
+
+        yield 'an indented tag of an empty root node below the marker' => [
+            'yaml' => <<<'YAML'
+                ---
+
+                  !t
+
+                YAML,
+            'header' => "---\n",
+            'nodeClass' => YamlNull::class,
+            'expectedWhitespaceAfterHeader' => "\n  ",
             'expectedWhitespaceBeforeRootNode' => '',
         ];
     }
@@ -1456,71 +1920,6 @@ final class YamlDocumentParserTest extends TestCase
         ];
     }
 
-    #[DataProvider('provideTheDocumentRecordsWhereTheCommentOfARootCollectionStoodCases')]
-    public function testTheDocumentRecordsWhereTheCommentOfARootCollectionStood(
-        string $yaml,
-        string $header,
-        bool $expectedBehindMarker,
-    ): void {
-        $bodyParser = $this->createStub(NodeParserInterface::class);
-        $bodyParser->method('supports')->willReturn(true);
-        $bodyParser->method('willReturn')->willReturn(YamlMapping::class);
-        $nodeParsers = $this->createStub(NodeParserCollection::class);
-        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
-
-        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
-            $this->createYaml($yaml, setLength: true),
-            $this->createStub(YamlDocumentCollection::class),
-            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => $header],
-        );
-
-        $this->assertInstanceOf(YamlDocument::class, $document);
-        $this->assertSame(
-            $expectedBehindMarker,
-            $document->format->isRootNodeTrailingCommentBehindMarker,
-            'The document should record whether the comment stood behind the marker or behind the tag.',
-        );
-        $this->assertSame('c', $document->data->trailingComment?->comment, 'The root node should hold the comment.');
-    }
-
-    /**
-     * @return iterable<string, array{yaml: string, header: string, expectedBehindMarker: bool}>
-     */
-    public static function provideTheDocumentRecordsWhereTheCommentOfARootCollectionStoodCases(): iterable
-    {
-        yield 'behind the marker above the tag' => [
-            'yaml' => <<<'YAML'
-                --- # c
-                !t
-                a: 1
-
-                YAML,
-            'header' => "--- # c\n",
-            'expectedBehindMarker' => true,
-        ];
-
-        yield 'behind the tag below the marker' => [
-            'yaml' => <<<'YAML'
-                ---
-                !t # c
-                a: 1
-
-                YAML,
-            'header' => "---\n",
-            'expectedBehindMarker' => false,
-        ];
-
-        yield 'behind the tag without a marker' => [
-            'yaml' => <<<'YAML'
-                !t # c
-                a: 1
-
-                YAML,
-            'header' => '',
-            'expectedBehindMarker' => false,
-        ];
-    }
-
     public function testACommentAboveAnAnchorBelowTheMarkerStaysWithTheRootNode(): void
     {
         $bodyParser = $this->createStub(NodeParserInterface::class);
@@ -1561,68 +1960,6 @@ final class YamlDocumentParserTest extends TestCase
 
         $this->assertInstanceOf(YamlDocument::class, $document);
         $this->assertSame("a: 1\n", (string) $document->data->yaml, 'The root node should end in front of the footer.');
-    }
-
-    #[DataProvider('provideTheRootNodeBelowACommentBehindTheMarkerIsDetectedPastItsTagCases')]
-    public function testTheRootNodeBelowACommentBehindTheMarkerIsDetectedPastItsTag(
-        string $yaml,
-        string $expectedHeader,
-    ): void {
-        $mappingParser = $this->createStub(NodeParserInterface::class);
-        $mappingParser->method('supports')->willReturnCallback(
-            static fn (YamlReference $yaml): bool => !\in_array(
-                substr(trim($yaml->firstLine ?? ''), 0, 1),
-                ['&', '!'],
-                true,
-            ),
-        );
-        $mappingParser->method('willReturn')->willReturn(YamlMapping::class);
-        $stringParser = $this->createStub(NodeParserInterface::class);
-        $stringParser->method('supports')->willReturn(true);
-        $stringParser->method('willReturn')->willReturn(YamlString::class);
-        $nodeParsers = $this->createStub(NodeParserCollection::class);
-        $nodeParsers->method('getIterator')->willReturnCallback(
-            static fn (): \ArrayIterator => new \ArrayIterator([$mappingParser, $stringParser]),
-        );
-
-        $document = new YamlDocumentParser($this->createBlockParser())->setNodeParsers($nodeParsers)->parse(
-            $this->createYaml($yaml, setLength: true),
-            $this->createStub(YamlDocumentCollection::class),
-            [YamlDocumentParser::OPTION_DOCUMENT_HEADER => "--- # c\n"],
-        );
-
-        $this->assertInstanceOf(YamlDocument::class, $document);
-        $this->assertSame(
-            $expectedHeader,
-            $document->documentHeader,
-            'The comment behind the marker should move to a mapping below a tag, but not past an anchor.',
-        );
-    }
-
-    /**
-     * @return iterable<string, array{yaml: string, expectedHeader: string}>
-     */
-    public static function provideTheRootNodeBelowACommentBehindTheMarkerIsDetectedPastItsTagCases(): iterable
-    {
-        yield 'a mapping below its tag' => [
-            'yaml' => <<<'YAML'
-                --- # c
-                !t
-                a: 1
-
-                YAML,
-            'expectedHeader' => '---',
-        ];
-
-        yield 'an anchor, which can not stand below the marker' => [
-            'yaml' => <<<'YAML'
-                --- # c
-                &a
-                a: 1
-
-                YAML,
-            'expectedHeader' => "--- # c\n",
-        ];
     }
 
     /**

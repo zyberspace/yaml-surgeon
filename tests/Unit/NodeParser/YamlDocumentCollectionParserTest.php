@@ -528,6 +528,24 @@ final class YamlDocumentCollectionParserTest extends TestCase
             'expectedFooters' => [''],
         ];
 
+        yield 'a byte order mark in front of a marker' => [
+            'yaml' => "\xEF\xBB\xBF---\nfoo: bar\n",
+            'expectedHeaders' => ["---\n"],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'a byte order mark in front of a comment above a marker' => [
+            'yaml' => "\xEF\xBB\xBF# c\n---\nfoo: bar\n",
+            'expectedHeaders' => ["# c\n---\n"],
+            'expectedFooters' => [''],
+        ];
+
+        yield 'a byte order mark in front of a directive' => [
+            'yaml' => "\xEF\xBB\xBF%YAML 1.2\n---\nfoo: bar\n",
+            'expectedHeaders' => ["%YAML 1.2\n---\n"],
+            'expectedFooters' => [''],
+        ];
+
         yield 'a percent sign that is not at the start of a line' => [
             'yaml' => "foo: 50%\n",
             'expectedHeaders' => [''],
@@ -562,8 +580,9 @@ final class YamlDocumentCollectionParserTest extends TestCase
         $this->assertSame($expectedSlices, $slices, 'Every document has to cover its own region only.');
         $this->assertSame(
             $yaml,
-            implode('', $slices),
-            'The documents have to tile the source exactly, or bytes would be lost when dumping.',
+            ($documents->format->hasByteOrderMark ? "\xEF\xBB\xBF" : '').implode('', $slices),
+            'The byte order mark and the documents have to tile the source exactly, or bytes would be lost when '
+                .'dumping.',
         );
     }
 
@@ -675,6 +694,21 @@ final class YamlDocumentCollectionParserTest extends TestCase
             'expectedSlices' => ["a: 1\n", "---\n"],
         ];
 
+        yield 'a byte order mark in front of content' => [
+            'yaml' => "\xEF\xBB\xBFa: 1\n",
+            'expectedSlices' => ["a: 1\n"],
+        ];
+
+        yield 'a byte order mark in front of a marker' => [
+            'yaml' => "\xEF\xBB\xBF---\na: 1\n---\nb: 2\n",
+            'expectedSlices' => ["---\na: 1\n", "---\nb: 2\n"],
+        ];
+
+        yield 'a byte order mark alone' => [
+            'yaml' => "\xEF\xBB\xBF",
+            'expectedSlices' => [''],
+        ];
+
         yield 'marker and end marker only' => [
             'yaml' => <<<'YAML'
                 ---
@@ -750,6 +784,138 @@ final class YamlDocumentCollectionParserTest extends TestCase
         yield 'no line break' => ['yaml' => 'a: 1', 'expectedLineBreak' => LineBreak::LF];
 
         yield 'empty stream' => ['yaml' => '', 'expectedLineBreak' => LineBreak::LF];
+    }
+
+    #[DataProvider('provideTheByteOrderMarkIsRecordedCases')]
+    public function testTheByteOrderMarkIsRecorded(string $yaml, bool $expectedHasByteOrderMark): void
+    {
+        $documentParser = $this->createStub(NodeParserInterface::class);
+        $documentParser->method('willReturn')->willReturn($this->createStub(YamlDocument::class)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($documentParser);
+
+        $documents = new YamlDocumentCollectionParser()
+            ->setNodeParsers($nodeParsers)
+            ->parse($this->createYaml($yaml))
+        ;
+
+        $this->assertInstanceOf(YamlDocumentCollection::class, $documents);
+        $this->assertSame(
+            $expectedHasByteOrderMark,
+            $documents->format->hasByteOrderMark,
+            'The collection should record whether the file starts with a byte order mark.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedHasByteOrderMark: bool}>
+     */
+    public static function provideTheByteOrderMarkIsRecordedCases(): iterable
+    {
+        yield 'a byte order mark' => ['yaml' => "\xEF\xBB\xBFa: 1\n", 'expectedHasByteOrderMark' => true];
+
+        yield 'no byte order mark' => ['yaml' => "a: 1\n", 'expectedHasByteOrderMark' => false];
+
+        yield 'a character that starts like the byte order mark' => [
+            'yaml' => "\xEF\xBB\xBEa: 1\n",
+            'expectedHasByteOrderMark' => false,
+        ];
+
+        yield 'a byte order mark on the second line' => [
+            'yaml' => "a: 1\n\xEF\xBB\xBFb: 2\n",
+            'expectedHasByteOrderMark' => false,
+        ];
+
+        yield 'an empty file' => ['yaml' => '', 'expectedHasByteOrderMark' => false];
+    }
+
+    #[DataProvider('provideAFileThatIsNoUtf8ThrowsCases')]
+    public function testAFileThatIsNoUtf8Throws(string $yaml, string $expectedMessage): void
+    {
+        $documentParser = $this->createStub(NodeParserInterface::class);
+        $documentParser->method('willReturn')->willReturn($this->createStub(YamlDocument::class)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($documentParser);
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        new YamlDocumentCollectionParser()->setNodeParsers($nodeParsers)->parse($this->createYaml($yaml));
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
+     */
+    public static function provideAFileThatIsNoUtf8ThrowsCases(): iterable
+    {
+        $message = 'The YAML is encoded in %s, but YAML Surgeon reads UTF-8 only.';
+
+        yield 'UTF-32BE with a byte order mark' => [
+            'yaml' => "\x00\x00\xFE\xFF\x00\x00\x00a",
+            'expectedMessage' => \sprintf($message, 'UTF-32BE'),
+        ];
+
+        yield 'UTF-32BE' => ['yaml' => "\x00\x00\x00a", 'expectedMessage' => \sprintf($message, 'UTF-32BE')];
+
+        yield 'UTF-32LE with a byte order mark' => [
+            'yaml' => "\xFF\xFE\x00\x00a\x00\x00\x00",
+            'expectedMessage' => \sprintf($message, 'UTF-32LE'),
+        ];
+
+        yield 'UTF-32LE' => [
+            'yaml' => "a\x00\x00\x00:\x00\x00\x00",
+            'expectedMessage' => \sprintf($message, 'UTF-32LE'),
+        ];
+
+        yield 'UTF-16BE with a byte order mark' => [
+            'yaml' => "\xFE\xFF\x00a",
+            'expectedMessage' => \sprintf($message, 'UTF-16BE'),
+        ];
+
+        yield 'UTF-16BE' => ['yaml' => "\x00a\x00:", 'expectedMessage' => \sprintf($message, 'UTF-16BE')];
+
+        yield 'UTF-16LE with a byte order mark' => [
+            'yaml' => "\xFF\xFEa\x00",
+            'expectedMessage' => \sprintf($message, 'UTF-16LE'),
+        ];
+
+        yield 'UTF-16LE' => ['yaml' => "a\x00:\x00", 'expectedMessage' => \sprintf($message, 'UTF-16LE')];
+
+        yield 'UTF-16LE of a single character' => [
+            'yaml' => "a\x00",
+            'expectedMessage' => \sprintf($message, 'UTF-16LE'),
+        ];
+
+        yield 'an invalid byte on the first line' => [
+            'yaml' => "a: \xC3x\n",
+            'expectedMessage' => 'The YAML is not valid UTF-8 on line 1.',
+        ];
+
+        yield 'an invalid byte on the third line' => [
+            'yaml' => "a: ä\nb: 2\nc: \xFF\n",
+            'expectedMessage' => 'The YAML is not valid UTF-8 on line 3.',
+        ];
+
+        yield 'a character cut off by the end of the file' => [
+            'yaml' => "a: 1\nb: \xC3",
+            'expectedMessage' => 'The YAML is not valid UTF-8 on line 2.',
+        ];
+    }
+
+    public function testValidUtf8IsRead(): void
+    {
+        $documentParser = $this->createStub(NodeParserInterface::class);
+        $documentParser->method('willReturn')->willReturn($this->createStub(YamlDocument::class)::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($documentParser);
+
+        $documents = new YamlDocumentCollectionParser()
+            ->setNodeParsers($nodeParsers)
+            ->parse($this->createYaml("a: ä\nb: 😀\n"))
+        ;
+
+        $this->assertInstanceOf(YamlDocumentCollection::class, $documents);
+        $this->assertCount(1, $documents, 'Characters of more than one byte are valid UTF-8.');
     }
 
     public function testDocumentsAreParentedToTheCollectionAndStayLazy(): void

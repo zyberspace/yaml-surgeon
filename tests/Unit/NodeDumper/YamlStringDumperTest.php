@@ -8,8 +8,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\ChompingIndicator;
-use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlNode;
@@ -21,6 +21,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlStringDumper::class)]
+#[UsesClass(DumpOptions::class)]
 #[UsesClass(StringFormat::class)]
 final class YamlStringDumperTest extends TestCase
 {
@@ -41,7 +42,7 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             ["  'foo' # c\n"],
-            iterator_to_array(new YamlStringDumper()->dump($node, false, LineBreak::LF, 2), false),
+            iterator_to_array(new YamlStringDumper()->dump($node, new DumpOptions(), 2), false),
             'An unchanged string should be copied from its source, moved to its indentation.',
         );
     }
@@ -58,7 +59,7 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             ["  'foo' # c\n"],
-            iterator_to_array(new YamlStringDumper()->dump($node, false), false),
+            iterator_to_array(new YamlStringDumper()->dump($node, new DumpOptions()), false),
             'Without a position, an unchanged string should be copied as it sits at the start of a line.',
         );
     }
@@ -76,7 +77,7 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             [$expectedYaml],
-            iterator_to_array(new YamlStringDumper()->dump($node, false), false),
+            iterator_to_array(new YamlStringDumper()->dump($node, new DumpOptions()), false),
             'A string without a source should be written in the quoting of its format.',
         );
     }
@@ -250,7 +251,7 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             ['foo'],
-            iterator_to_array(new YamlStringDumper()->dump($node, false), false),
+            iterator_to_array(new YamlStringDumper()->dump($node, new DumpOptions()), false),
             'A changed string should be regenerated instead of copied.',
         );
     }
@@ -273,7 +274,7 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             ['foo'],
-            iterator_to_array(new YamlStringDumper()->dump($node, true), false),
+            iterator_to_array(new YamlStringDumper()->dump($node, new DumpOptions(forceRecreate: true)), false),
             'A forced dump should regenerate an unchanged string.',
         );
     }
@@ -293,7 +294,7 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             ['foo'],
-            iterator_to_array(new YamlStringDumper()->dump($node, false), false),
+            iterator_to_array(new YamlStringDumper()->dump($node, new DumpOptions()), false),
             'A string should be written without its comments, because the pair, the item or the document around it '
                 .'writes them.',
         );
@@ -322,7 +323,7 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             ['|  # c', "\n  x", "\n"],
-            iterator_to_array(new YamlStringDumper()->dump($node, false), false),
+            iterator_to_array(new YamlStringDumper()->dump($node, new DumpOptions()), false),
             'The comment behind the header sits between the header and the body, so the block scalar should write it.',
         );
     }
@@ -331,7 +332,6 @@ final class YamlStringDumperTest extends TestCase
     public function testDumpWritesALineBreakAsABlankLine(
         StringFormat $format,
         string $data,
-        LineBreak $lineBreak,
         string $expectedYaml,
     ): void {
         $node = $this->createStub(YamlString::class);
@@ -344,62 +344,49 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             [$expectedYaml],
-            iterator_to_array(new YamlStringDumper()->dump($node, false, $lineBreak, 2, 5), false),
+            iterator_to_array(new YamlStringDumper()->dump($node, new DumpOptions(), 2, 5), false),
             'A line break should be written as a blank line, with the continuation line at its indentation.',
         );
     }
 
     /**
-     * @return iterable<string, array{format: StringFormat, data: string, lineBreak: LineBreak, expectedYaml: string}>
+     * @return iterable<string, array{format: StringFormat, data: string, expectedYaml: string}>
      */
     public static function provideDumpWritesALineBreakAsABlankLineCases(): iterable
     {
         yield 'plain scalar with one line break' => [
             'format' => new StringFormat()->withContinuationIndent(4),
             'data' => "foo\nbar",
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "foo\n\n      bar",
         ];
 
         yield 'plain scalar with two line breaks in a row' => [
             'format' => new StringFormat()->withContinuationIndent(4),
             'data' => "foo\n\nbar",
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "foo\n\n\n      bar",
         ];
 
         yield 'plain scalar without a recorded indentation' => [
             'format' => new StringFormat(),
             'data' => "foo\nbar",
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "foo\n\n    bar",
         ];
 
         yield 'plain scalar spanning lines without a line break' => [
             'format' => new StringFormat()->withContinuationIndent(4),
             'data' => 'foo bar',
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => 'foo bar',
         ];
 
         yield 'single-quoted scalar starting and ending with a line break' => [
             'format' => new StringFormat()->asSingleQuoted()->withContinuationIndent(2),
             'data' => "\nfoo\n",
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "'\n\n    foo\n\n    '",
-        ];
-
-        yield 'plain scalar in a CRLF file' => [
-            'format' => new StringFormat()->withContinuationIndent(2),
-            'data' => "foo\nbar",
-            'lineBreak' => LineBreak::CRLF,
-            'expectedYaml' => "foo\r\n\r\n    bar",
         ];
 
         yield 'double-quoted scalar' => [
             'format' => new StringFormat()->asDoubleQuoted()->withContinuationIndent(2),
             'data' => "foo\nbar",
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => '"foo\nbar"',
         ];
     }
@@ -412,7 +399,6 @@ final class YamlStringDumperTest extends TestCase
         StringFormat $format,
         string $data,
         int $indent,
-        LineBreak $lineBreak,
         array $expectedChunks,
     ): void {
         $node = $this->createStub(YamlString::class);
@@ -425,7 +411,10 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             $expectedChunks,
-            iterator_to_array(new YamlStringDumper()->dump($node, false, $lineBreak, $indent, $indent + 3), false),
+            iterator_to_array(
+                new YamlStringDumper()->dump($node, new DumpOptions(), $indent, $indent + 3),
+                false,
+            ),
             'A block scalar should be written as its header and then its body, line by line.',
         );
     }
@@ -435,7 +424,6 @@ final class YamlStringDumperTest extends TestCase
      *     format: StringFormat,
      *     data: string,
      *     indent: int,
-     *     lineBreak: LineBreak,
      *     expectedChunks: list<string>,
      * }>
      */
@@ -448,7 +436,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo\nbar\n",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|', "\n  foo", "\n  bar", "\n"],
         ];
 
@@ -459,26 +446,13 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo\n",
             'indent' => 4,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|', "\n      foo", "\n"],
-        ];
-
-        yield 'literal in a CRLF file' => [
-            'format' => new StringFormat()
-                ->asLiteral()
-                ->withChomping(ChompingIndicator::CLIP)
-                ->withBodyIndentation(2),
-            'data' => "foo\nbar\n",
-            'indent' => 0,
-            'lineBreak' => LineBreak::CRLF,
-            'expectedChunks' => ['|', "\r\n  foo", "\r\n  bar", "\r\n"],
         ];
 
         yield 'literal without a recorded body indentation' => [
             'format' => new StringFormat()->asLiteral()->withChomping(ChompingIndicator::CLIP),
             'data' => "foo\n",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|', "\n  foo", "\n"],
         ];
 
@@ -489,7 +463,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo\n\n  \nbar\n",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|', "\n  foo", "\n", "\n    ", "\n  bar", "\n"],
         ];
 
@@ -497,7 +470,6 @@ final class YamlStringDumperTest extends TestCase
             'format' => new StringFormat()->asLiteral()->withChomping(ChompingIndicator::CLIP),
             'data' => '',
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|', "\n"],
         ];
 
@@ -508,7 +480,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => 'foo',
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|-', "\n  foo"],
         ];
 
@@ -519,7 +490,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo\n\n",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|+', "\n  foo", "\n", "\n"],
         ];
 
@@ -531,7 +501,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => " foo\n",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|2', "\n   foo", "\n"],
         ];
 
@@ -544,7 +513,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => ' foo',
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|2-', "\n   foo"],
         ];
 
@@ -557,7 +525,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => " foo\n",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|+2', "\n   foo", "\n"],
         ];
 
@@ -569,7 +536,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo\n",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|4', "\n    foo", "\n"],
         ];
 
@@ -581,7 +547,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(3),
             'data' => "foo\n",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['|0', "\n   foo", "\n"],
         ];
 
@@ -592,7 +557,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo bar\n",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>', "\n  foo bar", "\n"],
         ];
 
@@ -603,7 +567,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo\nbar",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>-', "\n  foo", "\n", "\n  bar"],
         ];
 
@@ -614,7 +577,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo\n\nbar",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>-', "\n  foo", "\n", "\n", "\n  bar"],
         ];
 
@@ -625,7 +587,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "\nfoo",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>-', "\n", "\n  foo"],
         ];
 
@@ -636,7 +597,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo\n bar\nbaz",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>-', "\n  foo", "\n   bar", "\n  baz"],
         ];
 
@@ -647,7 +607,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo\n\n  bar",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>-', "\n  foo", "\n", "\n    bar"],
         ];
 
@@ -660,7 +619,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "\n  foo\n\nbar",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>2-', "\n", "\n    foo", "\n", "\n  bar"],
         ];
 
@@ -673,7 +631,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => " foo\nbar",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>2-', "\n   foo", "\n  bar"],
         ];
 
@@ -684,7 +641,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo\n bar\n\nbaz",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>-', "\n  foo", "\n   bar", "\n", "\n  baz"],
         ];
 
@@ -695,7 +651,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withBodyIndentation(2),
             'data' => "foo\nbar\n\n",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>+', "\n  foo", "\n", "\n  bar", "\n", "\n"],
         ];
 
@@ -703,7 +658,6 @@ final class YamlStringDumperTest extends TestCase
             'format' => new StringFormat()->asFolded()->withChomping(ChompingIndicator::KEEP),
             'data' => "\n",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>+', "\n", "\n"],
         ];
 
@@ -715,7 +669,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withLineBreakColumn(20),
             'data' => "aaaa bbbbbbbbb cc\n",
             'indent' => 4,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>', "\n      aaaa bbbbbbbbb", "\n      cc", "\n"],
         ];
 
@@ -727,8 +680,7 @@ final class YamlStringDumperTest extends TestCase
                 ->withLineBreakColumn(20),
             'data' => "aaaa bbbbbbbbbb cc\n",
             'indent' => 4,
-            'lineBreak' => LineBreak::CRLF,
-            'expectedChunks' => ['>', "\r\n      aaaa", "\r\n      bbbbbbbbbb cc", "\r\n"],
+            'expectedChunks' => ['>', "\n      aaaa", "\n      bbbbbbbbbb cc", "\n"],
         ];
 
         yield 'folded keeps a line indented deeper whole' => [
@@ -739,7 +691,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withLineBreakColumn(11),
             'data' => "aaaa bbbb cccc\n dddd eeee ffff",
             'indent' => 0,
-            'lineBreak' => LineBreak::LF,
             'expectedChunks' => ['>-', "\n  aaaa bbbb", "\n  cccc", "\n   dddd eeee ffff"],
         ];
     }
@@ -749,7 +700,6 @@ final class YamlStringDumperTest extends TestCase
         StringFormat $format,
         string $data,
         int $column,
-        LineBreak $lineBreak,
         string $expectedYaml,
     ): void {
         $node = $this->createStub(YamlString::class);
@@ -762,7 +712,7 @@ final class YamlStringDumperTest extends TestCase
 
         $this->assertSame(
             [$expectedYaml],
-            iterator_to_array(new YamlStringDumper()->dump($node, false, $lineBreak, 2, $column), false),
+            iterator_to_array(new YamlStringDumper()->dump($node, new DumpOptions(), 2, $column), false),
             'The scalar should break its lines where they reach its line break column.',
         );
     }
@@ -772,7 +722,6 @@ final class YamlStringDumperTest extends TestCase
      *     format: StringFormat,
      *     data: string,
      *     column: int,
-     *     lineBreak: LineBreak,
      *     expectedYaml: string,
      * }>
      */
@@ -782,7 +731,6 @@ final class YamlStringDumperTest extends TestCase
             'format' => new StringFormat()->withContinuationIndent(2)->withLineBreakColumn(20),
             'data' => 'aaaa bbbbb',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => 'aaaa bbbbb',
         ];
 
@@ -790,7 +738,6 @@ final class YamlStringDumperTest extends TestCase
             'format' => new StringFormat()->withContinuationIndent(2)->withLineBreakColumn(20),
             'data' => 'aaaa bbbbb cc',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "aaaa bbbbb\n    cc",
         ];
 
@@ -798,7 +745,6 @@ final class YamlStringDumperTest extends TestCase
             'format' => new StringFormat()->withContinuationIndent(2)->withLineBreakColumn(20),
             'data' => 'aaaa bbbbbb cc',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "aaaa\n    bbbbbb cc",
         ];
 
@@ -806,7 +752,6 @@ final class YamlStringDumperTest extends TestCase
             'format' => new StringFormat()->withContinuationIndent(2)->withLineBreakColumn(20),
             'data' => 'a bbbbbbb cccccccc d',
             'column' => 18,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "a\n    bbbbbbb cccccccc\n    d",
         ];
 
@@ -814,7 +759,6 @@ final class YamlStringDumperTest extends TestCase
             'format' => new StringFormat()->withContinuationIndent(2)->withLineBreakColumn(20),
             'data' => 'aaaaaaaaaaaaaaa b cccccccccccccccccccc d',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "aaaaaaaaaaaaaaa\n    b\n    cccccccccccccccccccc\n    d",
         ];
 
@@ -825,7 +769,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withLineBreakColumn(20),
             'data' => 'aaaaaaa  bbbbbbbb  c',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "'aaaaaaa  bbbbbbbb  c'",
         ];
 
@@ -833,7 +776,6 @@ final class YamlStringDumperTest extends TestCase
             'format' => new StringFormat()->withContinuationIndent(2)->withLineBreakColumn(20),
             'data' => 'ääää ääääa cc',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "ääää ääääa\n    cc",
         ];
 
@@ -844,7 +786,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withLineBreakColumn(20),
             'data' => 'aaaaaa"b c',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "\"aaaaaa\\\"b\n    c\"",
         ];
 
@@ -855,7 +796,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withLineBreakColumn(20),
             'data' => 'aaaaaaa #bbb c',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "'aaaaaaa #bbb\n    c'",
         ];
 
@@ -866,7 +806,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withLineBreakColumn(20),
             'data' => 'aaaaaaa bb#b',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "'aaaaaaa\n    bb#b'",
         ];
 
@@ -874,7 +813,6 @@ final class YamlStringDumperTest extends TestCase
             'format' => new StringFormat()->withContinuationIndent(2)->withLineBreakColumn(20),
             'data' => 'aaaaaaaa --- bbbbbbbbbbbbbbbb',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => "aaaaaaaa ---\n    bbbbbbbbbbbbbbbb",
         ];
 
@@ -885,7 +823,6 @@ final class YamlStringDumperTest extends TestCase
                 ->withLineBreakColumn(20),
             'data' => 'aaaaaaaa ...b',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => '"aaaaaaaa ...b"',
         ];
 
@@ -893,15 +830,13 @@ final class YamlStringDumperTest extends TestCase
             'format' => new StringFormat()->withContinuationIndent(2)->withLineBreakColumn(20),
             'data' => "aaaa bbbbb\ncccc dddddddd eeee",
             'column' => 10,
-            'lineBreak' => LineBreak::CRLF,
-            'expectedYaml' => "aaaa bbbbb\r\n\r\n    cccc dddddddd\r\n    eeee",
+            'expectedYaml' => "aaaa bbbbb\n\n    cccc dddddddd\n    eeee",
         ];
 
         yield 'a scalar without a line break column stays on its line' => [
             'format' => new StringFormat()->withContinuationIndent(2),
             'data' => 'aaaa bbbbb cccc ddddd eeee fffff',
             'column' => 10,
-            'lineBreak' => LineBreak::LF,
             'expectedYaml' => 'aaaa bbbbb cccc ddddd eeee fffff',
         ];
     }

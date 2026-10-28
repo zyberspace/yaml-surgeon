@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
@@ -35,12 +35,11 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
      */
     public function dump(
         YamlNode $node,
-        bool $forceRecreate,
-        LineBreak $lineBreak = LineBreak::LF,
+        DumpOptions $options,
         int $indent = 0,
         int $column = 0,
     ): iterable {
-        if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
+        if (!$options->forceRecreate && !$node->wasChanged && $node->yaml !== null) {
             yield from $this->copyFromSource($node, $indent, $column);
 
             return;
@@ -55,7 +54,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         $value = $node->value;
         $format = $node->format;
         $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
-        $isValueCopied = !$forceRecreate && !$value->wasChanged && $value->yaml !== null;
+        $isValueCopied = !$options->forceRecreate && !$value->wasChanged && $value->yaml !== null;
         $isBlockCollection = ($value instanceof YamlMapping || $value instanceof YamlSequence) && $value->data !== [];
         [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
         $isCommentInFrontOfProperties = $format->isValueCommentInFrontOfProperties && $properties !== '';
@@ -83,7 +82,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
             $column !== 0
             && ($format->blankLinesBefore !== '' || $node->lineComment !== null || $valueLineComment !== null)
         ) {
-            yield $lineBreak->value;
+            yield "\n";
 
             $column = 0;
         }
@@ -94,7 +93,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
 
         foreach ([$node->lineComment, $valueLineComment] as $lineComment) {
             if ($lineComment !== null) {
-                yield $this->writeLineComment($lineComment, $shift, $lineBreak);
+                yield $this->writeLineComment($lineComment, $shift);
             }
         }
 
@@ -107,7 +106,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         // A value from a line below the key stays there. A copy writes its own indentation, at the distance it had to
         // its key or "-". A document's root node has no such distance, so a copy of it moves behind the key.
         $isLineBelowKey = str_contains($format->whitespaceAfterColon, "\n");
-        $isCopiedFromBelow = !$forceRecreate
+        $isCopiedFromBelow = !$options->forceRecreate
             && !$value->wasChanged
             && $value->yaml !== null
             && (
@@ -145,7 +144,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         $isLineEnded = false;
         if ($keyLineComments !== []) {
             foreach ($keyLineComments as $trailingComment) {
-                yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
+                yield $this->writeTrailingComment($trailingComment, \strlen($line));
             }
 
             $isLineEnded = true;
@@ -154,19 +153,19 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         // A scalar below a comment takes the step of the mapping around the pair. A pair outside a mapping gets the
         // default.
         $parentStep = $node->parent->format->indentation ?? 2;
-        $lineBreakAndIndent = $lineBreak->value.str_repeat(' ', $indent + $parentStep);
+        $lineBreakAndIndent = "\n".str_repeat(' ', $indent + $parentStep);
 
         if ($properties !== '') {
             $written = $whitespaceAfterColon.$properties;
             if ($isCommentInFrontOfProperties && $valueCommentBehindKey !== null) {
                 $lastLineBreak = strrpos($whitespaceAfterColon, "\n");
                 [$inFront, $indentation] = $lastLineBreak === false
-                    ? [$lineBreak->value, substr($lineBreakAndIndent, \strlen($lineBreak->value))]
+                    ? ["\n", substr($lineBreakAndIndent, 1)]
                     : [
                         substr($whitespaceAfterColon, 0, $lastLineBreak + 1),
                         substr($whitespaceAfterColon, $lastLineBreak + 1),
                     ];
-                $written = $inFront.$this->writeLineComment($valueCommentBehindKey, $shift, $lineBreak).$indentation
+                $written = $inFront.$this->writeLineComment($valueCommentBehindKey, $shift).$indentation
                     .$properties;
                 $valueCommentBehindKey = null;
             }
@@ -178,7 +177,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
 
             if ($propertiesLineComments !== []) {
                 foreach ($propertiesLineComments as $trailingComment) {
-                    yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
+                    yield $this->writeTrailingComment($trailingComment, \strlen($line));
                 }
 
                 $isLineEnded = true;
@@ -191,11 +190,11 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
             $inFront = match (true) {
                 $properties === '' => str_contains($format->whitespaceAfterColon, "\n")
                     ? rtrim($format->whitespaceAfterColon, ' ')
-                    : $lineBreak->value,
+                    : "\n",
                 str_contains($whitespace, "\n") => rtrim($whitespace, ' '),
                 default => $whitespace === '' ? ' ' : $whitespace,
             };
-            $written = $inFront.$this->writeLineComment($valueCommentBehindKey, $shift, $lineBreak);
+            $written = $inFront.$this->writeLineComment($valueCommentBehindKey, $shift);
 
             yield $written;
 
@@ -207,14 +206,14 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         $isBelowProperties = $properties !== '' && str_contains($whitespace, "\n");
         $separator = match (true) {
             $valueCommentBehindKey !== null => $format->whitespaceBeforeValue === ''
-                ? substr($lineBreakAndIndent, \strlen($lineBreak->value))
+                ? substr($lineBreakAndIndent, 1)
                 : substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1),
             $isLineEnded && !$startsLine => $isLineBelowKey
                 ? $whitespaceAfterColon
                 : $lineBreakAndIndent,
-            $isLineEnded => $lineBreak->value,
-            $properties === '' => $startsLine ? $lineBreak->value : $whitespaceAfterColon,
-            $startsLine => $isBelowProperties ? $whitespace : $lineBreak->value,
+            $isLineEnded => "\n",
+            $properties === '' => $startsLine ? "\n" : $whitespaceAfterColon,
+            $startsLine => $isBelowProperties ? $whitespace : "\n",
             $isBelowProperties && $format->whitespaceBeforeValue !== '' => rtrim($whitespace, ' ')
                 .substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1),
             default => $isBelowProperties ? ' ' : $whitespace,
@@ -222,7 +221,13 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
 
         $valueColumn = $startsLine ? 0 : \strlen(array_last(explode("\n", $line.$separator)));
         $valueDumper = $this->nodeDumpers->getDumper($value::class);
-        foreach ($valueDumper->dump($value, $forceRecreate, $lineBreak, $valueIndent, $valueColumn) as $chunk) {
+        $valueChunks = $valueDumper->dump(
+            $value,
+            $options,
+            $valueIndent,
+            $valueColumn,
+        );
+        foreach ($valueChunks as $chunk) {
             if ($chunk !== '') {
                 $written = $separator.$chunk;
 
@@ -243,7 +248,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
             )
             && !($isValueCopied && $this->isTrailingCommentInSource($value))
         ) {
-            yield $this->writeTrailingComment($value->trailingComment, \strlen($line), $lineBreak);
+            yield $this->writeTrailingComment($value->trailingComment, \strlen($line));
         }
     }
 

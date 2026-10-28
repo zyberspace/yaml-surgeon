@@ -29,13 +29,18 @@
                 // A document and a document collection always start a line at column zero, so their dumpers never
                 // read the indentation or the column. Their defaults make no difference, and no test can kill these
                 // mutants.
+                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::28",
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::30",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::37",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::38",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::41",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::42",
                 // A comment behind the header of a block scalar can not continue on the next line, because that line
                 // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
-                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::97"
+                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::96",
+                // The YAML string behind "---" and behind "..." ends at the start of a line. One more byte adds at most
+                // the first column of the next line, but a comment line continues the comment behind a marker only with
+                // its '#' sign in column 4 or later. No test can kill these mutants.
+                "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::114",
+                "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::212"
             ],
         },
         "IncrementInteger": {
@@ -43,13 +48,13 @@
                 // A document and a document collection always start a line at column zero, so their dumpers never
                 // read the indentation or the column. Their defaults make no difference, and no test can kill these
                 // mutants.
+                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::28",
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::30",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::37",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::38",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::41",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::42",
                 // A comment behind the header of a block scalar can not continue on the next line, because that line
                 // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
-                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::97"
+                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::96"
             ],
         },
         "Break_": {

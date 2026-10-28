@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
@@ -36,7 +37,8 @@ class YamlFlowMappingKeyValuePairDumper extends AbstractFlowMappingKeyValuePairD
                 // A key is never a block scalar
                 default => new StringFormat()->asDoubleQuoted(),
             };
-            $key = implode('', [...$nodeDumpers->getDumper(YamlString::class)->dump($keyNode, true)]);
+            $keyDumper = $nodeDumpers->getDumper(YamlString::class);
+            $key = implode('', [...$keyDumper->dump($keyNode, new DumpOptions(forceRecreate: true))]);
         }
 
         return [

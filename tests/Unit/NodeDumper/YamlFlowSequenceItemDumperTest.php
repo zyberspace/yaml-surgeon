@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
@@ -34,6 +34,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlFlowSequenceItemDumper::class)]
 #[UsesClass(Anchor::class)]
+#[UsesClass(DumpOptions::class)]
 #[UsesClass(FlowCollectionFormat::class)]
 #[UsesClass(FlowSequenceItemFormat::class)]
 #[UsesClass(Tag::class)]
@@ -63,7 +64,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ["  1\n", '  2 '],
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlFlowSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'An unchanged item should be copied from its source, moved to its indentation.',
@@ -98,7 +101,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, $forceRecreate, LineBreak::LF, 0, 1)
+            ->with($value, new DumpOptions(forceRecreate: $forceRecreate), 0, 1)
             ->willReturn(['x', 'y'])
         ;
 
@@ -108,7 +111,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             [' ', 'x', 'y', '  '],
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, $forceRecreate),
+                new YamlFlowSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(forceRecreate: $forceRecreate)),
                 false,
             ),
             'A changed item, or any item in a forced dump, should be regenerated with the whitespace around its value.',
@@ -162,7 +167,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 4, 6)
+            ->with($value, new DumpOptions(), 4, 6)
             ->willReturn(['1'])
         ;
 
@@ -174,7 +179,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowSequenceItemDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($item, false, LineBreak::LF, 4, 8),
+                    ->dump($item, new DumpOptions(), 4, 8),
                 false,
             ),
             'A mapping moved from column two to column four should move the lines of the item by two columns.',
@@ -211,7 +216,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowSequenceItemDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($item, false, LineBreak::LF, 4, 8),
+                    ->dump($item, new DumpOptions(), 4, 8),
                 false,
             ),
             'An item without a source has no column to move from, so its lines should stay where its format puts them.',
@@ -248,7 +253,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 2, $expectedColumn)
+            ->with($value, new DumpOptions(), 2, $expectedColumn)
             ->willReturn([$expectedColumn > 0 ? '1' : '  1'])
         ;
 
@@ -260,7 +265,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowSequenceItemDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($item, false, LineBreak::LF, 2, 3),
+                    ->dump($item, new DumpOptions(), 2, 3),
                 false,
             ),
             'The properties should stand in front of the value, which stays on the line below them only when copied.',
@@ -339,7 +344,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, $expectedColumn)
+            ->with($value, new DumpOptions(), 0, $expectedColumn)
             ->willReturn(['1'])
         ;
 
@@ -349,7 +354,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false),
+                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
                 false,
             ),
             'The comment lines and the whitespace between the properties and the value should stand where the format '
@@ -495,7 +500,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ['', "!t\n  # b\n      ", '1', ''],
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2),
+                new YamlFlowSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(), 2),
                 false,
             ),
             'Without whitespace on record, the value below the comment lines should take the step of its sequence.',
@@ -545,7 +552,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, 2)
+            ->with($value, new DumpOptions(), 0, 2)
             ->willReturn(['1'])
         ;
 
@@ -555,7 +562,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             [$expectedFirstChunk, '1', ''],
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 0, 1),
+                new YamlFlowSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(), 0, 1),
                 false,
             ),
             'The comment lines of the item and of its value should stand in front of the item, on lines of their own.',
@@ -638,7 +647,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 4, 6)
+            ->with($value, new DumpOptions(), 4, 6)
             ->willReturn(['1'])
         ;
 
@@ -648,7 +657,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ["\n      # c\n      ", '1', ''],
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 4, 8),
+                new YamlFlowSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(), 4, 8),
                 false,
             ),
             'A mapping moved from column two to column four should move the comment lines and the item by two columns.',
@@ -687,7 +698,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             [' ', "# own\n", '1', ''],
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 0, 1),
+                new YamlFlowSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(), 0, 1),
                 false,
             ),
             'A copied value that holds its comment lines should write them itself.',
@@ -735,7 +748,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 0, 3),
+                new YamlFlowSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(), 0, 3),
                 false,
             ),
             'The comment of the value should stand in front of a line break behind the item, and nowhere else.',
@@ -795,7 +810,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             [' ', '1 # c', "\n  "],
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2, 3),
+                new YamlFlowSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(), 2, 3),
                 false,
             ),
             'A copied value that ends in its comment should write it, and the comma or closer behind the item should '
@@ -848,7 +865,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             ['', 'a: 1 # c', $expectedWhitespaceAfter],
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 2, 3),
+                new YamlFlowSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(), 2, 3),
                 false,
             ),
             'The pair of a mapping without braces ends the item, so a comment behind it should end the line.',
@@ -898,7 +917,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false),
+                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, new DumpOptions()),
                 false,
             ),
             'A value copied from a block collection should lose the line break that ended its line.',
@@ -933,7 +952,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->expectException(DumperException::class);
         $this->expectExceptionMessage('YamlFlowSequenceItemDumper requires the node dumper collection to be set.');
 
-        iterator_to_array(new YamlFlowSequenceItemDumper()->dump($item, false), false);
+        iterator_to_array(new YamlFlowSequenceItemDumper()->dump($item, new DumpOptions()), false);
     }
 
     /**
@@ -977,7 +996,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             [...[' '], ...$valueChunks, $expectedComment, "\n"],
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 0, 3),
+                new YamlFlowSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(), 0, 3),
                 false,
             ),
             "The comment should start behind the last line of the value and continue below its first '#' sign.",
@@ -1031,7 +1052,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $valueDumper = $this->createMock(NodeDumperInterface::class);
         $valueDumper->expects($this->once())
             ->method('dump')
-            ->with($value, false, LineBreak::LF, 0, 5)
+            ->with($value, new DumpOptions(), 0, 5)
             ->willReturn(['1'])
         ;
 
@@ -1041,7 +1062,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $this->assertSame(
             [...[' '], "&a\n  !t ", '1', "\n"],
             iterator_to_array(
-                new YamlFlowSequenceItemDumper()->setNodeDumpers($nodeDumpers)->dump($item, false, LineBreak::LF, 0, 3),
+                new YamlFlowSequenceItemDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($item, new DumpOptions(), 0, 3),
                 false,
             ),
             'The value should start behind the last line of its properties.',

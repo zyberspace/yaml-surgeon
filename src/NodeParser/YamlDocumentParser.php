@@ -7,6 +7,7 @@ namespace YamlSurgeon\NodeParser;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\DocumentFormat;
+use YamlSurgeon\Node\Directive;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlMapping;
@@ -66,52 +67,64 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
 
         $documentHeader = $this->readStringOption($options, self::OPTION_DOCUMENT_HEADER);
         $documentFooter = $this->readStringOption($options, self::OPTION_DOCUMENT_FOOTER);
+        $headerEnd = $yaml->start + \strlen($documentHeader);
+        $footerStart = $yaml->start + $yaml->length - \strlen($documentFooter);
 
-        // Content behind "--- " starts the body on the marker's line, as many columns in as the header holds of it
-        $lastLineBreak = strrpos($documentHeader, "\n");
-        $firstLineColumn = \strlen($documentHeader) - ($lastLineBreak === false ? 0 : $lastLineBreak + 1);
+        $directives = [];
+        $blankLinesAbove = '';
+        $commentAbove = null;
+        $bodyStart = $headerEnd;
+        $firstLineColumn = 0;
+        $startMarkerTrailingComment = null;
+        $whitespaceBehindStartMarker = '';
+        if ($documentHeader !== '') {
+            // Read the directives above "---", each with the blank lines and the comment lines above it. The header
+            // ends with the "---" line, which ends the loop.
+            $position = $yaml->start;
+            while (true) {
+                $rest = $yaml->newFromSelf($position);
+                $blankLinesAbove = $this->readBlankLinesInFront($rest);
+                [$rest, $commentAbove] = $this->stripLineComments($rest);
+                $line = $rest->firstLine ?? '';
+                if (!str_starts_with($line, '%')) {
+                    break;
+                }
 
-        // Everything between the header and the footer is the body of the document
-        $body = $yaml->newFromSelf(
-            start: $yaml->start + \strlen($documentHeader),
-            length: $yaml->length - \strlen($documentHeader) - \strlen($documentFooter),
-        );
-        $childOptions = [];
-        $whitespaceAfterHeader = '';
+                [$directiveYaml, $trailingComment] = $this->stripTrailingComment($rest);
+                $directives[] = new Directive(
+                    rtrim($trailingComment === null ? $line : (string) $directiveYaml, " \r\n"),
+                )
+                    ->withBlankLinesBefore($blankLinesAbove)
+                    ->withLineComment($commentAbove)
+                    ->withTrailingComment($trailingComment)
+                ;
 
-        // A comment behind a bare "---" ends the marker's line. A block collection or an empty root node takes it as
-        // its trailing comment, the way it takes one behind a key. Any other root node can have a trailing comment of
-        // its own, so the header keeps it.
-        $markerLineStart = strrpos(rtrim($documentHeader, "\r\n"), "\n");
-        $markerLineStart = $markerLineStart === false ? 0 : $markerLineStart + 1;
-        if (preg_match('/^--- +#/', substr($documentHeader, $markerLineStart)) === 1) {
-            $behindMarkerStart = $yaml->start + $markerLineStart + 3;
-            [$behindComment, $comment] = $this->stripCommentBehindSeparator(
-                $yaml->newFromSelf($behindMarkerStart, null),
+                $position = $rest->start;
+                $lineCount = $trailingComment === null ? 1 : substr_count($trailingComment->comment, "\n") + 1;
+                foreach ($rest->lines($lineCount) as $directiveLine) {
+                    $position += \strlen($directiveLine);
+                }
+            }
+
+            // What is left of the header is the "---" line. A comment behind it ends the line, so the root node starts
+            // below that comment. Content behind "--- " starts the root node on the marker's line, as many columns in
+            // as the header holds of that line.
+            $markerStart = $rest->start;
+            [$behindComment, $startMarkerTrailingComment] = $this->stripCommentBehindSeparator(
+                $yaml->newFromSelf($markerStart + 3, $footerStart - $markerStart - 3),
                 3,
             );
-            $lineBreak = $behindComment->firstLine ?? '';
-            $rootStart = $behindComment->start + \strlen($lineBreak);
-            $root = $yaml->newFromSelf($rootStart, $body->start + $body->length - $rootStart);
-            [$rootContent] = $this->stripLineComments($root);
-
-            if (
-                \in_array(
-                    $this->findParserForYaml($root, false, true)->willReturn(),
-                    [YamlMapping::class, YamlSequence::class],
-                    true,
-                )
-                || trim($rootContent->firstLine ?? '') === ''
-            ) {
-                $documentHeader = substr($documentHeader, 0, $markerLineStart + 3);
-                $body = $root;
-                $firstLineColumn = 0;
-                $childOptions[self::OPTION_TRAILING_COMMENT] = $comment;
-                $whitespaceAfterHeader = $lineBreak;
+            if ($startMarkerTrailingComment !== null) {
+                $bodyStart = $behindComment->start + \strlen($behindComment->firstLine ?? '');
+            } elseif (!str_ends_with($documentHeader, "\n") && $footerStart > $headerEnd) {
+                $firstLineColumn = $headerEnd - $markerStart;
+                $whitespaceBehindStartMarker = substr($documentHeader, $markerStart - $yaml->start + 3);
             }
         }
 
-        $childOptions += [
+        // Everything between the header and the footer is the body of the document
+        $body = $yaml->newFromSelf(start: $bodyStart, length: $footerStart - $bodyStart);
+        $childOptions = [
             self::OPTION_CAN_CONTAIN_TAG => true,
             // Like a key or a sequence indicator, the marker takes an anchor behind it on its own line
             self::OPTION_CAN_CONTAIN_ANCHOR => $firstLineColumn > 0,
@@ -152,9 +165,8 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         [, , , $propertiesComment] = $this->stripNodeProperties($body, $firstLineColumn > 0, true);
         $isEmpty = trim($nodeContent->firstLine ?? '') === '';
         $isFirstEntryInFront = $isBlockCollection && $nodeYaml->start === $body->start;
-        if ($isEmpty) {
-            $whitespaceAfterHeader = '';
-        } elseif ($firstLineColumn === 0) {
+        $whitespaceAfterHeader = '';
+        if ($firstLineColumn === 0) {
             // A comment in front of the properties holds the blank lines around it
             $isCommentSkipped = $isFirstEntryInFront || $propertiesComment !== null;
             $blankLines = '';
@@ -167,7 +179,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
                 }
 
                 if ($line[$indentation] !== '#') {
-                    $whitespaceAfterHeader .= $blankLines.substr($line, 0, $indentation);
+                    $whitespaceAfterHeader = $blankLines.substr($line, 0, $indentation);
                 }
 
                 break;
@@ -190,23 +202,54 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
             }
         }
 
+        // The "..." line may carry a comment. Behind the last document, the blank lines and the comment lines below it
+        // belong to the document too.
+        $endMarkerTrailingComment = null;
+        $endMarkerClosingComment = null;
+        $blankLinesBehindEndMarker = '';
+        if ($documentFooter !== '') {
+            [$behindComment, $endMarkerTrailingComment] = $this->stripCommentBehindSeparator(
+                $yaml->newFromSelf($footerStart + 3, \strlen($documentFooter) - 3),
+                3,
+            );
+            $closingStart = $behindComment->start + \strlen($behindComment->firstLine ?? '');
+            $closingYaml = $yaml->newFromSelf($closingStart, $yaml->start + $yaml->length - $closingStart);
+            $blankLinesBehindEndMarker = $this->readBlankLinesInFront($closingYaml);
+            [, $endMarkerClosingComment] = $this->stripLineComments($closingYaml);
+        }
+
         $format = new DocumentFormat()
+            ->withBlankLinesBeforeStartMarker($blankLinesAbove)
+            ->withWhitespaceBehindStartMarker($whitespaceBehindStartMarker)
             ->withWhitespaceAfterHeader($whitespaceAfterHeader)
             ->withWhitespaceBeforeRootNode($whitespaceBeforeRootNode)
             ->withIsRootNodeCommentInFrontOfProperties($propertiesComment !== null)
-            ->withIsRootNodeTrailingCommentBehindMarker(isset($childOptions[self::OPTION_TRAILING_COMMENT]))
             ->withBlankLinesBehindRootNode($blankLinesBehindRootNode)
+            ->withBlankLinesBehindEndMarker($blankLinesBehindEndMarker)
         ;
 
-        $document = new YamlDocument(
-            $childNode,
-            format: $format,
-            documentHeader: $documentHeader,
-            documentFooter: $documentFooter,
-            closingComment: $closingComment,
-            parent: $parent,
-            yaml: $yaml,
-        );
+        try {
+            $document = new YamlDocument(
+                $childNode,
+                format: $format,
+                directives: $directives,
+                startMarkerLineComment: $commentAbove,
+                hasStartMarker: $documentHeader !== '',
+                startMarkerTrailingComment: $startMarkerTrailingComment,
+                closingComment: $closingComment,
+                hasEndMarker: $documentFooter !== '',
+                endMarkerTrailingComment: $endMarkerTrailingComment,
+                endMarkerClosingComment: $endMarkerClosingComment,
+                parent: $parent,
+                yaml: $yaml,
+            );
+        } catch (\InvalidArgumentException $exception) {
+            throw new ParserException(
+                $exception->getMessage(),
+                $yaml->newFromSelf($yaml->start, \strlen($documentHeader)),
+                previous: $exception,
+            );
+        }
         $setChildNodeParent($document);
 
         return $document;

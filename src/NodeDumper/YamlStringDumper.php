@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\ChompingIndicator;
-use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlString;
@@ -28,12 +28,11 @@ class YamlStringDumper implements NodeDumperInterface
      */
     public function dump(
         YamlNode $node,
-        bool $forceRecreate,
-        LineBreak $lineBreak = LineBreak::LF,
+        DumpOptions $options,
         int $indent = 0,
         int $column = 0,
     ): iterable {
-        if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
+        if (!$options->forceRecreate && !$node->wasChanged && $node->yaml !== null) {
             yield from $this->copyFromSource($node, $indent, $column);
 
             return;
@@ -41,7 +40,7 @@ class YamlStringDumper implements NodeDumperInterface
 
         $format = $node->format;
         if ($format->type === StringType::LITERAL || $format->type === StringType::FOLDED) {
-            yield from $this->dumpBlockScalar($node, $lineBreak, $indent);
+            yield from $this->dumpBlockScalar($node, $indent);
 
             return;
         }
@@ -53,7 +52,7 @@ class YamlStringDumper implements NodeDumperInterface
         };
 
         $continuationColumn = $indent + ($format->continuationIndent ?? 2);
-        $continuation = $lineBreak->value.str_repeat(' ', $continuationColumn);
+        $continuation = "\n".str_repeat(' ', $continuationColumn);
         $lines = explode("\n", $scalar);
         $scalar = implode(
             $continuation,
@@ -64,8 +63,8 @@ class YamlStringDumper implements NodeDumperInterface
         // space
         foreach ($lines as $line) {
             $scalar .= $line === ''
-                ? $lineBreak->value
-                : $lineBreak->value.$continuation.implode(
+                ? "\n"
+                : "\n".$continuation.implode(
                     $continuation,
                     $this->wrap($line, $format->lineBreakColumn, $continuationColumn, $continuationColumn),
                 );
@@ -80,7 +79,7 @@ class YamlStringDumper implements NodeDumperInterface
      *
      * @return iterable<string>
      */
-    private function dumpBlockScalar(YamlString $node, LineBreak $lineBreak, int $indent): iterable
+    private function dumpBlockScalar(YamlString $node, int $indent): iterable
     {
         $format = $node->format;
         $data = $node->data;
@@ -94,7 +93,7 @@ class YamlStringDumper implements NodeDumperInterface
 
         $comment = $node->trailingComment === null
             ? ''
-            : $this->writeTrailingComment($node->trailingComment, 0, $lineBreak);
+            : $this->writeTrailingComment($node->trailingComment, 0);
 
         yield ($format->type === StringType::LITERAL ? '|' : '>')
             .($format->chompingBeforeIndentation ? $chomping.$indentationIndicator : $indentationIndicator.$chomping)
@@ -110,7 +109,7 @@ class YamlStringDumper implements NodeDumperInterface
         $body = $format->type === StringType::LITERAL ? $data : $this->unfold($data);
         foreach (explode("\n", $body) as $line) {
             if ($line === '') {
-                yield $lineBreak->value;
+                yield "\n";
 
                 continue;
             }
@@ -120,7 +119,7 @@ class YamlStringDumper implements NodeDumperInterface
                 ? [$line]
                 : $this->wrap($line, $format->lineBreakColumn, $bodyColumn, $bodyColumn);
             foreach ($wrappedLines as $wrappedLine) {
-                yield $lineBreak->value.$indentation.$wrappedLine;
+                yield "\n".$indentation.$wrappedLine;
             }
         }
     }

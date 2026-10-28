@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
@@ -28,6 +28,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlFlowSequenceDumper::class)]
+#[UsesClass(DumpOptions::class)]
 #[UsesClass(FlowCollectionFormat::class)]
 #[UsesClass(FlowSequenceItemFormat::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -56,7 +57,9 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $this->assertSame(
             ["  [1,\n", "  2] # c\n"],
             iterator_to_array(
-                new YamlFlowSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false, LineBreak::LF, 2),
+                new YamlFlowSequenceDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($sequence, new DumpOptions(), 2),
                 false,
             ),
             'An unchanged sequence should be copied from its source, moved to its indentation.',
@@ -89,7 +92,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $itemDumper = $this->createMock(NodeDumperInterface::class);
         $itemDumper->expects($this->once())
             ->method('dump')
-            ->with($item, $forceRecreate, LineBreak::LF, 0, 1)
+            ->with($item, new DumpOptions(forceRecreate: $forceRecreate), 0, 1)
             ->willReturn(['1'])
         ;
 
@@ -99,7 +102,9 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $this->assertSame(
             ['[', '1', ']'],
             iterator_to_array(
-                new YamlFlowSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, $forceRecreate),
+                new YamlFlowSequenceDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($sequence, new DumpOptions(forceRecreate: $forceRecreate)),
                 false,
             ),
             'A changed sequence, or any sequence in a forced dump, should be regenerated instead of copied.',
@@ -122,6 +127,8 @@ final class YamlFlowSequenceDumperTest extends TestCase
     #[DataProvider('provideDumpWritesTheItemsBetweenTheBracketsCases')]
     public function testDumpWritesTheItemsBetweenTheBrackets(FlowCollectionFormat $format, array $expectedChunks): void
     {
+        $options = new DumpOptions();
+
         $value = $this->createStub(YamlNode::class);
         new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($value, null);
 
@@ -143,8 +150,8 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $itemDumper->expects($this->exactly(2))
             ->method('dump')
             ->willReturnMap([
-                [$first, false, LineBreak::CRLF, 4, 8, ['1']],
-                [$second, false, LineBreak::CRLF, 4, 10, [' 2']],
+                [$first, $options, 4, 8, ['1']],
+                [$second, $options, 4, 10, [' 2']],
             ])
         ;
 
@@ -156,7 +163,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowSequenceDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($sequence, false, LineBreak::CRLF, 4, 7),
+                    ->dump($sequence, $options, 4, 7),
                 false,
             ),
             'The items should be written between the brackets, with a comma between two of them.',
@@ -204,7 +211,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $this->assertSame(
             ['[', '   ]'],
             iterator_to_array(
-                new YamlFlowSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false),
+                new YamlFlowSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, new DumpOptions()),
                 false,
             ),
             'An empty sequence should keep the padding between its brackets.',
@@ -244,7 +251,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowSequenceDumper()
                     ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                    ->dump($sequence, false, LineBreak::LF, 4, 7),
+                    ->dump($sequence, new DumpOptions(), 4, 7),
                 false,
             ),
             'A mapping moved from column two to column four should move the closer on its own line by two columns.',
@@ -289,7 +296,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowSequenceDumper()
                     ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                    ->dump($sequence, false, LineBreak::LF, 4, 7),
+                    ->dump($sequence, new DumpOptions(), 4, 7),
                 false,
             ),
             'A mapping moved from column two to column four should move the closing comment and the closer by two '
@@ -305,7 +312,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $this->expectException(DumperException::class);
         $this->expectExceptionMessage('YamlFlowSequenceDumper requires the node dumper collection to be set.');
 
-        iterator_to_array(new YamlFlowSequenceDumper()->dump($sequence, false), false);
+        iterator_to_array(new YamlFlowSequenceDumper()->dump($sequence, new DumpOptions()), false);
     }
 
     public function testDumpLeavesItsOwnCommentsToItsEntry(): void
@@ -324,7 +331,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowSequenceDumper()
                     ->setNodeDumpers($this->createStub(NodeDumperCollection::class))
-                    ->dump($sequence, false),
+                    ->dump($sequence, new DumpOptions()),
                 false,
             ),
             'The entry or the document that holds the sequence should write the comments around it.',
@@ -341,6 +348,8 @@ final class YamlFlowSequenceDumperTest extends TestCase
         array $secondChunks,
         array $expectedChunks,
     ): void {
+        $options = new DumpOptions();
+
         $comment = $this->createStub(Comment::class);
         $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, "c\nd");
@@ -378,8 +387,8 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $itemDumper->expects($this->exactly(2))
             ->method('dump')
             ->willReturnMap([
-                [$first, false, LineBreak::LF, 2, 4, ['1']],
-                [$second, false, LineBreak::LF, 2, 6, $secondChunks],
+                [$first, $options, 2, 4, ['1']],
+                [$second, $options, 2, 6, $secondChunks],
             ])
         ;
 
@@ -391,7 +400,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowSequenceDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($sequence, false, LineBreak::LF, 2, 3),
+                    ->dump($sequence, $options, 2, 3),
                 false,
             ),
             'The comment behind the comma should end the line, so the next item should start on a line of its own.',
@@ -459,7 +468,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $itemDumper = $this->createMock(NodeDumperInterface::class);
         $itemDumper->expects($this->once())
             ->method('dump')
-            ->with($item, false, LineBreak::LF, 2, 4)
+            ->with($item, new DumpOptions(), 2, 4)
             ->willReturn(['1'])
         ;
 
@@ -471,7 +480,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
             iterator_to_array(
                 new YamlFlowSequenceDumper()
                     ->setNodeDumpers($nodeDumpers)
-                    ->dump($sequence, false, LineBreak::LF, 2, 3),
+                    ->dump($sequence, new DumpOptions(), 2, 3),
                 false,
             ),
             'The comment of the last item should end the line, so the closer should start the next one.',
@@ -501,6 +510,8 @@ final class YamlFlowSequenceDumperTest extends TestCase
         array $secondChunks,
         array $expectedChunks,
     ): void {
+        $options = new DumpOptions();
+
         $comment = $this->createStub(Comment::class);
         $reflection = new \ReflectionClass(Comment::class);
         $reflection->getProperty('comment')->setRawValue($comment, 'c');
@@ -536,8 +547,8 @@ final class YamlFlowSequenceDumperTest extends TestCase
 
         $itemDumper = $this->createStub(NodeDumperInterface::class);
         $itemDumper->method('dump')->willReturnMap([
-            [$first, false, LineBreak::LF, 0, 1, $firstChunks],
-            [$second, false, LineBreak::LF, 0, $secondColumn, $secondChunks],
+            [$first, $options, 0, 1, $firstChunks],
+            [$second, $options, 0, $secondColumn, $secondChunks],
         ]);
 
         $nodeDumpers = $this->createStub(NodeDumperCollection::class);
@@ -546,7 +557,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlFlowSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false),
+                new YamlFlowSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, $options),
                 false,
             ),
             'The comment lines of an item should start a new line behind a comma, unless the item in front ends in a '
@@ -626,7 +637,9 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $this->assertSame(
             $expectedChunks,
             iterator_to_array(
-                new YamlFlowSequenceDumper()->setNodeDumpers($nodeDumpers)->dump($sequence, false, LineBreak::LF, 2),
+                new YamlFlowSequenceDumper()
+                    ->setNodeDumpers($nodeDumpers)
+                    ->dump($sequence, new DumpOptions(), 2),
                 false,
             ),
             'The closing comment should start a line of its own, unless it can stand behind the opener.',

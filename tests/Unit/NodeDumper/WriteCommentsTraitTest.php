@@ -9,7 +9,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
@@ -51,7 +50,7 @@ final class WriteCommentsTraitTest extends TestCase
 
             public function write(Comment $comment, int $shift): string
             {
-                return $this->writeLineComment($comment, $shift, LineBreak::CRLF);
+                return $this->writeLineComment($comment, $shift);
             }
         };
 
@@ -80,7 +79,7 @@ final class WriteCommentsTraitTest extends TestCase
             'leadingSpaces' => 1,
             'shift' => 0,
             'blankLines' => [],
-            'expectedYaml' => "  # c\r\n",
+            'expectedYaml' => "  # c\n",
         ];
 
         yield 'lines with spaces of their own and without text' => [
@@ -89,7 +88,7 @@ final class WriteCommentsTraitTest extends TestCase
             'leadingSpaces' => 2,
             'shift' => 0,
             'blankLines' => [],
-            'expectedYaml' => "#  a:\r\n#    b\r\n#\r\n",
+            'expectedYaml' => "#  a:\n#    b\n#\n",
         ];
 
         yield 'moved right' => [
@@ -98,7 +97,7 @@ final class WriteCommentsTraitTest extends TestCase
             'leadingSpaces' => 0,
             'shift' => 2,
             'blankLines' => [],
-            'expectedYaml' => "    #c\r\n",
+            'expectedYaml' => "    #c\n",
         ];
 
         yield 'moved further left than its indentation' => [
@@ -107,7 +106,7 @@ final class WriteCommentsTraitTest extends TestCase
             'leadingSpaces' => 1,
             'shift' => -4,
             'blankLines' => [],
-            'expectedYaml' => "# c\r\n",
+            'expectedYaml' => "# c\n",
         ];
 
         yield 'blank lines between the lines and behind the last one' => [
@@ -115,8 +114,8 @@ final class WriteCommentsTraitTest extends TestCase
             'spacesBefore' => 2,
             'leadingSpaces' => 1,
             'shift' => 2,
-            'blankLines' => [1 => "\r\n", 2 => "  \r\n\r\n"],
-            'expectedYaml' => "    # a\r\n\r\n    # b\r\n  \r\n\r\n",
+            'blankLines' => [1 => "\n", 2 => "  \n\n"],
+            'expectedYaml' => "    # a\n\n    # b\n  \n\n",
         ];
 
         yield 'blank lines in front of the first line' => [
@@ -124,8 +123,8 @@ final class WriteCommentsTraitTest extends TestCase
             'spacesBefore' => 0,
             'leadingSpaces' => 1,
             'shift' => 0,
-            'blankLines' => [0 => "\r\n"],
-            'expectedYaml' => "\r\n# c\r\n",
+            'blankLines' => [0 => "\n"],
+            'expectedYaml' => "\n# c\n",
         ];
     }
 
@@ -148,7 +147,7 @@ final class WriteCommentsTraitTest extends TestCase
 
             public function write(Comment $comment, int $column): string
             {
-                return $this->writeTrailingComment($comment, $column, LineBreak::CRLF);
+                return $this->writeTrailingComment($comment, $column);
             }
         };
 
@@ -183,7 +182,7 @@ final class WriteCommentsTraitTest extends TestCase
             'spacesBefore' => 1,
             'leadingSpaces' => 0,
             'column' => 4,
-            'expectedYaml' => " #a\r\n     #  b\r\n     #",
+            'expectedYaml' => " #a\n     #  b\n     #",
         ];
 
         yield 'no space in front of the \'#\' sign' => [
@@ -191,7 +190,7 @@ final class WriteCommentsTraitTest extends TestCase
             'spacesBefore' => 0,
             'leadingSpaces' => 1,
             'column' => 2,
-            'expectedYaml' => " # a\r\n   # b",
+            'expectedYaml' => " # a\n   # b",
         ];
     }
 
@@ -345,7 +344,7 @@ final class WriteCommentsTraitTest extends TestCase
 
             public function break(string $yaml, bool $isLineEnded, bool $canTakeComment): string
             {
-                return $this->breakLineInFront($yaml, $isLineEnded, $canTakeComment, LineBreak::CRLF, 2);
+                return $this->breakLineInFront($yaml, $isLineEnded, $canTakeComment, 2);
             }
         };
 
@@ -365,7 +364,7 @@ final class WriteCommentsTraitTest extends TestCase
             'yaml' => ' 1',
             'isLineEnded' => true,
             'canTakeComment' => true,
-            'expectedYaml' => "\r\n  1",
+            'expectedYaml' => "\n  1",
         ];
 
         yield 'line feed behind a comment' => [
@@ -383,17 +382,17 @@ final class WriteCommentsTraitTest extends TestCase
         ];
 
         yield 'comment where a comment can not stand' => [
-            'yaml' => " # c\r\n 1",
+            'yaml' => " # c\n 1",
             'isLineEnded' => false,
             'canTakeComment' => false,
-            'expectedYaml' => "\r\n  # c\r\n 1",
+            'expectedYaml' => "\n  # c\n 1",
         ];
 
         yield 'comment where a comment can stand' => [
-            'yaml' => " # c\r\n 1",
+            'yaml' => " # c\n 1",
             'isLineEnded' => false,
             'canTakeComment' => true,
-            'expectedYaml' => " # c\r\n 1",
+            'expectedYaml' => " # c\n 1",
         ];
 
         yield 'value where a comment can not stand' => [

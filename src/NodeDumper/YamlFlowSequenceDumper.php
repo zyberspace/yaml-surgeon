@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowSequence;
@@ -28,12 +28,11 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
      */
     public function dump(
         YamlNode $node,
-        bool $forceRecreate,
-        LineBreak $lineBreak = LineBreak::LF,
+        DumpOptions $options,
         int $indent = 0,
         int $column = 0,
     ): iterable {
-        if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
+        if (!$options->forceRecreate && !$node->wasChanged && $node->yaml !== null) {
             yield from $this->copyFromSource($node, $indent, $column);
 
             return;
@@ -62,9 +61,11 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
             $isFirstChunk = true;
             $itemColumn = $isLineEnded ? $lineIndent : \strlen($line);
             $itemDumper = $this->nodeDumpers->getDumper($item::class);
-            foreach ($itemDumper->dump($item, $forceRecreate, $lineBreak, $indent, $itemColumn) as $chunk) {
+            foreach (
+                $itemDumper->dump($item, $options, $indent, $itemColumn) as $chunk
+            ) {
                 if ($isFirstChunk && $chunk !== '') {
-                    $chunk = $this->breakLineInFront($chunk, $isLineEnded, $canTakeComment, $lineBreak, $lineIndent);
+                    $chunk = $this->breakLineInFront($chunk, $isLineEnded, $canTakeComment, $lineIndent);
                     $isFirstChunk = false;
                 }
 
@@ -77,10 +78,10 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
             if ($isFirstChunk && $isLineEnded) {
                 $line = str_repeat(' ', $lineIndent);
 
-                yield $lineBreak->value.$line;
+                yield "\n".$line;
             }
 
-            $endsInComment = $this->endsInComment($item, $forceRecreate);
+            $endsInComment = $this->endsInComment($item, $options->forceRecreate);
             if ($index !== $lastIndex || $format->hasTrailingComma) {
                 yield ',';
 
@@ -93,7 +94,7 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
                 /** @var Comment $trailingComment */
                 $trailingComment = $item->value->trailingComment;
 
-                yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
+                yield $this->writeTrailingComment($trailingComment, \strlen($line));
             }
 
             $canTakeComment = $endsInComment;
@@ -101,9 +102,9 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
 
         if ($node->closingComment !== null) {
             $comment = $format->paddingBeforeClosingComment
-                .$this->writeLineComment($node->closingComment, $shift, $lineBreak);
+                .$this->writeLineComment($node->closingComment, $shift);
 
-            yield $this->breakLineInFront($comment, $isLineEnded, $canTakeComment, $lineBreak, $lineIndent);
+            yield $this->breakLineInFront($comment, $isLineEnded, $canTakeComment, $lineIndent);
 
             $isLineEnded = false;
         }
@@ -113,7 +114,7 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
             ? $this->moveIndentation($format->paddingBeforeCloser, $shift)
             : substr($this->moveIndentation("\n".$format->paddingBeforeCloser, $shift), 1);
         if ($isLineEnded && !str_contains($padding, "\n")) {
-            $padding = $lineBreak->value.str_repeat(' ', $indent);
+            $padding = "\n".str_repeat(' ', $indent);
         }
 
         yield $padding.']';

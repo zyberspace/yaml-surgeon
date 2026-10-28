@@ -4,6 +4,7 @@
 2. [Getting the YAML as a String](#getting-the-yaml-as-a-string)
 3. [What Changes in the Output](#what-changes-in-the-output)
 4. [Writing One Node](#writing-one-node)
+   1. [Writing a Node Without the Directives of Its Document](#writing-a-node-without-the-directives-of-its-document)
 5. [Writing Every Node Again](#writing-every-node-again)
 6. [Learn More](#learn-more)
 
@@ -66,9 +67,12 @@ The output keeps everything you did not change:
 - Indentation, quotes and the spelling of every value, such as `0x1A`, `1_000`, `~` or `True`;
 - The style of each collection, with its entries in brackets or on lines of their own;
 - Anchors, aliases, merge keys and tags;
-- The line breaks of the file.
+- The line break of the file, `\n` or `\r\n`.
 
-When the first line of the file ends with `\r\n`, every line that the dumper writes ends with `\r\n` as well.
+Every line of the output ends with the line break set in the
+[format of the document collection](06-formatting.md#document-collections). The parser reads it from the end of the
+first line of the file. So a file with mixed line breaks comes back with that one line break on every line, in the
+nodes you did not change as well.
 
 The dumper writes a node you changed in the style it had before, as [Editing YAML](02-editing.md) shows. It writes a
 new node in the style that its [format](06-formatting.md) describes. A new entry gets the same indentation as the other
@@ -152,6 +156,53 @@ The dumper removes the indentation that the node has in the file, so `name` star
 also holds the comments that belong to the node. Comment lines above a key belong to its value, as
 [Where a Comment Belongs](04-comments.md#where-a-comment-belongs) explains. So the `# config/shop.yaml` line at the top
 of the file is part of the output for `shop`.
+
+### Writing a Node Without the Directives of Its Document
+
+[Directives](08-yaml-support.md#directives) are the lines that start with a `%` sign above the `---` line of a
+document, such as `%YAML 1.2`. A `%TAG` directive makes a handle such as `!acme!` a short form of a tag prefix, so a
+tag in the node can depend on it. That's why the output of a node starts with the directives of its document and a
+`---` line. Take this file:
+
+```yaml
+# config/shop.yaml
+%YAML 1.2
+%TAG !acme! tag:example.com,2026:
+---
+shop:
+  name: Acme Store
+  owner: !acme!user ada
+```
+
+Pass the `shop` node to `asString()`:
+
+```php
+echo new Dumper()->asString($documents[0]['shop']);
+```
+
+```yaml
+# config/shop.yaml
+%YAML 1.2
+%TAG !acme! tag:example.com,2026:
+---
+name: Acme Store
+owner: !acme!user ada
+```
+
+Comment lines above a directive belong to that directive, so the `# config/shop.yaml` line stays above `%YAML 1.2`.
+Pass `withDirectives: false` to write the node without the directives and their comments:
+
+```php
+echo new Dumper()->asString($documents[0]['shop'], withDirectives: false);
+```
+
+```yaml
+name: Acme Store
+owner: !acme!user ada
+```
+
+`writeFile()` takes the `withDirectives` argument too. It works the same way when you write a document or a document
+collection, so `withDirectives: false` leaves out the directives of every document in the output.
 
 ## Writing Every Node Again
 

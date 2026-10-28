@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
-use YamlSurgeon\Enum\LineBreak;
+use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlFlowMapping;
@@ -32,12 +32,11 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
      */
     public function dump(
         YamlNode $node,
-        bool $forceRecreate,
-        LineBreak $lineBreak = LineBreak::LF,
+        DumpOptions $options,
         int $indent = 0,
         int $column = 0,
     ): iterable {
-        if (!$forceRecreate && !$node->wasChanged && $node->yaml !== null) {
+        if (!$options->forceRecreate && !$node->wasChanged && $node->yaml !== null) {
             yield from $this->copyFromSource($node, $indent, $column);
 
             return;
@@ -62,7 +61,7 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
         $valueLineComment = $value->lineComment;
         if (
             $valueLineComment !== null
-            && !$forceRecreate
+            && !$options->forceRecreate
             && !$value->wasChanged
             && $value->yaml !== null
             && $this->isLineCommentInSource($value)
@@ -79,7 +78,7 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
         $lineComments = '';
         foreach ([$node->lineComment, $valueLineComment] as $lineComment) {
             if ($lineComment !== null) {
-                $lineComments .= $this->writeLineComment($lineComment, $shift, $lineBreak);
+                $lineComments .= $this->writeLineComment($lineComment, $shift);
             }
         }
 
@@ -103,11 +102,10 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
             $written .= $this->writeTrailingComment(
                 $node->trailingComment,
                 \strlen(array_last(explode("\n", $line.$written))),
-                $lineBreak,
             );
 
             if (!str_contains($whitespaceAfterColon, "\n")) {
-                $whitespaceAfterColon = $lineBreak->value.$stepIndentation;
+                $whitespaceAfterColon = "\n".$stepIndentation;
             }
         }
 
@@ -120,12 +118,12 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
         if ($valueCommentBehindColon !== null && ($properties === '' || $isCommentInFrontOfProperties)) {
             $lastLineBreak = strrpos($whitespaceAfterColon, "\n");
             [$inFront, $indentation] = $lastLineBreak === false
-                ? [$lineBreak->value, $stepIndentation]
+                ? ["\n", $stepIndentation]
                 : [
                     substr($whitespaceAfterColon, 0, $lastLineBreak + 1),
                     substr($whitespaceAfterColon, $lastLineBreak + 1),
                 ];
-            $whitespaceAfterColon = $inFront.$this->writeLineComment($valueCommentBehindColon, $shift, $lineBreak)
+            $whitespaceAfterColon = $inFront.$this->writeLineComment($valueCommentBehindColon, $shift)
                 .($properties === '' ? $whitespaceBeforeValue : $indentation);
             $valueCommentBehindColon = null;
         }
@@ -142,7 +140,7 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
         // record, or moves onto the line of its properties. Comment lines behind the properties continue the line of
         // the properties or start below it.
         $startsLine = str_contains($whitespace, "\n")
-            && !$forceRecreate
+            && !$options->forceRecreate
             && !$value->wasChanged
             && $value->yaml !== null;
         if ($valueCommentBehindColon !== null) {
@@ -150,7 +148,7 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
                 str_contains($whitespace, "\n") => rtrim($whitespace, ' '),
                 default => $whitespace === '' ? ' ' : $whitespace,
             };
-            $whitespace = $inFront.$this->writeLineComment($valueCommentBehindColon, $shift, $lineBreak)
+            $whitespace = $inFront.$this->writeLineComment($valueCommentBehindColon, $shift)
                 .$whitespaceBeforeValue;
         } elseif (!$startsLine && str_contains($whitespace, "\n")) {
             $whitespace = $format->whitespaceBeforeValue === '' ? ' ' : rtrim($whitespace, ' ').$whitespaceBeforeValue;
@@ -172,7 +170,9 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
         $lastChunk = null;
         $valueDumper = $this->nodeDumpers->getDumper($value::class);
         $valueColumn = $startsLine ? 0 : \strlen($line) + ($needsSpace ? 1 : 0);
-        foreach ($valueDumper->dump($value, $forceRecreate, $lineBreak, $indent, $valueColumn) as $chunk) {
+        foreach (
+            $valueDumper->dump($value, $options, $indent, $valueColumn) as $chunk
+        ) {
             if ($needsSpace && $chunk !== '') {
                 $chunk = ' '.$chunk;
                 $needsSpace = false;
@@ -193,17 +193,17 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
 
         $line = array_last(explode("\n", $line.$lastChunk));
 
-        $endsInComment = $this->endsInComment($node, $forceRecreate);
-        if ($endsInComment && !$this->isTrailingCommentCopied($value, $forceRecreate)) {
+        $endsInComment = $this->endsInComment($node, $options->forceRecreate);
+        if ($endsInComment && !$this->isTrailingCommentCopied($value, $options->forceRecreate)) {
             /** @var Comment $trailingComment */
             $trailingComment = $value->trailingComment;
 
-            yield $this->writeTrailingComment($trailingComment, \strlen($line), $lineBreak);
+            yield $this->writeTrailingComment($trailingComment, \strlen($line));
         }
 
         $whitespaceAfter = $this->moveIndentation($format->whitespaceAfter, $shift);
         if ($endsInComment && !str_contains($whitespaceAfter, "\n")) {
-            $whitespaceAfter = $lineBreak->value.str_repeat(' ', $indent);
+            $whitespaceAfter = "\n".str_repeat(' ', $indent);
         }
 
         yield $whitespaceAfter;
