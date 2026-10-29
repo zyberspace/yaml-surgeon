@@ -9,15 +9,20 @@
 4. [Numbers](#numbers)
 5. [Booleans](#booleans)
 6. [Nulls](#nulls)
-7. [Collections](#collections)
+7. [Aliases](#aliases)
+8. [Collections](#collections)
    1. [Block Collections](#block-collections)
    2. [Flow Collections](#flow-collections)
-8. [Keys and Entries](#keys-and-entries)
-9. [Documents and Document Collections](#documents-and-document-collections)
-   1. [Document Collections](#document-collections)
-   2. [Documents](#documents)
-10. [Spellings YAML Surgeon Does Not Keep](#spellings-yaml-surgeon-does-not-keep)
-11. [Learn More](#learn-more)
+9. [Keys and Entries](#keys-and-entries)
+   1. [Block Mapping Entries](#block-mapping-entries)
+   2. [Block Sequence Entries](#block-sequence-entries)
+   3. [Flow Mapping Entries](#flow-mapping-entries)
+   4. [Flow Sequence Entries](#flow-sequence-entries)
+10. [Documents and Document Collections](#documents-and-document-collections)
+    1. [Document Collections](#document-collections)
+    2. [Documents](#documents)
+11. [Spellings YAML Surgeon Does Not Keep](#spellings-yaml-surgeon-does-not-keep)
+12. [Learn More](#learn-more)
 
 Every node has a **format**, an object that records how the node's value is written in the file. The same string can
 be written as `Acme Shop`, `'Acme Shop'` or `"Acme Shop"`, and the format of the node says which one.
@@ -323,6 +328,23 @@ can't take the current casing:
 | `type`       | `NullType`    | `WORD`      | `WORD` (`null`)<br>`TILDE` (`~`)<br>`EMPTY` (nothing, as in `maintenance:`)                              |
 | `letterCase` | `?LetterCase` | `LOWERCASE` | `null` for `TILDE` and `EMPTY`<br>`LOWERCASE` (`null`)<br>`CAPITALIZED` (`Null`)<br>`UPPERCASE` (`NULL`) |
 
+## Aliases
+
+A `YamlAlias` has an `AliasFormat` without properties, because YAML writes an alias in one way only, as `*name`. To
+read the format of the value, go through the `data` property of the alias, which returns the node with the anchor.
+This example uses the `config/services.yaml` file from
+[Anchors, Aliases and Tags](05-anchors-and-tags.md#anchors-and-aliases):
+
+```php
+$services = new Parser()->parseFile('config/services.yaml')[0];
+$limits = $services['payment_api']['limits'];    // limits: *defaults
+
+$limits->format;          // an AliasFormat
+$limits->data->format;    // the BlockCollectionFormat of the mapping under `defaults: &defaults`
+```
+
+A format you assign to `$limits->data` changes how the anchored node is written. The alias itself stays `*defaults`.
+
 ## Collections
 
 The format of a collection records the indentation of its entries and the whitespace that belongs to no single entry.
@@ -407,16 +429,35 @@ of the collection. In an empty collection, `paddingBeforeCloser` holds everythin
 
 ## Keys and Entries
 
-A mapping holds its keys in **entries**, one `YamlMappingKeyValuePair` for each key and its value. The key and the
-spaces around it belong to the entry, which has a format of its own. Find the entry in the `data` list of the mapping,
-as [Editing YAML](02-editing.md#renaming-a-key) shows, and change its format:
+A collection holds its values in **entries**. A mapping has one entry for each key and its value, and a sequence has
+one entry for each value. The key or the `-`, and the spaces around them, belong to the entry, which has a format of
+its own:
+
+| Collection     | Entry                                                    | Format                          |
+| -------------- | -------------------------------------------------------- | ------------------------------- |
+| Block mapping  | `YamlMappingKeyValuePair`, `YamlMappingMergeKey`         | `MappingKeyValuePairFormat`     |
+| Block sequence | `YamlSequenceItem`                                       | `SequenceItemFormat`            |
+| Flow mapping   | `YamlFlowMappingKeyValuePair`, `YamlFlowMappingMergeKey` | `FlowMappingKeyValuePairFormat` |
+| Flow sequence  | `YamlFlowSequenceItem`                                   | `FlowSequenceItemFormat`        |
+
+Array access on a collection returns the value. To reach the entry, find it in the `data` list of the collection, as
+[Editing YAML](02-editing.md#renaming-a-key) shows, and change its format there.
+
+Some property names of the entry formats contain `Properties`, such as `isValueCommentInFrontOfProperties`. In these
+names, the **properties** of a value are its anchor and its tag, such as `!vault` in `api_key: !vault prod/api_key`.
+The parser records where the comment lines and the properties of a value stand, so that an edited entry keeps its
+layout.
+
+### Block Mapping Entries
+
+An entry of a block mapping has a `MappingKeyValuePairFormat`. This example writes a blank line above the `locales`
+key:
 
 ```php
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 
 foreach ($config['shop']->data as $entry) {
     if ($entry instanceof YamlMappingKeyValuePair && $entry->key === 'locales') {
-        // Write a blank line above the key
         $entry->format = $entry->format->withBlankLinesBefore("\n");
     }
 }
@@ -428,35 +469,156 @@ foreach ($config['shop']->data as $entry) {
    locales: [en, de, fr]
 ```
 
-An entry of a block mapping has a `MappingKeyValuePairFormat`. These properties set the key and the spaces around
-it:
+`MappingKeyValuePairFormat` has these properties:
 
-| Property                | Type         | Default | Values                                                                                   |
-| ----------------------- | ------------ | ------- | ---------------------------------------------------------------------------------------- |
-| `keyType`               | `StringType` | `PLAIN` | `PLAIN` (`locales:`)<br>`SINGLE_QUOTED` (`'locales':`)<br>`DOUBLE_QUOTED` (`"locales":`) |
-| `blankLinesBefore`      | `string`     | `''`    | `''` (no blank line)<br>`"\n"` (one blank line)<br>`"\n\n"` (two blank lines)            |
-| `whitespaceBeforeColon` | `string`     | `''`    | `''` (`name:`)<br>Spaces, such as `' '` (`name :`)                                       |
-| `whitespaceAfterColon`  | `string`     | `' '`   | `' '` (`name: Acme Shop`)<br>More spaces, such as `'   '` (`name:   Acme Shop`)          |
+| Property                            | Type         | Default | Values                                                                                                                                  |
+| ----------------------------------- | ------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `keyType`                           | `StringType` | `PLAIN` | `PLAIN` (`locales:`)<br>`SINGLE_QUOTED` (`'locales':`)<br>`DOUBLE_QUOTED` (`"locales":`)                                                |
+| `blankLinesBefore`                  | `string`     | `''`    | `''` (no blank line)<br>`"\n"` (one blank line)<br>`"\n\n"` (two blank lines)                                                           |
+| `whitespaceBeforeColon`             | `string`     | `''`    | `''` (`name:`)<br>Spaces, such as `' '` (`name :`)                                                                                      |
+| `whitespaceAfterColon`              | `string`     | `' '`   | `' '` (`name: Acme Shop`)<br>More spaces, such as `'   '` (`name:   Acme Shop`)                                                         |
+| `isValueCommentBehindKey`           | `bool`       | `false` | `false` (`# Shop name` over `name: Acme Shop`)<br>`true` (`name:` over `  # Shop name` over `  Acme Shop`)                              |
+| `isValueCommentInFrontOfProperties` | `bool`       | `false` | `false` (`api_key: !vault # API key` over `  prod/api_key`)<br>`true` (`api_key:` over `  # API key` over `  !vault prod/api_key`)      |
+| `isValueTrailingCommentBehindKey`   | `bool`       | `false` | `false` (`limits:` over `  !quota # per day` over `  orders: 100`)<br>`true` (`limits: # per day` over `  !quota` over `  orders: 100`) |
+| `whitespaceBeforeValue`             | `string`     | `''`    | `''` (`api_key: !vault prod/api_key`)<br>Whitespace, such as `'  '` (`api_key: !vault` over `  prod/api_key`)                           |
 
 A new key gets the quotes it needs. A key can't be a block scalar, so `withKeyType()` throws for `LITERAL` and
-`FOLDED`.
+`FOLDED`. A merge key (`<<`) accepts only a format with the key type `PLAIN`, in block and flow style alike, because
+`"<<"` in quotes is an ordinary key.
 
-The other four properties record where the comment lines of the value stand and how a value on a line of its own is
-indented. The parser fills them, so that an edited entry keeps its layout. They are `isValueCommentBehindKey`,
-`isValueCommentInFrontOfProperties` and `isValueTrailingCommentBehindKey` (`bool`, default `false`), and
-`whitespaceBeforeValue` (`string`, default `''`).
+`isValueTrailingCommentBehindKey` applies to a block collection or an empty value whose anchor or tag stands on a line
+below the key. When the anchor or the tag stands on the line of the key, the comment always stands behind it.
 
-An entry of a block sequence has a `SequenceItemFormat`. These properties set the spaces around the `-`:
+`whitespaceBeforeValue` holds the indentation of a value that starts a line below its properties or its comment lines.
+A block collection keeps it in its own `indentation` instead.
 
-| Property                   | Type     | Default | Values                                                                        |
-| -------------------------- | -------- | ------- | ----------------------------------------------------------------------------- |
-| `blankLinesBefore`         | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line)<br>`"\n\n"` (two blank lines) |
-| `whitespaceAfterIndicator` | `string` | `' '`   | `' '` (`- en`)<br>More spaces, such as `'   '` (`-   en`)                     |
+### Block Sequence Entries
 
-Its four other properties work like those of a mapping entry, with `Indicator` in place of `Key` in their names.
+An entry of a block sequence has a `SequenceItemFormat`. The example below edits this file:
 
-The entries of flow collections have a `FlowMappingKeyValuePairFormat` or a `FlowSequenceItemFormat`, which record the
-spaces around each entry. A `FlowMappingKeyValuePairFormat` records the quotes of the key in `keyType` as well.
+```yaml
+# config/locales.yaml
+locales:
+  - en
+  - de
+  - fr
+```
+
+This example writes a blank line above the second entry, so the default locale `en` stands alone at the top:
+
+```php
+$locales = new Parser()->parseFile('config/locales.yaml')[0]['locales'];
+
+$second = $locales->data[1];
+$second->format = $second->format->withBlankLinesBefore("\n");
+```
+
+```diff
+ locales:
+   - en
++
+   - de
+   - fr
+```
+
+`SequenceItemFormat` has these properties:
+
+| Property                                | Type     | Default | Values                                                                                                                      |
+| --------------------------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `blankLinesBefore`                      | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line)<br>`"\n\n"` (two blank lines)                                               |
+| `whitespaceAfterIndicator`              | `string` | `' '`   | `' '` (`- en`)<br>More spaces, such as `'   '` (`-   en`)                                                                   |
+| `isValueCommentBehindIndicator`         | `bool`   | `false` | `false` (`# Default` over `- en`)<br>`true` (`-` over `  # Default` over `  en`)                                            |
+| `isValueCommentInFrontOfProperties`     | `bool`   | `false` | `false` (`- !vault # API key` over `  prod/api_key`)<br>`true` (`-` over `  # API key` over `  !vault prod/api_key`)        |
+| `isValueTrailingCommentBehindIndicator` | `bool`   | `false` | `false` (`-` over `  !quota # per day` over `  orders: 100`)<br>`true` (`- # per day` over `  !quota` over `  orders: 100`) |
+| `whitespaceBeforeValue`                 | `string` | `''`    | `''` (`- !vault prod/api_key`)<br>Whitespace, such as `'  '` (`- !vault` over `  prod/api_key`)                             |
+
+The last four properties work like those of a [block mapping entry](#block-mapping-entries), with the `-` in place of
+the key.
+
+### Flow Mapping Entries
+
+An entry of a flow mapping has a `FlowMappingKeyValuePairFormat`. The example below edits this file:
+
+```yaml
+# config/cache.yaml
+redis: {host: cache.example.com, port: 6379}
+```
+
+This example writes every key of `redis` in double quotes:
+
+```php
+use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+
+$redis = new Parser()->parseFile('config/cache.yaml')[0]['redis'];
+
+foreach ($redis->data as $entry) {
+    if ($entry instanceof YamlFlowMappingKeyValuePair) {
+        $entry->format = $entry->format->withKeyType(StringType::DOUBLE_QUOTED);
+    }
+}
+```
+
+```diff
+-redis: {host: cache.example.com, port: 6379}
++redis: {"host": cache.example.com, "port": 6379}
+```
+
+`FlowMappingKeyValuePairFormat` has these properties:
+
+| Property                            | Type         | Default | Values                                                                                                                                                                         |
+| ----------------------------------- | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `keyType`                           | `StringType` | `PLAIN` | `PLAIN` (`{port: 6379}`)<br>`SINGLE_QUOTED` (`{'port': 6379}`)<br>`DOUBLE_QUOTED` (`{"port": 6379}`)                                                                           |
+| `whitespaceBeforeLineComment`       | `string`     | `''`    | `''` when no comment line stands in front of the entry<br>Whitespace that ends in a line break, such as `"\n"` (`{` over `  # Cache server` over `  host: cache.example.com}`) |
+| `whitespaceBefore`                  | `string`     | `''`    | `''` (`{host: cache.example.com}`)<br>Whitespace, such as `' '` (`{ host: cache.example.com}`)                                                                                 |
+| `whitespaceBeforeColon`             | `string`     | `''`    | `''` (`{port: 6379}`)<br>Whitespace, such as `' '` (`{port : 6379}`)                                                                                                           |
+| `whitespaceAfterColon`              | `string`     | `' '`   | `' '` (`{port: 6379}`)<br>`''` (`{"port":6379}`)                                                                                                                               |
+| `isValueCommentBehindColon`         | `bool`       | `false` | `false` (`{# Cache server` over `  host: cache.example.com}`)<br>`true` (`{host:` over `  # Cache server` over `  cache.example.com}`)                                         |
+| `isValueCommentInFrontOfProperties` | `bool`       | `false` | `false` (`{api_key: !vault` over `  # API key` over `  prod/api_key}`)<br>`true` (`{api_key:` over `  # API key` over `  !vault prod/api_key}`)                                |
+| `whitespaceBeforeValue`             | `string`     | `''`    | `''` (`{api_key: !vault prod/api_key}`)<br>Whitespace, such as `'  '` (`{api_key: !vault` over `  prod/api_key}`)                                                              |
+| `whitespaceAfter`                   | `string`     | `''`    | `''` (`{port: 6379}`)<br>Whitespace, such as `' '` (`{port: 6379 }`)                                                                                                           |
+
+The rows below `keyType` are in the order of the parts they describe, from the `{` or the comma in front of the entry
+to the comma or the `}` behind it. The whitespace properties can hold line breaks, which is how a flow mapping spans
+several lines.
+
+Behind a key without quotes, a colon ends the key only when whitespace or a bracket follows it. So when
+`whitespaceAfterColon` is `''`, YAML Surgeon still writes a space behind the colon of such a key, unless the value is a
+flow collection, as in `{ports:[80, 443]}`. A quoted key keeps the colon directly in front of its value, as in
+`{"port":6379}`. A key can't be a block scalar here either, so `withKeyType()` throws for `LITERAL` and `FOLDED`.
+
+### Flow Sequence Entries
+
+An entry of a flow sequence has a `FlowSequenceItemFormat`. This example writes a space inside each bracket of
+`locales`:
+
+```php
+$entries = $config['shop']['locales']->data;
+
+$first = $entries[0];
+$first->format = $first->format->withWhitespaceBefore(' ');
+
+$last = $entries[array_key_last($entries)];
+$last->format = $last->format->withWhitespaceAfter(' ');
+```
+
+```diff
+-  locales: [en, de, fr]
++  locales: [ en, de, fr ]
+```
+
+`FlowSequenceItemFormat` has these properties, in the order of the parts they describe, from the `[` or the comma in
+front of the entry to the comma or the `]` behind it:
+
+| Property                         | Type     | Default | Values                                                                                                                                               |
+| -------------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `whitespaceBeforeLineComment`    | `string` | `''`    | `''` when no comment line stands in front of the entry<br>Whitespace that ends in a line break, such as `"\n"` (`[` over `  # Default` over `  en]`) |
+| `whitespaceBefore`               | `string` | `''`    | `''` (`[en]`)<br>Whitespace, such as `' '` (`[ en]`) or `"\n  "` (`[` over `  en]`)                                                                  |
+| `isValueCommentBehindProperties` | `bool`   | `false` | `false` (`[# API key` over `  !vault prod/api_key]`)<br>`true` (`[!vault` over `  # API key` over `  prod/api_key]`)                                 |
+| `whitespaceBeforeValue`          | `string` | `''`    | `''` (`[!vault prod/api_key]`)<br>Whitespace, such as `'  '` (`[!vault` over `  prod/api_key]`)                                                      |
+| `whitespaceAfter`                | `string` | `''`    | `''` (`[en, de]`)<br>Whitespace, such as `' '` (`[en , de]`)                                                                                         |
+
+The whitespace properties can hold line breaks, which is how a flow sequence spans several lines.
 
 ## Documents and Document Collections
 
