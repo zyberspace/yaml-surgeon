@@ -28,19 +28,54 @@ class YamlAlias extends YamlNode implements \ArrayAccess
             $this->guardName($value);
             $this->name = $value;
 
-            // A new name points at a different anchor, so the resolved node needs to be reset
-            // @phpstan-ignore assign.propertyType (Null is the unresolved state, which only this class ever sees)
-            $this->data = null;
+            $this->markAsChanged();
         }
     }
 
     /**
-     * Holds the node this alias references. Resolved on first access.
+     * Holds the node this alias references. Resolved on first access, and again after a change to the document.
      *
      * @var YamlNode<mixed>
+     *
+     * @throws ParserException If no document holds the alias, if the name is defined nowhere above this alias, or if
+     *                         the lookup walked into YAML that can not be parsed.
      */
     public mixed $data {
-        get => $this->data ??= $this->resolveAnchoredNode();
+        get {
+            // The anchor index lives on the document
+            $ancestors = [];
+            $parentNode = $this->parent;
+            while ($parentNode !== null && !$parentNode instanceof YamlDocument) {
+                $ancestors[] = $parentNode;
+                $parentNode = $parentNode->parent;
+            }
+            $document = $parentNode;
+
+            if ($document === null) {
+                throw new ParserException(
+                    \sprintf(
+                        'Can not resolve alias "*%s", because no document holds it. Add the alias, or the node that '
+                        .'holds it, to a document before you read its data.',
+                        $this->name,
+                    ),
+                    $this->yaml,
+                );
+            }
+
+            if (
+                $document !== $this->resolvedForDocument
+                || $document->revision !== $this->resolvedForDocumentRevision
+            ) {
+                $this->data = $this->resolveAnchoredNode($document, $ancestors);
+
+                // An edit below the document counts up its revision and may move an anchor. The document is kept
+                // too, because two documents can reach the same revision.
+                $this->resolvedForDocument = $document;
+                $this->resolvedForDocumentRevision = $document->revision;
+            }
+
+            return $this->data;
+        }
     }
 
     public mixed $dataOnly {
@@ -63,6 +98,10 @@ class YamlAlias extends YamlNode implements \ArrayAccess
             }
         }
     }
+
+    private ?YamlDocument $resolvedForDocument = null;
+
+    private int $resolvedForDocumentRevision = 0;
 
     private bool $dataOnlyAlreadyPassedOnce = false;
 
@@ -119,33 +158,49 @@ class YamlAlias extends YamlNode implements \ArrayAccess
     }
 
     /**
+     * @param list<YamlNode<mixed>> $ancestors The nodes between this alias and its document, ordered from the parent of
+     *                                         the alias up to the root node.
+     *
      * @return YamlNode<mixed>
      *
      * @throws ParserException If the name is defined nowhere above this alias, or the lookup walked into YAML that
      *                         can not be parsed.
      */
-    private function resolveAnchoredNode(): YamlNode
+    private function resolveAnchoredNode(YamlDocument $document, array $ancestors): YamlNode
     {
-        // The anchor index lives on the document
-        $document = $this;
-        while ($document !== null && !$document instanceof YamlDocument) {
-            $document = $document->parent;
-        }
+        // A parsed node knows its parent as the real instance behind a lazy proxy, while the data above holds the
+        // proxy itself. The ancestors of the alias are parsed already, so comparing their entries parses nothing.
+        $reflection = new \ReflectionClass(YamlNode::class);
+        $path = [];
+        $child = $this;
+        foreach ($ancestors as $ancestor) {
+            if (
+                $ancestor instanceof YamlMapping
+                || $ancestor instanceof YamlFlowMapping
+                || $ancestor instanceof YamlSequence
+                || $ancestor instanceof YamlFlowSequence
+            ) {
+                foreach ($ancestor->data as $position => $entry) {
+                    if (
+                        $entry === $child
+                        || (
+                            !$reflection->isUninitializedLazyObject($entry)
+                            && $reflection->initializeLazyObject($entry) === $child
+                        )
+                    ) {
+                        array_unshift($path, $position);
+                    }
+                }
+            }
 
-        if ($document === null) {
-            throw new ParserException(
-                \sprintf('Can not resolve alias "*%s" outside of a document.', $this->name),
-                $this->yaml,
-            );
+            $child = $ancestor;
         }
 
         // The lookup parses the branches that may hold the anchor, so a parse error from YAML the caller never asked
         // for can surface here. The wrapper names the alias, so the message does not look like a stray error about
         // unrelated YAML.
         try {
-            // An alias only ever points backwards, so its own offset bounds the lookup. A node built by hand has no
-            // offset, so nothing bounds it and it sees the whole document.
-            $anchoredNode = $document->findAnchoredNode($this->name, $this->yaml->start ?? PHP_INT_MAX);
+            $anchoredNode = $document->findAnchoredNode($this->name, $path);
         } catch (YamlSurgeonException $exception) {
             throw new ParserException(
                 \sprintf('Can not resolve alias "*%s": %s', $this->name, $exception->getMessage()),

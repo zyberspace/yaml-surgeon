@@ -549,8 +549,8 @@ final class DumperTest extends TestCase
 
                 YAML,
             'edit' => static function (YamlDocumentCollection $documents): void {
-                $documents[0]['a']->anchor = new Anchor(name: 'x');
-                $documents[0]['a']->tag = new Tag(name: '!!str');
+                $documents[0]['a']->anchor = new Anchor('x');
+                $documents[0]['a']->tag = new Tag('!!str');
                 $documents[0]['b']->lineComment = null;
             },
             'expectedYaml' => <<<'YAML'
@@ -734,12 +734,12 @@ final class DumperTest extends TestCase
             'edit' => static function (YamlDocumentCollection $documents): void {
                 /** @var YamlFlowSequence $s */
                 $s = $documents[0]['s'];
-                $s[0]->trailingComment = new Comment(comment: 'one');
+                $s[0]->trailingComment = new Comment('one');
 
                 /** @var YamlFlowSequence $t */
                 $t = $documents[0]['t'];
-                $t[1]->lineComment = new Comment(comment: 'in front')->withSpacesBefore(0);
-                $t[1]->trailingComment = new Comment(comment: "two\nlines");
+                $t[1]->lineComment = new Comment('in front')->withSpacesBefore(0);
+                $t[1]->trailingComment = new Comment("two\nlines");
             },
             'expectedYaml' => <<<'YAML'
                 s: [1, # one
@@ -843,7 +843,7 @@ final class DumperTest extends TestCase
 
                 /** @var YamlSequence $inner */
                 $inner = $list[0];
-                $inner[0]->lineComment = new Comment(comment: 'Inner')->withSpacesBefore(4);
+                $inner[0]->lineComment = new Comment('Inner')->withSpacesBefore(4);
 
                 /** @var YamlMapping $mapping */
                 $mapping = $list[1];
@@ -851,7 +851,7 @@ final class DumperTest extends TestCase
                 /** @var list<YamlMappingKeyValuePair> $pairs */
                 $pairs = $mapping->data;
                 $pairs[0]->format = $pairs[0]->format->withBlankLinesBefore("\n");
-                $pairs[0]->lineComment = new Comment(comment: 'Key')->withSpacesBefore(4);
+                $pairs[0]->lineComment = new Comment('Key')->withSpacesBefore(4);
             },
             'expectedYaml' => <<<'YAML'
                 list:
@@ -1279,11 +1279,11 @@ final class DumperTest extends TestCase
 
                 /** @var YamlFlowSequence $ports */
                 $ports = $a['ports'];
-                $ports[0]->trailingComment = new Comment(comment: 'HTTP');
+                $ports[0]->trailingComment = new Comment('HTTP');
 
                 /** @var YamlFlowMapping $map */
                 $map = $a['map'];
-                $map['x']->trailingComment = new Comment(comment: 'first');
+                $map['x']->trailingComment = new Comment('first');
             },
             'expectedYaml' => <<<'YAML'
                 a:
@@ -1310,7 +1310,7 @@ final class DumperTest extends TestCase
                 /** @var YamlFlowMapping $map */
                 $map = $documents[0]['map'];
                 $pairs = $map->data;
-                $pairs[0]->trailingComment = new Comment(comment: 'key');
+                $pairs[0]->trailingComment = new Comment('key');
             },
             'expectedYaml' => <<<'YAML'
                 map: {

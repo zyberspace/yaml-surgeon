@@ -69,23 +69,6 @@ abstract class YamlNode
      */
     public ?Anchor $anchor {
         set {
-            // The document index holds one complete list per name, so both the name this node gives up and the name
-            // it takes on have to be discovered again
-            $names = [];
-            if ($this->anchor !== null) {
-                $names[] = $this->anchor->name;
-            }
-            if ($value !== null) {
-                $names[] = $value->name;
-            }
-
-            // Reset discovery on the document
-            $document = $this;
-            while ($document !== null && !$document instanceof YamlDocument) {
-                $document = $document->parent;
-            }
-            $document?->forgetAnchors(...$names);
-
             $this->anchor = $value;
 
             $this->markAsChanged();
@@ -171,6 +154,7 @@ abstract class YamlNode
         $this->wasChanged = true;
 
         // If the current element has a parent, also mark the parent as changed
+        $this->parent?->onChildNodeChanged();
         $this->parent?->markAsChanged();
     }
 
@@ -178,6 +162,13 @@ abstract class YamlNode
      * Gets called when the node gets a new parent. Use it if the node is written differently below some parents.
      */
     protected function onParentChanged(): void
+    {
+    }
+
+    /**
+     * Gets called when a node anywhere below this node changes.
+     */
+    protected function onChildNodeChanged(): void
     {
     }
 

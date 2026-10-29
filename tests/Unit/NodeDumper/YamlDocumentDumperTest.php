@@ -781,7 +781,7 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($child, null);
         $reflection->getProperty('trailingComment')->setRawValue($child, null);
         $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, new Tag(name: '!t')->withWhitespaceAfter($whitespace));
+        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t')->withWhitespaceAfter($whitespace));
         $reflection->getProperty('data')->setRawValue(
             $child,
             $childClass === YamlMapping::class ? [$this->createStub(YamlNode::class)] : 'x',
@@ -925,7 +925,7 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($child, null);
         $reflection->getProperty('lineComment')->setRawValue($child, null);
         $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, new Anchor(name: 'a'));
+        $reflection->getProperty('anchor')->setRawValue($child, new Anchor('a'));
         $reflection->getProperty('tag')->setRawValue($child, null);
 
         $document = $this->createStub(YamlDocument::class);
@@ -1082,7 +1082,7 @@ final class YamlDocumentDumperTest extends TestCase
     {
         yield 'marker on the first line' => [
             'directive' => null,
-            'anchor' => new Anchor(name: 'a'),
+            'anchor' => new Anchor('a'),
             'tag' => null,
             'expectedHeader' => '--- ',
             'expectedProperties' => "&a # c\n       # d\n",
@@ -1090,7 +1090,7 @@ final class YamlDocumentDumperTest extends TestCase
 
         yield 'marker below a directive' => [
             'directive' => '%YAML 1.2',
-            'anchor' => new Anchor(name: 'a'),
+            'anchor' => new Anchor('a'),
             'tag' => null,
             'expectedHeader' => "%YAML 1.2\n--- ",
             'expectedProperties' => "&a # c\n       # d\n",
@@ -1098,8 +1098,8 @@ final class YamlDocumentDumperTest extends TestCase
 
         yield 'tag on the line below the anchor' => [
             'directive' => null,
-            'anchor' => new Anchor(name: 'a', start: 4)->withWhitespaceAfter("\n  "),
-            'tag' => new Tag(name: '!t', start: 9),
+            'anchor' => new Anchor('a')->withWhitespaceAfter("\n  "),
+            'tag' => new Tag('!t'),
             'expectedHeader' => '--- ',
             'expectedProperties' => "&a\n  !t # c\n     # d\n",
         ];
@@ -1114,9 +1114,9 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('trailingComment')->setRawValue($child, null);
         $reflection->getProperty('anchor')->setRawValue(
             $child,
-            new Anchor(name: 'a', start: 4)->withWhitespaceAfter("\n  "),
+            new Anchor('a')->withWhitespaceAfter("\n  "),
         );
-        $reflection->getProperty('tag')->setRawValue($child, new Tag(name: '!t', start: 9));
+        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t'));
 
         $document = $this->createStub(YamlDocument::class);
         $reflection = new \ReflectionObject($document);
@@ -1224,7 +1224,7 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($child, null);
         $reflection->getProperty('trailingComment')->setRawValue($child, $trailingComment);
         $reflection->getProperty('anchor')->setRawValue($child, $anchor);
-        $reflection->getProperty('tag')->setRawValue($child, new Tag(name: '!t', start: 9));
+        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t'));
 
         $document = $this->createStub(YamlDocument::class);
         $reflection = new \ReflectionObject($document);
@@ -1272,7 +1272,7 @@ final class YamlDocumentDumperTest extends TestCase
         ];
 
         yield 'tag on the line below the anchor' => [
-            'anchor' => new Anchor(name: 'a', start: 4)->withWhitespaceAfter("\n  "),
+            'anchor' => new Anchor('a')->withWhitespaceAfter("\n  "),
             'childChunk' => 'x',
             'expectedChunks' => ['--- ', "&a\n  !t ", 'x', " # c\n       # d", "\n"],
         ];
@@ -1386,7 +1386,7 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($child, $lineComment);
         $reflection->getProperty('trailingComment')->setRawValue($child, null);
         $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, new Tag(name: '!t')->withWhitespaceAfter("\n"));
+        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t')->withWhitespaceAfter("\n"));
         $reflection->getProperty('data')->setRawValue($child, [$this->createStub(YamlNode::class)]);
         $reflection->getProperty('format')->setRawValue($child, $collectionFormat);
 
@@ -1492,7 +1492,7 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($child, null);
         $reflection->getProperty('lineComment')->setRawValue($child, null);
         $reflection->getProperty('trailingComment')->setRawValue($child, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($child, new Anchor(name: 'a', start: 4)
+        $reflection->getProperty('anchor')->setRawValue($child, new Anchor('a')
             ->withWhitespaceAfter($tag === null ? "  \n" : "\n  "));
         $reflection->getProperty('tag')->setRawValue($child, $tag);
         $reflection->getProperty('data')->setRawValue($child, [$this->createStub(YamlNode::class)]);
@@ -1538,7 +1538,7 @@ final class YamlDocumentDumperTest extends TestCase
         yield 'anchor' => ['tag' => null, 'expectedProperties' => "&a # c\n       # d\n"];
 
         yield 'tag on the line below the anchor' => [
-            'tag' => new Tag(name: '!tag', start: 9)->withWhitespaceAfter("  \n"),
+            'tag' => new Tag('!tag')->withWhitespaceAfter("  \n"),
             'expectedProperties' => "&a\n  !tag # c\n       # d\n",
         ];
     }
@@ -1635,7 +1635,7 @@ final class YamlDocumentDumperTest extends TestCase
         yield 'anchored root node below the marker' => [
             'hasStartMarker' => true,
             'whitespaceBehindStartMarker' => '',
-            'anchor' => new Anchor(name: 'a'),
+            'anchor' => new Anchor('a'),
             'format' => new DocumentFormat(),
             'expectedChunks' => ['--- ', '&a', " # c\n", 'x', "\n"],
         ];
@@ -1643,7 +1643,7 @@ final class YamlDocumentDumperTest extends TestCase
         yield 'anchored root node without a header' => [
             'hasStartMarker' => false,
             'whitespaceBehindStartMarker' => '',
-            'anchor' => new Anchor(name: 'a'),
+            'anchor' => new Anchor('a'),
             'format' => new DocumentFormat(),
             'expectedChunks' => ['--- ', '&a', " # c\n", 'x', "\n"],
         ];
@@ -1651,7 +1651,7 @@ final class YamlDocumentDumperTest extends TestCase
         yield 'root node below its anchor' => [
             'hasStartMarker' => true,
             'whitespaceBehindStartMarker' => ' ',
-            'anchor' => new Anchor(name: 'a')->withWhitespaceAfter("\n  "),
+            'anchor' => new Anchor('a')->withWhitespaceAfter("\n  "),
             'format' => new DocumentFormat(),
             'expectedChunks' => ['--- ', '&a', "\n# c\n", 'x', "\n"],
         ];
@@ -1679,7 +1679,7 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($child, $lineComment);
         $reflection->getProperty('trailingComment')->setRawValue($child, null);
         $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, new Tag(name: '!t')->withWhitespaceAfter("\n"));
+        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t')->withWhitespaceAfter("\n"));
 
         $document = $this->createStub(YamlDocument::class);
         $reflection = new \ReflectionObject($document);
@@ -1860,9 +1860,9 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($child, true);
         $reflection->getProperty('lineComment')->setRawValue($child, null);
         $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, new Anchor(name: 'a', start: 7)
+        $reflection->getProperty('anchor')->setRawValue($child, new Anchor('a')
             ->withWhitespaceAfter("\n    "));
-        $reflection->getProperty('tag')->setRawValue($child, new Tag(name: '!t', start: 14));
+        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t'));
 
         $document = $this->createStub(YamlDocument::class);
         $reflection = new \ReflectionObject($document);
@@ -2124,7 +2124,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => ' ',
             'startMarkerComment' => null,
             'anchor' => null,
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
             'lineComment' => null,
             'trailingComment' => 'c',
             'format' => new DocumentFormat(),
@@ -2141,7 +2141,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => '',
             'startMarkerComment' => null,
             'anchor' => null,
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
             'lineComment' => null,
             'trailingComment' => 'c',
             'format' => new DocumentFormat(),
@@ -2158,7 +2158,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => '',
             'startMarkerComment' => null,
             'anchor' => null,
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
             'lineComment' => null,
             'trailingComment' => 'c',
             'format' => new DocumentFormat(),
@@ -2174,7 +2174,7 @@ final class YamlDocumentDumperTest extends TestCase
             'hasStartMarker' => true,
             'whitespaceBehindStartMarker' => ' ',
             'startMarkerComment' => null,
-            'anchor' => new Anchor(name: 'a'),
+            'anchor' => new Anchor('a'),
             'tag' => null,
             'lineComment' => null,
             'trailingComment' => null,
@@ -2192,7 +2192,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => ' ',
             'startMarkerComment' => null,
             'anchor' => null,
-            'tag' => new Tag(name: '!t'),
+            'tag' => new Tag('!t'),
             'lineComment' => null,
             'trailingComment' => null,
             'format' => new DocumentFormat(),
@@ -2209,7 +2209,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => '',
             'startMarkerComment' => null,
             'anchor' => null,
-            'tag' => new Tag(name: '!t'),
+            'tag' => new Tag('!t'),
             'lineComment' => null,
             'trailingComment' => null,
             'format' => new DocumentFormat()->withWhitespaceAfterHeader('  '),
@@ -2226,7 +2226,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => '',
             'startMarkerComment' => null,
             'anchor' => null,
-            'tag' => new Tag(name: '!t'),
+            'tag' => new Tag('!t'),
             'lineComment' => null,
             'trailingComment' => null,
             'format' => new DocumentFormat()->withWhitespaceAfterHeader("\n"),
@@ -2243,7 +2243,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => '',
             'startMarkerComment' => 'c',
             'anchor' => null,
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
             'lineComment' => null,
             'trailingComment' => null,
             'format' => new DocumentFormat(),
@@ -2259,7 +2259,7 @@ final class YamlDocumentDumperTest extends TestCase
             'hasStartMarker' => true,
             'whitespaceBehindStartMarker' => '',
             'startMarkerComment' => 'h',
-            'anchor' => new Anchor(name: 'a'),
+            'anchor' => new Anchor('a'),
             'tag' => null,
             'lineComment' => 'c',
             'trailingComment' => null,
@@ -2276,7 +2276,7 @@ final class YamlDocumentDumperTest extends TestCase
             'hasStartMarker' => true,
             'whitespaceBehindStartMarker' => ' ',
             'startMarkerComment' => null,
-            'anchor' => new Anchor(name: 'a')->withWhitespaceAfter(''),
+            'anchor' => new Anchor('a')->withWhitespaceAfter(''),
             'tag' => null,
             'lineComment' => 'c',
             'trailingComment' => null,
@@ -2294,7 +2294,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => ' ',
             'startMarkerComment' => null,
             'anchor' => null,
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
             'lineComment' => null,
             'trailingComment' => 'c',
             'format' => new DocumentFormat()->withWhitespaceBeforeRootNode('  '),
@@ -2344,7 +2344,7 @@ final class YamlDocumentDumperTest extends TestCase
             'hasStartMarker' => true,
             'whitespaceBehindStartMarker' => '',
             'startMarkerComment' => 'h',
-            'anchor' => new Anchor(name: 'a'),
+            'anchor' => new Anchor('a'),
             'tag' => null,
             'lineComment' => null,
             'trailingComment' => null,
@@ -2361,7 +2361,7 @@ final class YamlDocumentDumperTest extends TestCase
             'hasStartMarker' => true,
             'whitespaceBehindStartMarker' => '',
             'startMarkerComment' => 'h',
-            'anchor' => new Anchor(name: 'a'),
+            'anchor' => new Anchor('a'),
             'tag' => null,
             'lineComment' => null,
             'trailingComment' => null,
@@ -2379,7 +2379,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => ' ',
             'startMarkerComment' => null,
             'anchor' => null,
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n  "),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n  "),
             'lineComment' => null,
             'trailingComment' => null,
             'format' => new DocumentFormat()->withWhitespaceBeforeRootNode('    '),
@@ -2396,7 +2396,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => ' ',
             'startMarkerComment' => null,
             'anchor' => null,
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n  "),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n  "),
             'lineComment' => null,
             'trailingComment' => null,
             'format' => new DocumentFormat()->withWhitespaceBeforeRootNode('    '),
@@ -2430,7 +2430,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => ' ',
             'startMarkerComment' => null,
             'anchor' => null,
-            'tag' => new Tag(name: '!t'),
+            'tag' => new Tag('!t'),
             'lineComment' => null,
             'trailingComment' => null,
             'format' => new DocumentFormat(),
@@ -2447,7 +2447,7 @@ final class YamlDocumentDumperTest extends TestCase
             'whitespaceBehindStartMarker' => ' ',
             'startMarkerComment' => null,
             'anchor' => null,
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
             'lineComment' => null,
             'trailingComment' => "c\nd",
             'format' => new DocumentFormat()->withWhitespaceBeforeRootNode('  '),

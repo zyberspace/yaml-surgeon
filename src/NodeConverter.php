@@ -7,7 +7,6 @@ namespace YamlSurgeon;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
-use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
@@ -82,15 +81,6 @@ class NodeConverter
         }
         $flowMapping->data = $entries;
 
-        // The anchor index of the document still lists the block mapping
-        if ($mapping->anchor !== null) {
-            $document = $mapping->parent;
-            while ($document !== null && !$document instanceof YamlDocument) {
-                $document = $document->parent;
-            }
-            $document?->forgetAnchors($mapping->anchor->name);
-        }
-
         return $flowMapping;
     }
 
@@ -129,15 +119,6 @@ class NodeConverter
             $items[] = $flowItem;
         }
         $flowSequence->data = $items;
-
-        // The anchor index of the document still lists the block sequence
-        if ($sequence->anchor !== null) {
-            $document = $sequence->parent;
-            while ($document !== null && !$document instanceof YamlDocument) {
-                $document = $document->parent;
-            }
-            $document?->forgetAnchors($sequence->anchor->name);
-        }
 
         return $flowSequence;
     }
@@ -217,15 +198,6 @@ class NodeConverter
                 : $trailingComment->withComment($trailingComment->comment."\n".$closingComment->comment);
         }
 
-        // The anchor index of the document still lists the flow mapping
-        if ($mapping->anchor !== null) {
-            $document = $mapping->parent;
-            while ($document !== null && !$document instanceof YamlDocument) {
-                $document = $document->parent;
-            }
-            $document?->forgetAnchors($mapping->anchor->name);
-        }
-
         return $blockMapping;
     }
 
@@ -283,15 +255,6 @@ class NodeConverter
             $lastEntry->value->trailingComment = $trailingComment === null
                 ? $closingComment->withSpacesBefore(1)->withBlankLines([])
                 : $trailingComment->withComment($trailingComment->comment."\n".$closingComment->comment);
-        }
-
-        // The anchor index of the document still lists the flow sequence
-        if ($sequence->anchor !== null) {
-            $document = $sequence->parent;
-            while ($document !== null && !$document instanceof YamlDocument) {
-                $document = $document->parent;
-            }
-            $document?->forgetAnchors($sequence->anchor->name);
         }
 
         return $blockSequence;

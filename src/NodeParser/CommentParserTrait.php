@@ -369,7 +369,7 @@ trait CommentParserTrait
 
         $comment = implode("\n", array_map(static fn (string $line): string => substr($line, $leadingSpaces), $lines));
 
-        return new Comment(comment: $comment)
+        return new Comment($comment)
             ->withSpacesBefore($spacesBefore)
             ->withLeadingSpaces($leadingSpaces)
             ->withBlankLines($blankLines)

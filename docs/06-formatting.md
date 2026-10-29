@@ -448,6 +448,11 @@ names, the **properties** of a value are its anchor and its tag, such as `!vault
 The parser records where the comment lines and the properties of a value stand, so that an edited entry keeps its
 layout.
 
+The `Anchor` and the `Tag` of a value record their own layout. Both have a `whitespaceAfter` property, which holds the
+whitespace behind the anchor or the tag, such as the line break behind `!vault` in `api_key: !vault` over
+`  prod/api_key`. The `isInFrontOfAnchor` property of a `Tag` records whether the tag stands in front of the anchor,
+as [Writing a Tag in Front of an Anchor](05-anchors-and-tags.md#writing-a-tag-in-front-of-an-anchor) shows.
+
 ### Block Mapping Entries
 
 An entry of a block mapping has a `MappingKeyValuePairFormat`. This example writes a blank line above the `locales`

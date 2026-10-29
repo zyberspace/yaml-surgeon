@@ -17,14 +17,12 @@ class Anchor
     public private(set) string $whitespaceAfter = ' ';
 
     /**
-     * @param string $name  The anchor name, without the '&'.
-     * @param int    $start The offset of the '&' in the YAML. It orders two anchors of the same name.
+     * @param string $name The anchor name, without the '&'.
      *
      * @throws \InvalidArgumentException On a name that could not be written back as an anchor.
      */
     public function __construct(
         public private(set) string $name,
-        public private(set) int $start = 0,
     ) {
         $this->guard();
     }

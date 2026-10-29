@@ -8,6 +8,7 @@
 3. [Tags](#tags)
    1. [Tags on Keys](#tags-on-keys)
    2. [Adding, Changing and Removing a Tag](#adding-changing-and-removing-a-tag)
+   3. [Writing a Tag in Front of an Anchor](#writing-a-tag-in-front-of-an-anchor)
 4. [Learn More](#learn-more)
 
 An **anchor** (`&name`) gives a value a name, and an **alias** (`*name`) reuses the value with that name somewhere
@@ -52,8 +53,9 @@ $config['payment_api']->dataOnly;
 // ['url' => 'https://pay.example.com', 'limits' => ['timeout' => 30, 'retries' => 3]]
 ```
 
-An alias points to the last node with that anchor above it. When no such node exists, reading the alias throws a
-`ParserException` with the message `Reference "defaults" does not exist.`
+An alias points to the last node with that anchor above it. After you edit the document, the alias looks its anchor
+up again on the next read, so it points to the same node as in the file you write. When no such node exists, reading
+the alias throws a `ParserException` with the message `Reference "defaults" does not exist.`
 
 ### Changing a Value Through an Alias
 
@@ -97,6 +99,10 @@ $config['search_api']['limits'] = new YamlAlias('defaults');
 +  limits: *defaults
 ```
 
+The new alias looks its anchor up in the document that holds it. Reading its `data` before you add it to a document
+throws a `ParserException` with the message `Can not resolve alias "*defaults", because no document holds it. Add
+the alias, or the node that holds it, to a document before you read its data.`
+
 Write the name of an anchor without the `&` and the name of an alias without the `*`. Neither name may be empty or
 contain whitespace or any of `[]{},`. `new Anchor()`, `withName()`, `new YamlAlias()` and a write to `$alias->name`
 throw an `\InvalidArgumentException` for a name that breaks these rules.
@@ -109,14 +115,16 @@ You can't change the name of an `Anchor` in place. Create a renamed copy with `w
 $config['defaults']->anchor = $config['defaults']->anchor->withName('api_defaults');
 ```
 
-The aliases of the anchor keep the old name. Rename each of them as well, or the file you write no longer parses:
+The aliases of the anchor keep the old name, so they no longer find it. Reading
+`$config['payment_api']['limits']->data` now throws `Reference "defaults" does not exist.`, and the file you write no
+longer parses. Rename each alias as well:
 
 ```php
 $config['payment_api']['limits']->name = 'api_defaults';
 ```
 
-To remove an anchor, set `anchor` to `null`. Replace or remove every alias of the anchor as well, or the file you
-write no longer parses.
+To remove an anchor, set `anchor` to `null`. Its aliases then throw the same `ParserException` when you read them,
+and the file you write no longer parses. Replace or remove each of them as well.
 
 ## Merge Keys
 
@@ -296,6 +304,41 @@ $config['password']->tag = null;
 > Removing a tag doesn't change how YAML Surgeon writes the value. `version: !!str 2.0` without its tag becomes
 > `version: 2.0`, which reads back as the float `2.0`. To keep the string, replace the node with
 > `new YamlString('2.0')`, which YAML Surgeon writes as `'2.0'`.
+
+### Writing a Tag in Front of an Anchor
+
+A value can carry both an anchor and a tag, in either order. The `isInFrontOfAnchor` property of the tag records which
+of the two comes first:
+
+```yaml
+# config/secrets.yaml
+password: !vault &db_password prod/db_password
+api_key: !vault prod/api_key
+```
+
+```php
+$config = new Parser()->parseFile('config/secrets.yaml')[0];
+
+$config['password']->tag->isInFrontOfAnchor;   // true
+```
+
+YAML Surgeon writes an anchor you add in front of the tag. To write the tag first, create a copy of the tag with
+`withIsInFrontOfAnchor()` and assign it:
+
+```php
+use YamlSurgeon\Node\Anchor;
+
+$config['api_key']->anchor = new Anchor('api_key');
+$config['api_key']->tag = $config['api_key']->tag->withIsInFrontOfAnchor(true);
+```
+
+```diff
+-api_key: !vault prod/api_key
++api_key: !vault &api_key prod/api_key
+```
+
+Without the second line, the value becomes `api_key: &api_key !vault prod/api_key`. YAML reads both orders the same
+way. `isInFrontOfAnchor` is `false` for a new tag, and it changes nothing on a node without an anchor.
 
 ## Learn More
 

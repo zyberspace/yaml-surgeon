@@ -16,14 +16,14 @@ final class CommentTest extends TestCase
 {
     public function testConstructorSetsTheComment(): void
     {
-        $comment = new Comment(comment: "a\nb");
+        $comment = new Comment("a\nb");
 
         $this->assertSame("a\nb", $comment->comment, 'The comment should be the one passed to the constructor.');
     }
 
     public function testDefaultValues(): void
     {
-        $comment = new Comment(comment: 'A comment');
+        $comment = new Comment('A comment');
 
         $this->assertSame(1, $comment->spacesBefore, 'A new comment should have one space in front of the \'#\' sign.');
         $this->assertSame(1, $comment->leadingSpaces, 'A new comment should have one space behind the \'#\' sign.');
@@ -32,7 +32,7 @@ final class CommentTest extends TestCase
 
     public function testWithCommentKeepsEverythingElse(): void
     {
-        $comment = new Comment(comment: "a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
+        $comment = new Comment("a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
 
         $changed = $comment->withComment("c\nd");
 
@@ -45,7 +45,7 @@ final class CommentTest extends TestCase
 
     public function testWithSpacesBeforeKeepsEverythingElse(): void
     {
-        $comment = new Comment(comment: "a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
+        $comment = new Comment("a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
 
         $changed = $comment->withSpacesBefore(4);
 
@@ -58,7 +58,7 @@ final class CommentTest extends TestCase
 
     public function testWithLeadingSpacesKeepsEverythingElse(): void
     {
-        $comment = new Comment(comment: "a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
+        $comment = new Comment("a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
 
         $changed = $comment->withLeadingSpaces(3);
 
@@ -71,7 +71,7 @@ final class CommentTest extends TestCase
 
     public function testWithBlankLinesKeepsEverythingElse(): void
     {
-        $comment = new Comment(comment: "a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
+        $comment = new Comment("a\nb")->withSpacesBefore(2)->withLeadingSpaces(0)->withBlankLines([1 => "\n"]);
 
         $changed = $comment->withBlankLines([2 => "\n\n"]);
 

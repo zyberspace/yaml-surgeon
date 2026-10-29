@@ -239,8 +239,8 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($value, $wasChanged);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor(name: 'a'));
-        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t')->withWhitespaceAfter($whitespace));
+        $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a'));
+        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t')->withWhitespaceAfter($whitespace));
 
         $item = $this->createStub(YamlFlowSequenceItem::class);
         $reflection = new \ReflectionObject($item);
@@ -375,7 +375,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
     public static function provideDumpWritesWhatStandsBetweenThePropertiesAndTheValueCases(): iterable
     {
         yield 'comment lines behind the tag' => [
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
             'spacesBefore' => 2,
             'hasComment' => true,
             'format' => new FlowSequenceItemFormat()
@@ -386,7 +386,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         ];
 
         yield 'comment lines behind the tag without whitespace on record' => [
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
             'spacesBefore' => 2,
             'hasComment' => true,
             'format' => new FlowSequenceItemFormat()->withIsValueCommentBehindProperties(true),
@@ -395,7 +395,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         ];
 
         yield 'comment on the line of the tag' => [
-            'tag' => new Tag(name: '!t'),
+            'tag' => new Tag('!t'),
             'spacesBefore' => 0,
             'hasComment' => true,
             'format' => new FlowSequenceItemFormat()
@@ -406,7 +406,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         ];
 
         yield 'comment glued to the tag' => [
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter(''),
+            'tag' => new Tag('!t')->withWhitespaceAfter(''),
             'spacesBefore' => 0,
             'hasComment' => true,
             'format' => new FlowSequenceItemFormat()
@@ -428,7 +428,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         ];
 
         yield 'value below its tag and a blank line' => [
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n"),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
             'spacesBefore' => 0,
             'hasComment' => false,
             'format' => new FlowSequenceItemFormat()->withWhitespaceBeforeValue("\n   "),
@@ -437,7 +437,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         ];
 
         yield 'comment lines behind a tag whose whitespace holds an indentation' => [
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n  "),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n  "),
             'spacesBefore' => 2,
             'hasComment' => true,
             'format' => new FlowSequenceItemFormat()
@@ -448,7 +448,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         ];
 
         yield 'value below a tag whose whitespace holds an indentation' => [
-            'tag' => new Tag(name: '!t')->withWhitespaceAfter("\n  "),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n  "),
             'spacesBefore' => 0,
             'hasComment' => false,
             'format' => new FlowSequenceItemFormat()->withWhitespaceBeforeValue("\n   "),
@@ -471,7 +471,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($value, $comment);
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
         $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t')->withWhitespaceAfter("\n"));
+        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t')->withWhitespaceAfter("\n"));
 
         $sequence = $this->createStub(YamlFlowSequence::class);
         new \ReflectionObject($sequence)->getProperty('format')->setRawValue(
@@ -1035,9 +1035,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
         $reflection->getProperty('anchor')->setRawValue(
             $value,
-            new Anchor(name: 'a', start: 2)->withWhitespaceAfter("\n  "),
+            new Anchor('a')->withWhitespaceAfter("\n  "),
         );
-        $reflection->getProperty('tag')->setRawValue($value, new Tag(name: '!t', start: 9));
+        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t'));
 
         $item = $this->createStub(YamlFlowSequenceItem::class);
         $reflection = new \ReflectionObject($item);

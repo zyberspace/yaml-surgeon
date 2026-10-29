@@ -18,7 +18,7 @@ final class TagTest extends TestCase
     #[DataProvider('provideValidCombinationCases')]
     public function testValidCombination(string $name, string $whitespaceAfter): void
     {
-        $tag = new Tag(name: $name, start: 10)->withWhitespaceAfter($whitespaceAfter);
+        $tag = new Tag($name)->withWhitespaceAfter($whitespaceAfter);
 
         $this->assertSame($name, $tag->name, 'The tag should keep the name it was given.');
         $this->assertSame(
@@ -26,7 +26,6 @@ final class TagTest extends TestCase
             $tag->whitespaceAfter,
             'The tag should keep the whitespace behind it that it was given.',
         );
-        $this->assertSame(10, $tag->start, 'The tag should keep the offset it was given.');
     }
 
     /**
@@ -87,34 +86,49 @@ final class TagTest extends TestCase
 
     public function testDefaultValues(): void
     {
-        $tag = new Tag(name: '!!str');
+        $tag = new Tag('!!str');
 
         $this->assertSame(' ', $tag->whitespaceAfter, 'A new tag should have one space behind it.');
-        $this->assertSame(0, $tag->start, 'A tag that was not read out of a document starts at zero.');
+        $this->assertFalse($tag->isInFrontOfAnchor, 'A new tag should stand behind an anchor.');
     }
 
     public function testWithNameKeepsEverythingElse(): void
     {
-        $tag = new Tag(name: '!!str', start: 10);
+        $tag = new Tag('!!str')->withIsInFrontOfAnchor(true);
 
         $renamed = $tag->withName('!Foo');
 
         $this->assertSame('!Foo', $renamed->name, 'The new tag should carry the new name.');
         $this->assertSame(' ', $renamed->whitespaceAfter, 'The whitespace behind the tag should survive a rename.');
-        $this->assertSame(10, $renamed->start, 'The offset should survive a rename.');
+        $this->assertTrue($renamed->isInFrontOfAnchor, 'The place in front of the anchor should survive a rename.');
         $this->assertSame('!!str', $tag->name, 'The tag that was renamed should be left alone.');
     }
 
     public function testWithWhitespaceAfterKeepsEverythingElse(): void
     {
-        $tag = new Tag(name: '!!str', start: 10);
+        $tag = new Tag('!!str')->withIsInFrontOfAnchor(true);
 
         $respaced = $tag->withWhitespaceAfter("\n  ");
 
         $this->assertSame("\n  ", $respaced->whitespaceAfter, 'The new tag should carry the new whitespace.');
         $this->assertSame('!!str', $respaced->name, 'The name should survive a respacing.');
-        $this->assertSame(10, $respaced->start, 'The offset should survive a respacing.');
+        $this->assertTrue(
+            $respaced->isInFrontOfAnchor,
+            'The place in front of the anchor should survive a respacing.',
+        );
         $this->assertSame(' ', $tag->whitespaceAfter, 'The tag that was respaced should be left alone.');
+    }
+
+    public function testWithIsInFrontOfAnchorKeepsEverythingElse(): void
+    {
+        $tag = new Tag('!!str')->withWhitespaceAfter("\n  ");
+
+        $moved = $tag->withIsInFrontOfAnchor(true);
+
+        $this->assertTrue($moved->isInFrontOfAnchor, 'The new tag should stand in front of the anchor.');
+        $this->assertSame('!!str', $moved->name, 'The name should survive the move.');
+        $this->assertSame("\n  ", $moved->whitespaceAfter, 'The whitespace behind the tag should survive the move.');
+        $this->assertFalse($tag->isInFrontOfAnchor, 'The tag that was moved should be left alone.');
     }
 
     #[DataProvider('provideInvalidNameCases')]
@@ -123,7 +137,7 @@ final class TagTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        new Tag(name: $name);
+        new Tag($name);
     }
 
     /**
@@ -229,7 +243,7 @@ final class TagTest extends TestCase
 
     public function testWithNameGuardsTheNewName(): void
     {
-        $tag = new Tag(name: '!!str', start: 10);
+        $tag = new Tag('!!str');
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Tag $name must not contain whitespace or any of "[]{},".');
@@ -239,7 +253,7 @@ final class TagTest extends TestCase
 
     public function testWithWhitespaceAfterGuardsTheNewWhitespace(): void
     {
-        $tag = new Tag(name: '!!str', start: 10);
+        $tag = new Tag('!!str');
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Tag $whitespaceAfter must be whitespace only.');
@@ -250,7 +264,7 @@ final class TagTest extends TestCase
     #[DataProvider('provideResolvedNameCases')]
     public function testResolvedName(string $name, string $expectedResolvedName): void
     {
-        $tag = new Tag(name: $name, start: 10);
+        $tag = new Tag($name);
 
         $this->assertSame(
             $expectedResolvedName,

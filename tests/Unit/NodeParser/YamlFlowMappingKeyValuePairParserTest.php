@@ -398,7 +398,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
      */
     public function testParseHandsTheCommentBehindTheCommaToTheValue(): void
     {
-        $comment = new Comment(comment: 'HTTP');
+        $comment = new Comment('HTTP');
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $pair = $parser->parse(
@@ -425,7 +425,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
      */
     public function testParseKeepsTheCommentBehindTheColonOnThePair(): void
     {
-        $commentBehindComma = new Comment(comment: 'Port');
+        $commentBehindComma = new Comment('Port');
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $pair = $parser->parse(
@@ -497,14 +497,14 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
 
         yield 'the comment behind the comma' => [
             'yaml' => "\n  http:",
-            'commentBehindComma' => new Comment(comment: 'HTTP'),
+            'commentBehindComma' => new Comment('HTTP'),
             'expectedComment' => 'HTTP',
         ];
     }
 
     public function testParseKeepsTheCommentBehindTheColonWhenTheEmptyValueHoldsTheOneBehindTheComma(): void
     {
-        $commentBehindComma = new Comment(comment: 'Port');
+        $commentBehindComma = new Comment('Port');
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $pair = $parser->parse(

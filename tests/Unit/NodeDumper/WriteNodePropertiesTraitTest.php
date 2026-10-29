@@ -70,7 +70,7 @@ final class WriteNodePropertiesTraitTest extends TestCase
         yield 'no properties' => ['anchor' => null, 'tag' => null, 'shift' => 0, 'expectedProperties' => ['', '']];
 
         yield 'anchor' => [
-            'anchor' => new Anchor(name: 'a')->withWhitespaceAfter("\n"),
+            'anchor' => new Anchor('a')->withWhitespaceAfter("\n"),
             'tag' => null,
             'shift' => 0,
             'expectedProperties' => ['&a', "\n"],
@@ -78,35 +78,35 @@ final class WriteNodePropertiesTraitTest extends TestCase
 
         yield 'tag' => [
             'anchor' => null,
-            'tag' => new Tag(name: '!t'),
+            'tag' => new Tag('!t'),
             'shift' => 0,
             'expectedProperties' => ['!t', ' '],
         ];
 
         yield 'anchor written first' => [
-            'anchor' => new Anchor(name: 'a', start: 3)->withWhitespaceAfter('  '),
-            'tag' => new Tag(name: '!t', start: 7),
+            'anchor' => new Anchor('a')->withWhitespaceAfter('  '),
+            'tag' => new Tag('!t'),
             'shift' => 0,
             'expectedProperties' => ['&a  !t', ' '],
         ];
 
         yield 'tag written first' => [
-            'anchor' => new Anchor(name: 'a', start: 7),
-            'tag' => new Tag(name: '!t', start: 3)->withWhitespaceAfter('  '),
+            'anchor' => new Anchor('a'),
+            'tag' => new Tag('!t')->withWhitespaceAfter('  ')->withIsInFrontOfAnchor(true),
             'shift' => 0,
             'expectedProperties' => ['!t  &a', ' '],
         ];
 
-        yield 'no offsets' => [
-            'anchor' => new Anchor(name: 'a'),
-            'tag' => new Tag(name: '!t'),
+        yield 'tag in front of an anchor that was removed' => [
+            'anchor' => null,
+            'tag' => new Tag('!t')->withIsInFrontOfAnchor(true),
             'shift' => 0,
-            'expectedProperties' => ['&a !t', ' '],
+            'expectedProperties' => ['!t', ' '],
         ];
 
         yield 'second property on the line below, moved right' => [
-            'anchor' => new Anchor(name: 'a', start: 3)->withWhitespaceAfter("\n  "),
-            'tag' => new Tag(name: '!t', start: 8)->withWhitespaceAfter("\n"),
+            'anchor' => new Anchor('a')->withWhitespaceAfter("\n  "),
+            'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
             'shift' => 2,
             'expectedProperties' => ["&a\n    !t", "\n"],
         ];

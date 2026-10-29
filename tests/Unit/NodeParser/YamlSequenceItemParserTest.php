@@ -256,7 +256,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
-                YamlSequenceItemParser::OPTION_TAG => new Tag(name: '!Foo', start: 2)->withWhitespaceAfter("\n"),
+                YamlSequenceItemParser::OPTION_TAG => new Tag('!Foo')->withWhitespaceAfter("\n"),
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 0,
             ],
         ];

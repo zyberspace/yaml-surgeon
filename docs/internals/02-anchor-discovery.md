@@ -7,7 +7,7 @@
    1. [The First Lookup](#the-first-lookup)
    2. [A Partly Parsed Document](#a-partly-parsed-document)
    3. [A Filled Index](#a-filled-index)
-5. [Editing an Anchor](#editing-an-anchor)
+5. [Editing the Document](#editing-the-document)
 6. [Where the Parser Reads an Anchor](#where-the-parser-reads-an-anchor)
 7. [Nodes That Contain Themselves](#nodes-that-contain-themselves)
 8. [Learn More](#learn-more)
@@ -43,18 +43,40 @@ $limits = $alias->data;              // the YamlMapping behind the second &share
 echo $limits['cpu']->data;           // 4
 ```
 
-When you read `$alias->data`, the alias goes up the tree to its `YamlDocument` and calls
-`findAnchoredNode('shared-limits', 158)`. The number `158` is the offset of the alias, which is the position of its
-`*` in the file, counted in bytes. The document returns the last node with the anchor `&shared-limits` that starts
-before this offset. In the example, this is the mapping under `api`, so `use` gets `cpu: 4`. Section 7.1 of YAML
-1.2.2 defines this rule, which says *"The alias refers to the most recent preceding node having the same anchor."*
+When you read `$alias->data`, the alias goes up the tree to its `YamlDocument` and records its **path** on the way.
+The path lists the position of each entry, counted from `0`, from the **root node** of the document down to the alias.
+The root node holds the whole content of the document, here the mapping with the keys `x-defaults`, `services` and
+`use`. `use` is its third entry, so the path of the alias is `[2]`. The alias then calls
+`findAnchoredNode('shared-limits', [2])`.
 
-The alias keeps the node it found. Later reads don't search again, and when you edit the anchored node, every alias
-shows the change. When you set `$alias->name`, the alias forgets the node, and the next read searches for the new
-name.
+The document returns the last node with the anchor `&shared-limits` whose path comes before `[2]`. In the example,
+this is the mapping under `api`, so `use` gets `cpu: 4`. Section 7.1 of YAML 1.2.2 defines this rule, which says
+*"The alias refers to the most recent preceding node having the same anchor."*
 
-If the search fails, the alias throws a `ParserException`:
+The document compares two paths position by position, and the first position that differs decides. `[1, 1, 0]`
+comes before `[2]`, because `1` is smaller than `2`. When the path of the anchored node ends first and all its
+positions match the path of the alias, the anchored node contains the alias. Its anchor is written in front of its
+content, so it comes before the alias too. This is how `a: &x [*x]` finds its anchor.
 
+The alias builds its path from the tree as it is when you read `$alias->data`. So the path is also right for a node
+you built in code or moved to another place. A byte offset into the source would be missing for the first and point
+to the old place for the second.
+
+To find a position, the alias compares each entry of a parent collection with the node it comes from. A parser
+creates the children of a node while it parses the real instance behind a lazy proxy. So the `$parent` of a child is
+that real instance, while the collection above holds the proxy. For this reason, the alias compares an entry with
+`ReflectionClass::isUninitializedLazyObject()` and `initializeLazyObject()`, which returns the real instance of a
+parsed proxy and parses nothing. An entry that is still a proxy can't lie on the way to the alias, so the alias
+skips it without parsing it.
+
+The alias holds the anchored node itself, so every alias shows an edit of that node. Later reads don't search again
+until you edit the document, as [Editing the Document](#editing-the-document) explains.
+
+If the alias can't find its anchor, it throws a `ParserException`:
+
+- When no document holds the alias, the message is `Can not resolve alias "*shared-limits", because no document
+  holds it. Add the alias, or the node that holds it, to a document before you read its data.` This happens for an
+  alias you built in code and didn't add to a document yet.
 - When no anchor with this name comes before the alias, the message is `Reference "shared-limits" does not exist.`
 - The search may parse parts of the document that you never read. When one of these parts is invalid YAML, the alias
   throws `Can not resolve alias "*shared-limits": …` with the original message behind the colon. Without this
@@ -75,37 +97,45 @@ decide whether a branch can hold the anchor without parsing that branch. Four pa
   `OPTION_RESOLVED_POSSIBLE_ANCHORS` option. `createLazyYamlNode()` sets them on the lazy proxy in advance, so
   reading `$node->possibleAnchors` parses nothing.
 - `YamlDocument` holds the index. An anchor is only valid inside its own document (section 7.1), so the index lives
-  there. `YamlDocument::$anchors` maps each anchor name to the list of nodes with that anchor. The last node in the
-  file comes first.
-- The lookup waits until you read the alias. Parsing a `YamlAlias` only stores its name. The lookup starts the first
-  time you read `$alias->data`.
+  there. `YamlDocument::$anchors` maps each anchor name to the list of nodes with that anchor, each with its path. The
+  last node in the document comes first.
+- The lookup waits until you read the alias. Parsing a `YamlAlias` only stores its name. The lookup starts when you
+  read `$alias->data`.
 
 The possible names of a node can contain too many names, but they never miss a name that the YAML holds. For
 example, `&x a: 1` adds `x` to the possible names, although the parser reads no anchor there (see
 [Where the Parser Reads an Anchor](#where-the-parser-reads-an-anchor)). A wrong name costs one extra step into a
 branch that holds nothing. A missing name would lose an anchor, and that would be a bug.
 
+The possible names describe the YAML that a node was parsed from. After you change a node or a node below it, they
+can miss an anchor you added. A node that you built in code has no possible names at all. So the walk goes into a
+changed node and into a node you built in code, whatever their possible names say.
+
 ## Walking the Document
 
-When the index has no list for a name yet, `discoverAnchors()` walks through the document body. For every child of a
+When the index has no list for a name yet, `discoverAnchors()` walks through the root node. For every child of a
 collection it reaches, the walk does two things in this order:
 
-1. It reads `$child->anchor`. If the anchor has the name it searches for, it adds the child to the front of the list.
+1. It reads `$child->anchor`. If the anchor has the name it searches for, it adds the child and its path to the front
+   of the list.
 2. It goes into the child only when the child implements `PossibleAnchorsInterface` and its `possibleAnchors`
-   contain the name.
+   contain the name. A child that was changed or that you built in code passes this check whatever its
+   `possibleAnchors` say.
 
-The walk makes both checks on a lazy proxy without parsing it. `createLazyYamlNode()` sets `anchor` and
-`possibleAnchors` on the proxy in advance, and `instanceof` never parses a proxy. To go into a child, the walk reads
-the entries in its `data`, and that parses it. A child that fails the second check stays a proxy.
+The walk makes both checks on a lazy proxy without parsing it. `createLazyYamlNode()` sets `anchor`,
+`possibleAnchors`, `wasChanged` and `yaml` on the proxy in advance, and `instanceof` never parses a proxy. To go into
+a child, the walk reads the entries in its `data`, and that parses it. A child that fails the second check stays a
+proxy.
 
 The walk only checks values, never key/value pairs or sequence items. From each pair or item, it takes the value,
-because the anchor belongs to the value. In the example, `&shared-limits` belongs to the value of `limits`. When the
-walk takes the value, the pair or item is parsed, and its parser sets the anchor on the value.
+because the anchor belongs to the value. In the example, `&shared-limits` belongs to the value of `limits`. Taking the
+value parses the pair or item, and its parser sets the anchor on the value.
 
-The document body has no possible names. The body is the whole document, so its list would contain every anchor in
-the file. The walk always goes into the body, but first it reads the anchor of the body itself. The body has one when
-its `&` sits behind the `---` marker, as in `--- &defaults`. No other anchor in the document starts before that one, so
-the body goes into the list first and every later match goes in front of it.
+The root node has no possible names. It holds the whole document, so its list would contain every anchor in the
+file. The walk always goes into the root node, but first it reads the anchor of the root node itself. The root node
+has one when its `&` sits behind the `---` marker, as in `--- &defaults`. Its path is `[]`, so it contains every
+alias in the document and comes before each of them. It goes into the list first, and every later match goes in
+front of it.
 
 The walk needs no guard against a second walk or a half-parsed node. It never meets a node that is half-parsed,
 because the `parse()` method of a collection only creates lazy children and never reads one. It also never starts a
@@ -117,43 +147,44 @@ entries of a collection instead of iterating it, because iterating a mapping rea
 The example document has two `&shared-limits` anchors. Every alias behind the second anchor resolves to that second
 anchor.
 
-| Written                 | Line | Offset |
-| ----------------------- | ---- | ------ |
-| `&base`                 | 1    | `12`   |
-| first `&shared-limits`  | 5    | `57`   |
-| second `&shared-limits` | 8    | `104`  |
-| `*shared-limits`        | 11   | `158`  |
+| Written                 | Line | Path        |
+| ----------------------- | ---- | ----------- |
+| `&base`                 | 1    | `[0]`       |
+| first `&shared-limits`  | 5    | `[1, 0, 0]` |
+| second `&shared-limits` | 8    | `[1, 1, 0]` |
+| `*shared-limits`        | 11   | `[2]`       |
 
-The trees below name each node by the key or path it sits under. `■` marks a node that was parsed before the lookup,
-`●` a node the walk parses and `○` a proxy that stays unparsed. `pa` is the node's `possibleAnchors`.
+The trees below show the nodes the walk visits and name each node by the key or path it sits under. `■` marks a node
+that was parsed before the walk, `●` a node the walk parses and `○` a proxy that stays unparsed. `pa` is the node's
+`possibleAnchors`.
 
 ### The First Lookup
 
-The first lookup searches for `&shared-limits`, the anchor that the alias `*shared-limits` at offset `158` names.
-Reading `$documents[0]['use']` parses the body mapping and its pairs. Reading `$alias->data` parses the alias and
+The first lookup searches for `&shared-limits`, the anchor that the alias `*shared-limits` with the path `[2]` names.
+Reading `$documents[0]['use']` parses the root mapping and its pairs. Reading `$alias->data` parses the alias and
 starts the walk. At that point all other values are still proxies:
 
 ```text
 YamlDocument ■                            anchors['shared-limits'] not set, walk
-└─ body ■                                 entered unconditionally
+└─ root node ■                            entered unconditionally
    ├─ x-defaults ○    &base               pa [base]           skip
    ├─ services ●      -                   pa [shared-limits]  descend
    │  ├─ web ●        -                   pa [shared-limits]  descend
-   │  │  └─ limits ●  &shared-limits 57   pa [shared-limits]  add, descend
+   │  │  └─ limits ●  &shared-limits      pa [shared-limits]  add, descend
    │  │     └─ cpu ○  -                   -                   skip
    │  └─ api ●        -                   pa [shared-limits]  descend
-   │     ├─ limits ●  &shared-limits 104  pa [shared-limits]  add, descend
+   │     ├─ limits ●  &shared-limits      pa [shared-limits]  add, descend
    │     │  └─ cpu ○  -                   -                   skip
    │     └─ ports ○   -                   pa []               skip
    └─ use ■           -                   -                   skip
 
-anchors['shared-limits'] = [api.limits (104), web.limits (57)]
-104 > 158?  no, return api.limits
+anchors['shared-limits'] = [api.limits [1, 1, 0], web.limits [1, 0, 0]]
+[1, 1, 0] before [2]?  yes, return api.limits
 ```
 
-`x-defaults`, `ports` and both `cpu` values stay proxies, because their possible names don't contain
-`shared-limits`. `BlockParser` collected these names while it split the document into blocks, and the parse needs
-that split anyway.
+`x-defaults` and `ports` stay proxies, because their possible names don't contain `shared-limits`. `BlockParser`
+collected these names while it split the document into blocks, and the parse needs that split anyway. Both `cpu`
+values stay proxies too, because a number holds no other node and so has no possible names.
 
 The walk finds both anchors on proxies. Reading `$child->anchor` parses nothing, because each pair set the anchor on
 its value when the pair itself was parsed.
@@ -170,14 +201,14 @@ The walk treats a parsed node the same way as a proxy. Suppose you read `$docume
 
 ```text
 YamlDocument ■
-└─ body ■
+└─ root node ■
    ├─ x-defaults ■    &base               pa [base]           skip
    ├─ services ■      -                   pa [shared-limits]  descend
    │  ├─ web ■        -                   pa [shared-limits]  descend
-   │  │  └─ limits ●  &shared-limits 57   pa [shared-limits]  add, descend
+   │  │  └─ limits ●  &shared-limits      pa [shared-limits]  add, descend
    │  │     └─ cpu ○  -                   -                   skip
    │  └─ api ●        -                   pa [shared-limits]  descend
-   │     ├─ limits ●  &shared-limits 104  pa [shared-limits]  add, descend
+   │     ├─ limits ●  &shared-limits      pa [shared-limits]  add, descend
    │     │  └─ cpu ○  -                   -                   skip
    │     └─ ports ○   -                   pa []               skip
    └─ use ■           -                   -                   skip
@@ -189,39 +220,51 @@ entries of `services` and `web` without parsing them again. It parses only `web.
 ### A Filled Index
 
 After a walk has filled `anchors['shared-limits']`, every later lookup for this name reads the list and walks
-nothing. The second lookup below is for an alias at offset `70`, between the two anchors:
+nothing, until the next edit of the document. Suppose the file holds two more `*shared-limits` aliases, one in a
+fourth entry of the root mapping with the path `[3]` and one in a sixth entry of `web` with the path `[1, 0, 5]`.
+Their lookups run like this:
 
 ```text
-findAnchoredNode('shared-limits', 158)
-  isset(anchors['shared-limits'])   yes, no walk
-  api.limits   104 > 158?           no, return it
+findAnchoredNode('shared-limits', [3])
+  isset(anchors['shared-limits'])            yes, no walk
+  api.limits   [1, 1, 0] before [3]?         yes, return it
 
-findAnchoredNode('shared-limits', 70)
-  api.limits   104 > 70?            yes, continue
-  web.limits    57 > 70?            no, return it
+findAnchoredNode('shared-limits', [1, 0, 5])
+  api.limits   [1, 1, 0] before [1, 0, 5]?   no, continue
+  web.limits   [1, 0, 0] before [1, 0, 5]?   yes, return it
 ```
 
 The index holds a list because a document can use the same anchor name twice. With only one node per name, the index
 would keep the first `&shared-limits` the walk found, and `use` would get the limits with `cpu: 2`. The walk visits
-the nodes in document order and adds each match to the front, so the list starts with the last anchor in the file. To
-find "the most recent preceding node", the lookup skips every anchor that starts after the alias. So one walk answers
-every alias with this name, wherever it is in the document.
+the nodes in document order and adds each match to the front, so the list starts with the last anchor in the
+document. To find "the most recent preceding node", the lookup skips every anchor whose path doesn't come before the
+path of the alias. So one walk answers every alias with this name, wherever it is in the document.
 
 `isset()` on the index is the only way to know whether the walk already searched for a name. For this reason, only a
 walk may write into the index. A list that is only partly filled would look like a complete one.
 
-## Editing an Anchor
+## Editing the Document
 
-You can't change the properties of an `Anchor`, so to change an anchor, you set a new one on the node:
+An edit can change which anchor an alias finds. In the example, rename the second anchor, and `use` gets the first
+`&shared-limits`:
 
 ```php
-$node->anchor = $node->anchor->withName('api-limits');
+$apiLimits = $documents[0]['services']['api']['limits'];
+$apiLimits->anchor = $apiLimits->anchor->withName('api-limits');
+
+echo $alias->data['cpu']->data;      // 2
 ```
 
-The `YamlNode::$anchor` setter marks the node as changed and calls `YamlDocument::forgetAnchors()` with the old and
-the new name. The next lookup for either name walks the document again. The setter doesn't know where the other
-anchors with these names sit, so it deletes both lists instead of updating them. Removing an anchor
-(`$node->anchor = null`) and replacing it use the same setter.
+Every edit marks the node as changed. `YamlNode::markAsChanged()` then goes up the tree and calls
+`onChildNodeChanged()` on each parent. `YamlDocument` overrides this method to count `$revision` up by one and to
+empty its whole index. Replacing the root node does the same through `onDataChanged()`. So the index is empty after
+any edit, whether you rename an anchor, add an entry or move a node, and the next lookup for each name walks the
+document again.
+
+An alias stores the document and the revision that it resolved its anchor in. When either differs at the next read
+of `$alias->data`, the alias searches again. Renaming the alias itself is an edit of the document too, so the next
+read searches for the new name. The alias compares the document as well, because two documents can reach the same
+revision number after you move an alias from one to the other.
 
 ## Where the Parser Reads an Anchor
 
@@ -234,7 +277,7 @@ that it cuts out of a line it is still reading:
 - `YamlSequenceItemParser`;
 - `AbstractFlowMappingKeyValuePairParser`, for `YamlFlowMappingKeyValuePairParser` and `YamlFlowMappingMergeKeyParser`;
 - `YamlFlowSequenceItemParser`;
-- `YamlDocumentParser`, for a document body that starts on the line of its `---` marker.
+- `YamlDocumentParser`, for a root node that starts on the line of its `---` marker.
 
 The option follows Symfony's rule, measured against `symfony/yaml` v8.1.6. What matters is the line the `&` is
 on, not the line where the node starts:
@@ -255,8 +298,8 @@ on, not the line where the node starts:
 The `---` row is the one place where the parser differs from Symfony. Symfony drops the whole marker line and reads
 `--- &x [1, 2]` as `null`. The parser follows the spec there.
 
-So the document body has an anchor only when its `&` is on the line of the `---` marker. Every other anchor sits on a
-value that a collection returns. This is why the walk checks the body and those values, and nothing else.
+So the root node has an anchor only when its `&` is on the line of the `---` marker. Every other anchor sits on a
+value that a collection returns. This is why the walk checks the root node and those values, and nothing else.
 
 ## Nodes That Contain Themselves
 

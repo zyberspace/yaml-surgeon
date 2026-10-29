@@ -40,6 +40,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
 #[UsesClass(StringFormat::class)]
 #[UsesClass(YamlString::class)]
+#[UsesClass(YamlDocument::class)]
 final class YamlFlowMappingTest extends TestCase
 {
     public function testValidDataGetsAccepted(): void
@@ -515,7 +516,7 @@ final class YamlFlowMappingTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheNodeAsChanged(): void
     {
-        $closingComment = new Comment(comment: 'done');
+        $closingComment = new Comment('done');
 
         $node = new YamlFlowMapping(closingComment: $closingComment);
 
@@ -529,7 +530,7 @@ final class YamlFlowMappingTest extends TestCase
 
     public function testSettingAClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment(comment: 'done');
+        $closingComment = new Comment('done');
 
         $node = new YamlFlowMapping();
         $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
@@ -542,7 +543,7 @@ final class YamlFlowMappingTest extends TestCase
 
     public function testAClosingCommentCanBeRemoved(): void
     {
-        $closingComment = new Comment(comment: 'done');
+        $closingComment = new Comment('done');
 
         $node = new YamlFlowMapping(closingComment: $closingComment);
 

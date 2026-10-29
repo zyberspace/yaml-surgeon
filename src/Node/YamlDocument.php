@@ -163,11 +163,18 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     }
 
     /**
-     * Holds every anchored node found so far, indexed by the anchor name, with the latest definition first.
+     * Counts the changes to the root node and to every node below it. An alias looks its anchor up again when the
+     * number has changed since its last lookup.
+     */
+    public private(set) int $revision = 0;
+
+    /**
+     * Holds every anchored node found since the last change, indexed by the anchor name, with the latest definition
+     * first. Each node comes with its path, as {@see self::findAnchoredNode()} describes it.
      *
      * Filled by {@see self::discoverAnchors()}.
      *
-     * @var array<string, list<YamlNode<mixed>>>
+     * @var array<string, list<array{0: list<int>, 1: YamlNode<mixed>}>>
      */
     private array $anchors = [];
 
@@ -210,35 +217,35 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     }
 
     /**
+     * Returns the last node with the anchor that comes before the passed path.
+     *
+     * @param list<int> $path The position of each entry on the way from the root node down to the alias, so `[1, 0]`
+     *                        is the first entry in the value of the second entry of the root node.
+     *
      * @return null|YamlNode<mixed>
      */
-    public function findAnchoredNode(string $name, int $beforeOffset): ?YamlNode
+    public function findAnchoredNode(string $name, array $path): ?YamlNode
     {
         if (!isset($this->anchors[$name])) {
             $this->discoverAnchors($name);
         }
 
-        foreach ($this->anchors[$name] as $anchoredNode) {
-            // @phpstan-ignore property.nonObject (All nodes in this list have an anchor)
-            if ($anchoredNode->anchor->start > $beforeOffset) {
-                continue;
+        foreach ($this->anchors[$name] as [$anchorPath, $anchoredNode]) {
+            foreach ($anchorPath as $level => $position) {
+                if (!isset($path[$level]) || $position > $path[$level]) {
+                    continue 2;
+                }
+
+                if ($position < $path[$level]) {
+                    return $anchoredNode;
+                }
             }
 
+            // The anchored node holds the alias, and its anchor is written in front of it
             return $anchoredNode;
         }
 
         return null;
-    }
-
-    /**
-     * Resets discovery for the passed anchor names. Called when a node's anchor changes, with both its old and new
-     * name.
-     */
-    public function forgetAnchors(string ...$names): void
-    {
-        foreach ($names as $name) {
-            unset($this->anchors[$name]);
-        }
     }
 
     protected function guardData(mixed $data): void
@@ -276,6 +283,15 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
         $this->adoptChild($newData);
+
+        $this->revision++;
+        $this->anchors = [];
+    }
+
+    protected function onChildNodeChanged(): void
+    {
+        $this->revision++;
+        $this->anchors = [];
     }
 
     /**
@@ -383,16 +399,17 @@ class YamlDocument extends YamlNode implements \ArrayAccess
 
         // Check the root node first, because its anchor comes before every anchor below it
         if ($this->data->anchor?->name === $name) {
-            $this->anchors[$name][] = $this->data;
+            $this->anchors[$name][] = [[], $this->data];
         }
 
-        $this->collectAnchors($this->data, $name);
+        $this->collectAnchors($this->data, $name, []);
     }
 
     /**
      * @param YamlNode<mixed> $node
+     * @param list<int>       $path
      */
-    private function collectAnchors(YamlNode $node, string $name): void
+    private function collectAnchors(YamlNode $node, string $name, array $path): void
     {
         if (
             !$node instanceof YamlMapping
@@ -405,14 +422,24 @@ class YamlDocument extends YamlNode implements \ArrayAccess
 
         // The walk reads the entries and does not iterate the node. Iterating a mapping reads the keys of its merge
         // keys, so it would read aliases, start a second walk and find the merged nodes a second time.
-        foreach ($node->data as $entry) {
+        foreach ($node->data as $position => $entry) {
             $child = $entry->value;
             if ($child->anchor?->name === $name) {
-                array_unshift($this->anchors[$name], $child);
+                array_unshift($this->anchors[$name], [[...$path, $position], $child]);
             }
 
-            if ($child instanceof PossibleAnchorsInterface && \in_array($name, $child->possibleAnchors, true)) {
-                $this->collectAnchors($child, $name);
+            if (
+                $child instanceof PossibleAnchorsInterface
+                && (
+                    // An edit may have added an anchor that the possible names don't list
+                    $child->wasChanged
+                    // A node built in code has no possible names
+                    || $child->yaml === null
+                    // The parser saw the name in the YAML of the node
+                    || \in_array($name, $child->possibleAnchors, true)
+                )
+            ) {
+                $this->collectAnchors($child, $name, [...$path, $position]);
             }
         }
     }

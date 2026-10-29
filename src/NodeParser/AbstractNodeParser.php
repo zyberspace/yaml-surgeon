@@ -138,7 +138,7 @@ abstract class AbstractNodeParser
 
         // A comment behind the properties ends their line. A block collection or an empty value reads no trailing
         // comment of its own, so it takes this one and starts on the next line, as it does behind a key.
-        $lastProperty = $tag !== null && ($anchor === null || $tag->start > $anchor->start) ? $tag : $anchor;
+        $lastProperty = $tag !== null && ($anchor === null || !$tag->isInFrontOfAnchor) ? $tag : $anchor;
         if (
             $lastProperty !== null
             && $trailingComment === null
@@ -334,7 +334,12 @@ abstract class AbstractNodeParser
 
                     $yaml = $shortenedYaml;
                     $comment ??= $linesComment;
-                    $tag = $tag?->withWhitespaceAfter($tag->whitespaceAfter.$whitespace);
+                    if ($tag !== null) {
+                        $tag = $tag
+                            ->withWhitespaceAfter($tag->whitespaceAfter.$whitespace)
+                            ->withIsInFrontOfAnchor(true)
+                        ;
+                    }
                 }
             }
 
@@ -399,7 +404,7 @@ abstract class AbstractNodeParser
         $name = substr($firstLine, $indicator, $nameLength);
 
         try {
-            $tag = new Tag(name: $name, start: $yaml->start + $indicator)
+            $tag = new Tag($name)
                 ->withWhitespaceAfter(substr($firstLine, $nodeStart, $whitespaceLength))
             ;
         } catch (\InvalidArgumentException $exception) {
@@ -444,7 +449,7 @@ abstract class AbstractNodeParser
                 start: $yaml->start + $nodeStart + $whitespaceLength,
                 length: $yaml->length === null ? null : $yaml->length - $nodeStart - $whitespaceLength,
             ),
-            new Anchor(name: substr($firstLine, $indicator + 1, $nameLength), start: $yaml->start + $indicator)
+            new Anchor(substr($firstLine, $indicator + 1, $nameLength))
                 ->withWhitespaceAfter(substr($firstLine, $nodeStart, $whitespaceLength)),
         ];
     }

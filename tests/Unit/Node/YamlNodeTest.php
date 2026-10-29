@@ -10,7 +10,6 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
-use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\YamlReference;
 
@@ -135,6 +134,38 @@ final class YamlNodeTest extends TestCase
         $this->assertSame('new data', $child->data);
         $this->assertTrue($child->wasChanged);
         $this->assertTrue($parent->wasChanged);
+    }
+
+    public function testChangingANodeTellsEveryParentThatAChildNodeChanged(): void
+    {
+        $grandparent = new class(null, new \stdClass()) extends YamlNode {
+            public int $childNodeChanges = 0;
+
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+
+            protected function guardFormat(object $format): void
+            {
+            }
+
+            protected function onChildNodeChanged(): void
+            {
+                $this->childNodeChanges++;
+            }
+        };
+        $parent = new ($grandparent::class)(null, new \stdClass(), parent: $grandparent);
+        $child = new ($grandparent::class)('initial data', new \stdClass(), parent: $parent);
+
+        $child->data = 'new data';
+
+        $this->assertSame(0, $child->childNodeChanges, 'The changed node itself is no child node of its own.');
+        $this->assertSame(1, $parent->childNodeChanges, 'The parent should hear of the change once.');
+        $this->assertSame(1, $grandparent->childNodeChanges, 'Every node above should hear of the change once.');
     }
 
     public function testConstructorGuardsTheFormat(): void
@@ -519,105 +550,12 @@ final class YamlNodeTest extends TestCase
             {
             }
         };
-        $anchor = new Anchor(name: 'base', start: 10);
+        $anchor = new Anchor('base');
 
         $node->anchor = $anchor;
 
         $this->assertSame($anchor, $node->anchor, 'The node should hold the anchor it was given.');
         $this->assertTrue($node->wasChanged, 'Setting an anchor marks the node as changed.');
-    }
-
-    public function testTakingAnAnchorDropsItsNameFromTheDocumentIndex(): void
-    {
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->once())->method('forgetAnchors')->with('base');
-        // A mock is built without its constructor, which is what usually sets the parent a change bubbles into
-        new \ReflectionObject($document)->getProperty('parent')->setRawValue($document, null);
-        $node = new class('data', new \stdClass(), parent: $document) extends YamlNode {
-            public mixed $dataOnly {
-                get => $this->data;
-            }
-
-            protected function guardData(mixed $data): void
-            {
-            }
-
-            protected function guardFormat(object $format): void
-            {
-            }
-        };
-
-        $node->anchor = new Anchor(name: 'base', start: 10);
-    }
-
-    public function testReplacingAnAnchorDropsBothNamesFromTheDocumentIndex(): void
-    {
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->once())->method('forgetAnchors')->with('base', 'other');
-        // A mock is built without its constructor, which is what usually sets the parent a change bubbles into
-        new \ReflectionObject($document)->getProperty('parent')->setRawValue($document, null);
-        $node = new class('data', new \stdClass(), parent: $document) extends YamlNode {
-            public mixed $dataOnly {
-                get => $this->data;
-            }
-
-            protected function guardData(mixed $data): void
-            {
-            }
-
-            protected function guardFormat(object $format): void
-            {
-            }
-        };
-        new \ReflectionObject($node)->getProperty('anchor')->setRawValue($node, new Anchor(name: 'base', start: 10));
-
-        $node->anchor = new Anchor(name: 'other', start: 10);
-    }
-
-    public function testDroppingAnAnchorDropsItsNameFromTheDocumentIndex(): void
-    {
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->once())->method('forgetAnchors')->with('base');
-        // A mock is built without its constructor, which is what usually sets the parent a change bubbles into
-        new \ReflectionObject($document)->getProperty('parent')->setRawValue($document, null);
-        $node = new class('data', new \stdClass(), parent: $document) extends YamlNode {
-            public mixed $dataOnly {
-                get => $this->data;
-            }
-
-            protected function guardData(mixed $data): void
-            {
-            }
-
-            protected function guardFormat(object $format): void
-            {
-            }
-        };
-        new \ReflectionObject($node)->getProperty('anchor')->setRawValue($node, new Anchor(name: 'base', start: 10));
-
-        $node->anchor = null;
-    }
-
-    public function testTakingAnAnchorOutsideOfADocumentIndexesNothing(): void
-    {
-        $node = new class('data', new \stdClass()) extends YamlNode {
-            public mixed $dataOnly {
-                get => $this->data;
-            }
-
-            protected function guardData(mixed $data): void
-            {
-            }
-
-            protected function guardFormat(object $format): void
-            {
-            }
-        };
-        $anchor = new Anchor(name: 'base', start: 10);
-
-        $node->anchor = $anchor;
-
-        $this->assertSame($anchor, $node->anchor, 'A node that is in no document still takes an anchor.');
     }
 
     public function testRemovingTheAnchorMarksTheNodeAsChanged(): void
@@ -676,7 +614,7 @@ final class YamlNodeTest extends TestCase
             {
             }
         };
-        $tag = new Tag(name: '!!str', start: 10);
+        $tag = new Tag('!!str');
 
         $node->tag = $tag;
 
@@ -699,9 +637,9 @@ final class YamlNodeTest extends TestCase
             {
             }
         };
-        new \ReflectionObject($node)->getProperty('tag')->setRawValue($node, new Tag(name: '!!str', start: 10));
+        new \ReflectionObject($node)->getProperty('tag')->setRawValue($node, new Tag('!!str'));
 
-        $node->tag = new Tag(name: '!Foo', start: 10);
+        $node->tag = new Tag('!Foo');
 
         $this->assertSame('!Foo', $node->tag?->name, 'The node should hold the tag it was given last.');
         $this->assertTrue($node->wasChanged, 'Replacing a tag marks the node as changed.');
@@ -722,7 +660,7 @@ final class YamlNodeTest extends TestCase
             {
             }
         };
-        new \ReflectionObject($node)->getProperty('tag')->setRawValue($node, new Tag(name: '!!str', start: 10));
+        new \ReflectionObject($node)->getProperty('tag')->setRawValue($node, new Tag('!!str'));
 
         $node->tag = null;
 

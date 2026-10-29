@@ -3,13 +3,15 @@
 1. [Setting Up](#setting-up)
 2. [Running the Tests](#running-the-tests)
 3. [What a Pull Request Needs](#what-a-pull-request-needs)
-4. [Adding a Test Fixture](#adding-a-test-fixture)
-5. [Writing Documentation](#writing-documentation)
-6. [Learn More](#learn-more)
+4. [Writing a Unit Test](#writing-a-unit-test)
+5. [Adding a Test Fixture](#adding-a-test-fixture)
+6. [Changing a Base Class](#changing-a-base-class)
+7. [Writing Documentation](#writing-documentation)
+8. [Learn More](#learn-more)
 
 Thank you for helping with YAML Surgeon. Report bugs and send pull requests on
-[GitHub](https://github.com/zyberspace/yaml-surgeon). This page shows how to set up the project, run the tests and add
-a test fixture, and what a pull request needs.
+[GitHub](https://github.com/zyberspace/yaml-surgeon). This page shows how to set up the project, run and write the
+tests and change a base class, and what a pull request needs.
 
 ## Setting Up
 
@@ -89,6 +91,41 @@ way, and only the tests notice this. That is why the checks above are this stric
 YAML Surgeon reads YAML 1.2 and uses `symfony/yaml` as its benchmark. A file that `symfony/yaml` reads differently is
 a bug, unless [Supported YAML](08-yaml-support.md) lists the difference.
 
+## Writing a Unit Test
+
+PHPUnit checks which classes each test runs. Give each test class a `#[CoversClass]` attribute for the class it tests
+and a `#[UsesClass]` attribute for every other class whose code the test runs:
+
+```php
+#[CoversClass(YamlString::class)]
+#[UsesClass(YamlNode::class)]
+#[UsesClass(StringFormat::class)]
+#[UsesClass(YamlDocument::class)]
+final class AcmeStringTest extends TestCase
+{
+    public function testAnEditedStringIsChanged(): void
+    {
+        $document = $this->createStub(YamlDocument::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($document, null);
+
+        $string = new YamlString('Acme', parent: $document);
+        $string->data = 'Acme Shop';
+
+        $this->assertTrue($string->wasChanged, 'An edited string is changed.');
+    }
+}
+```
+
+A test double from `createStub()` or `createMock()` replaces the public methods of its class, so it needs no
+`#[UsesClass]`. Its protected methods keep their real code. The edit of the string calls the protected
+`onChildNodeChanged()` method on its parent, and that method runs the code of `YamlDocument`, so the test needs
+`#[UsesClass(YamlDocument::class)]` although the document is a stub. The `parent` property of a stub is not set, so
+the test sets it to `null` before the edit reads it.
+
+`vendor/bin/phpunit` runs without coverage and doesn't notice a missing attribute. `composer testall` collects the
+coverage, marks the test as risky with `This test executed code that is not listed as code to be covered or used` and
+fails.
+
 ## Adding a Test Fixture
 
 `tests/Functional/ParserTest.php` parses each file in `tests/Functional/fixtures/parser/` with YAML Surgeon,
@@ -104,17 +141,38 @@ kind in [Spellings YAML Surgeon Does Not Keep](06-formatting.md#spellings-yaml-s
 comes back wrong because of a bug in a dumper, fix the dumper instead of adding a `.recreated.yaml` file.
 
 Add a fixture for each new kind of YAML that YAML Surgeon supports, once the parser reads it. Name it with the next
-free number and a short description, such as `0072_tags_on_flow_collections.yaml`. A fixture that holds JSON gets the
+free number and a short description, such as `0075_tags_on_flow_collections.yaml`. A fixture that holds JSON gets the
 `.json` extension. When a benchmark can't parse a fixture, or reads it differently for a documented reason, add the
 file name to `SKIP_SYMFONY` or `SKIP_YAML_EXTENSION` in `tests/Functional/ParserTest.php`, with a comment that says
 why.
 
+## Changing a Base Class
+
+Projects that use YAML Surgeon can extend it with their own node types, parsers and dumpers. A base class such as
+`YamlNode` enforces what every subclass has to do and offers protected hooks for the rest:
+
+```php
+// src/Node/YamlDocument.php
+protected function onChildNodeChanged(): void
+{
+    $this->revision++;
+    $this->anchors = [];
+}
+```
+
+`YamlNode::markAsChanged()` is `final`, so no node can stop the change flag on its way up. It calls
+`onChildNodeChanged()` on each parent, and `YamlDocument` overrides that hook to count its `$revision` up and to empty
+its anchor index. [Tracking Changes](internals/01-architecture.md#tracking-changes) lists every hook of `YamlNode`.
+
+When your change needs a subclass to act at a point that has no hook yet, add a hook to the base class. Don't remove a
+`final` to change behavior, because the base class can then no longer enforce what every subclass has to do.
+
 ## Writing Documentation
 
 The pages in `docs/` explain how to use the library, for readers who know PHP but not YAML Surgeon. The pages in
-`docs/internals/` explain the architecture to readers who want to change the parser or the dumper or are just generally
-interested on the inner workings of YAML Surgeon. When your change alters public behavior, an API or a message, update
-every page that shows it in the same pull request.
+`docs/internals/` explain the architecture to readers who want to change the parser or the dumper, or who want to
+know how YAML Surgeon works inside. When your change alters public behavior, an API or a message, update every page
+that shows it in the same pull request.
 
 The pages follow the style of the [Symfony documentation][symfony-docs-standards]: second person, present tense and
 an example before each explanation. Use simple English, because many readers don't speak English as their first

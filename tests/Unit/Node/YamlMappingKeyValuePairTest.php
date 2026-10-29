@@ -339,7 +339,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
     {
         $value = $this->createStub(YamlString::class);
 
-        $keyTag = new Tag(name: '!!str', start: 10);
+        $keyTag = new Tag('!!str');
 
         $pair = new YamlMappingKeyValuePair(
             'foo',
@@ -357,7 +357,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
     {
         $value = $this->createStub(YamlString::class);
 
-        $keyTag = new Tag(name: '!Foo', start: 10);
+        $keyTag = new Tag('!Foo');
 
         $pair = new YamlMappingKeyValuePair(
             'foo',
@@ -379,7 +379,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
             'foo',
             $value,
             format: $this->createStub(MappingKeyValuePairFormat::class),
-            keyTag: new Tag(name: '!!str', start: 10),
+            keyTag: new Tag('!!str'),
             yaml: $this->createStub(YamlReference::class),
         );
         $pair->keyTag = null;

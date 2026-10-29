@@ -25,16 +25,19 @@ class Tag
     public private(set) string $whitespaceAfter = ' ';
 
     /**
-     * @param string $name  The tag as written, with its leading '!'. The number of '!' signs is part of the tag's
-     *                      identity, so `!!str` and `!str` are two different tags.
-     * @param int    $start The offset of the first '!' in the YAML. It orders the tag against an anchor written next
-     *                      to it.
+     * Tells whether the tag is written in front of the anchor of its node, as in `!Foo &a 1`. It is false for
+     * `&a !Foo 1`, and for a node without an anchor.
+     */
+    public private(set) bool $isInFrontOfAnchor = false;
+
+    /**
+     * @param string $name The tag as written, with its leading '!'. The number of '!' signs is part of the tag's
+     *                     identity, so `!!str` and `!str` are two different tags.
      *
      * @throws \InvalidArgumentException On a name that could not be written back as a tag.
      */
     public function __construct(
         public private(set) string $name,
-        public private(set) int $start = 0,
     ) {
         $this->guard();
     }
@@ -81,6 +84,11 @@ class Tag
         $tag->guard();
 
         return $tag;
+    }
+
+    public function withIsInFrontOfAnchor(bool $isInFrontOfAnchor): self
+    {
+        return clone ($this, ['isInFrontOfAnchor' => $isInFrontOfAnchor]);
     }
 
     /**

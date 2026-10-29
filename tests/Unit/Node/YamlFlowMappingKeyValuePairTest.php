@@ -345,7 +345,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
     {
         $value = $this->createStub(YamlString::class);
         $format = $this->createStub(FlowMappingKeyValuePairFormat::class);
-        $keyTag = new Tag(name: '!!str', start: 10);
+        $keyTag = new Tag('!!str');
 
         $pair = new YamlFlowMappingKeyValuePair(
             'foo',
@@ -363,7 +363,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
     {
         $value = $this->createStub(YamlString::class);
         $format = $this->createStub(FlowMappingKeyValuePairFormat::class);
-        $keyTag = new Tag(name: '!Foo', start: 10);
+        $keyTag = new Tag('!Foo');
 
         $pair = new YamlFlowMappingKeyValuePair(
             'foo',
@@ -386,7 +386,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
             'foo',
             $value,
             format: $format,
-            keyTag: new Tag(name: '!!str', start: 10),
+            keyTag: new Tag('!!str'),
             yaml: $this->createStub(YamlReference::class),
         );
         $pair->keyTag = null;

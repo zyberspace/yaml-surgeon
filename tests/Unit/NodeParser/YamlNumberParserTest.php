@@ -1148,7 +1148,7 @@ final class YamlNumberParserTest extends TestCase
         $parser = new YamlNumberParser();
 
         $node = $parser->parse($this->createYaml($yaml, setLength: true), options: [
-            AbstractNodeParser::OPTION_TAG => new Tag(name: $tagName),
+            AbstractNodeParser::OPTION_TAG => new Tag($tagName),
         ]);
 
         $this->assertSame($expectedType, $node->format->type, 'The tag decides the type the format records.');

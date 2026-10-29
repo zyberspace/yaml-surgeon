@@ -161,8 +161,8 @@ final class AbstractNodeParserTest extends TestCase
     public function testCreateLazyYamlNodeKeepsAnEditMadeBeforeTheNodeWasRead(): void
     {
         $node = $this->createStub(YamlNode::class);
-        $anchor = new Anchor(name: 'edited');
-        $tag = new Tag(name: '!edited');
+        $anchor = new Anchor('edited');
+        $tag = new Tag('!edited');
         $lineComment = $this->createStub(Comment::class);
         $trailingComment = $this->createStub(Comment::class);
 
@@ -370,7 +370,6 @@ final class AbstractNodeParserTest extends TestCase
         $this->assertInstanceOf(Anchor::class, $anchor, 'The node should carry the anchor that was cut off it.');
         $this->assertSame('base', $anchor->name, 'The anchor should carry the name that was written.');
         $this->assertSame(' ', $anchor->whitespaceAfter, 'It should carry the whitespace behind it.');
-        $this->assertSame(5, $anchor->start, 'It should carry the offset the "&" sits at, indentation included.');
 
         new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
 
@@ -548,8 +547,9 @@ final class AbstractNodeParserTest extends TestCase
         );
         $this->assertSame(
             $expectedWhitespace,
-            ($lazyNode->tag ?? $lazyNode->anchor)?->whitespaceAfter,
-            'The whitespace behind the properties should end in the line break behind the comment.',
+            ($lazyNode->tag?->isInFrontOfAnchor === true ? $lazyNode->anchor : $lazyNode->tag ?? $lazyNode->anchor)
+                ?->whitespaceAfter,
+            'The whitespace behind the last property should end in the line break behind the comment.',
         );
     }
 
@@ -607,6 +607,19 @@ final class AbstractNodeParserTest extends TestCase
             'expectedYaml' => '',
             'expectedComment' => ['c', 1],
             'expectedWhitespace' => "\r\n",
+        ];
+
+        yield 'tag and anchor in front of an empty value' => [
+            'yaml' => "!t &x # c\n",
+            'regionLength' => 10,
+            'nodeClass' => YamlNull::class,
+            'options' => [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+            ],
+            'expectedYaml' => '',
+            'expectedComment' => ['c', 1],
+            'expectedWhitespace' => "\n",
         ];
 
         yield 'anchor in front of a scalar, which reads the comment itself' => [
@@ -1063,7 +1076,6 @@ final class AbstractNodeParserTest extends TestCase
         $this->assertInstanceOf(Tag::class, $tag, 'The node should carry the tag that was cut off it.');
         $this->assertSame('!!str', $tag->name, 'The tag should keep its "!" signs, which are part of its identity.');
         $this->assertSame(' ', $tag->whitespaceAfter, 'It should carry the whitespace behind it.');
-        $this->assertSame(5, $tag->start, 'It should carry the offset the "!" sits at, indentation included.');
 
         new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
 
@@ -1096,7 +1108,6 @@ final class AbstractNodeParserTest extends TestCase
         );
 
         $this->assertSame('!Foo', $lazyNode->tag?->name, 'A tag below blank lines should be cut off the YAML string.');
-        $this->assertSame(4, $lazyNode->tag->start, 'It should carry the offset the "!" sits at, below the lines.');
         $this->assertSame("\n", $lazyNode->tag->whitespaceAfter, 'It should carry the whitespace behind it.');
 
         new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
@@ -1131,7 +1142,6 @@ final class AbstractNodeParserTest extends TestCase
             $lazyNode->tag?->name,
             'A tag below comment lines should be cut off the YAML string.',
         );
-        $this->assertSame(10, $lazyNode->tag->start, 'It should carry the offset the "!" sits at, below the lines.');
         $this->assertSame('c', $lazyNode->lineComment?->comment, 'The node should hold the comment above its tag.');
         $this->assertSame(
             [0 => "\n", 1 => "\n"],
@@ -1500,8 +1510,7 @@ final class AbstractNodeParserTest extends TestCase
     #[DataProvider('provideCreateLazyYamlNodeCutsBothPropertiesInEitherOrderCases')]
     public function testCreateLazyYamlNodeCutsBothPropertiesInEitherOrder(
         string $yaml,
-        int $expectedAnchorStart,
-        int $expectedTagStart,
+        bool $expectedIsTagInFrontOfAnchor,
         string $expectedAnchorWhitespace,
         string $expectedTagWhitespace,
     ): void {
@@ -1531,14 +1540,9 @@ final class AbstractNodeParserTest extends TestCase
         $this->assertSame('base', $lazyNode->anchor?->name, 'The anchor should be found in either order.');
         $this->assertSame('!Foo', $lazyNode->tag?->name, 'The tag should be found in either order.');
         $this->assertSame(
-            $expectedAnchorStart,
-            $lazyNode->anchor->start,
-            'The offsets are what tells a dumper which of the two was written first.',
-        );
-        $this->assertSame(
-            $expectedTagStart,
-            $lazyNode->tag->start,
-            'The offsets are what tells a dumper which of the two was written first.',
+            $expectedIsTagInFrontOfAnchor,
+            $lazyNode->tag->isInFrontOfAnchor,
+            'The tag should record whether it was written in front of the anchor.',
         );
         $this->assertSame(
             $expectedAnchorWhitespace,
@@ -1557,8 +1561,7 @@ final class AbstractNodeParserTest extends TestCase
     /**
      * @return iterable<string, array{
      *     yaml: string,
-     *     expectedAnchorStart: int,
-     *     expectedTagStart: int,
+     *     expectedIsTagInFrontOfAnchor: bool,
      *     expectedAnchorWhitespace: string,
      *     expectedTagWhitespace: string,
      * }>
@@ -1567,48 +1570,42 @@ final class AbstractNodeParserTest extends TestCase
     {
         yield 'the anchor first' => [
             'yaml' => '&base !Foo bar',
-            'expectedAnchorStart' => 0,
-            'expectedTagStart' => 6,
+            'expectedIsTagInFrontOfAnchor' => false,
             'expectedAnchorWhitespace' => ' ',
             'expectedTagWhitespace' => ' ',
         ];
 
         yield 'the tag first' => [
             'yaml' => '!Foo &base bar',
-            'expectedAnchorStart' => 5,
-            'expectedTagStart' => 0,
+            'expectedIsTagInFrontOfAnchor' => true,
             'expectedAnchorWhitespace' => ' ',
             'expectedTagWhitespace' => ' ',
         ];
 
         yield 'the tag on the line below the anchor' => [
             'yaml' => "&base\n  !Foo bar",
-            'expectedAnchorStart' => 0,
-            'expectedTagStart' => 8,
+            'expectedIsTagInFrontOfAnchor' => false,
             'expectedAnchorWhitespace' => "\n  ",
             'expectedTagWhitespace' => ' ',
         ];
 
         yield 'the anchor on the line below the tag' => [
             'yaml' => "!Foo\n  &base bar",
-            'expectedAnchorStart' => 7,
-            'expectedTagStart' => 0,
+            'expectedIsTagInFrontOfAnchor' => true,
             'expectedAnchorWhitespace' => ' ',
             'expectedTagWhitespace' => "\n  ",
         ];
 
         yield 'the tag below a blank line under the anchor' => [
             'yaml' => "&base\n\n  !Foo bar",
-            'expectedAnchorStart' => 0,
-            'expectedTagStart' => 9,
+            'expectedIsTagInFrontOfAnchor' => false,
             'expectedAnchorWhitespace' => "\n\n  ",
             'expectedTagWhitespace' => ' ',
         ];
 
         yield 'the anchor below two blank lines under the tag' => [
             'yaml' => "!Foo\n\n\n  &base bar",
-            'expectedAnchorStart' => 9,
-            'expectedTagStart' => 0,
+            'expectedIsTagInFrontOfAnchor' => true,
             'expectedAnchorWhitespace' => ' ',
             'expectedTagWhitespace' => "\n\n\n  ",
         ];
@@ -1815,9 +1812,8 @@ final class AbstractNodeParserTest extends TestCase
         $this->assertSame(
             '!<x>',
             $lazyNode->tag?->name,
-            'A verbatim tag is measured from its own "!", not from the beginning of the line.',
+            'A verbatim tag behind indentation should be cut off the YAML string.',
         );
-        $this->assertSame(2, $lazyNode->tag->start, 'It carries the offset the "!" sits at, indentation included.');
 
         new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
     }
@@ -2107,7 +2103,7 @@ final class AbstractNodeParserTest extends TestCase
             $this->createYaml('1', setLength: true),
             false,
             false,
-            new Tag(name: '!!str'),
+            new Tag('!!str'),
         );
 
         $this->assertSame($claimingParser, $found, 'A tag the caller cut off already still routes the YAML.');

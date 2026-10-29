@@ -32,7 +32,7 @@ trait WriteNodePropertiesTrait
 
         if ($node->tag !== null) {
             $tag = [$node->tag->name, $node->tag->whitespaceAfter];
-            if ($node->anchor !== null && $node->tag->start < $node->anchor->start) {
+            if ($node->anchor !== null && $node->tag->isInFrontOfAnchor) {
                 array_unshift($properties, $tag);
             } else {
                 $properties[] = $tag;

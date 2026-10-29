@@ -13,11 +13,16 @@ use YamlSurgeon\Format\AliasFormat;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlDocument;
+use YamlSurgeon\Node\YamlFlowMapping;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlFlowSequence;
+use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlMapping;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
+use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\Node\YamlString;
-use YamlSurgeon\YamlReference;
 
 /**
  * @internal
@@ -26,6 +31,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlNode::class)]
 #[UsesClass(Comment::class)]
 #[UsesClass(ParserException::class)]
+#[UsesClass(YamlDocument::class)]
 final class YamlAliasTest extends TestCase
 {
     public function testConstructorSetsTheGivenValues(): void
@@ -61,8 +67,8 @@ final class YamlAliasTest extends TestCase
 
     public function testConstructorTakesTheComments(): void
     {
-        $lineComment = new Comment(comment: 'above')->withSpacesBefore(0);
-        $trailingComment = new Comment(comment: 'behind');
+        $lineComment = new Comment('above')->withSpacesBefore(0);
+        $trailingComment = new Comment('behind');
 
         $alias = new YamlAlias('base', lineComment: $lineComment, trailingComment: $trailingComment);
 
@@ -108,29 +114,166 @@ final class YamlAliasTest extends TestCase
         $this->assertSame($anchoredNode, $alias->data, 'The lookup should walk up until it reaches the document.');
     }
 
-    public function testDataIsBoundedByTheOffsetOfTheAlias(): void
-    {
-        $yaml = $this->createStub(YamlReference::class);
-        new \ReflectionObject($yaml)->getProperty('start')->setRawValue($yaml, 42);
-
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->once())->method('findAnchoredNode')
-            ->with('base', 42)
-            ->willReturn($this->createStub(YamlString::class))
-        ;
-
-        new YamlAlias('base', parent: $document, yaml: $yaml)->data;
-    }
-
-    public function testDataOfAnAliasThatWasBuiltByHandSeesTheWholeDocument(): void
+    public function testDataLooksUpARootAliasWithAnEmptyPath(): void
     {
         $document = $this->createMock(YamlDocument::class);
         $document->expects($this->once())->method('findAnchoredNode')
-            ->with('base', PHP_INT_MAX)
+            ->with('base', [])
             ->willReturn($this->createStub(YamlString::class))
         ;
 
         new YamlAlias('base', parent: $document)->data;
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $collectionClass
+     * @param class-string<YamlNode<mixed>> $entryClass
+     */
+    #[DataProvider('provideDataLooksTheAnchorUpByThePositionOfEachEntryAboveTheAliasCases')]
+    public function testDataLooksTheAnchorUpByThePositionOfEachEntryAboveTheAlias(
+        string $collectionClass,
+        string $entryClass,
+    ): void {
+        $document = $this->createMock(YamlDocument::class);
+        $document->expects($this->once())->method('findAnchoredNode')
+            ->with('base', [2, 1])
+            ->willReturn($this->createStub(YamlString::class))
+        ;
+
+        $root = $this->createStub(YamlMapping::class);
+        new \ReflectionObject($root)->getProperty('parent')->setRawValue($root, $document);
+        $rootPair = $this->createStub(YamlMappingKeyValuePair::class);
+        new \ReflectionObject($rootPair)->getProperty('parent')->setRawValue($rootPair, $root);
+        new \ReflectionObject($root)->getProperty('data')->setRawValue($root, [
+            $this->createStub(YamlMappingKeyValuePair::class),
+            $this->createStub(YamlMappingKeyValuePair::class),
+            $rootPair,
+        ]);
+
+        $collection = $this->createStub($collectionClass);
+        new \ReflectionObject($collection)->getProperty('parent')->setRawValue($collection, $rootPair);
+        $entry = $this->createStub($entryClass);
+        new \ReflectionObject($entry)->getProperty('parent')->setRawValue($entry, $collection);
+        new \ReflectionObject($collection)->getProperty('data')->setRawValue($collection, [
+            $this->createStub($entryClass),
+            $entry,
+        ]);
+
+        new YamlAlias('base', parent: $entry)->data;
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     collectionClass: class-string<YamlNode<mixed>>,
+     *     entryClass: class-string<YamlNode<mixed>>,
+     * }>
+     */
+    public static function provideDataLooksTheAnchorUpByThePositionOfEachEntryAboveTheAliasCases(): iterable
+    {
+        yield 'block mapping' => [
+            'collectionClass' => YamlMapping::class,
+            'entryClass' => YamlMappingKeyValuePair::class,
+        ];
+
+        yield 'flow mapping' => [
+            'collectionClass' => YamlFlowMapping::class,
+            'entryClass' => YamlFlowMappingKeyValuePair::class,
+        ];
+
+        yield 'block sequence' => [
+            'collectionClass' => YamlSequence::class,
+            'entryClass' => YamlSequenceItem::class,
+        ];
+
+        yield 'flow sequence' => [
+            'collectionClass' => YamlFlowSequence::class,
+            'entryClass' => YamlFlowSequenceItem::class,
+        ];
+    }
+
+    public function testDataFindsTheParentOfTheAliasBehindALazyProxyWithoutParsingASibling(): void
+    {
+        $document = $this->createMock(YamlDocument::class);
+        $document->expects($this->once())->method('findAnchoredNode')
+            ->with('base', [1])
+            ->willReturn($this->createStub(YamlString::class))
+        ;
+
+        $pair = $this->createStub(YamlMappingKeyValuePair::class);
+        $reflection = new \ReflectionClass($pair::class);
+        $pairProxy = $reflection->newLazyProxy(static fn (): YamlMappingKeyValuePair => $pair);
+        $reflection->initializeLazyObject($pairProxy);
+        $sibling = $this->createStub(YamlMappingKeyValuePair::class);
+        $siblingProxy = new \ReflectionClass($sibling::class)->newLazyProxy(
+            static fn (): YamlMappingKeyValuePair => $sibling,
+        );
+
+        $mapping = $this->createStub(YamlMapping::class);
+        new \ReflectionObject($mapping)->getProperty('parent')->setRawValue($mapping, $document);
+        new \ReflectionObject($mapping)->getProperty('data')->setRawValue($mapping, [$siblingProxy, $pairProxy]);
+        new \ReflectionObject($pair)->getProperty('parent')->setRawValue($pair, $mapping);
+
+        new YamlAlias('base', parent: $pair)->data;
+
+        $this->assertTrue(
+            $reflection->isUninitializedLazyObject($siblingProxy),
+            'Finding the position of the alias should parse no entry next to it.',
+        );
+    }
+
+    public function testDataFindsAParentThatIsTheLazyProxyItself(): void
+    {
+        $document = $this->createMock(YamlDocument::class);
+        $document->expects($this->once())->method('findAnchoredNode')
+            ->with('base', [1])
+            ->willReturn($this->createStub(YamlString::class))
+        ;
+
+        $pair = $this->createStub(YamlMappingKeyValuePair::class);
+        $reflection = new \ReflectionClass($pair::class);
+        $pairProxy = $reflection->newLazyProxy(static fn (): YamlMappingKeyValuePair => $pair);
+        $reflection->initializeLazyObject($pairProxy);
+
+        $mapping = $this->createStub(YamlMapping::class);
+        new \ReflectionObject($mapping)->getProperty('parent')->setRawValue($mapping, $document);
+        new \ReflectionObject($mapping)->getProperty('data')->setRawValue($mapping, [
+            $this->createStub(YamlMappingKeyValuePair::class),
+            $pairProxy,
+        ]);
+        new \ReflectionObject($pair)->getProperty('parent')->setRawValue($pair, $mapping);
+
+        new YamlAlias('base', parent: $pairProxy)->data;
+    }
+
+    public function testDataIsLookedUpAgainAfterAChangeToTheDocument(): void
+    {
+        $first = $this->createStub(YamlString::class);
+        $second = $this->createStub(YamlString::class);
+        $document = $this->createMock(YamlDocument::class);
+        $document->expects($this->exactly(2))->method('findAnchoredNode')->willReturn($first, $second);
+
+        $alias = new YamlAlias('base', parent: $document);
+        $alias->data; // @phpstan-ignore expr.resultUnused
+        new \ReflectionProperty(YamlDocument::class, 'revision')->setValue($document, 1);
+
+        $this->assertSame($second, $alias->data, 'A change to the document should make the alias look again.');
+        $this->assertSame($second, $alias->data, 'Without another change, the alias should keep what it found.');
+    }
+
+    public function testDataIsLookedUpAgainInAnotherDocumentOfTheSameRevision(): void
+    {
+        $first = $this->createStub(YamlString::class);
+        $firstDocument = $this->createMock(YamlDocument::class);
+        $firstDocument->expects($this->once())->method('findAnchoredNode')->willReturn($first);
+        $second = $this->createStub(YamlString::class);
+        $secondDocument = $this->createMock(YamlDocument::class);
+        $secondDocument->expects($this->once())->method('findAnchoredNode')->willReturn($second);
+
+        $alias = new YamlAlias('base', parent: $firstDocument);
+        $alias->data; // @phpstan-ignore expr.resultUnused
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($alias, $secondDocument);
+
+        $this->assertSame($second, $alias->data, 'An alias that moved to another document should look again.');
     }
 
     public function testDataThrowsOutsideOfADocument(): void
@@ -138,7 +281,10 @@ final class YamlAliasTest extends TestCase
         $alias = new YamlAlias('base');
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not resolve alias "*base" outside of a document.');
+        $this->expectExceptionMessage(
+            'Can not resolve alias "*base", because no document holds it. Add the alias, or the node that holds it, '
+            .'to a document before you read its data.',
+        );
 
         $alias->data; // @phpstan-ignore expr.resultUnused
     }

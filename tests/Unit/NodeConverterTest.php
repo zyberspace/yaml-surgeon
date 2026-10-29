@@ -20,7 +20,6 @@ use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Tag;
-use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
@@ -124,9 +123,9 @@ final class NodeConverterTest extends TestCase
 
     public function testAMappingConvertedToFlowStyleKeepsItsCommentsAnchorAndTag(): void
     {
-        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
-        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
-        $anchor = new Anchor(name: 'x');
+        $lineComment = new Comment('line')->withLeadingSpaces(0);
+        $trailingComment = new Comment('trailing')->withLeadingSpaces(0);
+        $anchor = new Anchor('x');
         $tag = $this->createStub(Tag::class);
         $mapping = new YamlMapping(
             format: $this->createStub(BlockCollectionFormat::class),
@@ -153,8 +152,8 @@ final class NodeConverterTest extends TestCase
 
     public function testAPairConvertedToFlowStyleKeepsItsCommentsAndKeyTag(): void
     {
-        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
-        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
+        $lineComment = new Comment('line')->withLeadingSpaces(0);
+        $trailingComment = new Comment('trailing')->withLeadingSpaces(0);
         $keyTag = $this->createStub(Tag::class);
         $mapping = new YamlMapping([
             new YamlMappingKeyValuePair(
@@ -177,8 +176,8 @@ final class NodeConverterTest extends TestCase
     public function testABlockMergeKeyIsConvertedWithItsComments(): void
     {
         $value = $this->createStub(YamlNode::class);
-        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
-        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
+        $lineComment = new Comment('line')->withLeadingSpaces(0);
+        $trailingComment = new Comment('trailing')->withLeadingSpaces(0);
         $mapping = new YamlMapping([
             new YamlMappingMergeKey($value, lineComment: $lineComment, trailingComment: $trailingComment),
             new YamlMappingKeyValuePair('a', $this->createStub(YamlNode::class)),
@@ -220,28 +219,6 @@ final class NodeConverterTest extends TestCase
             YamlFlowSequence::class,
             $yamlFlowMapping['s'],
             'A flow mapping can not hold a block sequence.',
-        );
-    }
-
-    public function testConvertingAnAnchoredBlockMappingMakesTheDocumentFindTheAnchorAgain(): void
-    {
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->once())->method('forgetAnchors')->with('x');
-        $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($pair, $document);
-        $mapping = new YamlMapping(format: $this->createStub(BlockCollectionFormat::class), parent: $pair);
-        new \ReflectionObject($mapping)->getProperty('anchor')->setRawValue($mapping, new Anchor(name: 'x'));
-
-        new NodeConverter()->blockMappingToFlowMapping($mapping);
-    }
-
-    public function testConvertingABlockMappingWithoutAnAnchorLeavesTheDocumentAlone(): void
-    {
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->never())->method('forgetAnchors');
-
-        new NodeConverter()->blockMappingToFlowMapping(
-            new YamlMapping(format: $this->createStub(BlockCollectionFormat::class), parent: $document),
         );
     }
 
@@ -297,9 +274,9 @@ final class NodeConverterTest extends TestCase
 
     public function testASequenceConvertedToFlowStyleKeepsItsCommentsAnchorAndTag(): void
     {
-        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
-        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
-        $anchor = new Anchor(name: 'x');
+        $lineComment = new Comment('line')->withLeadingSpaces(0);
+        $trailingComment = new Comment('trailing')->withLeadingSpaces(0);
+        $anchor = new Anchor('x');
         $tag = $this->createStub(Tag::class);
         $sequence = new YamlSequence(
             format: $this->createStub(BlockCollectionFormat::class),
@@ -326,8 +303,8 @@ final class NodeConverterTest extends TestCase
 
     public function testAnItemConvertedToFlowStyleKeepsItsComments(): void
     {
-        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
-        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
+        $lineComment = new Comment('line')->withLeadingSpaces(0);
+        $trailingComment = new Comment('trailing')->withLeadingSpaces(0);
         $sequence = new YamlSequence([
             new YamlSequenceItem(
                 $this->createStub(YamlNode::class),
@@ -363,28 +340,6 @@ final class NodeConverterTest extends TestCase
         );
     }
 
-    public function testConvertingAnAnchoredBlockSequenceMakesTheDocumentFindTheAnchorAgain(): void
-    {
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->once())->method('forgetAnchors')->with('x');
-        $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($pair, $document);
-        $sequence = new YamlSequence(format: $this->createStub(BlockCollectionFormat::class), parent: $pair);
-        new \ReflectionObject($sequence)->getProperty('anchor')->setRawValue($sequence, new Anchor(name: 'x'));
-
-        new NodeConverter()->blockSequenceToFlowSequence($sequence);
-    }
-
-    public function testConvertingABlockSequenceWithoutAnAnchorLeavesTheDocumentAlone(): void
-    {
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->never())->method('forgetAnchors');
-
-        new NodeConverter()->blockSequenceToFlowSequence(
-            new YamlSequence(format: $this->createStub(BlockCollectionFormat::class), parent: $document),
-        );
-    }
-
     public function testAFlowMappingIsConvertedWithItsPairsInOrder(): void
     {
         $first = $this->createStub(YamlNode::class);
@@ -408,9 +363,9 @@ final class NodeConverterTest extends TestCase
 
     public function testAMappingConvertedToBlockStyleKeepsItsCommentsAnchorAndTag(): void
     {
-        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
-        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
-        $anchor = new Anchor(name: 'x');
+        $lineComment = new Comment('line')->withLeadingSpaces(0);
+        $trailingComment = new Comment('trailing')->withLeadingSpaces(0);
+        $anchor = new Anchor('x');
         $tag = $this->createStub(Tag::class);
         $flowMapping = new YamlFlowMapping(
             lineComment: $lineComment,
@@ -448,7 +403,7 @@ final class NodeConverterTest extends TestCase
                 new YamlFlowMappingKeyValuePair('a', $first, format: $pairFormat),
                 new YamlFlowMappingKeyValuePair('b', $last, format: $pairFormat),
             ],
-            closingComment: new Comment(comment: 'closing')
+            closingComment: new Comment('closing')
                 ->withSpacesBefore(4)
                 ->withLeadingSpaces(0)
                 ->withBlankLines([1 => "\n"]),
@@ -464,18 +419,18 @@ final class NodeConverterTest extends TestCase
     {
         yield 'last value without a trailing comment' => [
             'trailingComment' => null,
-            'expectedComment' => new Comment(comment: 'closing')->withLeadingSpaces(0),
+            'expectedComment' => new Comment('closing')->withLeadingSpaces(0),
         ];
 
         yield 'last value with a trailing comment' => [
-            'trailingComment' => new Comment(comment: 'trailing')->withSpacesBefore(2),
-            'expectedComment' => new Comment(comment: "trailing\nclosing")->withSpacesBefore(2),
+            'trailingComment' => new Comment('trailing')->withSpacesBefore(2),
+            'expectedComment' => new Comment("trailing\nclosing")->withSpacesBefore(2),
         ];
     }
 
     public function testAMappingWithoutPairsCanNotTakeItsClosingCommentToBlockStyle(): void
     {
-        $flowMapping = new YamlFlowMapping(closingComment: new Comment(comment: 'closing'));
+        $flowMapping = new YamlFlowMapping(closingComment: new Comment('closing'));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -487,8 +442,8 @@ final class NodeConverterTest extends TestCase
 
     public function testAPairConvertedToBlockStyleKeepsItsCommentsAndKeyTag(): void
     {
-        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
-        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
+        $lineComment = new Comment('line')->withLeadingSpaces(0);
+        $trailingComment = new Comment('trailing')->withLeadingSpaces(0);
         $keyTag = $this->createStub(Tag::class);
         $flowMapping = new YamlFlowMapping([
             new YamlFlowMappingKeyValuePair(
@@ -511,8 +466,8 @@ final class NodeConverterTest extends TestCase
     public function testAFlowMergeKeyIsConvertedWithItsComments(): void
     {
         $value = $this->createStub(YamlNode::class);
-        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
-        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
+        $lineComment = new Comment('line')->withLeadingSpaces(0);
+        $trailingComment = new Comment('trailing')->withLeadingSpaces(0);
         $format = new FlowMappingKeyValuePairFormat();
         $flowMapping = new YamlFlowMapping([
             new YamlFlowMappingMergeKey(
@@ -573,28 +528,6 @@ final class NodeConverterTest extends TestCase
         $this->assertSame($nestedSequence, $yamlMapping['s'], 'A block mapping can hold a flow sequence as it is.');
     }
 
-    public function testConvertingAnAnchoredFlowMappingMakesTheDocumentFindTheAnchorAgain(): void
-    {
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->once())->method('forgetAnchors')->with('x');
-        $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($pair, $document);
-        $flowMapping = new YamlFlowMapping(parent: $pair);
-        new \ReflectionObject($flowMapping)->getProperty('anchor')->setRawValue($flowMapping, new Anchor(name: 'x'));
-
-        new NodeConverter()->flowMappingToBlockMapping($flowMapping);
-    }
-
-    public function testConvertingAFlowMappingWithoutAnAnchorLeavesTheDocumentAlone(): void
-    {
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->never())->method('forgetAnchors');
-
-        new NodeConverter()->flowMappingToBlockMapping(
-            new YamlFlowMapping(parent: $document),
-        );
-    }
-
     public function testAFlowSequenceIsConvertedWithItsItemsInOrder(): void
     {
         $first = $this->createStub(YamlNode::class);
@@ -618,9 +551,9 @@ final class NodeConverterTest extends TestCase
 
     public function testASequenceConvertedToBlockStyleKeepsItsCommentsAnchorAndTag(): void
     {
-        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
-        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
-        $anchor = new Anchor(name: 'x');
+        $lineComment = new Comment('line')->withLeadingSpaces(0);
+        $trailingComment = new Comment('trailing')->withLeadingSpaces(0);
+        $anchor = new Anchor('x');
         $tag = $this->createStub(Tag::class);
         $flowSequence = new YamlFlowSequence(
             lineComment: $lineComment,
@@ -658,7 +591,7 @@ final class NodeConverterTest extends TestCase
                 new YamlFlowSequenceItem($first, format: $itemFormat),
                 new YamlFlowSequenceItem($last, format: $itemFormat),
             ],
-            closingComment: new Comment(comment: 'closing')
+            closingComment: new Comment('closing')
                 ->withSpacesBefore(4)
                 ->withLeadingSpaces(0)
                 ->withBlankLines([1 => "\n"]),
@@ -674,18 +607,18 @@ final class NodeConverterTest extends TestCase
     {
         yield 'last value without a trailing comment' => [
             'trailingComment' => null,
-            'expectedComment' => new Comment(comment: 'closing')->withLeadingSpaces(0),
+            'expectedComment' => new Comment('closing')->withLeadingSpaces(0),
         ];
 
         yield 'last value with a trailing comment' => [
-            'trailingComment' => new Comment(comment: 'trailing')->withSpacesBefore(2),
-            'expectedComment' => new Comment(comment: "trailing\nclosing")->withSpacesBefore(2),
+            'trailingComment' => new Comment('trailing')->withSpacesBefore(2),
+            'expectedComment' => new Comment("trailing\nclosing")->withSpacesBefore(2),
         ];
     }
 
     public function testASequenceWithoutItemsCanNotTakeItsClosingCommentToBlockStyle(): void
     {
-        $flowSequence = new YamlFlowSequence(closingComment: new Comment(comment: 'closing'));
+        $flowSequence = new YamlFlowSequence(closingComment: new Comment('closing'));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(
@@ -697,8 +630,8 @@ final class NodeConverterTest extends TestCase
 
     public function testAnItemConvertedToBlockStyleKeepsItsComments(): void
     {
-        $lineComment = new Comment(comment: 'line')->withLeadingSpaces(0);
-        $trailingComment = new Comment(comment: 'trailing')->withLeadingSpaces(0);
+        $lineComment = new Comment('line')->withLeadingSpaces(0);
+        $trailingComment = new Comment('trailing')->withLeadingSpaces(0);
         $flowSequence = new YamlFlowSequence([
             new YamlFlowSequenceItem(
                 $this->createStub(YamlNode::class),
@@ -746,28 +679,6 @@ final class NodeConverterTest extends TestCase
         $yamlSequence = new NodeConverter()->flowSequenceToBlockSequence($flowSequence, false);
 
         $this->assertSame($nestedSequence, $yamlSequence[0], 'A block sequence can hold a flow sequence as it is.');
-    }
-
-    public function testConvertingAnAnchoredFlowSequenceMakesTheDocumentFindTheAnchorAgain(): void
-    {
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->once())->method('forgetAnchors')->with('x');
-        $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($pair, $document);
-        $flowSequence = new YamlFlowSequence(parent: $pair);
-        new \ReflectionObject($flowSequence)->getProperty('anchor')->setRawValue($flowSequence, new Anchor(name: 'x'));
-
-        new NodeConverter()->flowSequenceToBlockSequence($flowSequence);
-    }
-
-    public function testConvertingAFlowSequenceWithoutAnAnchorLeavesTheDocumentAlone(): void
-    {
-        $document = $this->createMock(YamlDocument::class);
-        $document->expects($this->never())->method('forgetAnchors');
-
-        new NodeConverter()->flowSequenceToBlockSequence(
-            new YamlFlowSequence(parent: $document),
-        );
     }
 
     public function testAKeyConvertedToFlowStyleKeepsItsQuotingAndGetsTheQuotesFlowStyleNeeds(): void

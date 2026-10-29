@@ -18,7 +18,7 @@ final class AnchorTest extends TestCase
     #[DataProvider('provideValidCombinationCases')]
     public function testValidCombination(string $name, string $whitespaceAfter): void
     {
-        $anchor = new Anchor(name: $name, start: 10)->withWhitespaceAfter($whitespaceAfter);
+        $anchor = new Anchor($name)->withWhitespaceAfter($whitespaceAfter);
 
         $this->assertSame($name, $anchor->name, 'The anchor should keep the name it was given.');
         $this->assertSame(
@@ -26,7 +26,6 @@ final class AnchorTest extends TestCase
             $anchor->whitespaceAfter,
             'The anchor should keep the whitespace behind it that it was given.',
         );
-        $this->assertSame(10, $anchor->start, 'The anchor should keep the offset it was given.');
     }
 
     /**
@@ -57,33 +56,30 @@ final class AnchorTest extends TestCase
 
     public function testDefaultValues(): void
     {
-        $anchor = new Anchor(name: 'base');
+        $anchor = new Anchor('base');
 
         $this->assertSame(' ', $anchor->whitespaceAfter, 'A new anchor should have one space behind it.');
-        $this->assertSame(0, $anchor->start, 'An anchor that was not read out of a document starts at zero.');
     }
 
     public function testWithNameKeepsEverythingElse(): void
     {
-        $anchor = new Anchor(name: 'base', start: 10);
+        $anchor = new Anchor('base');
 
         $renamed = $anchor->withName('other');
 
         $this->assertSame('other', $renamed->name, 'The new anchor should carry the new name.');
         $this->assertSame(' ', $renamed->whitespaceAfter, 'The whitespace behind the anchor should survive a rename.');
-        $this->assertSame(10, $renamed->start, 'The offset should survive a rename.');
         $this->assertSame('base', $anchor->name, 'The anchor that was renamed should be left alone.');
     }
 
     public function testWithWhitespaceAfterKeepsEverythingElse(): void
     {
-        $anchor = new Anchor(name: 'base', start: 10);
+        $anchor = new Anchor('base');
 
         $respaced = $anchor->withWhitespaceAfter("\n  ");
 
         $this->assertSame("\n  ", $respaced->whitespaceAfter, 'The new anchor should carry the new whitespace.');
         $this->assertSame('base', $respaced->name, 'The name should survive a respacing.');
-        $this->assertSame(10, $respaced->start, 'The offset should survive a respacing.');
         $this->assertSame(' ', $anchor->whitespaceAfter, 'The anchor that was respaced should be left alone.');
     }
 
@@ -93,7 +89,7 @@ final class AnchorTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($expectedMessage);
 
-        new Anchor(name: $name);
+        new Anchor($name);
     }
 
     /**
@@ -149,7 +145,7 @@ final class AnchorTest extends TestCase
 
     public function testWithNameGuardsTheNewName(): void
     {
-        $anchor = new Anchor(name: 'base', start: 10);
+        $anchor = new Anchor('base');
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Anchor $name must not contain whitespace or any of "[]{},".');
@@ -159,7 +155,7 @@ final class AnchorTest extends TestCase
 
     public function testWithWhitespaceAfterGuardsTheNewWhitespace(): void
     {
-        $anchor = new Anchor(name: 'base', start: 10);
+        $anchor = new Anchor('base');
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Anchor $whitespaceAfter must be whitespace only.');

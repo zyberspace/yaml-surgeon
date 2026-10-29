@@ -61,6 +61,12 @@ parsed. For the same reason, a `ParserException` appears when you first read the
 and the comments its entry cut off. Reading these properties doesn't parse the node. This is how `YamlDocument::$raw`
 returns the source of a document without parsing it.
 
+A parser creates the children of a node while it parses the real instance behind the proxy of that node. So the
+`$parent` of a parsed child is that real instance, while the `data` of the collection above holds the proxy. Code that
+looks for a node among the entries of its parent must compare both. `ReflectionClass::initializeLazyObject()` returns
+the real instance of a proxy that is already parsed. An alias compares both to find its place in the document, as
+[Anchor Discovery](02-anchor-discovery.md#finding-the-anchor-of-an-alias) explains.
+
 ## Recording How a Node Is Written
 
 Every node holds a **format** in its `format` property. The format records how the node is written, so the dumper can
@@ -89,8 +95,12 @@ An `asX()` method, such as `asSingleQuoted()`, switches the type and changes the
 that they fit the new type. There is one for each case of the type enum. A `withX()` method sets one property and
 throws an `\InvalidArgumentException` when the type doesn't allow the new value, such as
 `StringFormat $chomping must be null when $type is PLAIN.` `Anchor`, `Tag` and `Comment` in `src/Node/` are built the
-same way. `Anchor` and `Tag` take their name and their start offset in the constructor, and `Comment` takes its
-text. You set every other property of the three with a `withX()` method.
+same way. `Anchor` and `Tag` take their name in the constructor, and `Comment` takes its text. You set every other
+property of the three with a `withX()` method.
+
+The parser records no byte offset for an anchor or a tag. When a node has both, `Tag::$isInFrontOfAnchor` records
+which one is written first. `AbstractNodeParser::stripNodeProperties()` sets it to `true` for `!Acme &limits`, and the
+dumper then writes the tag in front of the anchor.
 
 Setting `data` changes the format to fit the new data as well. When the text of a plain string becomes `true`, the
 string gets single quotes, because a plain `true` reads as a boolean. Each node class does this in
@@ -99,9 +109,42 @@ constructor calls `fitFormatToData()` once.
 
 ## Tracking Changes
 
-Each node has a `wasChanged` flag. Setting `data`, a format, a comment, an anchor or a tag sets the flag on the node
-and on every parent above it, up to the document collection. The dumper can't copy a collection with a changed child
-from its source, because its bytes no longer match.
+Each node has a `wasChanged` flag. Setting `data`, a format, a comment, an anchor, a tag or the name of an alias sets
+the flag on the node and on every parent above it, up to the document collection:
+
+```php
+use YamlSurgeon\Parser;
+
+$documents = new Parser()->parseString(<<<'YAML'
+    defaults:
+      cpu: 2
+    api:
+      cpu: 4
+
+    YAML);
+$document = $documents[0];
+$document['defaults']['cpu']->data = 3;
+
+$document['defaults']->wasChanged;  // true
+$document['api']->wasChanged;       // false
+$document->revision;                // 1
+```
+
+The dumper can't copy a collection with a changed child from its source, because its bytes no longer match. So
+`defaults` is written again, while `api` is still copied.
+
+Each of these setters calls `YamlNode::markAsChanged()`. This method sets the flag, calls `onChildNodeChanged()` on
+the parent and then calls itself on the parent. It is `final`, so a node class can't stop the flag on its way up. A
+node class reacts to an edit through three protected hooks instead, which do nothing in `YamlNode`:
+
+- `onDataChanged()`: Runs after the setter of `data` stored the new data. A collection adopts its new entries here.
+- `onChildNodeChanged()`: Runs on every parent above a changed node.
+- `onParentChanged()`: Runs when the node gets a new parent, as described below.
+
+`YamlDocument` uses the first two hooks to keep its anchor index up to date. On every edit below it, and when you
+replace its root node, it counts `$revision` up by one and empties the index. An alias stores the revision of the
+document it found its anchor in, and searches again on the next read of its `data` when the revision has changed.
+[Anchor Discovery](02-anchor-discovery.md#editing-the-document) explains the search and the index.
 
 When a node moves into a collection, the entry that holds it there adopts it. This entry is a key/value pair or a
 sequence item. The entry becomes the parent of the node and calls `onParentChanged()` on it, so the node can change its

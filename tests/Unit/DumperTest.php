@@ -339,7 +339,7 @@ final class DumperTest extends TestCase
         ];
 
         yield 'an anchored scalar' => [
-            'anchor' => new Anchor(name: 'a'),
+            'anchor' => new Anchor('a'),
             'isBlockCollection' => false,
             'expectedColumn' => 7,
             'expectedYaml' => "%YAML 1.2\n%TAG !e! tag:e.com,2026:\n--- &a x\n",
@@ -561,7 +561,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, null);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor(name: 'a'));
+        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a'));
         $reflection->getProperty('tag')->setRawValue($node, null);
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
@@ -598,7 +598,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, null);
         $reflection->getProperty('lineComment')->setRawValue($node, $lineComment);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor(name: 'a')
+        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a')
             ->withWhitespaceAfter($whitespaceAfterAnchor));
         $reflection->getProperty('tag')->setRawValue($node, null);
 
@@ -750,7 +750,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
         $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, new Tag(name: '!t')->withWhitespaceAfter($whitespace));
+        $reflection->getProperty('tag')->setRawValue($node, new Tag('!t')->withWhitespaceAfter($whitespace));
         $reflection->getProperty('data')->setRawValue(
             $node,
             $nodeClass === YamlMapping::class ? [$this->createStub(YamlNode::class)] : 'x',
@@ -910,7 +910,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
         $reflection->getProperty('anchor')->setRawValue($node, $anchor);
-        $reflection->getProperty('tag')->setRawValue($node, new Tag(name: '!t', start: 9));
+        $reflection->getProperty('tag')->setRawValue($node, new Tag('!t'));
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn([$chunk]);
@@ -937,13 +937,13 @@ final class DumperTest extends TestCase
         ];
 
         yield 'anchor and tag' => [
-            'anchor' => new Anchor(name: 'a', start: 4),
+            'anchor' => new Anchor('a'),
             'chunk' => 'x',
             'expectedYaml' => "--- &a !t x # c\n            # d\n",
         ];
 
         yield 'tag on the line below the anchor' => [
-            'anchor' => new Anchor(name: 'a', start: 4)->withWhitespaceAfter("\n  "),
+            'anchor' => new Anchor('a')->withWhitespaceAfter("\n  "),
             'chunk' => 'x',
             'expectedYaml' => "--- &a\n  !t x # c\n       # d\n",
         ];
@@ -1120,7 +1120,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, null);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor(name: 'a', start: 4)
+        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a')
             ->withWhitespaceAfter($tag === null ? "  \n" : "\n  "));
         $reflection->getProperty('tag')->setRawValue($node, $tag);
         $reflection->getProperty('data')->setRawValue($node, [$this->createStub(YamlNode::class)]);
@@ -1150,7 +1150,7 @@ final class DumperTest extends TestCase
         yield 'anchor' => ['tag' => null, 'expectedYaml' => "--- &a # c\n       # d\na: 1\n"];
 
         yield 'tag on the line below the anchor' => [
-            'tag' => new Tag(name: '!tag', start: 9)->withWhitespaceAfter("  \n"),
+            'tag' => new Tag('!tag')->withWhitespaceAfter("  \n"),
             'expectedYaml' => "--- &a\n  !tag # c\n       # d\na: 1\n",
         ];
     }
@@ -1237,9 +1237,9 @@ final class DumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($node, true);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor(name: 'a', start: 7)
+        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a')
             ->withWhitespaceAfter("\n    "));
-        $reflection->getProperty('tag')->setRawValue($node, new Tag(name: '!t', start: 14));
+        $reflection->getProperty('tag')->setRawValue($node, new Tag('!t'));
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(['x']);
