@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Format\NullFormat;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Directive;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlMapping;
@@ -30,7 +31,8 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlDocument::class)]
 #[UsesClass(Anchor::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(Directive::class)]
 #[UsesClass(DocumentFormat::class)]
 #[UsesClass(NullFormat::class)]
@@ -101,21 +103,27 @@ final class YamlDocumentTest extends TestCase
 
         yield 'start marker' => ['property' => 'hasStartMarker', 'value' => false];
 
-        yield 'comment above the start marker' => ['property' => 'startMarkerLineComment', 'value' => new Comment('c')];
+        yield 'comment above the start marker' => [
+            'property' => 'startMarkerLineComment',
+            'value' => new LineComment('c'),
+        ];
 
         yield 'comment behind the start marker' => [
             'property' => 'startMarkerTrailingComment',
-            'value' => new Comment('c'),
+            'value' => new TrailingComment('c'),
         ];
 
         yield 'end marker' => ['property' => 'hasEndMarker', 'value' => false];
 
         yield 'comment behind the end marker' => [
             'property' => 'endMarkerTrailingComment',
-            'value' => new Comment('c'),
+            'value' => new TrailingComment('c'),
         ];
 
-        yield 'comment below the end marker' => ['property' => 'endMarkerClosingComment', 'value' => new Comment('c')];
+        yield 'comment below the end marker' => [
+            'property' => 'endMarkerClosingComment',
+            'value' => new LineComment('c'),
+        ];
     }
 
     /**
@@ -123,11 +131,11 @@ final class YamlDocumentTest extends TestCase
      *     format?: DocumentFormat,
      *     directives?: list<Directive>,
      *     hasStartMarker?: bool,
-     *     startMarkerLineComment?: Comment,
-     *     startMarkerTrailingComment?: Comment,
+     *     startMarkerLineComment?: LineComment,
+     *     startMarkerTrailingComment?: TrailingComment,
      *     hasEndMarker?: bool,
-     *     endMarkerTrailingComment?: Comment,
-     *     endMarkerClosingComment?: Comment,
+     *     endMarkerTrailingComment?: TrailingComment,
+     *     endMarkerClosingComment?: LineComment,
      * } $arguments
      */
     #[DataProvider('provideAPartOfAMissingMarkerThrowsCases')]
@@ -145,11 +153,11 @@ final class YamlDocumentTest extends TestCase
      *         format?: DocumentFormat,
      *         directives?: list<Directive>,
      *         hasStartMarker?: bool,
-     *         startMarkerLineComment?: Comment,
-     *         startMarkerTrailingComment?: Comment,
+     *         startMarkerLineComment?: LineComment,
+     *         startMarkerTrailingComment?: TrailingComment,
      *         hasEndMarker?: bool,
-     *         endMarkerTrailingComment?: Comment,
-     *         endMarkerClosingComment?: Comment,
+     *         endMarkerTrailingComment?: TrailingComment,
+     *         endMarkerClosingComment?: LineComment,
      *     },
      *     expectedMessage: string,
      * }>
@@ -166,12 +174,12 @@ final class YamlDocumentTest extends TestCase
         ];
 
         yield 'comment above the start marker' => [
-            'arguments' => ['startMarkerLineComment' => new Comment('c')],
+            'arguments' => ['startMarkerLineComment' => new LineComment('c')],
             'expectedMessage' => $startMessage,
         ];
 
         yield 'comment behind the start marker' => [
-            'arguments' => ['startMarkerTrailingComment' => new Comment('c')],
+            'arguments' => ['startMarkerTrailingComment' => new TrailingComment('c')],
             'expectedMessage' => $startMessage,
         ];
 
@@ -186,12 +194,12 @@ final class YamlDocumentTest extends TestCase
         ];
 
         yield 'comment behind the end marker' => [
-            'arguments' => ['endMarkerTrailingComment' => new Comment('c')],
+            'arguments' => ['endMarkerTrailingComment' => new TrailingComment('c')],
             'expectedMessage' => $endMessage,
         ];
 
         yield 'comment below the end marker' => [
-            'arguments' => ['endMarkerClosingComment' => new Comment('c')],
+            'arguments' => ['endMarkerClosingComment' => new LineComment('c')],
             'expectedMessage' => $endMessage,
         ];
 
@@ -214,23 +222,23 @@ final class YamlDocumentTest extends TestCase
             format: $format,
             directives: $directives,
             hasStartMarker: true,
-            startMarkerLineComment: new Comment('a'),
-            startMarkerTrailingComment: new Comment('b'),
+            startMarkerLineComment: new LineComment('a'),
+            startMarkerTrailingComment: new TrailingComment('b'),
             hasEndMarker: true,
-            endMarkerTrailingComment: new Comment('c'),
-            endMarkerClosingComment: new Comment('d'),
+            endMarkerTrailingComment: new TrailingComment('c'),
+            endMarkerClosingComment: new LineComment('d'),
         );
 
         $this->assertSame($directives, $document->directives, 'The document should keep its directives.');
         $this->assertSame($format, $document->format, 'The document should keep its format.');
-        $this->assertSame('a', $document->startMarkerLineComment?->comment, 'The comment above "---" should stay.');
+        $this->assertSame('a', $document->startMarkerLineComment?->text, 'The comment above "---" should stay.');
         $this->assertSame(
             'b',
-            $document->startMarkerTrailingComment?->comment,
+            $document->startMarkerTrailingComment?->text,
             'The comment behind "---" should stay.',
         );
-        $this->assertSame('c', $document->endMarkerTrailingComment?->comment, 'The comment behind "..." should stay.');
-        $this->assertSame('d', $document->endMarkerClosingComment?->comment, 'The comment below "..." should stay.');
+        $this->assertSame('c', $document->endMarkerTrailingComment?->text, 'The comment behind "..." should stay.');
+        $this->assertSame('d', $document->endMarkerClosingComment?->text, 'The comment below "..." should stay.');
     }
 
     /**
@@ -238,11 +246,11 @@ final class YamlDocumentTest extends TestCase
      *     format?: DocumentFormat,
      *     directives?: list<Directive>,
      *     hasStartMarker?: bool,
-     *     startMarkerLineComment?: Comment,
-     *     startMarkerTrailingComment?: Comment,
+     *     startMarkerLineComment?: LineComment,
+     *     startMarkerTrailingComment?: TrailingComment,
      *     hasEndMarker?: bool,
-     *     endMarkerTrailingComment?: Comment,
-     *     endMarkerClosingComment?: Comment,
+     *     endMarkerTrailingComment?: TrailingComment,
+     *     endMarkerClosingComment?: LineComment,
      * } $arguments
      */
     #[DataProvider('provideASetterGuardsTheMarkerItNeedsCases')]
@@ -271,11 +279,11 @@ final class YamlDocumentTest extends TestCase
      *         format?: DocumentFormat,
      *         directives?: list<Directive>,
      *         hasStartMarker?: bool,
-     *         startMarkerLineComment?: Comment,
-     *         startMarkerTrailingComment?: Comment,
+     *         startMarkerLineComment?: LineComment,
+     *         startMarkerTrailingComment?: TrailingComment,
      *         hasEndMarker?: bool,
-     *         endMarkerTrailingComment?: Comment,
-     *         endMarkerClosingComment?: Comment,
+     *         endMarkerTrailingComment?: TrailingComment,
+     *         endMarkerClosingComment?: LineComment,
      *     },
      *     property: string,
      *     value: mixed,
@@ -296,14 +304,14 @@ final class YamlDocumentTest extends TestCase
         ];
 
         yield 'removing the start marker of a document with a comment above it' => [
-            'arguments' => ['startMarkerLineComment' => new Comment('c'), 'hasStartMarker' => true],
+            'arguments' => ['startMarkerLineComment' => new LineComment('c'), 'hasStartMarker' => true],
             'property' => 'hasStartMarker',
             'value' => false,
             'expectedMessage' => $startMessage,
         ];
 
         yield 'removing the start marker of a document with a comment behind it' => [
-            'arguments' => ['startMarkerTrailingComment' => new Comment('c'), 'hasStartMarker' => true],
+            'arguments' => ['startMarkerTrailingComment' => new TrailingComment('c'), 'hasStartMarker' => true],
             'property' => 'hasStartMarker',
             'value' => false,
             'expectedMessage' => $startMessage,
@@ -329,14 +337,14 @@ final class YamlDocumentTest extends TestCase
         yield 'adding a comment above a missing start marker' => [
             'arguments' => [],
             'property' => 'startMarkerLineComment',
-            'value' => new Comment('c'),
+            'value' => new LineComment('c'),
             'expectedMessage' => $startMessage,
         ];
 
         yield 'adding a comment behind a missing start marker' => [
             'arguments' => [],
             'property' => 'startMarkerTrailingComment',
-            'value' => new Comment('c'),
+            'value' => new TrailingComment('c'),
             'expectedMessage' => $startMessage,
         ];
 
@@ -348,14 +356,14 @@ final class YamlDocumentTest extends TestCase
         ];
 
         yield 'removing the end marker of a document with a comment behind it' => [
-            'arguments' => ['endMarkerTrailingComment' => new Comment('c'), 'hasEndMarker' => true],
+            'arguments' => ['endMarkerTrailingComment' => new TrailingComment('c'), 'hasEndMarker' => true],
             'property' => 'hasEndMarker',
             'value' => false,
             'expectedMessage' => $endMessage,
         ];
 
         yield 'removing the end marker of a document with a comment below it' => [
-            'arguments' => ['endMarkerClosingComment' => new Comment('c'), 'hasEndMarker' => true],
+            'arguments' => ['endMarkerClosingComment' => new LineComment('c'), 'hasEndMarker' => true],
             'property' => 'hasEndMarker',
             'value' => false,
             'expectedMessage' => $endMessage,
@@ -374,14 +382,14 @@ final class YamlDocumentTest extends TestCase
         yield 'adding a comment behind a missing end marker' => [
             'arguments' => [],
             'property' => 'endMarkerTrailingComment',
-            'value' => new Comment('c'),
+            'value' => new TrailingComment('c'),
             'expectedMessage' => $endMessage,
         ];
 
         yield 'adding a comment below a missing end marker' => [
             'arguments' => [],
             'property' => 'endMarkerClosingComment',
-            'value' => new Comment('c'),
+            'value' => new LineComment('c'),
             'expectedMessage' => $endMessage,
         ];
 
@@ -522,7 +530,7 @@ final class YamlDocumentTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheDocumentAsChanged(): void
     {
-        $closingComment = new Comment('done')->withSpacesBefore(0);
+        $closingComment = new LineComment('done')->withIndentation(0);
 
         $document = new YamlDocument(
             $this->createStub(YamlNode::class),
@@ -544,7 +552,7 @@ final class YamlDocumentTest extends TestCase
         $collection = $this->createStub(YamlDocumentCollection::class);
         new \ReflectionObject($collection)->getProperty('parent')->setRawValue($collection, null);
 
-        $closingComment = new Comment('done')->withSpacesBefore(0);
+        $closingComment = new LineComment('done')->withIndentation(0);
 
         $document = new YamlDocument(
             $this->createStub(YamlNode::class),
@@ -571,7 +579,7 @@ final class YamlDocumentTest extends TestCase
         $document = new YamlDocument(
             $this->createStub(YamlNode::class),
             format: $this->createStub(DocumentFormat::class),
-            closingComment: new Comment('done')->withSpacesBefore(0),
+            closingComment: new LineComment('done'),
             parent: $collection,
         );
 

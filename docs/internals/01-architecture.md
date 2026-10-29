@@ -6,7 +6,8 @@
 4. [Recording How a Node Is Written](#recording-how-a-node-is-written)
 5. [Tracking Changes](#tracking-changes)
 6. [Dumping](#dumping)
-7. [Learn More](#learn-more)
+7. [Reading and Writing Comments](#reading-and-writing-comments)
+8. [Learn More](#learn-more)
 
 YAML Surgeon parses a file into a tree of nodes that remember their source bytes. When it dumps the tree, it copies
 every unchanged node from those bytes and writes only the changed nodes again. This page explains the parser and the
@@ -94,9 +95,11 @@ always written as `*name`.
 An `asX()` method, such as `asSingleQuoted()`, switches the type and changes the other properties of the format so
 that they fit the new type. There is one for each case of the type enum. A `withX()` method sets one property and
 throws an `\InvalidArgumentException` when the type doesn't allow the new value, such as
-`StringFormat $chomping must be null when $type is PLAIN.` `Anchor`, `Tag` and `Comment` in `src/Node/` are built the
-same way. `Anchor` and `Tag` take their name in the constructor, and `Comment` takes its text. You set every other
-property of the three with a `withX()` method.
+`StringFormat $chomping must be null when $type is PLAIN.` `Anchor`, `Tag`, `LineComment` and `TrailingComment` in
+`src/Node/` are built the same way. `Anchor` and `Tag` take their name in the constructor, and the two comment classes
+take their text. `LineComment` switches its `isAtLineStart` with the `asX()` methods `asLineStart()` and
+`asIndented()`, as [Reading and Writing Comments](#reading-and-writing-comments) explains. You set every other
+property of the four classes with a `withX()` method.
 
 The parser records no byte offset for an anchor or a tag. When a node has both, `Tag::$isInFrontOfAnchor` records
 which one is written first. `AbstractNodeParser::stripNodeProperties()` sets it to `true` for `!Acme &limits`, and the
@@ -174,9 +177,90 @@ line breaks, while a copied line still ends with the line break of their source 
 with `\r\n` line breaks keeps them in the lines a dumper writes as well. A node without a document collection above it,
 such as a node built in code, gets `\n` line breaks.
 
+## Reading and Writing Comments
+
+A comment on lines that hold nothing else is a `LineComment` in the `lineComment` property of a node. A comment behind
+content on the same line is a `TrailingComment` in the `trailingComment` property of the node. A `LineComment` records
+no column, so it moves with the line below it. Its `indentation` counts the spaces from the indentation of that line
+to the `#` sign:
+
+```php
+use YamlSurgeon\Dumper;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\Parser;
+
+$documents = new Parser()->parseString(<<<'YAML'
+    shop:
+        # Shown in the page title
+      name: Acme Shop
+    # locales: [en, de]
+      currency: EUR
+
+    YAML);
+$shop = $documents[0]['shop'];
+
+$shop['name']->lineComment->indentation;          // 2
+$shop['currency']->lineComment->isAtLineStart;    // true
+
+$shop['country'] = new YamlString('DE', lineComment: new LineComment('ISO 3166 code'));
+echo new Dumper()->asString($documents);
+```
+
+The comment above `name` sits two spaces deeper than `name`, so its `indentation` is `2`. The commented-out `locales`
+line starts in column 0 above an indented line, so `isAtLineStart` is `true` and the comment stays in column 0
+wherever the line below it moves. The new comment keeps the default `indentation` of `0`, so the dumper writes it in
+the column of `country`:
+
+```yaml
+shop:
+    # Shown in the page title
+  name: Acme Shop
+# locales: [en, de]
+  currency: EUR
+  # ISO 3166 code
+  country: DE
+```
+
+To pin any `LineComment` to column 0, call `asLineStart()`, which also sets its `indentation` to `0`. `asIndented()`
+makes the comment count from the line below again and keeps its `indentation`. While a comment is at the line start,
+`withIndentation()` throws for any value other than `0`.
+
+A node parser cuts comments off its YAML string with the methods of `CommentParserTrait`. `stripLineComments()` takes
+the blank lines and the comment lines off the front, and `stripTrailingComment()` takes the trailing comment off the
+first line with content. The scalar parsers call `stripScalarComment()` instead, because a scalar that spans lines
+carries its trailing comment on its last line. Each method returns the shorter YAML string and the comment. The `yaml`
+of the node still covers the comment, so a copy of the node writes it back. The innermost node whose YAML string holds
+a comment cuts it, so no two nodes record the same comment.
+
+`stripLineComments()` takes the first line that is neither blank nor a comment as the line below the comment. The
+comment counts its `indentation` from the indentation of that line. When the YAML string holds no such line, the
+comment counts from the spaces at the end of the YAML string, because they start the line below. Without those spaces,
+it counts from the `$indentationBelow` argument, which is `0` by default. A flow collection passes the indentation of
+its `]` or `}` there, for the comment lines above the closer. A comment in column 0 above an indented line
+becomes a comment at the line start.
+
+Each dumper passes the indentation of the line it writes below a comment to `WriteCommentsTrait::writeLineComment()`:
+
+- A key/value pair passes the indentation of its key, and a sequence item that of its `-`.
+- An entry of a flow collection passes the indentation of the line below the comment, which starts with its key, its
+  value or the anchor and tag of its value.
+- A flow collection passes the indentation of its closer.
+- A document passes the indentation of its root node for the comment lines above the root node. It passes `0` for its
+  closing comment, for the comment lines below a `...` marker and for the comment lines above a directive or a `---`
+  marker.
+
+So a comment moves with the line below it when that line moves to another indentation, and a new comment needs no
+column at all.
+
+`writeTrailingComment()` writes the `spacesBefore` of a `TrailingComment` behind the content, then the `#` sign and the
+text. It starts each further line of the comment with its `#` sign in the column of the first one, so the parser reads
+the lines back as one comment.
+
 ## Learn More
 
 - [Anchor Discovery](02-anchor-discovery.md): See how an alias finds its anchor and skips the nodes that can't hold it.
+- [Comments](../04-comments.md): See which node holds each comment of a file before you change how the parser cuts it.
 - [Contributing](../10-contributing.md): Set up the project and run the checks that a change to the code must pass.
 - [Formatting](../06-formatting.md): Look up what each format class records and which spellings it doesn't keep.
 - [Writing YAML](../03-writing.md): Make every dumper write its node again with `forceRecreate`, as the tests do.

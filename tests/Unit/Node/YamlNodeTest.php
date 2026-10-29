@@ -8,8 +8,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\YamlReference;
 
@@ -17,7 +18,8 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlNode::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(Anchor::class)]
 #[UsesClass(Tag::class)]
 final class YamlNodeTest extends TestCase
@@ -282,8 +284,8 @@ final class YamlNodeTest extends TestCase
 
     public function testConstructorTakesTheCommentsWithoutMarkingTheNodeAsChanged(): void
     {
-        $line = $this->createStub(Comment::class);
-        $trailing = $this->createStub(Comment::class);
+        $line = $this->createStub(LineComment::class);
+        $trailing = $this->createStub(TrailingComment::class);
         $format = new \stdClass();
 
         $node = new class('initial data', $format, lineComment: $line, trailingComment: $trailing) extends YamlNode {
@@ -308,7 +310,7 @@ final class YamlNodeTest extends TestCase
 
     public function testSettingTheLineCommentMarksTheNodeAsChanged(): void
     {
-        $comment = $this->createStub(Comment::class);
+        $comment = $this->createStub(LineComment::class);
         $node = new class('initial data', new \stdClass()) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
@@ -332,7 +334,7 @@ final class YamlNodeTest extends TestCase
 
     public function testSettingTheTrailingCommentMarksTheNodeAsChanged(): void
     {
-        $comment = $this->createStub(Comment::class);
+        $comment = $this->createStub(TrailingComment::class);
         $node = new class('initial data', new \stdClass()) extends YamlNode {
             public mixed $dataOnly {
                 get => $this->data;
@@ -356,7 +358,7 @@ final class YamlNodeTest extends TestCase
 
     public function testRemovingACommentMarksTheNodeAsChanged(): void
     {
-        $comment = $this->createStub(Comment::class);
+        $comment = $this->createStub(LineComment::class);
 
         $node = new class('initial data', new \stdClass(), lineComment: $comment) extends YamlNode {
             public mixed $dataOnly {

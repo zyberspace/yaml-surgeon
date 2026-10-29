@@ -30,12 +30,12 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
     public array $possibleAnchors = [];
 
     /**
-     * Holds the comment lines in front of the closer, such as `# done` of `{a: b` over `# done` over `}`. A comment
+     * Holds the comment lines above the closer, such as `# done` of `{a: b` over `# done` over `}`. A comment
      * behind the last comma belongs to the pair in front of it, so `{a: b, # done` over `}` has none. Neither of the
      * two comment properties every node has can hold these lines. {@see YamlNode::$lineComment} holds the lines in
      * front of a node, and {@see YamlNode::$trailingComment} the comment behind its closer.
      */
-    public ?Comment $closingComment {
+    public ?LineComment $closingComment {
         set {
             $this->closingComment = $value;
 
@@ -87,9 +87,9 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
     public function __construct(
         array $entries = [],
         FlowCollectionFormat $format = new FlowCollectionFormat(),
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
-        ?Comment $closingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
+        ?LineComment $closingComment = null,
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {

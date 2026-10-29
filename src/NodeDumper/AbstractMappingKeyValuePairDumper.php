@@ -93,7 +93,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
 
         foreach ([$node->lineComment, $valueLineComment] as $lineComment) {
             if ($lineComment !== null) {
-                yield $this->writeLineComment($lineComment, $shift);
+                yield $this->writeLineComment($lineComment, $indent);
             }
         }
 
@@ -165,8 +165,8 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
                         substr($whitespaceAfterColon, 0, $lastLineBreak + 1),
                         substr($whitespaceAfterColon, $lastLineBreak + 1),
                     ];
-                $written = $inFront.$this->writeLineComment($valueCommentBehindKey, $shift).$indentation
-                    .$properties;
+                $written = $inFront.$this->writeLineComment($valueCommentBehindKey, \strlen($indentation))
+                    .$indentation.$properties;
                 $valueCommentBehindKey = null;
             }
 
@@ -186,6 +186,9 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
 
         // The comment lines of the value continue the line of its properties, or start below the key or below the
         // properties
+        $whitespaceBelowComment = $format->whitespaceBeforeValue === ''
+            ? substr($lineBreakAndIndent, 1)
+            : substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1);
         if ($valueCommentBehindKey !== null) {
             $inFront = match (true) {
                 $properties === '' => str_contains($format->whitespaceAfterColon, "\n")
@@ -194,7 +197,10 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
                 str_contains($whitespace, "\n") => rtrim($whitespace, ' '),
                 default => $whitespace === '' ? ' ' : $whitespace,
             };
-            $written = $inFront.$this->writeLineComment($valueCommentBehindKey, $shift);
+            $written = $inFront.$this->writeLineComment(
+                $valueCommentBehindKey,
+                \strlen(array_last(explode("\n", $whitespaceBelowComment))),
+            );
 
             yield $written;
 
@@ -205,9 +211,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         // the whitespace in front of the value. An empty value writes nothing, so it gets no separator.
         $isBelowProperties = $properties !== '' && str_contains($whitespace, "\n");
         $separator = match (true) {
-            $valueCommentBehindKey !== null => $format->whitespaceBeforeValue === ''
-                ? substr($lineBreakAndIndent, 1)
-                : substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1),
+            $valueCommentBehindKey !== null => $whitespaceBelowComment,
             $isLineEnded && !$startsLine => $isLineBelowKey
                 ? $whitespaceAfterColon
                 : $lineBreakAndIndent,

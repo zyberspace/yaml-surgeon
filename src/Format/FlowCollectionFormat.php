@@ -18,7 +18,7 @@ use YamlSurgeon\Node\YamlFlowSequence;
 class FlowCollectionFormat
 {
     /**
-     * The number of columns the first entry on a line of its own sits to the right of the key or "-" that holds the
+     * The number of columns the first entry that starts a line sits to the right of the key or "-" that holds the
      * collection, such as the 4 of `a: [` over `    1,` over `]`. A collection without such an entry keeps the default.
      * The dumper indents a line by it when it has to start one, such as the line behind a new comment.
      */

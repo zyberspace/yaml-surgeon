@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
@@ -36,8 +37,8 @@ class YamlMappingKeyValuePairParser extends AbstractMappingKeyValuePairParser
         YamlNode $value,
         YamlMapping $parent,
         YamlReference $yaml,
-        ?Comment $lineComment,
-        ?Comment $trailingComment,
+        ?LineComment $lineComment,
+        ?TrailingComment $trailingComment,
         ?Tag $keyTag,
     ): YamlMappingKeyValuePair {
         return new YamlMappingKeyValuePair(

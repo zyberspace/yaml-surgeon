@@ -19,8 +19,8 @@ class YamlBoolean extends YamlNode
     public function __construct(
         bool $data,
         BooleanFormat $format = new BooleanFormat(),
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {

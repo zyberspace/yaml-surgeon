@@ -7,8 +7,9 @@ namespace YamlSurgeon\NodeParser;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
@@ -58,7 +59,7 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         // block style the block splitter hands such a line to the block that follows.
         $entryYaml = $lineComment === null ? $yaml : $contentYaml;
 
-        // The cut comment lines ended with their line break, so the rest starts a line of its own
+        // The cut comment lines ended with their line break, so the rest starts on a new line
         $firstLineColumn = $entryYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
         $whitespaceBeforeLineComment = $lineComment === null ? '' : $this->readBlankLinesInFront($yaml);
@@ -148,7 +149,7 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         //   http: # HTTP        the pair gets "HTTP"
         //     80
         $commentBehindComma = $options[self::OPTION_COMMENT_BEHIND_COMMA] ?? null;
-        $commentBehindComma = $commentBehindComma instanceof Comment ? $commentBehindComma : null;
+        $commentBehindComma = $commentBehindComma instanceof TrailingComment ? $commentBehindComma : null;
         $valueTrailingComment = $commentBehindComma ?? ($valueText === '' ? $keyLineComment : null);
 
         [$value, $setValueParent] = $this->createLazyYamlNode(
@@ -200,8 +201,8 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         YamlNode $value,
         YamlFlowMapping $parent,
         YamlReference $yaml,
-        ?Comment $lineComment,
-        ?Comment $trailingComment,
+        ?LineComment $lineComment,
+        ?TrailingComment $trailingComment,
         ?Tag $keyTag,
     ): YamlNode;
 

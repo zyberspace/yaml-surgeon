@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlFlowMapping;
@@ -36,7 +36,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlMappingMergeKeyParser::class)]
 #[UsesClass(Anchor::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(AbstractMappingKeyValuePairParser::class)]
 #[UsesClass(YamlMappingMergeKey::class)]
@@ -93,7 +93,7 @@ final class YamlMappingMergeKeyParserTest extends TestCase
         $this->assertSame("*base\n", (string) $mergeKey->value->yaml, 'The value should start behind the colon.');
         $this->assertSame(
             'Defaults',
-            $mergeKey->value->lineComment?->comment,
+            $mergeKey->value->lineComment?->text,
             'The comment line above the merge key should belong to its value, as it does for a pair.',
         );
         $this->assertNull($mergeKey->lineComment, 'The merge key should hand the comment line on to its value.');

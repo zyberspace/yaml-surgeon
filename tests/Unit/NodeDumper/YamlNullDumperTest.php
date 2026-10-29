@@ -11,7 +11,8 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Format\NullFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\NodeDumper\YamlNullDumper;
@@ -158,8 +159,8 @@ final class YamlNullDumperTest extends TestCase
         $node = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
+        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(LineComment::class));
+        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(TrailingComment::class));
         $reflection->getProperty('format')->setRawValue($node, new NullFormat()
             ->asTilde()
             ->withLetterCase(null));

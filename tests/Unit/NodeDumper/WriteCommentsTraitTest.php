@@ -10,7 +10,8 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeDumper\WriteCommentsTrait;
@@ -32,41 +33,44 @@ final class WriteCommentsTraitTest extends TestCase
     #[DataProvider('provideWriteLineCommentCases')]
     public function testWriteLineComment(
         string $text,
-        int $spacesBefore,
+        bool $isAtLineStart,
+        int $indentation,
         int $leadingSpaces,
-        int $shift,
+        int $indentationBelow,
         array $blankLines,
         string $expectedYaml,
     ): void {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, $text);
-        $reflection->getProperty('spacesBefore')->setRawValue($comment, $spacesBefore);
+        $comment = $this->createStub(LineComment::class);
+        $reflection = new \ReflectionClass(LineComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, $text);
+        $reflection->getProperty('isAtLineStart')->setRawValue($comment, $isAtLineStart);
+        $reflection->getProperty('indentation')->setRawValue($comment, $indentation);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, $leadingSpaces);
         $reflection->getProperty('blankLines')->setRawValue($comment, $blankLines);
 
         $writer = new class {
             use WriteCommentsTrait;
 
-            public function write(Comment $comment, int $shift): string
+            public function write(LineComment $comment, int $indentationBelow): string
             {
-                return $this->writeLineComment($comment, $shift);
+                return $this->writeLineComment($comment, $indentationBelow);
             }
         };
 
         $this->assertSame(
             $expectedYaml,
-            $writer->write($comment, $shift),
-            'Each line of the comment should stand on a line of its own, moved with the nearest block collection.',
+            $writer->write($comment, $indentationBelow),
+            'Each line of the comment should stand on a line of its own, indented from the line below it.',
         );
     }
 
     /**
      * @return iterable<string, array{
      *     text: string,
-     *     spacesBefore: int,
+     *     isAtLineStart: bool,
+     *     indentation: int,
      *     leadingSpaces: int,
-     *     shift: int,
+     *     indentationBelow: int,
      *     blankLines: array<int, string>,
      *     expectedYaml: string,
      * }>
@@ -75,54 +79,80 @@ final class WriteCommentsTraitTest extends TestCase
     {
         yield 'one line' => [
             'text' => 'c',
-            'spacesBefore' => 2,
+            'isAtLineStart' => false,
+            'indentation' => 0,
             'leadingSpaces' => 1,
-            'shift' => 0,
+            'indentationBelow' => 2,
             'blankLines' => [],
             'expectedYaml' => "  # c\n",
         ];
 
         yield 'lines with spaces of their own and without text' => [
             'text' => "a:\n  b\n",
-            'spacesBefore' => 0,
+            'isAtLineStart' => false,
+            'indentation' => 0,
             'leadingSpaces' => 2,
-            'shift' => 0,
+            'indentationBelow' => 0,
             'blankLines' => [],
             'expectedYaml' => "#  a:\n#    b\n#\n",
         ];
 
-        yield 'moved right' => [
+        yield 'indented deeper than the line below' => [
             'text' => 'c',
-            'spacesBefore' => 2,
+            'isAtLineStart' => false,
+            'indentation' => 2,
             'leadingSpaces' => 0,
-            'shift' => 2,
+            'indentationBelow' => 2,
             'blankLines' => [],
             'expectedYaml' => "    #c\n",
         ];
 
-        yield 'moved further left than its indentation' => [
+        yield 'indented less than the line below' => [
             'text' => 'c',
-            'spacesBefore' => 2,
+            'isAtLineStart' => false,
+            'indentation' => -2,
             'leadingSpaces' => 1,
-            'shift' => -4,
+            'indentationBelow' => 4,
+            'blankLines' => [],
+            'expectedYaml' => "  # c\n",
+        ];
+
+        yield 'indented further left than the start of the line' => [
+            'text' => 'c',
+            'isAtLineStart' => false,
+            'indentation' => -4,
+            'leadingSpaces' => 1,
+            'indentationBelow' => 2,
             'blankLines' => [],
             'expectedYaml' => "# c\n",
         ];
 
+        yield 'at the start of the line' => [
+            'text' => "a\nb",
+            'isAtLineStart' => true,
+            'indentation' => 0,
+            'leadingSpaces' => 1,
+            'indentationBelow' => 4,
+            'blankLines' => [],
+            'expectedYaml' => "# a\n# b\n",
+        ];
+
         yield 'blank lines between the lines and behind the last one' => [
             'text' => "a\nb",
-            'spacesBefore' => 2,
+            'isAtLineStart' => false,
+            'indentation' => 0,
             'leadingSpaces' => 1,
-            'shift' => 2,
+            'indentationBelow' => 4,
             'blankLines' => [1 => "\n", 2 => "  \n\n"],
             'expectedYaml' => "    # a\n\n    # b\n  \n\n",
         ];
 
         yield 'blank lines in front of the first line' => [
             'text' => 'c',
-            'spacesBefore' => 0,
+            'isAtLineStart' => false,
+            'indentation' => 0,
             'leadingSpaces' => 1,
-            'shift' => 0,
+            'indentationBelow' => 0,
             'blankLines' => [0 => "\n"],
             'expectedYaml' => "\n# c\n",
         ];
@@ -136,16 +166,16 @@ final class WriteCommentsTraitTest extends TestCase
         int $column,
         string $expectedYaml,
     ): void {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, $text);
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, $text);
         $reflection->getProperty('spacesBefore')->setRawValue($comment, $spacesBefore);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, $leadingSpaces);
 
         $writer = new class {
             use WriteCommentsTrait;
 
-            public function write(Comment $comment, int $column): string
+            public function write(TrailingComment $comment, int $column): string
             {
                 return $this->writeTrailingComment($comment, $column);
             }
@@ -183,14 +213,6 @@ final class WriteCommentsTraitTest extends TestCase
             'leadingSpaces' => 0,
             'column' => 4,
             'expectedYaml' => " #a\n     #  b\n     #",
-        ];
-
-        yield 'no space in front of the \'#\' sign' => [
-            'text' => "a\nb",
-            'spacesBefore' => 0,
-            'leadingSpaces' => 1,
-            'column' => 2,
-            'expectedYaml' => " # a\n   # b",
         ];
     }
 
@@ -250,9 +272,9 @@ final class WriteCommentsTraitTest extends TestCase
         int $leadingSpaces,
         bool $expectedInSource,
     ): void {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, $text);
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, $text);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, $leadingSpaces);
 
         $node = $this->createStub(YamlNode::class);
@@ -411,9 +433,9 @@ final class WriteCommentsTraitTest extends TestCase
         string $source,
         bool $expectedEndsInComment,
     ): void {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, 'c');
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, 'c');
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $value = $this->createStub(YamlNode::class);
@@ -500,9 +522,9 @@ final class WriteCommentsTraitTest extends TestCase
         ?string $source,
         bool $expectedCopied,
     ): void {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, 'c');
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, 'c');
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $node = $this->createStub(YamlNode::class);

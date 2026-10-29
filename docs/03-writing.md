@@ -65,7 +65,7 @@ The output keeps everything you did not change:
 
 - Comments and blank lines;
 - Indentation, quotes and the spelling of every value, such as `0x1A`, `1_000`, `~` or `True`;
-- The style of each collection, with its entries in brackets or on lines of their own;
+- The style of each collection, with its entries in brackets or each entry on a new line;
 - Anchors, aliases, merge keys and tags;
 - The line break of the file, `\n` or `\r\n`.
 

@@ -42,7 +42,7 @@ class YamlDocument extends YamlNode implements \ArrayAccess
      * Holds the comment lines directly above the `---` line, such as `# Production settings` of
      * `# Production settings` over `---`. Above the first directive they belong to the directive.
      */
-    public ?Comment $startMarkerLineComment {
+    public ?LineComment $startMarkerLineComment {
         set {
             $this->guardStartMarker(
                 $this->hasStartMarker,
@@ -81,7 +81,7 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     /**
      * Holds the comment behind `---` on its line, such as `# main` of `--- # main`.
      */
-    public ?Comment $startMarkerTrailingComment {
+    public ?TrailingComment $startMarkerTrailingComment {
         set {
             $this->guardStartMarker(
                 $this->hasStartMarker,
@@ -101,7 +101,7 @@ class YamlDocument extends YamlNode implements \ArrayAccess
      * Holds the comment lines behind the root node, such as `# end` of `[1, 2]` over `# end`, or of `a: 1` over
      * `# end`.
      */
-    public ?Comment $closingComment {
+    public ?LineComment $closingComment {
         set {
             $this->closingComment = $value;
 
@@ -130,7 +130,7 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     /**
      * Holds the comment behind `...` on its line, such as `# end` of `... # end`.
      */
-    public ?Comment $endMarkerTrailingComment {
+    public ?TrailingComment $endMarkerTrailingComment {
         set {
             $this->guardEndMarker($this->hasEndMarker, $value, $this->endMarkerClosingComment, $this->format);
 
@@ -144,7 +144,7 @@ class YamlDocument extends YamlNode implements \ArrayAccess
      * Holds the comment lines behind the `...` line of the last document, such as `# Generated` of `...` over
      * `# Generated`. Behind any other document they belong to the document that follows.
      */
-    public ?Comment $endMarkerClosingComment {
+    public ?LineComment $endMarkerClosingComment {
         set {
             $this->guardEndMarker($this->hasEndMarker, $this->endMarkerTrailingComment, $value, $this->format);
 
@@ -189,13 +189,13 @@ class YamlDocument extends YamlNode implements \ArrayAccess
         YamlNode $data = new YamlNull(),
         DocumentFormat $format = new DocumentFormat(),
         array $directives = [],
-        ?Comment $startMarkerLineComment = null,
+        ?LineComment $startMarkerLineComment = null,
         bool $hasStartMarker = false,
-        ?Comment $startMarkerTrailingComment = null,
-        ?Comment $closingComment = null,
+        ?TrailingComment $startMarkerTrailingComment = null,
+        ?LineComment $closingComment = null,
         bool $hasEndMarker = false,
-        ?Comment $endMarkerTrailingComment = null,
-        ?Comment $endMarkerClosingComment = null,
+        ?TrailingComment $endMarkerTrailingComment = null,
+        ?LineComment $endMarkerClosingComment = null,
         ?YamlDocumentCollection $parent = null,
         ?YamlReference $yaml = null,
     ) {
@@ -344,8 +344,8 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     private function guardStartMarker(
         bool $hasStartMarker,
         array $directives,
-        ?Comment $startMarkerLineComment,
-        ?Comment $startMarkerTrailingComment,
+        ?LineComment $startMarkerLineComment,
+        ?TrailingComment $startMarkerTrailingComment,
         DocumentFormat $format,
     ): void {
         if (
@@ -371,8 +371,8 @@ class YamlDocument extends YamlNode implements \ArrayAccess
      */
     private function guardEndMarker(
         bool $hasEndMarker,
-        ?Comment $endMarkerTrailingComment,
-        ?Comment $endMarkerClosingComment,
+        ?TrailingComment $endMarkerTrailingComment,
+        ?LineComment $endMarkerClosingComment,
         DocumentFormat $format,
     ): void {
         if (

@@ -12,8 +12,9 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
@@ -30,7 +31,8 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlFlowSequenceParser::class)]
 #[UsesClass(Anchor::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(FlowCollectionFormat::class)]
 #[UsesClass(ParserException::class)]
@@ -194,7 +196,7 @@ final class YamlFlowSequenceParserTest extends TestCase
         );
         $this->assertSame(
             $expectedClosingComment,
-            $sequence->closingComment?->comment,
+            $sequence->closingComment?->text,
             'A comment behind the last entry should be kept on the sequence.',
         );
         $this->assertFalse($sequence->wasChanged, 'A freshly parsed sequence is not changed.');
@@ -288,7 +290,7 @@ final class YamlFlowSequenceParserTest extends TestCase
         );
         $this->assertSame(
             $expectedClosingComment,
-            $sequence->closingComment?->comment,
+            $sequence->closingComment?->text,
             'The comment lines behind the value of the last entry should be the closing comment.',
         );
     }
@@ -504,13 +506,13 @@ final class YamlFlowSequenceParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowSequence::class, $sequence);
         $this->assertSame(
             'in front',
-            $sequence->lineComment?->comment,
+            $sequence->lineComment?->text,
             'The comment lines in front of the collection should be kept on it.',
         );
         $this->assertSame([0 => "\n"], $sequence->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame(
             'behind',
-            $sequence->trailingComment?->comment,
+            $sequence->trailingComment?->text,
             'The comment behind the closer should be kept on it as well.',
         );
     }
@@ -565,7 +567,7 @@ final class YamlFlowSequenceParserTest extends TestCase
         );
         $this->assertSame(
             'behind',
-            $sequence->trailingComment?->comment,
+            $sequence->trailingComment?->text,
             'What follows the closer inside the window is the trailing comment, and the next line is not in it.',
         );
     }
@@ -581,7 +583,7 @@ final class YamlFlowSequenceParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowSequence::class, $sequence);
         $this->assertSame(
             "first\nsecond",
-            $sequence->trailingComment?->comment,
+            $sequence->trailingComment?->text,
             'A comment line below the closer continues the trailing comment when its number sign lines up.',
         );
     }
@@ -848,7 +850,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                 $commentBehindComma = $options[YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA];
                 $itemCalls[] = [
                     (string) $yaml,
-                    $commentBehindComma instanceof Comment ? $commentBehindComma->comment : null,
+                    $commentBehindComma instanceof TrailingComment ? $commentBehindComma->text : null,
                 ];
 
                 return new YamlFlowSequenceItem(new YamlFlowSequence());
@@ -927,7 +929,7 @@ final class YamlFlowSequenceParserTest extends TestCase
         );
         $this->assertSame(
             'done',
-            $sequence->closingComment?->comment,
+            $sequence->closingComment?->text,
             'The comment behind the trailing comma should stay with the sequence.',
         );
     }

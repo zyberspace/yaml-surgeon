@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
@@ -40,8 +41,8 @@ class YamlFlowMappingMergeKeyParser extends AbstractFlowMappingKeyValuePairParse
         YamlNode $value,
         YamlFlowMapping $parent,
         YamlReference $yaml,
-        ?Comment $lineComment,
-        ?Comment $trailingComment,
+        ?LineComment $lineComment,
+        ?TrailingComment $trailingComment,
         ?Tag $keyTag,
     ): YamlFlowMappingMergeKey {
         return new YamlFlowMappingMergeKey(

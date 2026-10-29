@@ -127,7 +127,7 @@ class YamlStringDumper implements NodeDumperInterface
     /**
      * Breaks a line into lines that end at or before the line break column, as far as the words allow. A line breaks
      * only at a single space between two other characters. The line break folds back into that one space, and a second
-     * space next to the break would be lost. A word longer than the room on a line gets a line of its own. A break
+     * space next to the break would be lost. A word longer than the room on a line stands alone on a new line. A break
      * never moves `#`, `---` or `...` to the start of a line, where it could open a comment or a document marker.
      *
      * @param null|int $lineBreakColumn A null column keeps the line as it is.

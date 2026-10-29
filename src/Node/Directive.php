@@ -27,12 +27,12 @@ class Directive
     /**
      * The comment lines above the directive, such as `# License: MIT` of `# License: MIT` over `%YAML 1.2`.
      */
-    public private(set) ?Comment $lineComment = null;
+    public private(set) ?LineComment $lineComment = null;
 
     /**
      * The comment behind the directive on its line, such as `# needs 1.2` of `%YAML 1.2 # needs 1.2`.
      */
-    public private(set) ?Comment $trailingComment = null;
+    public private(set) ?TrailingComment $trailingComment = null;
 
     /**
      * The blank lines above the directive, in front of its line comment, such as the "\n" of a blank line over
@@ -63,12 +63,12 @@ class Directive
         return $directive;
     }
 
-    public function withLineComment(?Comment $lineComment): self
+    public function withLineComment(?LineComment $lineComment): self
     {
         return clone ($this, ['lineComment' => $lineComment]);
     }
 
-    public function withTrailingComment(?Comment $trailingComment): self
+    public function withTrailingComment(?TrailingComment $trailingComment): self
     {
         return clone ($this, ['trailingComment' => $trailingComment]);
     }

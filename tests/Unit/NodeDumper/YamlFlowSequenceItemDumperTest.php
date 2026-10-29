@@ -14,8 +14,9 @@ use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowSequence;
@@ -310,7 +311,8 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
     #[DataProvider('provideDumpWritesWhatStandsBetweenThePropertiesAndTheValueCases')]
     public function testDumpWritesWhatStandsBetweenThePropertiesAndTheValue(
         ?Tag $tag,
-        int $spacesBefore,
+        bool $isAtLineStart,
+        int $indentation,
         bool $hasComment,
         FlowSequenceItemFormat $format,
         int $expectedColumn,
@@ -318,10 +320,11 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
     ): void {
         $comment = null;
         if ($hasComment) {
-            $comment = $this->createStub(Comment::class);
-            $reflection = new \ReflectionClass(Comment::class);
-            $reflection->getProperty('comment')->setRawValue($comment, 'b');
-            $reflection->getProperty('spacesBefore')->setRawValue($comment, $spacesBefore);
+            $comment = $this->createStub(LineComment::class);
+            $reflection = new \ReflectionClass(LineComment::class);
+            $reflection->getProperty('text')->setRawValue($comment, 'b');
+            $reflection->getProperty('isAtLineStart')->setRawValue($comment, $isAtLineStart);
+            $reflection->getProperty('indentation')->setRawValue($comment, $indentation);
             $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
         }
 
@@ -365,7 +368,8 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
     /**
      * @return iterable<string, array{
      *     tag: ?Tag,
-     *     spacesBefore: int,
+     *     isAtLineStart: bool,
+     *     indentation: int,
      *     hasComment: bool,
      *     format: FlowSequenceItemFormat,
      *     expectedColumn: int,
@@ -376,7 +380,8 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
     {
         yield 'comment lines behind the tag' => [
             'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
-            'spacesBefore' => 2,
+            'isAtLineStart' => false,
+            'indentation' => -1,
             'hasComment' => true,
             'format' => new FlowSequenceItemFormat()
                 ->withIsValueCommentBehindProperties(true)
@@ -387,7 +392,8 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
 
         yield 'comment lines behind the tag without whitespace on record' => [
             'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
-            'spacesBefore' => 2,
+            'isAtLineStart' => false,
+            'indentation' => 0,
             'hasComment' => true,
             'format' => new FlowSequenceItemFormat()->withIsValueCommentBehindProperties(true),
             'expectedColumn' => 2,
@@ -396,7 +402,8 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
 
         yield 'comment on the line of the tag' => [
             'tag' => new Tag('!t'),
-            'spacesBefore' => 0,
+            'isAtLineStart' => true,
+            'indentation' => 0,
             'hasComment' => true,
             'format' => new FlowSequenceItemFormat()
                 ->withIsValueCommentBehindProperties(true)
@@ -407,7 +414,8 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
 
         yield 'comment glued to the tag' => [
             'tag' => new Tag('!t')->withWhitespaceAfter(''),
-            'spacesBefore' => 0,
+            'isAtLineStart' => true,
+            'indentation' => 0,
             'hasComment' => true,
             'format' => new FlowSequenceItemFormat()
                 ->withIsValueCommentBehindProperties(true)
@@ -418,7 +426,8 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
 
         yield 'comment lines of a value whose tag was removed' => [
             'tag' => null,
-            'spacesBefore' => 2,
+            'isAtLineStart' => false,
+            'indentation' => 2,
             'hasComment' => true,
             'format' => new FlowSequenceItemFormat()
                 ->withIsValueCommentBehindProperties(true)
@@ -429,7 +438,8 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
 
         yield 'value below its tag and a blank line' => [
             'tag' => new Tag('!t')->withWhitespaceAfter("\n"),
-            'spacesBefore' => 0,
+            'isAtLineStart' => false,
+            'indentation' => 0,
             'hasComment' => false,
             'format' => new FlowSequenceItemFormat()->withWhitespaceBeforeValue("\n   "),
             'expectedColumn' => 3,
@@ -438,7 +448,8 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
 
         yield 'comment lines behind a tag whose whitespace holds an indentation' => [
             'tag' => new Tag('!t')->withWhitespaceAfter("\n  "),
-            'spacesBefore' => 2,
+            'isAtLineStart' => false,
+            'indentation' => -1,
             'hasComment' => true,
             'format' => new FlowSequenceItemFormat()
                 ->withIsValueCommentBehindProperties(true)
@@ -449,7 +460,8 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
 
         yield 'value below a tag whose whitespace holds an indentation' => [
             'tag' => new Tag('!t')->withWhitespaceAfter("\n  "),
-            'spacesBefore' => 0,
+            'isAtLineStart' => false,
+            'indentation' => 0,
             'hasComment' => false,
             'format' => new FlowSequenceItemFormat()->withWhitespaceBeforeValue("\n   "),
             'expectedColumn' => 3,
@@ -459,10 +471,10 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
 
     public function testDumpIndentsTheValueBelowCommentLinesByTheStepOfTheSequence(): void
     {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, 'b');
-        $reflection->getProperty('spacesBefore')->setRawValue($comment, 2);
+        $comment = $this->createStub(LineComment::class);
+        $reflection = new \ReflectionClass(LineComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, 'b');
+        $reflection->getProperty('indentation')->setRawValue($comment, 0);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $value = $this->createStub(YamlNull::class);
@@ -498,7 +510,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $nodeDumpers->method('getDumper')->willReturn($valueDumper);
 
         $this->assertSame(
-            ['', "!t\n  # b\n      ", '1', ''],
+            ['', "!t\n      # b\n      ", '1', ''],
             iterator_to_array(
                 new YamlFlowSequenceItemDumper()
                     ->setNodeDumpers($nodeDumpers)
@@ -516,16 +528,16 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         string $whitespaceBeforeLineComment,
         string $expectedFirstChunk,
     ): void {
-        $itemComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($itemComment, 'a');
-        $reflection->getProperty('spacesBefore')->setRawValue($itemComment, 2);
+        $itemComment = $this->createStub(LineComment::class);
+        $reflection = new \ReflectionClass(LineComment::class);
+        $reflection->getProperty('text')->setRawValue($itemComment, 'a');
+        $reflection->getProperty('indentation')->setRawValue($itemComment, 0);
         $reflection->getProperty('leadingSpaces')->setRawValue($itemComment, 1);
 
-        $valueComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($valueComment, 'b');
-        $reflection->getProperty('spacesBefore')->setRawValue($valueComment, 2);
+        $valueComment = $this->createStub(LineComment::class);
+        $reflection = new \ReflectionClass(LineComment::class);
+        $reflection->getProperty('text')->setRawValue($valueComment, 'b');
+        $reflection->getProperty('indentation')->setRawValue($valueComment, 0);
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
 
         $value = $this->createStub(YamlNull::class);
@@ -618,10 +630,10 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 3, 22));
         $reflection->getProperty('originalParent')->setValue($mapping, null);
 
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, 'c');
-        $reflection->getProperty('spacesBefore')->setRawValue($comment, 4);
+        $comment = $this->createStub(LineComment::class);
+        $reflection = new \ReflectionClass(LineComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, 'c');
+        $reflection->getProperty('indentation')->setRawValue($comment, 0);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $value = $this->createStub(YamlNull::class);
@@ -676,7 +688,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, $yaml);
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, $this->createStub(Comment::class));
+        $reflection->getProperty('lineComment')->setRawValue($value, $this->createStub(LineComment::class));
         $reflection->getProperty('trailingComment')->setRawValue($value, null);
         $reflection->getProperty('anchor')->setRawValue($value, null);
         $reflection->getProperty('tag')->setRawValue($value, null);
@@ -715,9 +727,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         string $whitespaceAfter,
         array $expectedChunks,
     ): void {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, "c\nd");
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, "c\nd");
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
@@ -778,9 +790,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $yaml = $this->createStub(YamlReference::class);
         $yaml->method('__toString')->willReturn('1 # c');
 
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, 'c');
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
@@ -829,7 +841,7 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         $pairValue = $this->createStub(YamlNull::class);
         new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue(
             $pairValue,
-            $hasComment ? $this->createStub(Comment::class) : null,
+            $hasComment ? $this->createStub(TrailingComment::class) : null,
         );
 
         $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
@@ -963,9 +975,9 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
         array $valueChunks,
         string $expectedComment,
     ): void {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, "c\nd");
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, "c\nd");
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 

@@ -160,8 +160,8 @@ Each kind of YAML value has its own node class in the `YamlSurgeon\Node` namespa
 | `YamlNull`         | `null`, `~` or no value at all, as in `key:`                   | `null`                                          |
 | `YamlAlias`        | `*name`                                                        | the node the alias points to                    |
 
-A **block** collection (`YamlMapping`, `YamlSequence`) writes its entries on lines of their own. A **flow** collection
-(`YamlFlowMapping`, `YamlFlowSequence`) writes them in brackets. You read both the same way.
+A **block** collection (`YamlMapping`, `YamlSequence`) starts each entry on a new line. A **flow** collection
+(`YamlFlowMapping`, `YamlFlowSequence`) writes its entries in brackets. You read both the same way.
 [Anchors, Aliases and Tags](05-anchors-and-tags.md) explains aliases.
 
 Check the class of a node with `instanceof` when a value can have more than one type:

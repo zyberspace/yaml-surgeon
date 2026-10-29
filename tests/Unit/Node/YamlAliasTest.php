@@ -10,7 +10,8 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\AliasFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlFlowMapping;
@@ -29,7 +30,8 @@ use YamlSurgeon\Node\YamlString;
  */
 #[CoversClass(YamlAlias::class)]
 #[UsesClass(YamlNode::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDocument::class)]
 final class YamlAliasTest extends TestCase
@@ -67,8 +69,8 @@ final class YamlAliasTest extends TestCase
 
     public function testConstructorTakesTheComments(): void
     {
-        $lineComment = new Comment('above')->withSpacesBefore(0);
-        $trailingComment = new Comment('behind');
+        $lineComment = new LineComment('above')->withIndentation(0);
+        $trailingComment = new TrailingComment('behind');
 
         $alias = new YamlAlias('base', lineComment: $lineComment, trailingComment: $trailingComment);
 

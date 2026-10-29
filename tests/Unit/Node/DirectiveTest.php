@@ -7,8 +7,9 @@ namespace YamlSurgeon\Tests\Unit\Node;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Directive;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 
 /**
  * @internal
@@ -47,8 +48,8 @@ final class DirectiveTest extends TestCase
 
     public function testWithTextKeepsEverythingElse(): void
     {
-        $lineComment = $this->createStub(Comment::class);
-        $trailingComment = $this->createStub(Comment::class);
+        $lineComment = $this->createStub(LineComment::class);
+        $trailingComment = $this->createStub(TrailingComment::class);
         $directive = new Directive('%YAML 1.1')
             ->withLineComment($lineComment)
             ->withTrailingComment($trailingComment)
@@ -66,7 +67,7 @@ final class DirectiveTest extends TestCase
 
     public function testWithLineComment(): void
     {
-        $comment = $this->createStub(Comment::class);
+        $comment = $this->createStub(LineComment::class);
         $directive = new Directive('%YAML 1.2');
 
         $changed = $directive->withLineComment($comment);
@@ -77,7 +78,7 @@ final class DirectiveTest extends TestCase
 
     public function testWithTrailingComment(): void
     {
-        $comment = $this->createStub(Comment::class);
+        $comment = $this->createStub(TrailingComment::class);
         $directive = new Directive('%YAML 1.2');
 
         $changed = $directive->withTrailingComment($comment);

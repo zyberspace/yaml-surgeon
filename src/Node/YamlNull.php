@@ -20,8 +20,8 @@ class YamlNull extends YamlNode
     public function __construct(
         null $data = null,
         NullFormat $format = new NullFormat(),
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {

@@ -11,7 +11,7 @@ use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
@@ -21,7 +21,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlFlowSequence::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
 #[UsesClass(YamlFlowSequenceItem::class)]
 #[UsesClass(FlowSequenceItemFormat::class)]
 #[UsesClass(FlowCollectionFormat::class)]
@@ -319,7 +319,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done');
+        $closingComment = new LineComment('done');
 
         $node = new YamlFlowSequence(closingComment: $closingComment);
 
@@ -333,7 +333,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testSettingAClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done');
+        $closingComment = new LineComment('done');
 
         $node = new YamlFlowSequence();
         $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
@@ -346,7 +346,7 @@ final class YamlFlowSequenceTest extends TestCase
 
     public function testAClosingCommentCanBeRemoved(): void
     {
-        $closingComment = new Comment('done');
+        $closingComment = new LineComment('done');
 
         $node = new YamlFlowSequence(closingComment: $closingComment);
 

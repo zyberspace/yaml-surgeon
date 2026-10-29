@@ -36,8 +36,8 @@ class YamlFlowSequenceItem extends YamlNode
     public function __construct(
         YamlNode $value,
         FlowSequenceItemFormat $format = new FlowSequenceItemFormat(),
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
         ?YamlFlowSequence $parent = null,
         ?YamlReference $yaml = null,
     ) {

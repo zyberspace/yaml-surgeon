@@ -12,7 +12,8 @@ use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\NullFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -24,7 +25,8 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlNullParser::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(NullFormat::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -325,10 +327,10 @@ final class YamlNullParserTest extends TestCase
             YAML, setLength: true));
 
         $this->assertInstanceOf(YamlNull::class, $nullNode);
-        $this->assertSame('Above', $nullNode->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertSame('Above', $nullNode->lineComment?->text, 'The comment line above should be read.');
         $this->assertSame([0 => "\n"], $nullNode->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame(2, $nullNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
-        $this->assertSame('Behind', $nullNode->trailingComment->comment, 'The comment behind should be read.');
+        $this->assertSame('Behind', $nullNode->trailingComment->text, 'The comment behind should be read.');
     }
 
     public function testParseReadsACommentOnTheKeysLineAsALineComment(): void
@@ -338,7 +340,7 @@ final class YamlNullParserTest extends TestCase
         $this->assertInstanceOf(YamlNull::class, $nullNode);
         $this->assertSame(
             'A comment',
-            $nullNode->lineComment?->comment,
+            $nullNode->lineComment?->text,
             'A region that is nothing but a comment keeps it as its line comment.',
         );
         $this->assertNull($nullNode->trailingComment, 'There is no content the comment could trail.');

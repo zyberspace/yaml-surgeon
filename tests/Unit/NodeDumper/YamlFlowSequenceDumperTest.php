@@ -13,7 +13,8 @@ use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlMapping;
@@ -273,10 +274,10 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 3, 21));
         $reflection->getProperty('originalParent')->setValue($mapping, null);
 
-        $closingComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($closingComment, 'c');
-        $reflection->getProperty('spacesBefore')->setRawValue($closingComment, 4);
+        $closingComment = $this->createStub(LineComment::class);
+        $reflection = new \ReflectionClass(LineComment::class);
+        $reflection->getProperty('text')->setRawValue($closingComment, 'c');
+        $reflection->getProperty('indentation')->setRawValue($closingComment, 0);
         $reflection->getProperty('leadingSpaces')->setRawValue($closingComment, 1);
 
         $sequence = $this->createStub(YamlFlowSequence::class);
@@ -320,8 +321,8 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $sequence = $this->createStub(YamlFlowSequence::class);
         $reflection = new \ReflectionObject($sequence);
         $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('lineComment')->setRawValue($sequence, $this->createStub(Comment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($sequence, $this->createStub(Comment::class));
+        $reflection->getProperty('lineComment')->setRawValue($sequence, $this->createStub(LineComment::class));
+        $reflection->getProperty('trailingComment')->setRawValue($sequence, $this->createStub(TrailingComment::class));
         $reflection->getProperty('closingComment')->setRawValue($sequence, null);
         $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat());
         $reflection->getProperty('data')->setRawValue($sequence, []);
@@ -350,9 +351,9 @@ final class YamlFlowSequenceDumperTest extends TestCase
     ): void {
         $options = new DumpOptions();
 
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, "c\nd");
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, "c\nd");
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
@@ -437,9 +438,9 @@ final class YamlFlowSequenceDumperTest extends TestCase
     #[DataProvider('provideDumpWritesTheCommentOfTheLastItemCases')]
     public function testDumpWritesTheCommentOfTheLastItem(bool $hasTrailingComma, array $expectedChunks): void
     {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, 'c');
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
@@ -512,9 +513,9 @@ final class YamlFlowSequenceDumperTest extends TestCase
     ): void {
         $options = new DumpOptions();
 
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, 'c');
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
@@ -603,10 +604,10 @@ final class YamlFlowSequenceDumperTest extends TestCase
         string $paddingBeforeClosingComment,
         array $expectedChunks,
     ): void {
-        $closingComment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($closingComment, 'c');
-        $reflection->getProperty('spacesBefore')->setRawValue($closingComment, 1);
+        $closingComment = $this->createStub(LineComment::class);
+        $reflection = new \ReflectionClass(LineComment::class);
+        $reflection->getProperty('text')->setRawValue($closingComment, 'c');
+        $reflection->getProperty('indentation')->setRawValue($closingComment, -1);
         $reflection->getProperty('leadingSpaces')->setRawValue($closingComment, 1);
 
         $value = $this->createStub(YamlNode::class);

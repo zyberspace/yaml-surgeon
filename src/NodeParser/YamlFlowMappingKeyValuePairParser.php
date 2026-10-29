@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
@@ -36,8 +37,8 @@ class YamlFlowMappingKeyValuePairParser extends AbstractFlowMappingKeyValuePairP
         YamlNode $value,
         YamlFlowMapping $parent,
         YamlReference $yaml,
-        ?Comment $lineComment,
-        ?Comment $trailingComment,
+        ?LineComment $lineComment,
+        ?TrailingComment $trailingComment,
         ?Tag $keyTag,
     ): YamlFlowMappingKeyValuePair {
         return new YamlFlowMappingKeyValuePair(

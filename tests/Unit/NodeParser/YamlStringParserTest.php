@@ -12,8 +12,9 @@ use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\StringFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\AbstractNodeParser;
 use YamlSurgeon\NodeParser\DefaultPriority;
@@ -26,7 +27,8 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlStringParser::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(StringFormat::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
@@ -619,8 +621,8 @@ final class YamlStringParserTest extends TestCase
     }
 
     /**
-     * @param array{comment: string, spacesBefore: int, leadingSpaces: int} $expectedLineComment
-     * @param array{comment: string, spacesBefore: int, leadingSpaces: int} $expectedTrailingComment
+     * @param array{text: string, indentation: int, leadingSpaces: int}  $expectedLineComment
+     * @param array{text: string, spacesBefore: int, leadingSpaces: int} $expectedTrailingComment
      */
     #[DataProvider('provideParseReadsTheCommentsCases')]
     public function testParseReadsTheComments(
@@ -649,8 +651,8 @@ final class YamlStringParserTest extends TestCase
      * @return iterable<string, array{
      *     yaml: string,
      *     expectedData: string,
-     *     expectedLineComment: null|array{comment: string, spacesBefore: int, leadingSpaces: int},
-     *     expectedTrailingComment: null|array{comment: string, spacesBefore: int, leadingSpaces: int},
+     *     expectedLineComment: null|array{text: string, indentation: int, leadingSpaces: int},
+     *     expectedTrailingComment: null|array{text: string, spacesBefore: int, leadingSpaces: int},
      * }>
      */
     public static function provideParseReadsTheCommentsCases(): iterable
@@ -669,7 +671,7 @@ final class YamlStringParserTest extends TestCase
 
                 YAML,
             'expectedData' => 'foo',
-            'expectedLineComment' => ['comment' => 'A comment', 'spacesBefore' => 0, 'leadingSpaces' => 1],
+            'expectedLineComment' => ['text' => 'A comment', 'indentation' => 0, 'leadingSpaces' => 1],
             'expectedTrailingComment' => null,
         ];
 
@@ -677,7 +679,7 @@ final class YamlStringParserTest extends TestCase
             'yaml' => "foo # A comment\n",
             'expectedData' => 'foo',
             'expectedLineComment' => null,
-            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+            'expectedTrailingComment' => ['text' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
         ];
 
         yield 'both comments' => [
@@ -687,8 +689,19 @@ final class YamlStringParserTest extends TestCase
 
                 YAML,
             'expectedData' => 'foo',
-            'expectedLineComment' => ['comment' => 'Above', 'spacesBefore' => 0, 'leadingSpaces' => 1],
-            'expectedTrailingComment' => ['comment' => 'Behind', 'spacesBefore' => 2, 'leadingSpaces' => 1],
+            'expectedLineComment' => ['text' => 'Above', 'indentation' => 0, 'leadingSpaces' => 1],
+            'expectedTrailingComment' => ['text' => 'Behind', 'spacesBefore' => 2, 'leadingSpaces' => 1],
+        ];
+
+        yield 'a comment line below the scalar, which trails it with one space' => [
+            'yaml' => <<<'YAML'
+                foo
+                # Below
+
+                YAML,
+            'expectedData' => 'foo',
+            'expectedLineComment' => null,
+            'expectedTrailingComment' => ['text' => 'Below', 'spacesBefore' => 1, 'leadingSpaces' => 1],
         ];
 
         yield 'a quoted scalar keeps its number sign' => [
@@ -702,21 +715,21 @@ final class YamlStringParserTest extends TestCase
             'yaml' => '"a # b" # A comment',
             'expectedData' => 'a # b',
             'expectedLineComment' => null,
-            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+            'expectedTrailingComment' => ['text' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
         ];
 
         yield 'a long double-quoted scalar with a comment behind it' => [
             'yaml' => '"'.str_repeat('a # \"', 20_000).'" # A comment',
             'expectedData' => str_repeat('a # "', 20_000),
             'expectedLineComment' => null,
-            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+            'expectedTrailingComment' => ['text' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
         ];
 
         yield 'a long single-quoted scalar with a comment behind it' => [
             'yaml' => "'".str_repeat("a # ''", 20_000)."' # A comment",
             'expectedData' => str_repeat("a # '", 20_000),
             'expectedLineComment' => null,
-            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+            'expectedTrailingComment' => ['text' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
         ];
     }
 
@@ -906,7 +919,7 @@ final class YamlStringParserTest extends TestCase
     }
 
     /**
-     * @param array{comment: string, spacesBefore: int, leadingSpaces: int} $expectedTrailingComment
+     * @param array{text: string, spacesBefore: int, leadingSpaces: int} $expectedTrailingComment
      */
     #[DataProvider('provideParseReadsTheHeaderCommentOfABlockScalarCases')]
     public function testParseReadsTheHeaderCommentOfABlockScalar(
@@ -929,7 +942,7 @@ final class YamlStringParserTest extends TestCase
      * @return iterable<string, array{
      *     yaml: string,
      *     expectedData: string,
-     *     expectedTrailingComment: array{comment: string, spacesBefore: int, leadingSpaces: int}
+     *     expectedTrailingComment: array{text: string, spacesBefore: int, leadingSpaces: int}
      * }>
      */
     public static function provideParseReadsTheHeaderCommentOfABlockScalarCases(): iterable
@@ -937,13 +950,13 @@ final class YamlStringParserTest extends TestCase
         yield 'a comment behind the header' => [
             'yaml' => "| # A comment\n  x\n",
             'expectedData' => "x\n",
-            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
+            'expectedTrailingComment' => ['text' => 'A comment', 'spacesBefore' => 1, 'leadingSpaces' => 1],
         ];
 
         yield 'a body line whose number sign sits in the header comment column stays body text' => [
             'yaml' => "|   # A comment\n       # body\n",
             'expectedData' => "# body\n",
-            'expectedTrailingComment' => ['comment' => 'A comment', 'spacesBefore' => 3, 'leadingSpaces' => 1],
+            'expectedTrailingComment' => ['text' => 'A comment', 'spacesBefore' => 3, 'leadingSpaces' => 1],
         ];
     }
 
@@ -1509,7 +1522,7 @@ final class YamlStringParserTest extends TestCase
         $this->assertSame('v', $stringNode->data, 'The comment should not end up in the value.');
         $this->assertSame(
             "first\nsecond",
-            $stringNode->trailingComment?->comment,
+            $stringNode->trailingComment?->text,
             'The column the region starts at decides which comment lines below it continue the comment.',
         );
     }
@@ -1532,7 +1545,7 @@ final class YamlStringParserTest extends TestCase
         $this->assertSame('v', $stringNode->data, 'The comment should not end up in the value.');
         $this->assertSame(
             "first\nsecond",
-            $stringNode->trailingComment?->comment,
+            $stringNode->trailingComment?->text,
             'The column the region starts at is counted in front of a quoted scalar as well.',
         );
     }
@@ -1556,7 +1569,7 @@ final class YamlStringParserTest extends TestCase
         $this->assertSame('foo bar', $stringNode->data, 'The comment should not end up in the value.');
         $this->assertSame(
             "first\nsecond",
-            $stringNode->trailingComment?->comment,
+            $stringNode->trailingComment?->text,
             'The column the region starts at only applies to its first line, not to the line the scalar closes on.',
         );
     }
@@ -1571,7 +1584,7 @@ final class YamlStringParserTest extends TestCase
         $this->assertSame('foo bar', $stringNode->data, 'The comment should end the scalar and stay out of it.');
         $this->assertSame(
             "first\nsecond",
-            $stringNode->trailingComment?->comment,
+            $stringNode->trailingComment?->text,
             'A comment on a continuation line is continued by the line below it, same as on the first line.',
         );
     }
@@ -1586,7 +1599,7 @@ final class YamlStringParserTest extends TestCase
         $this->assertInstanceOf(YamlString::class, $stringNode);
         $this->assertSame(
             'first',
-            $stringNode->trailingComment?->comment,
+            $stringNode->trailingComment?->text,
             'A comment line outside the scalar\'s own region does not continue its comment.',
         );
     }
@@ -2030,18 +2043,26 @@ final class YamlStringParserTest extends TestCase
     }
 
     /**
-     * @return null|array{comment: string, spacesBefore: int, leadingSpaces: int}
+     * @return null|array{
+     *     text: string,
+     *     spacesBefore: int,
+     *     leadingSpaces: int,
+     * }|array{text: string, indentation: int, leadingSpaces: int}
      */
-    private function readComment(?Comment $comment): ?array
+    private function readComment(LineComment|TrailingComment|null $comment): ?array
     {
-        if ($comment === null) {
-            return null;
-        }
-
-        return [
-            'comment' => $comment->comment,
-            'spacesBefore' => $comment->spacesBefore,
-            'leadingSpaces' => $comment->leadingSpaces,
-        ];
+        return match (true) {
+            $comment === null => null,
+            $comment instanceof LineComment => [
+                'text' => $comment->text,
+                'indentation' => $comment->indentation,
+                'leadingSpaces' => $comment->leadingSpaces,
+            ],
+            $comment instanceof TrailingComment => [
+                'text' => $comment->text,
+                'spacesBefore' => $comment->spacesBefore,
+                'leadingSpaces' => $comment->leadingSpaces,
+            ],
+        };
     }
 }

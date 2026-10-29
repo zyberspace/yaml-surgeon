@@ -11,8 +11,9 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\SequenceItemFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
@@ -34,7 +35,8 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlSequenceItemParser::class)]
 #[UsesClass(Tag::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlMapping::class)]
@@ -507,7 +509,7 @@ final class YamlSequenceItemParserTest extends TestCase
         $this->assertInstanceOf(YamlSequenceItem::class, $item);
         $this->assertSame(
             "Behind the indicator\nContinued",
-            $item->value->trailingComment?->comment,
+            $item->value->trailingComment?->text,
             'A comment line aligned in the file should continue the comment behind the indicator.',
         );
     }
@@ -594,7 +596,7 @@ final class YamlSequenceItemParserTest extends TestCase
         $this->assertInstanceOf(YamlSequenceItem::class, $item);
         $this->assertSame(
             'A comment',
-            $item->value->lineComment?->comment,
+            $item->value->lineComment?->text,
             'The comment line above the indicator should describe the value.',
         );
         $this->assertNull($item->lineComment, 'The item should give the comment line above it to its value.');
@@ -631,7 +633,7 @@ final class YamlSequenceItemParserTest extends TestCase
         $this->assertInstanceOf(YamlSequenceItem::class, $item);
         $this->assertSame(
             'Above the indicator',
-            $item->lineComment?->comment,
+            $item->lineComment?->text,
             'A value opening with comment lines of its own should leave the item its comment.',
         );
     }
@@ -658,12 +660,12 @@ final class YamlSequenceItemParserTest extends TestCase
         $this->assertInstanceOf(YamlSequenceItem::class, $item);
         $this->assertSame(
             'Above the tag',
-            $item->value->lineComment?->comment,
+            $item->value->lineComment?->text,
             'The value should hold the comment lines above its tag.',
         );
         $this->assertSame(
             'Above the indicator',
-            $item->lineComment?->comment,
+            $item->lineComment?->text,
             'The item should keep the comment lines above the indicator.',
         );
     }
@@ -706,7 +708,7 @@ final class YamlSequenceItemParserTest extends TestCase
         $this->assertInstanceOf(YamlSequenceItem::class, $item);
         $this->assertSame(
             'Above the indicator',
-            $item->value->lineComment?->comment,
+            $item->value->lineComment?->text,
             'A block collection should get the comment lines above the indicator, because its first entry has its own.',
         );
         $this->assertNull($item->lineComment, 'The item should give the comment lines above it to its value.');
@@ -745,7 +747,7 @@ final class YamlSequenceItemParserTest extends TestCase
         $this->assertInstanceOf(YamlSequenceItem::class, $item);
         $this->assertSame(
             $expectedComment,
-            $item->value->trailingComment?->comment,
+            $item->value->trailingComment?->text,
             'The comment behind the indicator should be the trailing comment of the value.',
         );
         $this->assertNull(
@@ -856,7 +858,7 @@ final class YamlSequenceItemParserTest extends TestCase
         $this->assertInstanceOf(YamlSequenceItem::class, $item);
         $this->assertSame(
             'Behind the indicator',
-            $item->value->trailingComment?->comment,
+            $item->value->trailingComment?->text,
             'The comment behind the indicator should end where the YAML string of the item ends.',
         );
     }
@@ -883,7 +885,7 @@ final class YamlSequenceItemParserTest extends TestCase
         $this->assertInstanceOf(YamlSequenceItem::class, $item);
         $this->assertSame(
             'Behind the indicator',
-            $item->trailingComment?->comment,
+            $item->trailingComment?->text,
             'A scalar can have its own trailing comment, so the item should keep the comment behind the indicator.',
         );
         $this->assertSame(

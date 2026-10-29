@@ -10,9 +10,10 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\PossibleAnchorsInterface;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
@@ -29,7 +30,8 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(AbstractNodeParser::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(Anchor::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(YamlNode::class)]
@@ -163,8 +165,8 @@ final class AbstractNodeParserTest extends TestCase
         $node = $this->createStub(YamlNode::class);
         $anchor = new Anchor('edited');
         $tag = new Tag('!edited');
-        $lineComment = $this->createStub(Comment::class);
-        $trailingComment = $this->createStub(Comment::class);
+        $lineComment = $this->createStub(LineComment::class);
+        $trailingComment = $this->createStub(TrailingComment::class);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -181,8 +183,8 @@ final class AbstractNodeParserTest extends TestCase
             [
                 AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                 AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
-                AbstractNodeParser::OPTION_LINE_COMMENT => $this->createStub(Comment::class),
-                AbstractNodeParser::OPTION_TRAILING_COMMENT => $this->createStub(Comment::class),
+                AbstractNodeParser::OPTION_LINE_COMMENT => $this->createStub(LineComment::class),
+                AbstractNodeParser::OPTION_TRAILING_COMMENT => $this->createStub(TrailingComment::class),
             ],
         );
         $reflection = new \ReflectionClass($lazyNode);
@@ -380,7 +382,7 @@ final class AbstractNodeParserTest extends TestCase
     public function testCreateLazyYamlNodePresetsTheLineCommentAndHandsItToTheNode(): void
     {
         $node = $this->createStub(YamlNode::class);
-        $lineComment = $this->createStub(Comment::class);
+        $lineComment = $this->createStub(LineComment::class);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -412,7 +414,7 @@ final class AbstractNodeParserTest extends TestCase
     public function testCreateLazyYamlNodeKeepsTheLineCommentTheParserRead(): void
     {
         $node = $this->createStub(YamlNode::class);
-        $lineComment = $this->createStub(Comment::class);
+        $lineComment = $this->createStub(LineComment::class);
         new \ReflectionObject($node)->getProperty('lineComment')->setRawValue($node, $lineComment);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
@@ -441,7 +443,7 @@ final class AbstractNodeParserTest extends TestCase
     public function testCreateLazyYamlNodePresetsTheTrailingCommentAndHandsItToTheNode(): void
     {
         $node = $this->createStub(YamlNode::class);
-        $trailingComment = $this->createStub(Comment::class);
+        $trailingComment = $this->createStub(TrailingComment::class);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -481,7 +483,7 @@ final class AbstractNodeParserTest extends TestCase
     public function testCreateLazyYamlNodeKeepsTheTrailingCommentTheParserRead(): void
     {
         $node = $this->createStub(YamlNode::class);
-        $trailingComment = $this->createStub(Comment::class);
+        $trailingComment = $this->createStub(TrailingComment::class);
         new \ReflectionObject($node)->getProperty('trailingComment')->setRawValue($node, $trailingComment);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
@@ -542,7 +544,7 @@ final class AbstractNodeParserTest extends TestCase
             $expectedComment,
             new \ReflectionProperty(YamlNode::class, 'trailingComment')->isLazy($lazyNode)
                 ? null
-                : [$lazyNode->trailingComment?->comment, $lazyNode->trailingComment?->spacesBefore],
+                : [$lazyNode->trailingComment?->text, $lazyNode->trailingComment?->spacesBefore],
             'Only a block collection or an empty value should take the comment behind its properties.',
         );
         $this->assertSame(
@@ -728,7 +730,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodeKeepsAHandedTrailingCommentInFrontOfACommentBehindTheProperties(): void
     {
-        $trailingComment = $this->createStub(Comment::class);
+        $trailingComment = $this->createStub(TrailingComment::class);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn(YamlMapping::class);
@@ -1142,7 +1144,7 @@ final class AbstractNodeParserTest extends TestCase
             $lazyNode->tag?->name,
             'A tag below comment lines should be cut off the YAML string.',
         );
-        $this->assertSame('c', $lazyNode->lineComment?->comment, 'The node should hold the comment above its tag.');
+        $this->assertSame('c', $lazyNode->lineComment?->text, 'The node should hold the comment above its tag.');
         $this->assertSame(
             [0 => "\n", 1 => "\n"],
             $lazyNode->lineComment->blankLines,
@@ -1151,13 +1153,13 @@ final class AbstractNodeParserTest extends TestCase
 
         new \ReflectionClass($lazyNode)->initializeLazyObject($lazyNode);
 
-        $this->assertSame('c', $node->lineComment?->comment, 'The comment survives the node being parsed.');
+        $this->assertSame('c', $node->lineComment?->text, 'The comment survives the node being parsed.');
     }
 
     public function testCreateLazyYamlNodePrefersTheHandedLineCommentOverTheOneAboveTheTag(): void
     {
         $node = $this->createStub(YamlNode::class);
-        $lineComment = $this->createStub(Comment::class);
+        $lineComment = $this->createStub(LineComment::class);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -1207,7 +1209,7 @@ final class AbstractNodeParserTest extends TestCase
 
         $this->assertSame(
             'c',
-            $lazyNode->lineComment?->comment,
+            $lazyNode->lineComment?->text,
             'The second property should not drop the comment above the first.',
         );
     }
@@ -1323,7 +1325,7 @@ final class AbstractNodeParserTest extends TestCase
         $this->assertSame("# d\nx", (string) $lazyNode->yaml, 'The first entry should read the comment below the tag.');
         $this->assertSame(
             'c',
-            $lazyNode->lineComment?->comment,
+            $lazyNode->lineComment?->text,
             'The collection should hold the comment above its tag.',
         );
     }

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeDumper;
 
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
@@ -20,14 +21,13 @@ trait WriteCommentsTrait
     /**
      * Returns the comment lines, each ending in a line break, with the blank lines between and behind them.
      *
-     * @param int $shift The number of columns the nearest block collection moved. The comment lines move by the same
-     *                   number.
+     * @param int $indentationBelow The indentation of the line below the comment, which its indentation counts from.
      */
-    protected function writeLineComment(Comment $comment, int $shift): string
+    protected function writeLineComment(LineComment $comment, int $indentationBelow): string
     {
-        $indentation = str_repeat(' ', max(0, $comment->spacesBefore + $shift));
+        $indentation = str_repeat(' ', $comment->isAtLineStart ? 0 : max(0, $indentationBelow + $comment->indentation));
 
-        $lines = explode("\n", $comment->comment);
+        $lines = explode("\n", $comment->text);
         $written = '';
         foreach ($lines as $index => $line) {
             $written .= $comment->blankLines[$index] ?? '';
@@ -44,15 +44,12 @@ trait WriteCommentsTrait
      *
      * @param int $column The column the comment starts at, in front of its spaces.
      */
-    protected function writeTrailingComment(Comment $comment, int $column): string
+    protected function writeTrailingComment(TrailingComment $comment, int $column): string
     {
-        // Without a space in front of it, a '#' sign opens no comment
-        $spacesBefore = max(1, $comment->spacesBefore);
-
         $written = '';
-        foreach (explode("\n", $comment->comment) as $index => $line) {
+        foreach (explode("\n", $comment->text) as $index => $line) {
             $written .= $index === 0 ? '' : "\n".str_repeat(' ', $column);
-            $written .= str_repeat(' ', $spacesBefore).'#';
+            $written .= str_repeat(' ', $comment->spacesBefore).'#';
             $written .= $line === '' ? '' : str_repeat(' ', $comment->leadingSpaces).$line;
         }
 
@@ -79,12 +76,12 @@ trait WriteCommentsTrait
     }
 
     /**
-     * Moves the YAML to a line of its own when it can not continue the current line. Nothing can follow a comment on
+     * Moves the YAML to a new line when it can not continue the current line. Nothing can follow a comment on
      * its line, and a comment behind a comma or a value on the same line would be read as the comment of that comma or
      * value.
      *
      * @param bool $isLineEnded    Whether a comment ends the current line. The YAML then starts at the indentation,
-     *                             unless it starts with a line break of its own.
+     *                             unless it already starts with a line break.
      * @param bool $canTakeComment Whether a comment on the current line would be read as a comment line of what
      *                             follows.
      * @param int  $indentation    The indentation of the new line.
@@ -143,9 +140,9 @@ trait WriteCommentsTrait
      */
     protected function isTrailingCommentInSource(YamlNode $node): bool
     {
-        /** @var Comment $comment */
+        /** @var TrailingComment $comment */
         $comment = $node->trailingComment;
-        $lastLine = array_last(explode("\n", $comment->comment));
+        $lastLine = array_last(explode("\n", $comment->text));
 
         return str_ends_with(
             rtrim((string) $node->yaml, " \r\n"),

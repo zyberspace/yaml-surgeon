@@ -91,7 +91,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
 
         foreach ([$node->lineComment, $valueLineComment] as $lineComment) {
             if ($lineComment !== null) {
-                yield $this->writeLineComment($lineComment, $shift);
+                yield $this->writeLineComment($lineComment, $indent);
             }
         }
 
@@ -165,7 +165,10 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
                         substr($whitespaceAfterIndicator, $lastLineBreak + 1),
                     ];
 
-                yield $inFront.$this->writeLineComment($valueCommentBehindIndicator, $shift);
+                yield $inFront.$this->writeLineComment(
+                    $valueCommentBehindIndicator,
+                    \strlen($whitespaceAfterIndicator),
+                );
 
                 $line = '';
                 $valueCommentBehindIndicator = null;
@@ -190,6 +193,9 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
 
         // The comment lines of the value continue the line of its properties, or start below the indicator or below
         // the properties
+        $whitespaceBelowComment = $format->whitespaceBeforeValue === ''
+            ? substr($lineBreakAndIndent, 1)
+            : substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1);
         if ($valueCommentBehindIndicator !== null) {
             $inFront = match (true) {
                 $properties === '' => str_contains($format->whitespaceAfterIndicator, "\n")
@@ -198,7 +204,10 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
                 str_contains($whitespace, "\n") => rtrim($whitespace, ' '),
                 default => $whitespace === '' ? ' ' : $whitespace,
             };
-            $written = $inFront.$this->writeLineComment($valueCommentBehindIndicator, $shift);
+            $written = $inFront.$this->writeLineComment(
+                $valueCommentBehindIndicator,
+                \strlen(array_last(explode("\n", $whitespaceBelowComment))),
+            );
 
             yield $written;
 
@@ -210,9 +219,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         $isBelowProperties = $properties !== '' && str_contains($whitespace, "\n");
         $valueIndent = $indent;
         $separator = match (true) {
-            $valueCommentBehindIndicator !== null => $format->whitespaceBeforeValue === ''
-                ? substr($lineBreakAndIndent, 1)
-                : substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1),
+            $valueCommentBehindIndicator !== null => $whitespaceBelowComment,
             $isLineEnded && !$startsLine => $isLineBelowIndicator
                 ? $whitespaceAfterIndicator
                 : $lineBreakAndIndent,

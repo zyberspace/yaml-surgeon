@@ -12,7 +12,8 @@ use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Format\NumberFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\NodeDumper\YamlNumberDumper;
@@ -470,8 +471,8 @@ final class YamlNumberDumperTest extends TestCase
         $node = $this->createStub(YamlNumber::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
+        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(LineComment::class));
+        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(TrailingComment::class));
         $reflection->getProperty('data')->setRawValue($node, 1);
         $reflection->getProperty('format')->setRawValue(
             $node,

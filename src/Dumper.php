@@ -227,7 +227,7 @@ readonly class Dumper
         }
 
         if ($lineComment !== null && $node->anchor === null) {
-            $lastChunk = $this->writeLineComment($lineComment, $shift);
+            $lastChunk = $this->writeLineComment($lineComment, 0);
             $lineComment = null;
 
             yield $lastChunk;
@@ -262,7 +262,7 @@ readonly class Dumper
         }
 
         if ($lineComment !== null) {
-            $lastChunk = $this->writeLineComment($lineComment, $shift);
+            $lastChunk = $this->writeLineComment($lineComment, 0);
 
             yield $lastChunk;
 

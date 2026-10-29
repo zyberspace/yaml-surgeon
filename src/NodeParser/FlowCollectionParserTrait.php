@@ -6,7 +6,7 @@ namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\Exception\ParserException;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -20,8 +20,8 @@ use YamlSurgeon\YamlReference;
 trait FlowCollectionParserTrait
 {
     /**
-     * Holds the {@see Comment} behind the comma that follows a flow entry, on the comma's own line. The two flow
-     * collection parsers cut it off the next entry and give it to the entry in front of the comma, because people
+     * Holds the {@see TrailingComment} behind the comma that follows a flow entry, on the comma's own line. The two
+     * flow collection parsers cut it off the next entry and give it to the entry in front of the comma, because people
      * write a comment on the line of the entry it describes.
      *
      * @see CommentParserTrait::stripCommentBehindSeparator()

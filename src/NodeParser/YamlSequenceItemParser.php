@@ -6,7 +6,7 @@ namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\SequenceItemFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
@@ -60,7 +60,7 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 
-        // The cut comment lines ended with their line break, so the rest starts a line of its own
+        // The cut comment lines ended with their line break, so the rest starts on a new line
         $firstLineColumn = $contentYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
         // The indicator is the first character behind the indentation. Everything the block parser hands over starts
@@ -91,8 +91,8 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
                 $firstLineColumn + $indicatorPosition + 1,
             );
 
-            /** @var Comment $indicatorLineComment */
-            $commentLineCount = substr_count($indicatorLineComment->comment, "\n") + 1;
+            /** @var TrailingComment $indicatorLineComment */
+            $commentLineCount = substr_count($indicatorLineComment->text, "\n") + 1;
             $valuePosition = 0;
             foreach ($contentYaml->lines() as $line) {
                 $valuePosition += \strlen($line);

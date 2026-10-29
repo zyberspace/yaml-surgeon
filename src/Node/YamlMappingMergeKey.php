@@ -38,8 +38,8 @@ class YamlMappingMergeKey extends YamlNode
     public function __construct(
         YamlNode $value,
         MappingKeyValuePairFormat $format = new MappingKeyValuePairFormat(),
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
         ?YamlMapping $parent = null,
         ?YamlReference $yaml = null,
     ) {

@@ -10,7 +10,8 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeDumper\YamlAliasDumper;
@@ -102,8 +103,8 @@ final class YamlAliasDumperTest extends TestCase
         $node = $this->createStub(YamlAlias::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
+        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(LineComment::class));
+        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(TrailingComment::class));
         $reflection->getProperty('name')->setRawValue($node, 'base');
 
         $this->assertSame(

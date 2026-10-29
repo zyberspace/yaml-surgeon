@@ -9,7 +9,7 @@ use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\StringFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlString;
@@ -226,7 +226,7 @@ class YamlStringParser implements NodeParserInterface
      * were written with and the column its lines were broken at. A scalar on one line comes back unchanged, with
      * nothing to record.
      *
-     * A line break between two lines becomes a space. A blank line becomes a line break of its own, so a run of `n`
+     * A line break between two lines becomes a space. A blank line becomes a line break, so a run of `n`
      * breaks yields `n - 1`. A line that ends in a backslash joins the next one with nothing in between. A plain
      * scalar loses the whitespace around each of its lines. A quoted scalar keeps everything inside its quotes except
      * the indentation of its continuation lines. All of this follows Symfony (see Parser::lexInlineQuotedString()
@@ -332,7 +332,7 @@ class YamlStringParser implements NodeParserInterface
         YamlReference $yaml,
         YamlReference $contentYaml,
         ?YamlNode $parent,
-        ?Comment $lineComment,
+        ?LineComment $lineComment,
         array $options,
     ): YamlString {
         // Only the header line gets its trailing comment cut. On the whole YAML string, stripTrailingComment() would

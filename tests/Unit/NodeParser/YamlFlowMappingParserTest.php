@@ -12,8 +12,9 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
@@ -32,7 +33,8 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlFlowMappingParser::class)]
 #[UsesClass(Anchor::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(FlowCollectionFormat::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
@@ -204,7 +206,7 @@ final class YamlFlowMappingParserTest extends TestCase
         );
         $this->assertSame(
             $expectedClosingComment,
-            $mapping->closingComment?->comment,
+            $mapping->closingComment?->text,
             'A comment behind the last pair should be kept on the mapping.',
         );
         $this->assertFalse($mapping->wasChanged, 'A freshly parsed mapping is not changed.');
@@ -280,7 +282,7 @@ final class YamlFlowMappingParserTest extends TestCase
         $this->assertSame('', $mapping->format->paddingBeforeCloser, 'The closer opens its line.');
         $this->assertSame(
             $expectedClosingComment,
-            $mapping->closingComment?->comment,
+            $mapping->closingComment?->text,
             'The comment lines behind the value of the last pair should be the closing comment.',
         );
     }
@@ -427,13 +429,13 @@ final class YamlFlowMappingParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
         $this->assertSame(
             'in front',
-            $mapping->lineComment?->comment,
+            $mapping->lineComment?->text,
             'The comment lines in front of the collection should be kept on it.',
         );
         $this->assertSame([0 => "\n"], $mapping->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame(
             'behind',
-            $mapping->trailingComment?->comment,
+            $mapping->trailingComment?->text,
             'The comment behind the closer should be kept on it as well.',
         );
     }
@@ -520,7 +522,7 @@ final class YamlFlowMappingParserTest extends TestCase
         );
         $this->assertSame(
             'behind',
-            $mapping->trailingComment?->comment,
+            $mapping->trailingComment?->text,
             'What follows the closer inside the window is the trailing comment, and the next line is not in it.',
         );
     }
@@ -536,7 +538,7 @@ final class YamlFlowMappingParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
         $this->assertSame(
             "first\nsecond",
-            $mapping->trailingComment?->comment,
+            $mapping->trailingComment?->text,
             'A comment line below the closer continues the trailing comment when its number sign lines up.',
         );
     }
@@ -820,7 +822,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 $commentBehindComma = $options[YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA];
                 $pairCalls[] = [
                     (string) $yaml,
-                    $commentBehindComma instanceof Comment ? $commentBehindComma->comment : null,
+                    $commentBehindComma instanceof TrailingComment ? $commentBehindComma->text : null,
                 ];
 
                 return new YamlFlowMappingKeyValuePair(
@@ -878,7 +880,7 @@ final class YamlFlowMappingParserTest extends TestCase
                 $commentBehindComma = $options[YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA];
                 $pairCalls[] = [
                     (string) $yaml,
-                    $commentBehindComma instanceof Comment ? $commentBehindComma->comment : null,
+                    $commentBehindComma instanceof TrailingComment ? $commentBehindComma->text : null,
                 ];
 
                 return new YamlFlowMappingKeyValuePair(
@@ -900,7 +902,7 @@ final class YamlFlowMappingParserTest extends TestCase
         $this->assertSame($expectedPairCalls, $pairCalls, 'Each pair should get at most one comment behind a comma.');
         $this->assertSame(
             $expectedClosingComment,
-            $mapping->closingComment?->comment,
+            $mapping->closingComment?->text,
             'The comment behind the trailing comma should stay with the mapping.',
         );
     }

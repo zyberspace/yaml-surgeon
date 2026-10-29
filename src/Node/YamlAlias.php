@@ -113,8 +113,8 @@ class YamlAlias extends YamlNode implements \ArrayAccess
     public function __construct(
         string $name,
         AliasFormat $format = new AliasFormat(),
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {

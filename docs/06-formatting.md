@@ -494,8 +494,8 @@ A new key gets the quotes it needs. A key can't be a block scalar, so `withKeyTy
 `isValueTrailingCommentBehindKey` applies to a block collection or an empty value whose anchor or tag stands on a line
 below the key. When the anchor or the tag stands on the line of the key, the comment always stands behind it.
 
-`whitespaceBeforeValue` holds the indentation of a value that starts a line below its properties or its comment lines.
-A block collection keeps it in its own `indentation` instead.
+`whitespaceBeforeValue` holds the indentation of a value that starts on a new line below its properties or its comment
+lines. A block collection keeps it in its own `indentation` instead.
 
 ### Block Sequence Entries
 
@@ -709,9 +709,9 @@ Without a `...` line, the blank line would belong to the document in front of it
 
 `whitespaceAfterHeader` holds the whitespace between the `---` line and what follows it: the root node, its anchor or
 tag, or its comment lines. Without a `---` line, it holds the whitespace at the start of the document.
-`whitespaceBeforeRootNode` holds the whitespace in front of a root node that starts a line of its own below its
-anchor, its tag or its comment lines. `isRootNodeCommentInFrontOfProperties` records whether the comment lines of the
-root node stand above its anchor and tag or below them.
+`whitespaceBeforeRootNode` holds the whitespace in front of a root node that starts on a new line below its anchor,
+its tag or its comment lines. `isRootNodeCommentInFrontOfProperties` records whether the comment lines of the root
+node stand above its anchor and tag or below them.
 
 `blankLinesBehindRootNode` holds the blank lines in front of the **closing comment**, the comment lines at the end of
 the document, as [Comments at the End of a File](04-comments.md#comments-at-the-end-of-a-file) shows.
@@ -775,6 +775,7 @@ YAML Surgeon writes one spelling for each of these cases:
 | A folded string or a string over several lines broken at another column | Column 60 or 100                                                    | Column 80 or 120                                                  |
 | A line break that differs from the one of the first line                | `\n` when the first line ends with `\r\n`                           | `\r\n`                                                            |
 | Spaces at the end of a line                                             | `shop:` followed by a space                                         | `shop:`                                                           |
+| A `#` sign directly behind a comma or a colon in flow style             | `[80,# HTTP`, `{"host":# Cache server`                              | `[80, # HTTP`, `{"host": # Cache server`                          |
 | Comment lines that start in different columns                           | <pre># Supported locales<br>  # The first one is the default.</pre> | <pre># Supported locales<br># The first one is the default.</pre> |
 
 In mixed case, the first letter decides the casing, and in a hexadecimal number the first letter behind `0x`. An
@@ -792,7 +793,8 @@ Line breaks are the exception, because every line of the output ends with the `l
 - [Editing YAML](02-editing.md): Convert a block collection to flow style and back with `NodeConverter`.
 - [Writing YAML](03-writing.md): Write every node from its format with `forceRecreate` to see what the formats keep.
 - [Supported YAML](08-yaml-support.md): Check which unquoted words YAML 1.2 reads as booleans, nulls or numbers.
-- [Comments](04-comments.md): Set the spaces around a `#` sign with the `withX()` methods of `Comment`.
+- [Comments](04-comments.md): Set the spaces around a `#` sign with the `withX()` methods of `LineComment` and
+  `TrailingComment`.
 
 ---
 

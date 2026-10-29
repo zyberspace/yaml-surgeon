@@ -15,7 +15,7 @@ use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlMappingMergeKey;
@@ -36,7 +36,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlMapping::class)]
 #[UsesClass(YamlMappingKeyValuePair::class)]
 #[UsesClass(BlockCollectionFormat::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]

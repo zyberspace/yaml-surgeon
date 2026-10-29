@@ -6,7 +6,7 @@ namespace YamlSurgeon\NodeDumper;
 
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlNode;
 
@@ -52,7 +52,7 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
         $line .= '[';
 
         // A comment ends its line. A comment line behind a comma or a value would be read as the comment of the entry
-        // in front, so it starts a line of its own unless that entry already ends in a comment.
+        // in front, so it starts on a new line unless that entry already ends in a comment.
         $isLineEnded = false;
         $canTakeComment = true;
         $lastIndex = array_key_last($node->data);
@@ -91,7 +91,7 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
             // The comment behind the comma describes the item in front of it
             $isLineEnded = $item->value->trailingComment !== null && !$endsInComment;
             if ($isLineEnded) {
-                /** @var Comment $trailingComment */
+                /** @var TrailingComment $trailingComment */
                 $trailingComment = $item->value->trailingComment;
 
                 yield $this->writeTrailingComment($trailingComment, \strlen($line));
@@ -100,19 +100,19 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
             $canTakeComment = $endsInComment;
         }
 
+        // Comment lines end in a line break, so the padding behind them starts a line
+        $padding = $node->closingComment === null
+            ? $this->moveIndentation($format->paddingBeforeCloser, $shift)
+            : substr($this->moveIndentation("\n".$format->paddingBeforeCloser, $shift), 1);
+
         if ($node->closingComment !== null) {
             $comment = $format->paddingBeforeClosingComment
-                .$this->writeLineComment($node->closingComment, $shift);
+                .$this->writeLineComment($node->closingComment, \strlen(array_last(explode("\n", $padding))));
 
             yield $this->breakLineInFront($comment, $isLineEnded, $canTakeComment, $lineIndent);
 
             $isLineEnded = false;
         }
-
-        // Comment lines end in a line break, so the padding behind them starts a line
-        $padding = $node->closingComment === null
-            ? $this->moveIndentation($format->paddingBeforeCloser, $shift)
-            : substr($this->moveIndentation("\n".$format->paddingBeforeCloser, $shift), 1);
         if ($isLineEnded && !str_contains($padding, "\n")) {
             $padding = "\n".str_repeat(' ', $indent);
         }

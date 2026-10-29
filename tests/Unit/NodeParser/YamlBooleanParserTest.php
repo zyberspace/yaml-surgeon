@@ -11,7 +11,8 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\BooleanFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserInterface;
@@ -24,7 +25,8 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlBooleanParser::class)]
 #[UsesClass(BooleanFormat::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
@@ -329,14 +331,14 @@ final class YamlBooleanParserTest extends TestCase
 
         $this->assertInstanceOf(YamlBoolean::class, $booleanNode);
         $this->assertTrue($booleanNode->data, 'The comments should not end up in the boolean.');
-        $this->assertSame('Above', $booleanNode->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertSame('Above', $booleanNode->lineComment?->text, 'The comment line above should be read.');
         $this->assertSame(
             [0 => "\n"],
             $booleanNode->lineComment->blankLines,
             'The blank line in front should be kept.',
         );
         $this->assertSame(2, $booleanNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
-        $this->assertSame('Behind', $booleanNode->trailingComment->comment, 'The comment behind should be read.');
+        $this->assertSame('Behind', $booleanNode->trailingComment->text, 'The comment behind should be read.');
     }
 
     public function testGetTags(): void

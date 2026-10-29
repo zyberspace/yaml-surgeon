@@ -6,7 +6,7 @@ namespace YamlSurgeon\NodeDumper;
 
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
@@ -70,18 +70,21 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
             $valueLineComment = null;
         }
 
+        // Comment lines end in a line break, so the whitespace behind them starts a line
+        $whitespaceBelowComment = substr($this->moveIndentation("\n".$format->whitespaceBefore, $shift), 1);
         $lineComments = '';
         foreach ([$node->lineComment, $valueLineComment] as $lineComment) {
             if ($lineComment !== null) {
-                $lineComments .= $this->writeLineComment($lineComment, $shift);
+                $lineComments .= $this->writeLineComment(
+                    $lineComment,
+                    \strlen(array_last(explode("\n", $whitespaceBelowComment))),
+                );
             }
         }
 
-        // Comment lines end in a line break, so the whitespace behind them starts a line
         $whitespaceBefore = $this->moveIndentation($format->whitespaceBefore, $shift);
         if ($lineComments !== '') {
-            $whitespaceBefore = $format->whitespaceBeforeLineComment.$lineComments
-                .substr($this->moveIndentation("\n".$format->whitespaceBefore, $shift), 1);
+            $whitespaceBefore = $format->whitespaceBeforeLineComment.$lineComments.$whitespaceBelowComment;
         }
 
         yield $whitespaceBefore;
@@ -104,8 +107,10 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
                 str_contains($whitespace, "\n") => rtrim($whitespace, ' '),
                 default => $whitespace === '' ? ' ' : $whitespace,
             };
-            $whitespace = $inFront.$this->writeLineComment($valueCommentBehindProperties, $shift)
-                .$whitespaceBeforeValue;
+            $whitespace = $inFront.$this->writeLineComment(
+                $valueCommentBehindProperties,
+                \strlen(array_last(explode("\n", $whitespaceBeforeValue))),
+            ).$whitespaceBeforeValue;
         } elseif (!$startsLine && str_contains($whitespace, "\n")) {
             $whitespace = $format->whitespaceBeforeValue === '' ? ' ' : rtrim($whitespace, ' ').$whitespaceBeforeValue;
         }
@@ -140,7 +145,7 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
 
         $endsInComment = $this->endsInComment($node, $options->forceRecreate);
         if ($endsInComment && !$this->isTrailingCommentCopied($value, $options->forceRecreate)) {
-            /** @var Comment $trailingComment */
+            /** @var TrailingComment $trailingComment */
             $trailingComment = $value->trailingComment;
 
             yield $this->writeTrailingComment($trailingComment, \strlen($line));

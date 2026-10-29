@@ -16,8 +16,9 @@ use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlMapping;
@@ -55,7 +56,8 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(StringFormat::class)]
 #[UsesClass(YamlStringParser::class)]
 #[UsesClass(YamlMappingParser::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
@@ -1302,7 +1304,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $this->assertSame('foo', $keyValuePair->key, 'The key should be read from the first content line.');
         $this->assertSame(
             'A comment',
-            $keyValuePair->value->lineComment?->comment,
+            $keyValuePair->value->lineComment?->text,
             'The comment line above the key should belong to the value.',
         );
         $this->assertNull($keyValuePair->lineComment, 'The pair should give the comment line above it to its value.');
@@ -1348,7 +1350,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
         $this->assertSame(
             'Above the key',
-            $keyValuePair->lineComment?->comment,
+            $keyValuePair->lineComment?->text,
             'A scalar with its own comment lines should leave the pair the comment lines above the key.',
         );
     }
@@ -1382,12 +1384,12 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
         $this->assertSame(
             'Above the tag',
-            $keyValuePair->value->lineComment?->comment,
+            $keyValuePair->value->lineComment?->text,
             'The value should hold the comment lines above its tag.',
         );
         $this->assertSame(
             'Above the key',
-            $keyValuePair->lineComment?->comment,
+            $keyValuePair->lineComment?->text,
             'The pair should keep the comment lines above the key.',
         );
     }
@@ -1437,7 +1439,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
         $this->assertSame(
             'Above the key',
-            $keyValuePair->value->lineComment?->comment,
+            $keyValuePair->value->lineComment?->text,
             'A block collection should get the comment lines above the key, because its first entry reads its own.',
         );
         $this->assertNull($keyValuePair->lineComment, 'The pair should give the comment lines above it to its value.');
@@ -1486,7 +1488,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
         $this->assertSame(
             $expectedComment,
-            $keyValuePair->value->trailingComment?->comment,
+            $keyValuePair->value->trailingComment?->text,
             'The comment behind the key should be the trailing comment of the value.',
         );
         $this->assertNull(
@@ -1593,7 +1595,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
         $this->assertSame(
             'Behind the key',
-            $keyValuePair->value->trailingComment?->comment,
+            $keyValuePair->value->trailingComment?->text,
             'The comment behind the key should end where the YAML string of the pair ends.',
         );
     }
@@ -1632,7 +1634,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
         $this->assertSame(
             "Behind the key\nContinued",
-            $keyValuePair->value->trailingComment?->comment,
+            $keyValuePair->value->trailingComment?->text,
             'A comment line aligned in the file should continue the comment behind the key.',
         );
     }
@@ -1717,7 +1719,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlMappingKeyValuePair::class, $keyValuePair);
         $this->assertSame(
             'Behind the key',
-            $keyValuePair->trailingComment?->comment,
+            $keyValuePair->trailingComment?->text,
             'A scalar can have its own trailing comment, so the pair should keep the comment behind the key.',
         );
         $this->assertSame(

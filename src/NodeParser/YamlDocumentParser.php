@@ -100,7 +100,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
                 ;
 
                 $position = $rest->start;
-                $lineCount = $trailingComment === null ? 1 : substr_count($trailingComment->comment, "\n") + 1;
+                $lineCount = $trailingComment === null ? 1 : substr_count($trailingComment->text, "\n") + 1;
                 foreach ($rest->lines($lineCount) as $directiveLine) {
                     $position += \strlen($directiveLine);
                 }

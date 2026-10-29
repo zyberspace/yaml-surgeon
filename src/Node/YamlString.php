@@ -22,8 +22,8 @@ class YamlString extends YamlNode
     public function __construct(
         string $data,
         StringFormat $format = new StringFormat(),
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {

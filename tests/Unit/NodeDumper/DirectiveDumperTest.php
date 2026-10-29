@@ -7,8 +7,9 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Directive;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\NodeDumper\DirectiveDumper;
 
 /**
@@ -25,14 +26,17 @@ final class DirectiveDumperTest extends TestCase
         string $expectedYaml,
     ): void {
         $comments = [];
-        $commentTexts = ['line' => [2, $lineComment], 'trailing' => [1, $trailingComment]];
-        foreach ($commentTexts as $name => [$spacesBefore, $text]) {
+        $commentTexts = [
+            'line' => [LineComment::class, 'indentation', 2, $lineComment],
+            'trailing' => [TrailingComment::class, 'spacesBefore', 1, $trailingComment],
+        ];
+        foreach ($commentTexts as $name => [$class, $spacesProperty, $spaces, $text]) {
             $comments[$name] = null;
             if ($text !== null) {
-                $comments[$name] = $this->createStub(Comment::class);
-                $reflection = new \ReflectionClass(Comment::class);
-                $reflection->getProperty('comment')->setRawValue($comments[$name], $text);
-                $reflection->getProperty('spacesBefore')->setRawValue($comments[$name], $spacesBefore);
+                $comments[$name] = $this->createStub($class);
+                $reflection = new \ReflectionClass($class);
+                $reflection->getProperty('text')->setRawValue($comments[$name], $text);
+                $reflection->getProperty($spacesProperty)->setRawValue($comments[$name], $spaces);
                 $reflection->getProperty('leadingSpaces')->setRawValue($comments[$name], 1);
             }
         }

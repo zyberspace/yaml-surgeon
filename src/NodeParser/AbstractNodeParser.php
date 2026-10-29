@@ -6,9 +6,10 @@ namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\PossibleAnchorsInterface;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlSequence;
@@ -51,7 +52,7 @@ abstract class AbstractNodeParser
     public const string OPTION_TAG = 'tag';
 
     /**
-     * Holds a {@see Comment} from the lines in front of the selected YAML. The node stores it as its line comment.
+     * Holds a {@see LineComment} from the lines in front of the selected YAML. The node stores it as its line comment.
      * The two item parsers use this option, because the comment above an item belongs to the item's value. Only set
      * it when the selected YAML starts with no comment lines of its own. Otherwise it replaces the comment that the
      * parser read. {@see self::createLazyYamlNode()} sets the comment on the node and removes the option before it
@@ -60,8 +61,8 @@ abstract class AbstractNodeParser
     public const string OPTION_LINE_COMMENT = 'lineComment';
 
     /**
-     * Holds a {@see Comment} from behind a key or a sequence indicator, when the value starts on a later line. The
-     * node stores it as its trailing comment. The two block parsers for pairs and items use this option for a block
+     * Holds a {@see TrailingComment} from behind a key or a sequence indicator, when the value starts on a later line.
+     * The node stores it as its trailing comment. The two block parsers for pairs and items use this option for a block
      * mapping, a block sequence or an empty value, because those never read a trailing comment themselves.
      * {@see self::createLazyYamlNode()} sets the comment on the node and removes the option before it calls the
      * parser.
@@ -213,10 +214,10 @@ abstract class AbstractNodeParser
             $reflection->getProperty('wasChanged')->setRawValue($node, $lazy->wasChanged);
             $reflection->getProperty('anchor')->setRawValue($node, $lazy->anchor);
             $reflection->getProperty('tag')->setRawValue($node, $lazy->tag);
-            if ($lineComment instanceof Comment) {
+            if ($lineComment instanceof LineComment) {
                 $reflection->getProperty('lineComment')->setRawValue($node, $lazy->lineComment);
             }
-            if ($trailingComment instanceof Comment) {
+            if ($trailingComment instanceof TrailingComment) {
                 $reflection->getProperty('trailingComment')->setRawValue($node, $lazy->trailingComment);
             }
             if ($node instanceof PossibleAnchorsInterface) {
@@ -232,10 +233,10 @@ abstract class AbstractNodeParser
         if ($lazy instanceof PossibleAnchorsInterface) {
             $reflection->getProperty('possibleAnchors')->setRawValueWithoutLazyInitialization($lazy, $possibleAnchors);
         }
-        if ($lineComment instanceof Comment) {
+        if ($lineComment instanceof LineComment) {
             $reflection->getProperty('lineComment')->setRawValueWithoutLazyInitialization($lazy, $lineComment);
         }
-        if ($trailingComment instanceof Comment) {
+        if ($trailingComment instanceof TrailingComment) {
             $reflection->getProperty('trailingComment')->setRawValueWithoutLazyInitialization($lazy, $trailingComment);
         }
 
@@ -298,9 +299,9 @@ abstract class AbstractNodeParser
     /**
      * Removes the node properties written in front of a node, its anchor and its tag, from the selected YAML.
      *
-     * @return array{0: YamlReference, 1: null|Anchor, 2: null|Tag, 3: null|Comment} The YAML behind the properties,
-     *                                                                               the properties, and the comment
-     *                                                                               lines in front of them, if any.
+     * @return array{0: YamlReference, 1: null|Anchor, 2: null|Tag, 3: null|LineComment} The YAML behind the properties,
+     *                                                                                   the properties, and the comment
+     *                                                                                   lines in front of them, if any.
      *
      * @throws ParserException When comment lines stand between the two properties.
      */
@@ -504,11 +505,12 @@ abstract class AbstractNodeParser
     }
 
     /**
-     * @return array{0: YamlReference, 1: string, 2: null|Comment} The YAML from its first content line on, the
-     *                                                             whitespace in front of that line, and the comment
-     *                                                             lines in front of it. The whitespace holds the blank
-     *                                                             lines only when there is no comment, because a
-     *                                                             comment keeps the blank lines around it.
+     * @return array{0: YamlReference, 1: string, 2: null|LineComment} The YAML from its first content line on, the
+     *                                                                 whitespace in front of that line, and the
+     *                                                                 comment lines in front of it. The whitespace
+     *                                                                 holds the blank lines only when there is no
+     *                                                                 comment, because a comment keeps the blank lines
+     *                                                                 around it.
      */
     private function skipLinesInFront(YamlReference $yaml): array
     {

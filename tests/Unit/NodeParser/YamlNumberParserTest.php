@@ -13,8 +13,9 @@ use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\NumberFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\NodeParser\AbstractNodeParser;
 use YamlSurgeon\NodeParser\DefaultPriority;
@@ -27,7 +28,8 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlNumberParser::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlNumber::class)]
@@ -1125,10 +1127,10 @@ final class YamlNumberParserTest extends TestCase
         $this->assertInstanceOf(YamlNumber::class, $numberNode);
         $this->assertSame(1000, $numberNode->data, 'The comments should not end up in the number.');
         $this->assertTrue($numberNode->format->splitByUnderscore, 'The format should be read from the number alone.');
-        $this->assertSame('Above', $numberNode->lineComment?->comment, 'The comment line above should be read.');
+        $this->assertSame('Above', $numberNode->lineComment?->text, 'The comment line above should be read.');
         $this->assertSame([0 => "\n"], $numberNode->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame(2, $numberNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
-        $this->assertSame('Behind', $numberNode->trailingComment->comment, 'The comment behind should be read.');
+        $this->assertSame('Behind', $numberNode->trailingComment->text, 'The comment behind should be read.');
     }
 
     public function testGetTags(): void

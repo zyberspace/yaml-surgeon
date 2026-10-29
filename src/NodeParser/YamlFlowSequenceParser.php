@@ -57,7 +57,7 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
         $itemParser = $this->nodeParsers->getParser(YamlFlowSequenceItem::class);
 
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
-        // The cut comment lines ended with their line break, so the rest starts a line of its own
+        // The cut comment lines ended with their line break, so the rest starts on a new line
         $firstLineColumn = $contentYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
         [$opener, $closer] = $this->findBrackets($contentYaml);
@@ -84,7 +84,7 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
         //   ]
         //
         // An entry that ends in a comment of its own (`80 # own` over `, # HTTP`) keeps that comment. The comment
-        // behind the comma is then on a line of its own, so it stays with the next entry.
+        // behind the comma then sits on a line below the entry, so it stays with the next entry.
         $commentsBehindCommas = [];
         foreach ($entryYamls as $index => $entryYaml) {
             if ($index > 0 && !$this->endsInComment($entryYamls[$index - 1])) {
@@ -101,7 +101,7 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
             );
         }
 
-        // Without a trailing comma, the comment lines in front of the closer are at the end of the last entry. They
+        // Without a trailing comma, the comment lines above the closer are at the end of the last entry. They
         // move to the padding, unless they continue the trailing comment of the value. A value without content keeps
         // them as its own comment lines.
         $lastIndex = \count($entryYamls) - 1;
@@ -125,7 +125,7 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
 
         [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
 
-        // The first item on a line of its own shows how far the items sit to the right of the key or "-"
+        // The first item that starts a line shows how far the items sit to the right of the key or "-"
         $format = new FlowCollectionFormat()
             ->withHasTrailingComma($hasTrailingComma)
             ->withPaddingBeforeClosingComment($paddingBeforeClosingComment)
@@ -168,7 +168,12 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
             format: $format,
             lineComment: $lineComment,
             trailingComment: $trailingComment,
-            closingComment: $commentRun === null ? null : $this->stripLineComments($commentRun)[1],
+            closingComment: $commentRun === null
+                ? null
+                : $this->stripLineComments(
+                    $commentRun,
+                    indentationBelow: \strlen(array_last(explode("\n", $paddingBeforeCloser))),
+                )[1],
             parent: $parent,
             yaml: $yaml,
         );

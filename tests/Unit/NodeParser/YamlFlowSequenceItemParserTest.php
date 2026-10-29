@@ -13,8 +13,9 @@ use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
@@ -34,7 +35,8 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlFlowSequenceItemParser::class)]
 #[UsesClass(Anchor::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(FlowCollectionFormat::class)]
 #[UsesClass(FlowSequenceItemFormat::class)]
@@ -207,7 +209,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
         $this->assertSame(
             'about the entry below',
-            $item->value->lineComment?->comment,
+            $item->value->lineComment?->text,
             'A comment run in front of an entry should describe its value.',
         );
         $this->assertNull($item->lineComment, 'The item should give the comment run in front of it to its value.');
@@ -360,7 +362,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
         $this->assertSame(
             'in front of the entry',
-            $item->lineComment?->comment,
+            $item->lineComment?->text,
             'A value opening with comment lines behind its anchor or tag should leave the item the comment in front.',
         );
     }
@@ -404,7 +406,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
      */
     public function testParseHandsTheCommentBehindTheCommaToTheValue(): void
     {
-        $comment = new Comment('HTTP');
+        $comment = new TrailingComment('HTTP');
         $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
 
         $item = $parser->parse(

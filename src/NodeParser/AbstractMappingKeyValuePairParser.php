@@ -7,8 +7,9 @@ namespace YamlSurgeon\NodeParser;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
@@ -58,7 +59,7 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 
-        // The cut comment lines ended with their line break, so the rest starts a line of its own
+        // The cut comment lines ended with their line break, so the rest starts on a new line
         $firstLineColumn = $contentYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
         // A key is always written on one line, so a quote that opens it has to close on that line as well.
@@ -154,8 +155,8 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
                 $firstLineColumn + $keyLength + 1,
             );
 
-            /** @var Comment $keyLineComment */
-            $commentLineCount = substr_count($keyLineComment->comment, "\n") + 1;
+            /** @var TrailingComment $keyLineComment */
+            $commentLineCount = substr_count($keyLineComment->text, "\n") + 1;
             $i = 0;
             foreach ($contentYaml->lines() as $line) {
                 $i += \strlen($line);
@@ -337,8 +338,8 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         YamlNode $value,
         YamlMapping $parent,
         YamlReference $yaml,
-        ?Comment $lineComment,
-        ?Comment $trailingComment,
+        ?LineComment $lineComment,
+        ?TrailingComment $trailingComment,
         ?Tag $keyTag,
     ): YamlNode;
 

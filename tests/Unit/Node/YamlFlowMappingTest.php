@@ -14,7 +14,7 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\StringFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
@@ -33,7 +33,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlFlowMapping::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlFlowMappingKeyValuePair::class)]
 #[UsesClass(FlowCollectionFormat::class)]
@@ -516,7 +516,7 @@ final class YamlFlowMappingTest extends TestCase
 
     public function testAClosingCommentIsKeptWithoutMarkingTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done');
+        $closingComment = new LineComment('done');
 
         $node = new YamlFlowMapping(closingComment: $closingComment);
 
@@ -530,7 +530,7 @@ final class YamlFlowMappingTest extends TestCase
 
     public function testSettingAClosingCommentMarksTheNodeAsChanged(): void
     {
-        $closingComment = new Comment('done');
+        $closingComment = new LineComment('done');
 
         $node = new YamlFlowMapping();
         $this->assertNull($node->closingComment, 'A collection without a closing comment carries none.');
@@ -543,7 +543,7 @@ final class YamlFlowMappingTest extends TestCase
 
     public function testAClosingCommentCanBeRemoved(): void
     {
-        $closingComment = new Comment('done');
+        $closingComment = new LineComment('done');
 
         $node = new YamlFlowMapping(closingComment: $closingComment);
 

@@ -86,7 +86,7 @@ abstract class YamlNode
         }
     }
 
-    public ?Comment $lineComment {
+    public ?LineComment $lineComment {
         set {
             $this->lineComment = $value;
 
@@ -94,7 +94,7 @@ abstract class YamlNode
         }
     }
 
-    public ?Comment $trailingComment {
+    public ?TrailingComment $trailingComment {
         set {
             $this->trailingComment = $value;
 
@@ -110,8 +110,8 @@ abstract class YamlNode
     public function __construct(
         mixed $data,
         object $format,
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
         public protected(set) ?self $parent = null,
         public readonly ?YamlReference $yaml = null,
     ) {

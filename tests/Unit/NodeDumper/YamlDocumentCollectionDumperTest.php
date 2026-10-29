@@ -12,8 +12,8 @@ use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\DocumentCollectionFormat;
 use YamlSurgeon\Format\DocumentFormat;
-use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Directive;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlNode;
@@ -238,7 +238,7 @@ final class YamlDocumentCollectionDumperTest extends TestCase
     ): void {
         $options = new DumpOptions();
 
-        $comment = $this->createStub(Comment::class);
+        $comment = $this->createStub(LineComment::class);
 
         $directives = [];
         if ($directiveBlankLines !== null) {
@@ -601,7 +601,7 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         $directive = $this->createStub(Directive::class);
         $reflection = new \ReflectionClass(Directive::class);
         $reflection->getProperty('blankLinesBefore')->setRawValue($directive, "\n");
-        $reflection->getProperty('lineComment')->setRawValue($directive, $this->createStub(Comment::class));
+        $reflection->getProperty('lineComment')->setRawValue($directive, $this->createStub(LineComment::class));
 
         $format = $this->createStub(DocumentFormat::class);
         new \ReflectionProperty(DocumentFormat::class, 'blankLinesBeforeStartMarker')->setRawValue($format, '');

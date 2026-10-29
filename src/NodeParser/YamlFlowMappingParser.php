@@ -6,7 +6,8 @@ namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
@@ -60,7 +61,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         }
 
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
-        // The cut comment lines ended with their line break, so the rest starts a line of its own
+        // The cut comment lines ended with their line break, so the rest starts on a new line
         $firstLineColumn = $contentYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
         if ($this->readBracelessOption($options)) {
@@ -100,7 +101,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         //   }
         //
         // A pair that ends in a comment of its own (`http: 80 # own` over `, # HTTP`) keeps that comment. The comment
-        // behind the comma is then on a line of its own, so it stays with the next pair.
+        // behind the comma then sits on a line below the pair, so it stays with the next pair.
         //
         // `{b: c,,d: e}` and `{,}` hold a comma too many, which makes no pair, while `[1,,2]` holds a null entry. The
         // comment behind such a comma goes to the last pair in front of it, so the empty entries are dropped only
@@ -134,7 +135,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             );
         }
 
-        // Without a trailing comma, the comment lines in front of the closer are at the end of the last pair. They
+        // Without a trailing comma, the comment lines above the closer are at the end of the last pair. They
         // move to the padding, unless they continue the trailing comment of the value. A value without content keeps
         // them as its own comment lines.
         if (!$hasTrailingComma && $previousIndex !== null) {
@@ -162,7 +163,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
 
         [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
 
-        // The first pair on a line of its own shows how far the pairs sit to the right of the key or "-"
+        // The first pair that starts a line shows how far the pairs sit to the right of the key or "-"
         $format = new FlowCollectionFormat()
             ->withHasTrailingComma($hasTrailingComma)
             ->withPaddingBeforeClosingComment($paddingBeforeClosingComment)
@@ -187,16 +188,21 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             $yaml,
             $lineComment,
             $trailingComment,
-            $commentRun === null ? null : $this->stripLineComments($commentRun)[1],
+            $commentRun === null
+                ? null
+                : $this->stripLineComments(
+                    $commentRun,
+                    indentationBelow: \strlen(array_last(explode("\n", $paddingBeforeCloser))),
+                )[1],
             $commentsBehindCommas,
         );
     }
 
     /**
-     * @param array<int, YamlReference> $entryYamls
-     * @param array<string, mixed>      $options
-     * @param null|YamlNode<mixed>      $parent
-     * @param array<int, null|Comment>  $commentsBehindCommas
+     * @param array<int, YamlReference>        $entryYamls
+     * @param array<string, mixed>             $options
+     * @param null|YamlNode<mixed>             $parent
+     * @param array<int, null|TrailingComment> $commentsBehindCommas
      */
     private function createMapping(
         array $entryYamls,
@@ -206,9 +212,9 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         array $options,
         ?YamlNode $parent,
         YamlReference $yaml,
-        ?Comment $lineComment,
-        ?Comment $trailingComment = null,
-        ?Comment $closingComment = null,
+        ?LineComment $lineComment,
+        ?TrailingComment $trailingComment = null,
+        ?LineComment $closingComment = null,
         array $commentsBehindCommas = [],
     ): YamlFlowMapping {
         if ($this->nodeParsers === null) {

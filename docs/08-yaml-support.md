@@ -15,7 +15,7 @@ shows which parts of YAML you can use and where the two libraries read a file di
 
 YAML Surgeon reads every part of YAML that a configuration file uses:
 
-- Mappings and sequences, both on lines of their own and in brackets (`{a: 1}`, `[1, 2]`);
+- Mappings and sequences, with each entry on a new line or with the entries in brackets (`{a: 1}`, `[1, 2]`);
 - Strings without quotes, in single quotes and in double quotes, and block scalars (`|`, `>`);
 - Integers, floats, hexadecimal (`0x1A`) and octal (`0o14`) numbers, `.inf` and `.nan`;
 - Booleans and nulls;

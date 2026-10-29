@@ -14,8 +14,9 @@ use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
@@ -41,7 +42,8 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(AbstractFlowMappingKeyValuePairParser::class)]
 #[CoversClass(YamlFlowMappingKeyValuePairParser::class)]
 #[UsesClass(Anchor::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
 #[UsesClass(ParserException::class)]
@@ -316,7 +318,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
         $this->assertSame(
             'about the pair below',
-            $pair->value->lineComment?->comment,
+            $pair->value->lineComment?->text,
             'The comment lines in front of a pair should belong to its value.',
         );
         $this->assertNull($pair->lineComment, 'The pair should give the comment lines in front of it to its value.');
@@ -398,7 +400,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
      */
     public function testParseHandsTheCommentBehindTheCommaToTheValue(): void
     {
-        $comment = new Comment('HTTP');
+        $comment = new TrailingComment('HTTP');
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $pair = $parser->parse(
@@ -425,7 +427,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
      */
     public function testParseKeepsTheCommentBehindTheColonOnThePair(): void
     {
-        $commentBehindComma = new Comment('Port');
+        $commentBehindComma = new TrailingComment('Port');
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $pair = $parser->parse(
@@ -440,7 +442,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
         $this->assertSame(
             "HTTP\nweb",
-            $pair->trailingComment?->comment,
+            $pair->trailingComment?->text,
             'The pair should keep the comment behind the colon, with the line below whose \'#\' sign is aligned.',
         );
         $this->assertSame(
@@ -464,7 +466,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
     #[DataProvider('provideParseHandsACommentToAnEmptyValueCases')]
     public function testParseHandsACommentToAnEmptyValue(
         string $yaml,
-        ?Comment $commentBehindComma,
+        ?TrailingComment $commentBehindComma,
         string $expectedComment,
     ): void {
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
@@ -478,14 +480,14 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
         $this->assertSame(
             $expectedComment,
-            $pair->value->trailingComment?->comment,
+            $pair->value->trailingComment?->text,
             'An empty value should take the comment.',
         );
         $this->assertNull($pair->trailingComment, 'The pair should give the comment to its empty value.');
     }
 
     /**
-     * @return iterable<string, array{yaml: string, commentBehindComma: null|Comment, expectedComment: string}>
+     * @return iterable<string, array{yaml: string, commentBehindComma: null|TrailingComment, expectedComment: string}>
      */
     public static function provideParseHandsACommentToAnEmptyValueCases(): iterable
     {
@@ -497,14 +499,14 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
 
         yield 'the comment behind the comma' => [
             'yaml' => "\n  http:",
-            'commentBehindComma' => new Comment('HTTP'),
+            'commentBehindComma' => new TrailingComment('HTTP'),
             'expectedComment' => 'HTTP',
         ];
     }
 
     public function testParseKeepsTheCommentBehindTheColonWhenTheEmptyValueHoldsTheOneBehindTheComma(): void
     {
-        $commentBehindComma = new Comment('Port');
+        $commentBehindComma = new TrailingComment('Port');
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $pair = $parser->parse(
@@ -521,7 +523,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         );
         $this->assertSame(
             'HTTP',
-            $pair->trailingComment?->comment,
+            $pair->trailingComment?->text,
             'The pair should keep the comment behind the colon.',
         );
     }
@@ -688,12 +690,12 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
         $this->assertSame(
             'in front of the pair',
-            $pair->lineComment?->comment,
+            $pair->lineComment?->text,
             'The pair should keep the comment lines in front of it.',
         );
         $this->assertSame(
             'in front of the anchor',
-            $pair->value->lineComment?->comment,
+            $pair->value->lineComment?->text,
             'The value should hold the comment lines in front of its anchor.',
         );
     }
@@ -708,7 +710,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
         $this->assertSame(
             'in front of the pair',
-            $pair->lineComment?->comment,
+            $pair->lineComment?->text,
             'A value with its own comment lines behind its anchor or tag should leave the pair the comment in front.',
         );
     }

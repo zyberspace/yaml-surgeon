@@ -38,8 +38,8 @@ class YamlFlowMappingMergeKey extends YamlNode
     public function __construct(
         YamlNode $value,
         FlowMappingKeyValuePairFormat $format = new FlowMappingKeyValuePairFormat(),
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
         ?YamlFlowMapping $parent = null,
         ?YamlReference $yaml = null,
     ) {

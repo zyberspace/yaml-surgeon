@@ -6,7 +6,7 @@ namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
@@ -60,7 +60,7 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         // block style the block splitter hands such a line to the block that follows.
         $entryYaml = $lineComment === null ? $yaml : $contentYaml;
 
-        // The cut comment lines ended with their line break, so the rest starts a line of its own
+        // The cut comment lines ended with their line break, so the rest starts on a new line
         $firstLineColumn = $entryYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
         $whitespaceBeforeLineComment = $lineComment === null ? '' : $this->readBlankLinesInFront($yaml);
@@ -96,7 +96,7 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         // The comment behind the comma describes this entry, but the YAML string of this entry ends at the comma
         // and does not hold it. So the sequence parser cuts it off the next entry and passes it in for the value.
         $commentBehindComma = $options[self::OPTION_COMMENT_BEHIND_COMMA] ?? null;
-        $valueTrailingComment = $commentBehindComma instanceof Comment ? $commentBehindComma : null;
+        $valueTrailingComment = $commentBehindComma instanceof TrailingComment ? $commentBehindComma : null;
 
         $valueOptions = [
             self::OPTION_FIRST_LINE_COLUMN => $this->columnOf($entryYaml, $valueStart, $firstLineColumn),

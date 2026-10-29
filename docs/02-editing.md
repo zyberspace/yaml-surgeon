@@ -205,8 +205,8 @@ $config['cache'] = $cache;
 ```
 
 A new key goes to the end of its mapping. A **flow collection** such as `[en, de, fr]` holds its entries inside
-brackets or braces, so a new entry goes inside them too. A **block collection** such as `shop` puts each entry on a
-line of its own, so a new entry gets a new line.
+brackets or braces, so a new entry goes inside them too. A **block collection** such as `shop` starts each entry on a
+new line, so a new entry starts a new line too.
 
 A flow collection can't hold a block collection. Adding a `YamlMapping` or a `YamlSequence` to a `YamlFlowMapping` or
 a `YamlFlowSequence` throws an `\InvalidArgumentException` with a message such as
@@ -368,19 +368,20 @@ $documents[] = new YamlDocument($staging);
 +name: staging
 ```
 
-The new document has no `---` line of its own, so `Dumper` writes one to separate it from the document in front of it.
-Set `hasStartMarker` to `true` for a `---` line that belongs to the document, and `hasEndMarker` for a `...` line that
-ends it. Each comment next to these two lines has a property on the document, as
+The new document has no `---` line, because `hasStartMarker` is `false` by default. `Dumper` still writes a `---` line
+in front of it, to separate it from the document above. Set `hasStartMarker` to `true` when the `---` line belongs to
+the document, and `hasEndMarker` to `true` for a `...` line that ends it. Each comment next to these two lines has a
+property on the document, as
 [Comments Next to the Document Markers](04-comments.md#comments-next-to-the-document-markers) shows. This example adds
 a comment line above the `---` line:
 
 ```php
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
 
 $documents[] = new YamlDocument(
     $staging,
     hasStartMarker: true,
-    startMarkerLineComment: new Comment('Staging')->withSpacesBefore(0),
+    startMarkerLineComment: new LineComment('Staging'),
 );
 ```
 
@@ -394,12 +395,13 @@ $documents[] = new YamlDocument(
 +name: staging
 ```
 
-`withSpacesBefore(0)` starts the comment in the first column. `Dumper` also writes a `...` line, because without it
-the parser would read the comment as the last line of the document in front of it.
+A `LineComment` records comment lines, the lines that hold only a comment. A new one has an `indentation` of `0`, so
+it lines up with the `---` line below it. `Dumper` also writes a `...` line, because without it the parser would read
+the comment as the last line of the document in front of it.
 
 The comments next to the `---` line and the [directives](08-yaml-support.md#directives) of a document, such as
 `%YAML 1.2`, need that line. Creating a document without a `---` line that holds one of them throws an
-`InvalidArgumentException`, and so does setting `hasStartMarker` to `false` on such a document:
+`\InvalidArgumentException`, and so does setting `hasStartMarker` to `false` on such a document:
 
 ```text
 A YamlDocument without a "---" line can not have directives, nor comments, blank lines or spaces around that line.

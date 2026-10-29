@@ -21,8 +21,8 @@ class YamlNumber extends YamlNode
     public function __construct(
         float|int $data,
         NumberFormat $format = new NumberFormat(),
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {

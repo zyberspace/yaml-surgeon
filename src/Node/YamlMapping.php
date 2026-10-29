@@ -65,8 +65,8 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
     public function __construct(
         mixed $data = [],
         BlockCollectionFormat $format = new BlockCollectionFormat(),
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
         ?YamlNode $parent = null,
         ?YamlReference $yaml = null,
     ) {

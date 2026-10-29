@@ -34,7 +34,7 @@ class FlowSequenceItemFormat
     public private(set) bool $isValueCommentBehindProperties = false;
 
     /**
-     * The whitespace in front of a value that starts a line of its own below its properties or its comment lines, such
+     * The whitespace in front of a value that starts on a new line below its properties or its comment lines, such
      * as the "  " of `[!t` over `  a]`. Below the properties it holds the blank lines too, as the "\n  " of `[!t` over
      * a blank line over `  a]`. Comment lines keep the blank lines behind them. It is empty when the value follows on
      * the line of its properties.

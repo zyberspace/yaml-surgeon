@@ -7,6 +7,7 @@ namespace YamlSurgeon;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
@@ -194,8 +195,8 @@ class NodeConverter
 
             $trailingComment = $lastEntry->value->trailingComment;
             $lastEntry->value->trailingComment = $trailingComment === null
-                ? $closingComment->withSpacesBefore(1)->withBlankLines([])
-                : $trailingComment->withComment($trailingComment->comment."\n".$closingComment->comment);
+                ? new TrailingComment($closingComment->text)->withLeadingSpaces($closingComment->leadingSpaces)
+                : $trailingComment->withText($trailingComment->text."\n".$closingComment->text);
         }
 
         return $blockMapping;
@@ -253,8 +254,8 @@ class NodeConverter
 
             $trailingComment = $lastEntry->value->trailingComment;
             $lastEntry->value->trailingComment = $trailingComment === null
-                ? $closingComment->withSpacesBefore(1)->withBlankLines([])
-                : $trailingComment->withComment($trailingComment->comment."\n".$closingComment->comment);
+                ? new TrailingComment($closingComment->text)->withLeadingSpaces($closingComment->leadingSpaces)
+                : $trailingComment->withText($trailingComment->text."\n".$closingComment->text);
         }
 
         return $blockSequence;

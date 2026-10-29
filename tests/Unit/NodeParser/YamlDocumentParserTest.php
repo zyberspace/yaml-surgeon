@@ -15,9 +15,10 @@ use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Node\Anchor;
-use YamlSurgeon\Node\Comment;
 use YamlSurgeon\Node\Directive;
+use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlMapping;
@@ -37,7 +38,8 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlDocumentParser::class)]
 #[UsesClass(Anchor::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(Directive::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(DocumentFormat::class)]
@@ -670,7 +672,7 @@ final class YamlDocumentParserTest extends TestCase
         );
         $this->assertSame(
             $expectedComment,
-            $document->closingComment?->comment,
+            $document->closingComment?->text,
             'The document should hold the comment lines behind the root node.',
         );
     }
@@ -760,7 +762,7 @@ final class YamlDocumentParserTest extends TestCase
         $this->assertInstanceOf(YamlDocument::class, $document);
         $this->assertSame(
             'c',
-            $document->closingComment?->comment,
+            $document->closingComment?->text,
             'The comment lines behind the root node should end where the document ends.',
         );
     }
@@ -793,7 +795,7 @@ final class YamlDocumentParserTest extends TestCase
         );
         $this->assertSame(
             'c',
-            $document->closingComment?->comment,
+            $document->closingComment?->text,
             'The document should hold the comment lines of a body without content.',
         );
     }
@@ -931,7 +933,7 @@ final class YamlDocumentParserTest extends TestCase
         );
         $this->assertSame(
             'c',
-            $document->closingComment?->comment,
+            $document->closingComment?->text,
             'The document should hold the comment lines behind a root block collection.',
         );
     }
@@ -977,7 +979,7 @@ final class YamlDocumentParserTest extends TestCase
         $this->assertInstanceOf(YamlDocument::class, $document);
         $this->assertSame(
             $expectedComment,
-            $document->startMarkerTrailingComment?->comment,
+            $document->startMarkerTrailingComment?->text,
             'The document should hold the comment behind the marker, whatever its root node is.',
         );
         $this->assertSame(
@@ -1123,8 +1125,8 @@ final class YamlDocumentParserTest extends TestCase
         );
 
         $this->assertInstanceOf(YamlDocument::class, $document);
-        $this->assertSame('c', $document->startMarkerTrailingComment?->comment, 'The "---" line keeps its comment.');
-        $this->assertSame('d', $document->endMarkerTrailingComment?->comment, 'The "..." line keeps its comment.');
+        $this->assertSame('c', $document->startMarkerTrailingComment?->text, 'The "---" line keeps its comment.');
+        $this->assertSame('d', $document->endMarkerTrailingComment?->text, 'The "..." line keeps its comment.');
     }
 
     /**
@@ -1161,8 +1163,8 @@ final class YamlDocumentParserTest extends TestCase
             array_map(static fn (Directive $directive): array => [
                 'text' => $directive->text,
                 'blankLinesBefore' => $directive->blankLinesBefore,
-                'lineComment' => $directive->lineComment?->comment,
-                'trailingComment' => $directive->trailingComment?->comment,
+                'lineComment' => $directive->lineComment?->text,
+                'trailingComment' => $directive->trailingComment?->text,
             ], $document->directives),
             'Each directive should hold its text and the comments and blank lines around it.',
         );
@@ -1173,7 +1175,7 @@ final class YamlDocumentParserTest extends TestCase
         );
         $this->assertSame(
             $expectedLineComment,
-            $document->startMarkerLineComment?->comment,
+            $document->startMarkerLineComment?->text,
             'The document should hold the comment lines above the "---" line.',
         );
         $this->assertSame("foo\n", (string) $document->data->yaml, 'The root node should start below the marker.');
@@ -1370,8 +1372,8 @@ final class YamlDocumentParserTest extends TestCase
             $expected,
             [
                 'blankLines' => $document->format->blankLinesBehindEndMarker,
-                'trailingComment' => $document->endMarkerTrailingComment?->comment,
-                'closingComment' => $document->endMarkerClosingComment?->comment,
+                'trailingComment' => $document->endMarkerTrailingComment?->text,
+                'closingComment' => $document->endMarkerClosingComment?->text,
             ],
             'The document should hold the comments and the blank lines of its "..." line.',
         );
@@ -1462,11 +1464,11 @@ final class YamlDocumentParserTest extends TestCase
         $this->assertSame(
             $expected,
             [
-                'startMarkerLineComment' => $document->startMarkerLineComment?->comment,
-                'startMarkerTrailingComment' => $document->startMarkerTrailingComment?->comment,
+                'startMarkerLineComment' => $document->startMarkerLineComment?->text,
+                'startMarkerTrailingComment' => $document->startMarkerTrailingComment?->text,
                 'whitespaceBehindStartMarker' => $document->format->whitespaceBehindStartMarker,
-                'endMarkerTrailingComment' => $document->endMarkerTrailingComment?->comment,
-                'endMarkerClosingComment' => $document->endMarkerClosingComment?->comment,
+                'endMarkerTrailingComment' => $document->endMarkerTrailingComment?->text,
+                'endMarkerClosingComment' => $document->endMarkerClosingComment?->text,
                 'rootNode' => (string) $document->data->yaml,
             ],
             'A document in the middle of the YAML should read its markers and its root node from its own bytes only.',
@@ -1876,7 +1878,7 @@ final class YamlDocumentParserTest extends TestCase
             $document->format->whitespaceBeforeRootNode,
             'The document should hold the whitespace in front of the root node below its properties.',
         );
-        $this->assertSame('c', $document->data->lineComment?->comment, 'The root node should hold the comment.');
+        $this->assertSame('c', $document->data->lineComment?->text, 'The root node should hold the comment.');
     }
 
     /**

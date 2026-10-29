@@ -36,8 +36,8 @@ class YamlSequenceItem extends YamlNode
     public function __construct(
         YamlNode $value,
         SequenceItemFormat $format = new SequenceItemFormat(),
-        ?Comment $lineComment = null,
-        ?Comment $trailingComment = null,
+        ?LineComment $lineComment = null,
+        ?TrailingComment $trailingComment = null,
         ?YamlSequence $parent = null,
         ?YamlReference $yaml = null,
     ) {

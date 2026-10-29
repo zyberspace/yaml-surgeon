@@ -11,7 +11,8 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Format\StringFormat;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeDumper\YamlStringDumper;
@@ -284,8 +285,8 @@ final class YamlStringDumperTest extends TestCase
         $node = $this->createStub(YamlString::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(Comment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(Comment::class));
+        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(LineComment::class));
+        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(TrailingComment::class));
         $reflection->getProperty('data')->setRawValue($node, 'foo');
         $reflection->getProperty('format')->setRawValue(
             $node,
@@ -302,9 +303,9 @@ final class YamlStringDumperTest extends TestCase
 
     public function testDumpWritesTheCommentBehindTheHeaderOfABlockScalar(): void
     {
-        $comment = $this->createStub(Comment::class);
-        $reflection = new \ReflectionClass(Comment::class);
-        $reflection->getProperty('comment')->setRawValue($comment, 'c');
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, 'c');
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 2);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 

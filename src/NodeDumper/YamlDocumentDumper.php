@@ -151,7 +151,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
                 $lastLineBreak = strrpos($inFront, "\n");
                 $indentationStart = $lastLineBreak === false ? 0 : $lastLineBreak + 1;
                 $inFront = substr($inFront, 0, $indentationStart)
-                    .$this->writeLineComment($lineComment, $shift)
+                    .$this->writeLineComment($lineComment, \strlen($inFront) - $indentationStart)
                     .substr($inFront, $indentationStart);
                 $lineComment = null;
             }
@@ -171,6 +171,13 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             $chunks[] = $written;
         }
 
+        // A block collection starts on a new line and takes the indentation on record as the column of its
+        // entries. Any other root node writes its comment lines in front of the whitespace before it.
+        $whitespaceInFront = $properties === '' && $isBlockCollection
+            ? $format->whitespaceAfterHeader
+            : $format->whitespaceBeforeRootNode;
+        $rootIndent = \strlen($whitespaceInFront) - \strlen(rtrim($whitespaceInFront, ' '));
+
         // The comment lines continue the line of the properties, or start below the marker or the properties
         $isCommentWritten = $lineComment !== null;
         if ($lineComment !== null) {
@@ -179,7 +186,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
                 $properties === '' => '',
                 !str_contains($whitespace, "\n") => $whitespace === '' ? ' ' : $whitespace,
                 default => rtrim($whitespace, ' '),
-            }.$this->writeLineComment($lineComment, $shift);
+            }.$this->writeLineComment($lineComment, $rootIndent);
 
             $chunks[] = $written;
             $line = '';
@@ -197,14 +204,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             default => $format->whitespaceAfterHeader,
         };
 
-        // A block collection starts a line of its own and takes the indentation on record as the column of its
-        // entries
-        $rootIndent = 0;
         if ($isBlockCollection) {
-            $whitespaceInFront = $properties === ''
-                ? $format->whitespaceAfterHeader
-                : $format->whitespaceBeforeRootNode;
-            $rootIndent = \strlen($whitespaceInFront) - \strlen(rtrim($whitespaceInFront, ' '));
             $separator = rtrim($separator, ' ');
         }
 
@@ -216,7 +216,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         $childChunks = $childDumper->dump(
             $child,
             $options,
-            $rootIndent,
+            $isBlockCollection ? $rootIndent : 0,
             $rootColumn,
         );
         foreach ($childChunks as $chunk) {

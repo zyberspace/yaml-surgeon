@@ -9,7 +9,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\YamlAliasParser;
@@ -23,7 +24,8 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlAlias::class)]
-#[UsesClass(Comment::class)]
+#[UsesClass(LineComment::class)]
+#[UsesClass(TrailingComment::class)]
 #[UsesClass(ParserException::class)]
 final class YamlAliasParserTest extends TestCase
 {
@@ -148,9 +150,9 @@ final class YamlAliasParserTest extends TestCase
         $alias = new YamlAliasParser()->parse($this->createYaml("\n# above\n*base # behind\n", setLength: true));
 
         $this->assertInstanceOf(YamlAlias::class, $alias);
-        $this->assertSame('above', $alias->lineComment?->comment, 'The comment run in front becomes the line comment.');
+        $this->assertSame('above', $alias->lineComment?->text, 'The comment run in front becomes the line comment.');
         $this->assertSame([0 => "\n"], $alias->lineComment->blankLines, 'The blank line in front should be kept.');
-        $this->assertSame('behind', $alias->trailingComment?->comment, 'The comment behind it trails the alias.');
+        $this->assertSame('behind', $alias->trailingComment?->text, 'The comment behind it trails the alias.');
     }
 
     public function testParseThrowsOnAnythingBehindTheName(): void

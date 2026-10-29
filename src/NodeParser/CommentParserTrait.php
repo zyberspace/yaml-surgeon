@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Exception\ParserException;
-use YamlSurgeon\Node\Comment;
+use YamlSurgeon\Node\LineComment;
+use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -44,21 +45,30 @@ trait CommentParserTrait
      * first line are cut off too. By default they are no part of the comment, because an entry or a collection reads
      * them with {@see readBlankLinesInFront()}.
      *
+     * The comment counts its indentation from the line below it. Without such a line in the selected YAML, it counts
+     * from the spaces that end the selected YAML, which start the line below, or else from `$indentationBelow`.
+     *
      * @param bool $keepBlankLinesInFront Whether the comment keeps the blank lines in front of its first line, as the
      *                                    comment lines of a value below its key or of a root node do.
+     * @param int  $indentationBelow      The indentation of the line below the selected YAML.
      *
-     * @return array{0: YamlReference, 1: null|Comment} The YAML from its first content line on, and the comment lines
-     *                                                  cut off in front of it, if any. Store the comment in the node
-     *                                                  property `$lineComment`.
+     * @return array{0: YamlReference, 1: null|LineComment} The YAML from its first content line on, and the comment
+     *                                                      lines cut off in front of it, if any. Store the comment in
+     *                                                      the node property `$lineComment`.
      */
-    protected function stripLineComments(YamlReference $yaml, bool $keepBlankLinesInFront = false): array
-    {
+    protected function stripLineComments(
+        YamlReference $yaml,
+        bool $keepBlankLinesInFront = false,
+        int $indentationBelow = 0,
+    ): array {
         $contentStart = $yaml->start;
         $comments = [];
         $blankLines = [];
         $firstCommentLine = null;
+        $lastLine = '';
 
         foreach ($yaml->lines() as $line) {
+            $lastLine = $line;
             if (trim($line) === '') {
                 if ($firstCommentLine !== null || $keepBlankLinesInFront) {
                     $index = \count($comments);
@@ -67,6 +77,8 @@ trait CommentParserTrait
             } else {
                 $indent = strspn($line, ' ');
                 if ($line[$indent] !== '#') {
+                    $indentationBelow = $indent;
+
                     break;
                 }
 
@@ -83,7 +95,16 @@ trait CommentParserTrait
 
         $comment = null;
         if ($firstCommentLine !== null) {
-            $comment = $this->createComment($comments, strspn($firstCommentLine, ' '), $blankLines);
+            if (trim($lastLine) === '' && !str_ends_with($lastLine, "\n")) {
+                $indentationBelow = \strlen($lastLine);
+            }
+
+            [$text, $leadingSpaces] = $this->joinCommentLines($comments);
+            $comment = new LineComment($text)->withLeadingSpaces($leadingSpaces)->withBlankLines($blankLines);
+            $column = strspn($firstCommentLine, ' ');
+            $comment = $column === 0 && $indentationBelow > 0
+                ? $comment->asLineStart()
+                : $comment->withIndentation($column - $indentationBelow);
         }
 
         return [
@@ -121,7 +142,7 @@ trait CommentParserTrait
      * search starts behind that quote. A plain scalar ends at the first line that carries a comment, so the search
      * visits each of its lines in turn. `a: foo\n  bar # c` is the scalar "foo bar", and so is `a: foo\n  bar\n  # c`.
      *
-     * @return array{0: YamlReference, 1: null|Comment} The YAML of the scalar itself, and the comment behind it
+     * @return array{0: YamlReference, 1: null|TrailingComment} The YAML of the scalar itself, and the comment behind it
      *
      * @throws ParserException When content follows the comment.
      */
@@ -151,7 +172,12 @@ trait CommentParserTrait
             // A comment-only line ends the scalar, and the comment run from there on trails it. Only
             // stripLineComments() finds a comment whose '#' sign has no space in front of it.
             if ($start === $currentLineStart && ($line[strspn($line, ' ')] ?? '') === '#') {
-                [, $comment] = $this->stripLineComments($lineYaml);
+                /** @var LineComment $lineComment */
+                [, $lineComment] = $this->stripLineComments($lineYaml);
+                $comment = new TrailingComment($lineComment->text)
+                    ->withSpacesBefore(max(1, strspn($line, ' ')))
+                    ->withLeadingSpaces($lineComment->leadingSpaces)
+                ;
                 $scalarYaml = $yaml->newFromSelf($yaml->start, $start);
             } else {
                 [$lineScalarYaml, $comment] = $this->stripTrailingComment(
@@ -180,8 +206,9 @@ trait CommentParserTrait
      * Cuts the trailing comment off the first line of a YAML string. A '#' sign opens a comment only behind a space,
      * so `bar#baz` and `http://example.com/#anchor` keep theirs, as in Symfony (see Inline::parseScalar()).
      *
-     * @return array{0: YamlReference, 1: null|Comment} The YAML without the comment, and the comment itself, if any.
-     *                                                  Store the comment in the node property `$trailingComment`.
+     * @return array{0: YamlReference, 1: null|TrailingComment} The YAML without the comment, and the comment itself,
+     *                                                          if any. Store the comment in the node property
+     *                                                          `$trailingComment`.
      */
     protected function stripTrailingComment(YamlReference $yaml, int $firstLineColumn = 0): array
     {
@@ -205,10 +232,9 @@ trait CommentParserTrait
 
         return [
             $yaml->newFromSelf(start: $yaml->start, length: $commentStart),
-            $this->createComment(
+            $this->createTrailingComment(
                 $this->readTrailingCommentLines($yaml, $firstLine, $numberSign, $firstLineColumn),
                 $numberSign - $commentStart,
-                [],
             ),
         ];
     }
@@ -225,10 +251,10 @@ trait CommentParserTrait
      *     https: 443,
      *   }
      *
-     * -> new Comment("Port") cut off "80", and new Comment("HTTP") cut off "https: 443"
+     * -> new TrailingComment("Port") cut off "80", and new TrailingComment("HTTP") cut off "https: 443"
      *
-     * @return array{0: YamlReference, 1: null|Comment} The YAML behind the comment, which starts with the line break
-     *                                                  of its last line, and the comment itself, if any
+     * @return array{0: YamlReference, 1: null|TrailingComment} The YAML behind the comment, which starts with the line
+     *                                                          break of its last line, and the comment itself, if any
      */
     protected function stripCommentBehindSeparator(YamlReference $yaml, int $firstLineColumn): array
     {
@@ -252,7 +278,7 @@ trait CommentParserTrait
                 start: $yaml->start + $commentLength,
                 length: $yaml->length === null ? null : $yaml->length - $commentLength,
             ),
-            $this->createComment($comments, $numberSign, []),
+            $this->createTrailingComment($comments, max(1, $numberSign)),
         ];
     }
 
@@ -348,14 +374,25 @@ trait CommentParserTrait
     }
 
     /**
-     * Builds a comment from the text behind the '#' sign of each of its lines. The spaces that every line with text
-     * has behind its '#' sign are cut off, and a line keeps the spaces it has beyond those, so a commented-out YAML
-     * string keeps its indentation.
-     *
-     * @param list<string>       $lines
-     * @param array<int, string> $blankLines
+     * @param list<string> $lines The text behind the '#' sign of each line.
      */
-    private function createComment(array $lines, int $spacesBefore, array $blankLines): Comment
+    private function createTrailingComment(array $lines, int $spacesBefore): TrailingComment
+    {
+        [$text, $leadingSpaces] = $this->joinCommentLines($lines);
+
+        return new TrailingComment($text)->withSpacesBefore($spacesBefore)->withLeadingSpaces($leadingSpaces);
+    }
+
+    /**
+     * Joins the text behind the '#' sign of each line of a comment. The spaces that every line with text has behind
+     * its '#' sign are cut off, and a line keeps the spaces it has beyond those, so a commented-out YAML string keeps
+     * its indentation.
+     *
+     * @param list<string> $lines
+     *
+     * @return array{0: string, 1: int} The text, and the spaces cut off behind each '#' sign.
+     */
+    private function joinCommentLines(array $lines): array
     {
         $leadingSpaces = null;
         foreach ($lines as $index => $line) {
@@ -367,12 +404,9 @@ trait CommentParserTrait
 
         $leadingSpaces ??= 0;
 
-        $comment = implode("\n", array_map(static fn (string $line): string => substr($line, $leadingSpaces), $lines));
-
-        return new Comment($comment)
-            ->withSpacesBefore($spacesBefore)
-            ->withLeadingSpaces($leadingSpaces)
-            ->withBlankLines($blankLines)
-        ;
+        return [
+            implode("\n", array_map(static fn (string $line): string => substr($line, $leadingSpaces), $lines)),
+            $leadingSpaces,
+        ];
     }
 }
