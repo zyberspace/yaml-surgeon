@@ -275,24 +275,23 @@ I started YAML Surgeon without AI, and for a long time it stayed that way. The c
 [`9de48ed`](https://github.com/zyberspace/yaml-surgeon/commit/9de48ed37796d80fbcf1c8349e2f49c729a73deb) on August 9,
 2026, was the first one made with AI.
 
-The need to edit YAMl files while keeping their previous formatting came from another project, an editor for YAML
-config files. But every PHP YAML parser out there
-deleted the comments and reset the formatting when it saved a file. So I set out to write my own, and YAML Surgeon is
-actually my third attempt over the last few years. Only recently have a few other libraries appeared with the same
-idea.
+The need to edit YAML files while keeping their previous formatting came from another project, an editor for YAML
+config files. But every PHP YAML parser out there deleted the comments and reset the formatting when it saved a file.
+So I set out to write my own, and YAML Surgeon is actually my third attempt over the last few years. Only recently
+have a few other PHP libraries appeared with the same idea.
 
 But progress was slow. If you look at the commit history, you'll see the project stall again and again, often for
 months at a time. Between October 2025 and February 2026, the only commit is a one-line grammar fix. Between April and
 August 2026, there is a single commit that adds a test.
 
-I did try AI during that time, but the models were not good enough yet. They couldn't follow how the parsers decide,
-one after the other, which type a piece of YAML is, and how the parsers depend on each other. They butchered the
-`supports()` regexes, made them much longer than needed, and so on, even after I gave them really detailed
-instructions. I knew the basics, such as `CLAUDE.md` / `AGENTS.md` and skills, but not the many tricks that make
-Claude work well on a project like this one. Together, those two problems made AI useless for this project. And even
-once I knew more, the models were still not good enough.
+I did try AI during that time, but the models were not good enough yet. They couldn't follow how the parsers decide
+which type a piece of YAML is, and how the parsers depend on each other. They butchered the `supports()` regexes, made
+them much longer than needed, and so on, even after I gave them really detailed instructions. I knew the basics, such
+as `CLAUDE.md` / `AGENTS.md` and skills, but not the many tricks that make Claude work well on a project like this one.
+Together, those two problems made AI useless for this project. And even once I knew more, the models were still not
+good enough.
 
-That changed with the release of Claude Opus 5.0. I spent a long weekend writing instructions and skills together with
+That changed with the release of Claude Opus 5. I spent a long weekend writing instructions and skills together with
 Claude to explain the project to it. Then, for the first time, Claude could actually work on the project without
 producing completely useless garbage code. It still had its problems. Often it only reached working code through sheer
 brute force. It tried, the tests failed, and it tried again until they passed. Without the strict tests, that would
@@ -300,6 +299,9 @@ never have worked. But it worked, and that was a great moment for me. After all 
 was finally making progress. Opus 5.5 made it even better. It does a very good job now, still thanks to the detailed
 instructions, and only sometimes needs more than one attempt.
 
-About two months after that first commit with AI, YAML Surgeon was feature complete. The architecture is still mine, and
-it was in place before any AI saw the code. Most of my time now goes into planning the architecture and reviewing every
-change in detail before I commit it. So AI is part of this project now, on tight rails and under heavy supervision.
+About three months after that first commit with AI, YAML Surgeon is now feature complete. The architecture is still
+mine, and it was in place before any AI ever saw the code. Most of my time now goes into planning the architecture
+and reviewing every change in detail before it's committed.
+
+**TL;DR:** AI didn't write this library for me. It finally let me finish it. The architecture is mine, and I review
+every change before it gets committed.
