@@ -70,9 +70,9 @@ trait CommentParserTrait
         foreach ($yaml->lines() as $line) {
             $lastLine = $line;
             if (trim($line) === '') {
-                if ($firstCommentLine !== null || $keepBlankLinesInFront) {
+                if (($firstCommentLine !== null || $keepBlankLinesInFront) && str_ends_with($line, "\n")) {
                     $index = \count($comments);
-                    $blankLines[$index] = ($blankLines[$index] ?? '').$line;
+                    $blankLines[$index] = ($blankLines[$index] ?? 0) + 1;
                 }
             } else {
                 $indent = strspn($line, ' ');

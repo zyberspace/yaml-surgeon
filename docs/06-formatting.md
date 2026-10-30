@@ -463,7 +463,7 @@ use YamlSurgeon\Node\YamlMappingKeyValuePair;
 
 foreach ($config['shop']->data as $entry) {
     if ($entry instanceof YamlMappingKeyValuePair && $entry->key === 'locales') {
-        $entry->format = $entry->format->withBlankLinesBefore("\n");
+        $entry->format = $entry->format->withBlankLinesBefore(1);
     }
 }
 ```
@@ -479,7 +479,7 @@ foreach ($config['shop']->data as $entry) {
 | Property                            | Type         | Default | Values                                                                                                                                  |
 | ----------------------------------- | ------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `keyType`                           | `StringType` | `PLAIN` | `PLAIN` (`locales:`)<br>`SINGLE_QUOTED` (`'locales':`)<br>`DOUBLE_QUOTED` (`"locales":`)                                                |
-| `blankLinesBefore`                  | `string`     | `''`    | `''` (no blank line)<br>`"\n"` (one blank line)<br>`"\n\n"` (two blank lines)                                                           |
+| `blankLinesBefore`                  | `int`        | `0`     | `0` (no blank line)<br>`1` (one blank line)<br>`2` (two blank lines)                                                                    |
 | `whitespaceBeforeColon`             | `string`     | `''`    | `''` (`name:`)<br>Spaces, such as `' '` (`name :`)                                                                                      |
 | `whitespaceAfterColon`              | `string`     | `' '`   | `' '` (`name: Acme Shop`)<br>More spaces, such as `'   '` (`name:   Acme Shop`)                                                         |
 | `isValueCommentBehindKey`           | `bool`       | `false` | `false` (`# Shop name` over `name: Acme Shop`)<br>`true` (`name:` over `  # Shop name` over `  Acme Shop`)                              |
@@ -515,7 +515,7 @@ This example writes a blank line above the second entry, so the default locale `
 $locales = new Parser()->parseFile('config/locales.yaml')[0]['locales'];
 
 $second = $locales->data[1];
-$second->format = $second->format->withBlankLinesBefore("\n");
+$second->format = $second->format->withBlankLinesBefore(1);
 ```
 
 ```diff
@@ -530,7 +530,7 @@ $second->format = $second->format->withBlankLinesBefore("\n");
 
 | Property                                | Type     | Default | Values                                                                                                                      |
 | --------------------------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `blankLinesBefore`                      | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line)<br>`"\n\n"` (two blank lines)                                               |
+| `blankLinesBefore`                      | `int`    | `0`     | `0` (no blank line)<br>`1` (one blank line)<br>`2` (two blank lines)                                                        |
 | `whitespaceAfterIndicator`              | `string` | `' '`   | `' '` (`- en`)<br>More spaces, such as `'   '` (`-   en`)                                                                   |
 | `isValueCommentBehindIndicator`         | `bool`   | `false` | `false` (`# Default` over `- en`)<br>`true` (`-` over `  # Default` over `  en`)                                            |
 | `isValueCommentInFrontOfProperties`     | `bool`   | `false` | `false` (`- !vault # API key` over `  prod/api_key`)<br>`true` (`-` over `  # API key` over `  !vault prod/api_key`)        |
@@ -678,7 +678,7 @@ $staging['name'] = new YamlString('staging');
 
 $documents[] = new YamlDocument(
     $staging,
-    format: new DocumentFormat()->withBlankLinesBeforeStartMarker("\n"),
+    format: new DocumentFormat()->withBlankLinesBeforeStartMarker(1),
     hasStartMarker: true,
 );
 ```
@@ -699,13 +699,13 @@ Without a `...` line, the blank line would belong to the document in front of it
 
 | Property                               | Type     | Default | Values                                                                                                                |
 | -------------------------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
-| `blankLinesBeforeStartMarker`          | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line above `---`)                                                           |
+| `blankLinesBeforeStartMarker`          | `int`    | `0`     | `0` (no blank line)<br>`1` (one blank line above `---`)                                                               |
 | `whitespaceBehindStartMarker`          | `string` | `''`    | `''` when the root node starts below `---`<br>Spaces, such as `' '` (`--- Acme Shop`)                                 |
 | `whitespaceAfterHeader`                | `string` | `''`    | `''` (`---` over `Acme Shop`)<br>Whitespace, such as `"\n  "` (`---` over a blank line over `  Acme Shop`)            |
 | `whitespaceBeforeRootNode`             | `string` | `''`    | `''` (`--- !vault prod/api_key`)<br>Whitespace, such as `'  '` (`--- !vault` over `  prod/api_key`)                   |
 | `isRootNodeCommentInFrontOfProperties` | `bool`   | `false` | `false` (`--- !vault` over `# API key` over `prod/api_key`)<br>`true` (`# API key` over `!vault` over `prod/api_key`) |
-| `blankLinesBehindRootNode`             | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line above the closing comment)                                             |
-| `blankLinesBehindEndMarker`            | `string` | `''`    | `''` (no blank line)<br>`"\n"` (one blank line below `...`)                                                           |
+| `blankLinesBehindRootNode`             | `int`    | `0`     | `0` (no blank line)<br>`1` (one blank line below the root node)                                                       |
+| `blankLinesBehindEndMarker`            | `int`    | `0`     | `0` (no blank line)<br>`1` (one blank line below `...`)                                                               |
 
 `whitespaceAfterHeader` holds the whitespace between the `---` line and what follows it: the root node, its anchor or
 tag, or its comment lines. Without a `---` line, it holds the whitespace at the start of the document.
@@ -713,19 +713,20 @@ tag, or its comment lines. Without a `---` line, it holds the whitespace at the 
 its tag or its comment lines. `isRootNodeCommentInFrontOfProperties` records whether the comment lines of the root
 node stand above its anchor and tag or below them.
 
-`blankLinesBehindRootNode` holds the blank lines in front of the **closing comment**, the comment lines at the end of
-the document, as [Comments at the End of a File](04-comments.md#comments-at-the-end-of-a-file) shows.
+`blankLinesBehindRootNode` counts the blank lines behind the root node. When the document ends in comment lines, the
+**closing comment**, it counts only the blank lines in front of them, as
+[Comments at the End of a File](04-comments.md#comments-at-the-end-of-a-file) shows.
 
 The `---` and `...` lines themselves are the `hasStartMarker` and `hasEndMarker` properties of the document, as
 [Adding and Removing Documents](02-editing.md#adding-and-removing-documents) shows. The blank lines and spaces around
-a `---` line need that line, so a document without one throws an `\InvalidArgumentException` for a format with
-`blankLinesBeforeStartMarker` or `whitespaceBehindStartMarker`:
+a `---` line need that line. A document without one throws an `\InvalidArgumentException` when its format has a
+`blankLinesBeforeStartMarker` other than `0` or a `whitespaceBehindStartMarker` other than `''`:
 
 ```text
 A YamlDocument without a "---" line can not have directives, nor comments, blank lines or spaces around that line.
 ```
 
-A document without a `...` line throws for `blankLinesBehindEndMarker` the same way.
+A document without a `...` line throws the same way for a `blankLinesBehindEndMarker` other than `0`.
 
 ## Spellings YAML Surgeon Does Not Keep
 

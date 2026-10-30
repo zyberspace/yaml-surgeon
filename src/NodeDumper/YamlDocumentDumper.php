@@ -91,7 +91,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             $prefix .= $this->directiveDumper->dump($directive);
         }
 
-        $prefix .= $format->blankLinesBeforeStartMarker;
+        $prefix .= str_repeat("\n", $format->blankLinesBeforeStartMarker);
         if ($node->startMarkerLineComment !== null) {
             $prefix .= $this->writeLineComment($node->startMarkerLineComment, 0);
         }
@@ -259,8 +259,8 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             yield "\n";
         }
 
-        if ($node->format->blankLinesBehindRootNode !== '') {
-            yield $node->format->blankLinesBehindRootNode;
+        if ($node->format->blankLinesBehindRootNode !== 0) {
+            yield str_repeat("\n", $node->format->blankLinesBehindRootNode);
         }
 
         if ($node->closingComment !== null) {
@@ -272,7 +272,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             if ($node->endMarkerTrailingComment !== null) {
                 $footer .= $this->writeTrailingComment($node->endMarkerTrailingComment, 3);
             }
-            $footer .= "\n".$format->blankLinesBehindEndMarker;
+            $footer .= str_repeat("\n", 1 + $format->blankLinesBehindEndMarker);
             if ($node->endMarkerClosingComment !== null) {
                 $footer .= $this->writeLineComment($node->endMarkerClosingComment, 0);
             }

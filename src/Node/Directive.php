@@ -35,10 +35,10 @@ class Directive
     public private(set) ?TrailingComment $trailingComment = null;
 
     /**
-     * The blank lines above the directive, in front of its line comment, such as the "\n" of a blank line over
-     * `%YAML 1.2`, or of a blank line over `# c` over `%YAML 1.2`.
+     * The number of blank lines above the directive, in front of its line comment, such as 1 for a blank line over
+     * `%YAML 1.2`, or for a blank line over `# c` over `%YAML 1.2`.
      */
-    public private(set) string $blankLinesBefore = '';
+    public private(set) int $blankLinesBefore = 0;
 
     /**
      * @param string $text The directive as written, without its comment, such as `%YAML 1.2` or
@@ -74,10 +74,9 @@ class Directive
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does
-     *                                   not end in a line break.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withBlankLinesBefore(string $blankLinesBefore): self
+    public function withBlankLinesBefore(int $blankLinesBefore): self
     {
         $directive = clone ($this, ['blankLinesBefore' => $blankLinesBefore]);
         $directive->guard();
@@ -103,14 +102,8 @@ class Directive
             throw new \InvalidArgumentException('Directive $text must not contain a " #".');
         }
 
-        if (trim($this->blankLinesBefore) !== '') {
-            throw new \InvalidArgumentException('Directive $blankLinesBefore must be whitespace only.');
-        }
-
-        if ($this->blankLinesBefore !== '' && !str_ends_with($this->blankLinesBefore, "\n")) {
-            throw new \InvalidArgumentException(
-                'Directive $blankLinesBefore must end in a line break when it is not empty.',
-            );
+        if ($this->blankLinesBefore < 0) {
+            throw new \InvalidArgumentException('Directive $blankLinesBefore must not be negative.');
         }
     }
 }

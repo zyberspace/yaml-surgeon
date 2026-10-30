@@ -298,7 +298,7 @@ final class YamlDocumentDumperTest extends TestCase
     #[DataProvider('provideDumpWritesTheLinesBehindTheRootNodeCases')]
     public function testDumpWritesTheLinesBehindTheRootNode(
         array $childChunks,
-        string $blankLines,
+        int $blankLines,
         ?string $comment,
         int $spacesBefore,
         array $expectedChunks,
@@ -356,7 +356,7 @@ final class YamlDocumentDumperTest extends TestCase
     /**
      * @return iterable<string, array{
      *     childChunks: list<string>,
-     *     blankLines: string,
+     *     blankLines: int,
      *     comment: null|string,
      *     spacesBefore: int,
      *     expectedChunks: list<string>,
@@ -366,7 +366,7 @@ final class YamlDocumentDumperTest extends TestCase
     {
         yield 'blank lines behind a regenerated scalar' => [
             'childChunks' => ['a'],
-            'blankLines' => "\n\n",
+            'blankLines' => 2,
             'comment' => null,
             'spacesBefore' => 0,
             'expectedChunks' => ["---\n", 'a', "\n", "\n\n", "...\n"],
@@ -374,7 +374,7 @@ final class YamlDocumentDumperTest extends TestCase
 
         yield 'comment lines behind a regenerated scalar' => [
             'childChunks' => ['a'],
-            'blankLines' => '',
+            'blankLines' => 0,
             'comment' => "c\nd",
             'spacesBefore' => 2,
             'expectedChunks' => ["---\n", 'a', "\n", "  # c\n  # d\n", "...\n"],
@@ -382,7 +382,7 @@ final class YamlDocumentDumperTest extends TestCase
 
         yield 'blank lines and comment lines behind a root node ending in a line break' => [
             'childChunks' => ["[1, 2]\n"],
-            'blankLines' => "\n",
+            'blankLines' => 1,
             'comment' => 'c',
             'spacesBefore' => 0,
             'expectedChunks' => ["---\n", "[1, 2]\n", "\n", "# c\n", "...\n"],
@@ -390,7 +390,7 @@ final class YamlDocumentDumperTest extends TestCase
 
         yield 'comment lines behind an empty root node' => [
             'childChunks' => [''],
-            'blankLines' => '',
+            'blankLines' => 0,
             'comment' => 'c',
             'spacesBefore' => 0,
             'expectedChunks' => ["---\n", '', "# c\n", "...\n"],
@@ -448,8 +448,8 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('format')->setRawValue(
             $document,
             new DocumentFormat()
-                ->withBlankLinesBeforeStartMarker("\n")
-                ->withBlankLinesBehindEndMarker(" \n"),
+                ->withBlankLinesBeforeStartMarker(1)
+                ->withBlankLinesBehindEndMarker(1),
         );
         $reflection->getProperty('closingComment')->setRawValue($document, null);
 
@@ -464,7 +464,7 @@ final class YamlDocumentDumperTest extends TestCase
                 "%YAML 1.2\n%TAG !a! tag:a,2026:\n\n  # Production\n---  # main\n     # more\n",
                 'a',
                 "\n",
-                "... # end\n    # more\n \n # Generated\n",
+                "... # end\n    # more\n\n # Generated\n",
             ],
             iterator_to_array(
                 new YamlDocumentDumper($directiveDumper)

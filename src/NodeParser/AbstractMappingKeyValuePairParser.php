@@ -55,7 +55,7 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         // line that carries content. Everything after the key is our mapping entry "value" and doesn't have to be
         // parsed by us.
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
-        $blankLinesBefore = $this->readBlankLinesInFront($yaml);
+        $blankLinesBefore = substr_count($this->readBlankLinesInFront($yaml), "\n");
         $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 

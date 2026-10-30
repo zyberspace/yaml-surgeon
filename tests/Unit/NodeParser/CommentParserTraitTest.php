@@ -34,7 +34,7 @@ final class CommentParserTraitTest extends TestCase
      *     isAtLineStart: bool,
      *     indentation: int,
      *     leadingSpaces: int,
-     *     blankLines: array<int, string>,
+     *     blankLines: array<int, int>,
      * } $expectedComment
      */
     #[DataProvider('provideStripLineCommentsCases')]
@@ -95,7 +95,7 @@ final class CommentParserTraitTest extends TestCase
      *         isAtLineStart: bool,
      *         indentation: int,
      *         leadingSpaces: int,
-     *         blankLines: array<int, string>,
+     *         blankLines: array<int, int>,
      *     },
      * }>
      */
@@ -278,7 +278,7 @@ final class CommentParserTraitTest extends TestCase
                 'isAtLineStart' => false,
                 'indentation' => 0,
                 'leadingSpaces' => 1,
-                'blankLines' => [1 => "\n"],
+                'blankLines' => [1 => 1],
             ],
         ];
 
@@ -290,7 +290,7 @@ final class CommentParserTraitTest extends TestCase
                 'isAtLineStart' => false,
                 'indentation' => 0,
                 'leadingSpaces' => 1,
-                'blankLines' => [1 => "\n", 2 => "  \n\n"],
+                'blankLines' => [1 => 1, 2 => 2],
             ],
         ];
 
@@ -368,7 +368,7 @@ final class CommentParserTraitTest extends TestCase
                 'isAtLineStart' => false,
                 'indentation' => -2,
                 'leadingSpaces' => 1,
-                'blankLines' => [1 => '    '],
+                'blankLines' => [],
             ],
         ];
 
@@ -439,7 +439,7 @@ final class CommentParserTraitTest extends TestCase
     }
 
     /**
-     * @param array<int, string> $expectedBlankLines
+     * @param array<int, int> $expectedBlankLines
      */
     #[DataProvider('provideStripLineCommentsKeepsTheBlankLinesInFrontOnlyWhenAskedCases')]
     public function testStripLineCommentsKeepsTheBlankLinesInFrontOnlyWhenAsked(
@@ -473,18 +473,18 @@ final class CommentParserTraitTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{keepBlankLinesInFront: bool, expectedBlankLines: array<int, string>}>
+     * @return iterable<string, array{keepBlankLinesInFront: bool, expectedBlankLines: array<int, int>}>
      */
     public static function provideStripLineCommentsKeepsTheBlankLinesInFrontOnlyWhenAskedCases(): iterable
     {
         yield 'blank lines kept by the comment' => [
             'keepBlankLinesInFront' => true,
-            'expectedBlankLines' => [0 => "\n  \n", 1 => "\n"],
+            'expectedBlankLines' => [0 => 2, 1 => 1],
         ];
 
         yield 'blank lines read by the entry' => [
             'keepBlankLinesInFront' => false,
-            'expectedBlankLines' => [1 => "\n"],
+            'expectedBlankLines' => [1 => 1],
         ];
     }
 

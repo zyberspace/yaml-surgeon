@@ -1146,7 +1146,7 @@ final class AbstractNodeParserTest extends TestCase
         );
         $this->assertSame('c', $lazyNode->lineComment?->text, 'The node should hold the comment above its tag.');
         $this->assertSame(
-            [0 => "\n", 1 => "\n"],
+            [0 => 1, 1 => 1],
             $lazyNode->lineComment->blankLines,
             'The comment should hold the blank lines around it.',
         );

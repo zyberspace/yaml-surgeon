@@ -20,7 +20,7 @@ final class DirectiveDumperTest extends TestCase
 {
     #[DataProvider('provideDumpCases')]
     public function testDump(
-        string $blankLinesBefore,
+        int $blankLinesBefore,
         ?string $lineComment,
         ?string $trailingComment,
         string $expectedYaml,
@@ -57,7 +57,7 @@ final class DirectiveDumperTest extends TestCase
 
     /**
      * @return iterable<string, array{
-     *     blankLinesBefore: string,
+     *     blankLinesBefore: int,
      *     lineComment: ?string,
      *     trailingComment: ?string,
      *     expectedYaml: string,
@@ -66,14 +66,14 @@ final class DirectiveDumperTest extends TestCase
     public static function provideDumpCases(): iterable
     {
         yield 'text only' => [
-            'blankLinesBefore' => '',
+            'blankLinesBefore' => 0,
             'lineComment' => null,
             'trailingComment' => null,
             'expectedYaml' => "%YAML 1.2\n",
         ];
 
         yield 'blank line and comment lines above' => [
-            'blankLinesBefore' => "\n",
+            'blankLinesBefore' => 1,
             'lineComment' => "License\nMIT",
             'trailingComment' => null,
             'expectedYaml' => <<<'YAML'
@@ -86,7 +86,7 @@ final class DirectiveDumperTest extends TestCase
         ];
 
         yield 'trailing comment over two lines' => [
-            'blankLinesBefore' => '',
+            'blankLinesBefore' => 0,
             'lineComment' => null,
             'trailingComment' => "needs 1.2\nmore",
             'expectedYaml' => <<<'YAML'

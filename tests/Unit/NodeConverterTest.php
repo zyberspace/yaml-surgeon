@@ -408,7 +408,7 @@ final class NodeConverterTest extends TestCase
             closingComment: new LineComment('closing')
                 ->withIndentation(2)
                 ->withLeadingSpaces(0)
-                ->withBlankLines([1 => "\n"]),
+                ->withBlankLines([1 => 1]),
         );
 
         new NodeConverter()->flowMappingToBlockMapping($flowMapping);
@@ -596,7 +596,7 @@ final class NodeConverterTest extends TestCase
             closingComment: new LineComment('closing')
                 ->withIndentation(2)
                 ->withLeadingSpaces(0)
-                ->withBlankLines([1 => "\n"]),
+                ->withBlankLines([1 => 1]),
         );
 
         new NodeConverter()->flowSequenceToBlockSequence($flowSequence);

@@ -13,10 +13,10 @@ use YamlSurgeon\Node\YamlSequenceItem;
 class SequenceItemFormat
 {
     /**
-     * The blank lines in front of the entry, ahead of its comment lines, such as the "\n" of `- a` over a blank line
-     * over `- b`. It is empty when the entry follows the line above directly.
+     * The number of blank lines in front of the entry, ahead of its comment lines, such as 1 for `- a` over a blank
+     * line over `- b`. It is 0 when the entry follows the line above directly.
      */
-    public private(set) string $blankLinesBefore = '';
+    public private(set) int $blankLinesBefore = 0;
 
     /**
      * The whitespace between the "-" and the value, its properties or its comment lines, such as the "   " of `-   a`.
@@ -57,10 +57,9 @@ class SequenceItemFormat
     public private(set) string $whitespaceBeforeValue = '';
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does
-     *                                   not end in a line break.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withBlankLinesBefore(string $blankLinesBefore): self
+    public function withBlankLinesBefore(int $blankLinesBefore): self
     {
         $format = clone ($this, ['blankLinesBefore' => $blankLinesBefore]);
         $format->guard();
@@ -110,15 +109,8 @@ class SequenceItemFormat
      */
     private function guard(): void
     {
-        if (trim($this->blankLinesBefore) !== '') {
-            throw new \InvalidArgumentException('SequenceItemFormat $blankLinesBefore must be whitespace only.');
-        }
-
-        // The spaces in front of the comment lines or the "-" belong to their line
-        if ($this->blankLinesBefore !== '' && !str_ends_with($this->blankLinesBefore, "\n")) {
-            throw new \InvalidArgumentException(
-                'SequenceItemFormat $blankLinesBefore must end in a line break when it is not empty.',
-            );
+        if ($this->blankLinesBefore < 0) {
+            throw new \InvalidArgumentException('SequenceItemFormat $blankLinesBefore must not be negative.');
         }
 
         if (trim($this->whitespaceAfterIndicator) !== '') {

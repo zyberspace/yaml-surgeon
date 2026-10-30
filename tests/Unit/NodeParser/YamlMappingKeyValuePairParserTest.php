@@ -2229,7 +2229,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         yield 'blank lines in front' => [
             'yaml' => "\n  \nfoo: bar\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat()->withBlankLinesBefore("\n  \n"),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withBlankLinesBefore(2),
         ];
 
         yield 'blank lines in front of the comment lines' => [
@@ -2241,7 +2241,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new MappingKeyValuePairFormat()->withBlankLinesBefore("\n"),
+            'expectedFormat' => new MappingKeyValuePairFormat()->withBlankLinesBefore(1),
         ];
 
         yield 'scalar below the key' => [

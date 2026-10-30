@@ -509,7 +509,7 @@ final class YamlFlowSequenceParserTest extends TestCase
             $sequence->lineComment?->text,
             'The comment lines in front of the collection should be kept on it.',
         );
-        $this->assertSame([0 => "\n"], $sequence->lineComment->blankLines, 'The blank line in front should be kept.');
+        $this->assertSame([0 => 1], $sequence->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame(
             'behind',
             $sequence->trailingComment?->text,

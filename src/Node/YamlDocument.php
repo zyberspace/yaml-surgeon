@@ -354,7 +354,7 @@ class YamlDocument extends YamlNode implements \ArrayAccess
                 $directives !== []
                 || $startMarkerLineComment !== null
                 || $startMarkerTrailingComment !== null
-                || $format->blankLinesBeforeStartMarker !== ''
+                || $format->blankLinesBeforeStartMarker !== 0
                 || $format->whitespaceBehindStartMarker !== ''
             )
         ) {
@@ -380,7 +380,7 @@ class YamlDocument extends YamlNode implements \ArrayAccess
             && (
                 $endMarkerTrailingComment !== null
                 || $endMarkerClosingComment !== null
-                || $format->blankLinesBehindEndMarker !== ''
+                || $format->blankLinesBehindEndMarker !== 0
             )
         ) {
             throw new \InvalidArgumentException(

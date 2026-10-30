@@ -979,7 +979,7 @@ final class YamlSequenceItemParserTest extends TestCase
         yield 'blank lines in front' => [
             'yaml' => "\n  \n- a\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new SequenceItemFormat()->withBlankLinesBefore("\n  \n"),
+            'expectedFormat' => new SequenceItemFormat()->withBlankLinesBefore(2),
         ];
 
         yield 'blank lines in front of the comment lines' => [
@@ -991,7 +991,7 @@ final class YamlSequenceItemParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new SequenceItemFormat()->withBlankLinesBefore("\n"),
+            'expectedFormat' => new SequenceItemFormat()->withBlankLinesBefore(1),
         ];
 
         yield 'scalar below the indicator' => [

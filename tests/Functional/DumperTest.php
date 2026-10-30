@@ -851,7 +851,7 @@ final class DumperTest extends TestCase
 
                 /** @var list<YamlMappingKeyValuePair> $pairs */
                 $pairs = $mapping->data;
-                $pairs[0]->format = $pairs[0]->format->withBlankLinesBefore("\n");
+                $pairs[0]->format = $pairs[0]->format->withBlankLinesBefore(1);
                 $pairs[0]->lineComment = new LineComment('Key');
             },
             'expectedYaml' => <<<'YAML'
@@ -908,7 +908,7 @@ final class DumperTest extends TestCase
             'edit' => static function (YamlDocumentCollection $documents): void {
                 $documents[0]['a']->data = 2;
                 $documents[1][0]->data = 'y';
-                $documents[1]->format = $documents[1]->format->withBlankLinesBehindRootNode("\n");
+                $documents[1]->format = $documents[1]->format->withBlankLinesBehindRootNode(1);
             },
             'expectedYaml' => <<<'YAML'
                 a: 2
@@ -986,7 +986,7 @@ final class DumperTest extends TestCase
                 $sequence = $documents[6]->data;
                 $format = new NumberFormat();
                 $sequence[] = new YamlNumber(3, format: $format);
-                $documents[6]->format = $documents[6]->format->withBlankLinesBehindRootNode("\n");
+                $documents[6]->format = $documents[6]->format->withBlankLinesBehindRootNode(1);
 
                 /** @var LineComment $comment */
                 $comment = $documents[0]->closingComment;

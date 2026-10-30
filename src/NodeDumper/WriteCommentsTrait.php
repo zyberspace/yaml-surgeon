@@ -30,12 +30,12 @@ trait WriteCommentsTrait
         $lines = explode("\n", $comment->text);
         $written = '';
         foreach ($lines as $index => $line) {
-            $written .= $comment->blankLines[$index] ?? '';
+            $written .= str_repeat("\n", $comment->blankLines[$index] ?? 0);
             $written .= $indentation.'#'.($line === '' ? '' : str_repeat(' ', $comment->leadingSpaces).$line);
             $written .= "\n";
         }
 
-        return $written.($comment->blankLines[\count($lines)] ?? '');
+        return $written.str_repeat("\n", $comment->blankLines[\count($lines)] ?? 0);
     }
 
     /**

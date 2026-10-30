@@ -58,9 +58,9 @@ class YamlDocumentCollectionDumper extends AbstractNodeDumper implements NodeDum
             if ($previousDocument?->hasEndMarker === false) {
                 $firstDirective = $options->withDirectives ? $document->directives[0] ?? null : null;
                 $hasLinesAbove = $firstDirective === null
-                    ? $document->format->blankLinesBeforeStartMarker !== ''
+                    ? $document->format->blankLinesBeforeStartMarker !== 0
                         || $document->startMarkerLineComment !== null
-                    : $firstDirective->blankLinesBefore !== '' || $firstDirective->lineComment !== null;
+                    : $firstDirective->blankLinesBefore !== 0 || $firstDirective->lineComment !== null;
 
                 if ($hasLinesAbove) {
                     yield '...'."\n";

@@ -184,7 +184,7 @@ final class YamlDocumentTest extends TestCase
         ];
 
         yield 'blank lines above the start marker' => [
-            'arguments' => ['format' => new DocumentFormat()->withBlankLinesBeforeStartMarker("\n")],
+            'arguments' => ['format' => new DocumentFormat()->withBlankLinesBeforeStartMarker(1)],
             'expectedMessage' => $startMessage,
         ];
 
@@ -204,7 +204,7 @@ final class YamlDocumentTest extends TestCase
         ];
 
         yield 'blank lines behind the end marker' => [
-            'arguments' => ['format' => new DocumentFormat()->withBlankLinesBehindEndMarker("\n")],
+            'arguments' => ['format' => new DocumentFormat()->withBlankLinesBehindEndMarker(1)],
             'expectedMessage' => $endMessage,
         ];
     }
@@ -213,9 +213,9 @@ final class YamlDocumentTest extends TestCase
     {
         $directives = [new Directive('%YAML 1.2')];
         $format = new DocumentFormat()
-            ->withBlankLinesBeforeStartMarker("\n")
+            ->withBlankLinesBeforeStartMarker(1)
             ->withWhitespaceBehindStartMarker(' ')
-            ->withBlankLinesBehindEndMarker("\n")
+            ->withBlankLinesBehindEndMarker(1)
         ;
 
         $document = new YamlDocument(
@@ -319,7 +319,7 @@ final class YamlDocumentTest extends TestCase
 
         yield 'removing the start marker of a document with blank lines above it' => [
             'arguments' => [
-                'format' => new DocumentFormat()->withBlankLinesBeforeStartMarker("\n"),
+                'format' => new DocumentFormat()->withBlankLinesBeforeStartMarker(1),
                 'hasStartMarker' => true,
             ],
             'property' => 'hasStartMarker',
@@ -371,7 +371,7 @@ final class YamlDocumentTest extends TestCase
 
         yield 'removing the end marker of a document with blank lines below it' => [
             'arguments' => [
-                'format' => new DocumentFormat()->withBlankLinesBehindEndMarker("\n"),
+                'format' => new DocumentFormat()->withBlankLinesBehindEndMarker(1),
                 'hasEndMarker' => true,
             ],
             'property' => 'hasEndMarker',
@@ -396,7 +396,7 @@ final class YamlDocumentTest extends TestCase
         yield 'adding blank lines below a missing end marker' => [
             'arguments' => [],
             'property' => 'format',
-            'value' => new DocumentFormat()->withBlankLinesBehindEndMarker("\n"),
+            'value' => new DocumentFormat()->withBlankLinesBehindEndMarker(1),
             'expectedMessage' => $endMessage,
         ];
     }

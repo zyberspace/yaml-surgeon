@@ -12,10 +12,10 @@ use YamlSurgeon\Node\YamlDocument;
 class DocumentFormat
 {
     /**
-     * The blank lines above the `---` line, in front of its line comment, such as the "\n" of a blank line over `---`,
-     * or of a blank line over `# c` over `---`. Above the first directive they belong to the directive.
+     * The number of blank lines above the `---` line, in front of its line comment, such as 1 for a blank line over
+     * `---`, or for a blank line over `# c` over `---`. Above the first directive they belong to the directive.
      */
-    public private(set) string $blankLinesBeforeStartMarker = '';
+    public private(set) int $blankLinesBeforeStartMarker = 0;
 
     /**
      * The spaces between `---` and a root node on the same line, such as the " " of `--- foo` or the "   " of
@@ -49,23 +49,22 @@ class DocumentFormat
     public private(set) bool $isRootNodeCommentInFrontOfProperties = false;
 
     /**
-     * The blank lines behind the root node, in front of the closing comment, such as the "\n\n" of `[1, 2]` over two
-     * blank lines, or the "\n" of `a: 1` over a blank line over `# end`. They are empty when the root node ends the
-     * document, or when the closing comment follows it directly.
+     * The number of blank lines behind the root node, in front of the closing comment, such as 2 for `[1, 2]` over two
+     * blank lines, or 1 for `a: 1` over a blank line over `# end`. It is 0 when the root node ends the document, or
+     * when the closing comment follows it directly.
      */
-    public private(set) string $blankLinesBehindRootNode = '';
+    public private(set) int $blankLinesBehindRootNode = 0;
 
     /**
-     * The blank lines behind the `...` line, in front of its closing comment, such as the "\n" of `...` over a blank
-     * line, or of `...` over a blank line over `# c`.
+     * The number of blank lines behind the `...` line, in front of its closing comment, such as 1 for `...` over a
+     * blank line, or for `...` over a blank line over `# c`.
      */
-    public private(set) string $blankLinesBehindEndMarker = '';
+    public private(set) int $blankLinesBehindEndMarker = 0;
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does
-     *                                   not end in a line break.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withBlankLinesBeforeStartMarker(string $blankLinesBeforeStartMarker): self
+    public function withBlankLinesBeforeStartMarker(int $blankLinesBeforeStartMarker): self
     {
         $format = clone ($this, ['blankLinesBeforeStartMarker' => $blankLinesBeforeStartMarker]);
         $format->guard();
@@ -112,10 +111,9 @@ class DocumentFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does
-     *                                   not end in a line break.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withBlankLinesBehindRootNode(string $blankLinesBehindRootNode): self
+    public function withBlankLinesBehindRootNode(int $blankLinesBehindRootNode): self
     {
         $format = clone ($this, ['blankLinesBehindRootNode' => $blankLinesBehindRootNode]);
         $format->guard();
@@ -124,10 +122,9 @@ class DocumentFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does
-     *                                   not end in a line break.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withBlankLinesBehindEndMarker(string $blankLinesBehindEndMarker): self
+    public function withBlankLinesBehindEndMarker(int $blankLinesBehindEndMarker): self
     {
         $format = clone ($this, ['blankLinesBehindEndMarker' => $blankLinesBehindEndMarker]);
         $format->guard();
@@ -154,22 +151,14 @@ class DocumentFormat
             }
         }
 
-        // The spaces in front of the line that follows belong to that line
         $blankLines = [
             'blankLinesBeforeStartMarker' => $this->blankLinesBeforeStartMarker,
             'blankLinesBehindRootNode' => $this->blankLinesBehindRootNode,
             'blankLinesBehindEndMarker' => $this->blankLinesBehindEndMarker,
         ];
         foreach ($blankLines as $name => $value) {
-            if (trim($value) !== '') {
-                throw new \InvalidArgumentException(\sprintf('DocumentFormat $%s must be whitespace only.', $name));
-            }
-
-            if ($value !== '' && !str_ends_with($value, "\n")) {
-                throw new \InvalidArgumentException(\sprintf(
-                    'DocumentFormat $%s must end in a line break when it is not empty.',
-                    $name,
-                ));
+            if ($value < 0) {
+                throw new \InvalidArgumentException(\sprintf('DocumentFormat $%s must not be negative.', $name));
             }
         }
     }

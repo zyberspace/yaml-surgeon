@@ -632,7 +632,7 @@ final class YamlDocumentParserTest extends TestCase
         string $header,
         string $footer,
         string $expectedRootNode,
-        string $expectedBlankLines,
+        int $expectedBlankLines,
         ?string $expectedComment,
     ): void {
         $bodyParser = $this->createStub(NodeParserInterface::class);
@@ -683,7 +683,7 @@ final class YamlDocumentParserTest extends TestCase
      *     header: string,
      *     footer: string,
      *     expectedRootNode: string,
-     *     expectedBlankLines: string,
+     *     expectedBlankLines: int,
      *     expectedComment: null|string,
      * }>
      */
@@ -694,7 +694,7 @@ final class YamlDocumentParserTest extends TestCase
             'header' => '',
             'footer' => '',
             'expectedRootNode' => "foo\n",
-            'expectedBlankLines' => '',
+            'expectedBlankLines' => 0,
             'expectedComment' => null,
         ];
 
@@ -703,7 +703,7 @@ final class YamlDocumentParserTest extends TestCase
             'header' => '',
             'footer' => '',
             'expectedRootNode' => "[1, 2]\n",
-            'expectedBlankLines' => "\n\n",
+            'expectedBlankLines' => 2,
             'expectedComment' => null,
         ];
 
@@ -716,7 +716,7 @@ final class YamlDocumentParserTest extends TestCase
             'header' => '',
             'footer' => '',
             'expectedRootNode' => "foo\n",
-            'expectedBlankLines' => '',
+            'expectedBlankLines' => 0,
             'expectedComment' => 'c',
         ];
 
@@ -732,7 +732,7 @@ final class YamlDocumentParserTest extends TestCase
             'header' => '--- ',
             'footer' => "...\n",
             'expectedRootNode' => "foo\n",
-            'expectedBlankLines' => "\n",
+            'expectedBlankLines' => 1,
             'expectedComment' => 'c',
         ];
     }
@@ -789,7 +789,7 @@ final class YamlDocumentParserTest extends TestCase
         $this->assertInstanceOf(YamlDocument::class, $document);
         $this->assertSame('', (string) $document->data->yaml, 'A body without content leaves the root node empty.');
         $this->assertSame(
-            "\n",
+            1,
             $document->format->blankLinesBehindRootNode,
             'The document should hold the blank lines of a body without content.',
         );
@@ -927,7 +927,7 @@ final class YamlDocumentParserTest extends TestCase
             'A root block collection should end where its last entry ends.',
         );
         $this->assertSame(
-            "\n",
+            1,
             $document->format->blankLinesBehindRootNode,
             'The document should hold the blank lines behind a root block collection.',
         );
@@ -1132,7 +1132,7 @@ final class YamlDocumentParserTest extends TestCase
     /**
      * @param list<array{
      *     text: string,
-     *     blankLinesBefore: string,
+     *     blankLinesBefore: int,
      *     lineComment: ?string,
      *     trailingComment: ?string,
      * }> $expectedDirectives
@@ -1142,7 +1142,7 @@ final class YamlDocumentParserTest extends TestCase
         string $yaml,
         string $header,
         array $expectedDirectives,
-        string $expectedBlankLines,
+        int $expectedBlankLines,
         ?string $expectedLineComment,
     ): void {
         $bodyParser = $this->createStub(NodeParserInterface::class);
@@ -1187,11 +1187,11 @@ final class YamlDocumentParserTest extends TestCase
      *     header: string,
      *     expectedDirectives: list<array{
      *         text: string,
-     *         blankLinesBefore: string,
+     *         blankLinesBefore: int,
      *         lineComment: ?string,
      *         trailingComment: ?string,
      *     }>,
-     *     expectedBlankLines: string,
+     *     expectedBlankLines: int,
      *     expectedLineComment: ?string,
      * }>
      */
@@ -1201,7 +1201,7 @@ final class YamlDocumentParserTest extends TestCase
             'yaml' => "---\nfoo\n",
             'header' => "---\n",
             'expectedDirectives' => [],
-            'expectedBlankLines' => '',
+            'expectedBlankLines' => 0,
             'expectedLineComment' => null,
         ];
 
@@ -1214,7 +1214,7 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "# c\n---\n",
             'expectedDirectives' => [],
-            'expectedBlankLines' => '',
+            'expectedBlankLines' => 0,
             'expectedLineComment' => 'c',
         ];
 
@@ -1227,7 +1227,7 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "# --- # c\n---\n",
             'expectedDirectives' => [],
-            'expectedBlankLines' => '',
+            'expectedBlankLines' => 0,
             'expectedLineComment' => '--- # c',
         ];
 
@@ -1235,7 +1235,7 @@ final class YamlDocumentParserTest extends TestCase
             'yaml' => "\n# c\n\n---\nfoo\n",
             'header' => "\n# c\n\n---\n",
             'expectedDirectives' => [],
-            'expectedBlankLines' => "\n",
+            'expectedBlankLines' => 1,
             'expectedLineComment' => 'c',
         ];
 
@@ -1248,9 +1248,9 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "%YAML 1.2\n---\n",
             'expectedDirectives' => [
-                ['text' => '%YAML 1.2', 'blankLinesBefore' => '', 'lineComment' => null, 'trailingComment' => null],
+                ['text' => '%YAML 1.2', 'blankLinesBefore' => 0, 'lineComment' => null, 'trailingComment' => null],
             ],
-            'expectedBlankLines' => '',
+            'expectedBlankLines' => 0,
             'expectedLineComment' => null,
         ];
 
@@ -1273,18 +1273,18 @@ final class YamlDocumentParserTest extends TestCase
             'expectedDirectives' => [
                 [
                     'text' => '%YAML 1.2',
-                    'blankLinesBefore' => "\n",
+                    'blankLinesBefore' => 1,
                     'lineComment' => 'License',
                     'trailingComment' => "needs 1.2\nat least",
                 ],
                 [
                     'text' => '%TAG !a! tag:a.com,2026:#x',
-                    'blankLinesBefore' => '',
+                    'blankLinesBefore' => 0,
                     'lineComment' => 'Tags',
                     'trailingComment' => null,
                 ],
             ],
-            'expectedBlankLines' => "\n",
+            'expectedBlankLines' => 1,
             'expectedLineComment' => 'Production',
         ];
 
@@ -1292,9 +1292,9 @@ final class YamlDocumentParserTest extends TestCase
             'yaml' => "%FOO  bar \r\n---\r\nfoo\n",
             'header' => "%FOO  bar \r\n---\r\n",
             'expectedDirectives' => [
-                ['text' => '%FOO  bar', 'blankLinesBefore' => '', 'lineComment' => null, 'trailingComment' => null],
+                ['text' => '%FOO  bar', 'blankLinesBefore' => 0, 'lineComment' => null, 'trailingComment' => null],
             ],
-            'expectedBlankLines' => '',
+            'expectedBlankLines' => 0,
             'expectedLineComment' => null,
         ];
     }
@@ -1350,7 +1350,7 @@ final class YamlDocumentParserTest extends TestCase
     }
 
     /**
-     * @param array{blankLines: string, trailingComment: ?string, closingComment: ?string} $expected
+     * @param array{blankLines: int, trailingComment: ?string, closingComment: ?string} $expected
      */
     #[DataProvider('provideTheLinesOfTheEndMarkerAreReadCases')]
     public function testTheLinesOfTheEndMarkerAreRead(string $yaml, string $footer, array $expected): void
@@ -1384,7 +1384,7 @@ final class YamlDocumentParserTest extends TestCase
      * @return iterable<string, array{
      *     yaml: string,
      *     footer: string,
-     *     expected: array{blankLines: string, trailingComment: ?string, closingComment: ?string},
+     *     expected: array{blankLines: int, trailingComment: ?string, closingComment: ?string},
      * }>
      */
     public static function provideTheLinesOfTheEndMarkerAreReadCases(): iterable
@@ -1392,19 +1392,19 @@ final class YamlDocumentParserTest extends TestCase
         yield 'a bare marker' => [
             'yaml' => "foo\n...\n",
             'footer' => "...\n",
-            'expected' => ['blankLines' => '', 'trailingComment' => null, 'closingComment' => null],
+            'expected' => ['blankLines' => 0, 'trailingComment' => null, 'closingComment' => null],
         ];
 
         yield 'a marker at the end of the file' => [
             'yaml' => "foo\n...",
             'footer' => '...',
-            'expected' => ['blankLines' => '', 'trailingComment' => null, 'closingComment' => null],
+            'expected' => ['blankLines' => 0, 'trailingComment' => null, 'closingComment' => null],
         ];
 
         yield 'spaces behind the marker' => [
             'yaml' => "foo\n...  \n\n",
             'footer' => "...  \n\n",
-            'expected' => ['blankLines' => "\n", 'trailingComment' => null, 'closingComment' => null],
+            'expected' => ['blankLines' => 1, 'trailingComment' => null, 'closingComment' => null],
         ];
 
         yield 'every line a footer can hold' => [
@@ -1416,13 +1416,13 @@ final class YamlDocumentParserTest extends TestCase
 
                 YAML,
             'footer' => "... # end\n    # really\n# Generated\n",
-            'expected' => ['blankLines' => '', 'trailingComment' => "end\nreally", 'closingComment' => 'Generated'],
+            'expected' => ['blankLines' => 0, 'trailingComment' => "end\nreally", 'closingComment' => 'Generated'],
         ];
 
         yield 'blank lines around the closing comment' => [
             'yaml' => "foo\n...\n\n# Generated\n\n",
             'footer' => "...\n\n# Generated\n\n",
-            'expected' => ['blankLines' => "\n", 'trailingComment' => null, 'closingComment' => 'Generated'],
+            'expected' => ['blankLines' => 1, 'trailingComment' => null, 'closingComment' => 'Generated'],
         ];
     }
 

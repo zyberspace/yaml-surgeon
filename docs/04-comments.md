@@ -142,13 +142,13 @@ Each [directive](08-yaml-support.md#directives) above the `---` line, such as `%
 A `LineComment` records a comment on lines that hold nothing else. In `config/shop.yaml`, the line comment of
 `locales` has these values:
 
-| Property        | Holds                                                                    | Line comment of `locales`                 |
-| --------------- | ------------------------------------------------------------------------ | ----------------------------------------- |
-| `text`          | The comment without the `#` sign and the spaces behind it                | `'Languages the shop is translated into'` |
-| `isAtLineStart` | Whether the `#` sign stands in the first column, whatever the line below | `false`                                   |
-| `indentation`   | The spaces in front of the `#` sign, counted from the line below         | `0`                                       |
-| `leadingSpaces` | The spaces between the `#` sign and the text                             | `1`                                       |
-| `blankLines`    | The blank lines between the lines of the comment and below it            | `[]`                                      |
+| Property        | Holds                                                                          | Line comment of `locales`                 |
+| --------------- | ------------------------------------------------------------------------------ | ----------------------------------------- |
+| `text`          | The comment without the `#` sign and the spaces behind it                      | `'Languages the shop is translated into'` |
+| `isAtLineStart` | Whether the `#` sign stands in the first column, whatever the line below       | `false`                                   |
+| `indentation`   | The spaces in front of the `#` sign, counted from the line below               | `0`                                       |
+| `leadingSpaces` | The spaces between the `#` sign and the text                                   | `1`                                       |
+| `blankLines`    | The number of blank lines in front of each comment line and below the last one | `[]`                                      |
 
 A `TrailingComment` records a comment behind content on the same line. The trailing comment of `name` has these
 values:
@@ -366,10 +366,33 @@ $shop['name']->trailingComment->text; // "shown in the page title\nkeep it short
 `Dumper` puts the `#` sign of each further line of a trailing comment below the `#` sign of the first line, so
 `new TrailingComment("shown in the page title\nkeep it short")->withSpacesBefore(4)` writes the two lines above.
 
-The `blankLines` property of a line comment keeps the blank lines between its lines. Each key of the array is the
-index of the line that the blank lines stand in front of, counted from `0`. For `# Acme`, a blank line and `# Shop`
-above a key, `text` is `"Acme\nShop"` and `blankLines` is `[1 => "\n"]`. The blank lines between the last line and
-the key take the number of lines as their key, so `# Acme` over a blank line over the key gives `[1 => "\n"]` as well.
+The `blankLines` property of a line comment counts the blank lines in front of each of its lines and below the last
+one:
+
+```yaml
+shop:
+  # Shown in the page title
+
+
+  # Keep it short
+  name: Acme Shop
+  # Languages the shop is translated into
+  # Add a locale here first
+
+  locales: [en, de]
+```
+
+```php
+$shop['name']->lineComment->text;          // "Shown in the page title\nKeep it short"
+$shop['name']->lineComment->blankLines;    // [1 => 2]
+$shop['locales']->lineComment->blankLines; // [2 => 1]
+```
+
+Each key of the array is the index of the comment line that the blank lines stand in front of, counted from `0`, and
+each value is the number of blank lines. So `[1 => 2]` means two blank lines in front of `# Keep it short`. The blank
+lines between the last comment line and the key take the number of comment lines as their key, so the blank line
+above `locales` is `[2 => 1]`. To change them, call `withBlankLines()` with an array of the same shape. A negative
+number throws an `\InvalidArgumentException`.
 
 ## Learn More
 

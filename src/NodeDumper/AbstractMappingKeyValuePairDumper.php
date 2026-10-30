@@ -80,15 +80,15 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         // Behind a "-", the blank lines and the comment lines move the pair to the line below the indicator
         if (
             $column !== 0
-            && ($format->blankLinesBefore !== '' || $node->lineComment !== null || $valueLineComment !== null)
+            && ($format->blankLinesBefore !== 0 || $node->lineComment !== null || $valueLineComment !== null)
         ) {
             yield "\n";
 
             $column = 0;
         }
 
-        if ($format->blankLinesBefore !== '') {
-            yield $format->blankLinesBefore;
+        if ($format->blankLinesBefore !== 0) {
+            yield str_repeat("\n", $format->blankLinesBefore);
         }
 
         foreach ([$node->lineComment, $valueLineComment] as $lineComment) {

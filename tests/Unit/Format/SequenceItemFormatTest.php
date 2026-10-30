@@ -16,7 +16,7 @@ use YamlSurgeon\Format\SequenceItemFormat;
 final class SequenceItemFormatTest extends TestCase
 {
     #[DataProvider('provideValidCombinationCases')]
-    public function testValidCombination(string $blankLinesBefore, string $whitespaceAfterIndicator): void
+    public function testValidCombination(int $blankLinesBefore, string $whitespaceAfterIndicator): void
     {
         $format = new SequenceItemFormat()
             ->withBlankLinesBefore($blankLinesBefore)
@@ -26,7 +26,7 @@ final class SequenceItemFormatTest extends TestCase
         $this->assertSame(
             $blankLinesBefore,
             $format->blankLinesBefore,
-            'The format should keep the blank lines it was given.',
+            'The format should keep the number of blank lines it was given.',
         );
         $this->assertSame(
             $whitespaceAfterIndicator,
@@ -36,24 +36,24 @@ final class SequenceItemFormatTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{blankLinesBefore: string, whitespaceAfterIndicator: string}>
+     * @return iterable<string, array{blankLinesBefore: int, whitespaceAfterIndicator: string}>
      */
     public static function provideValidCombinationCases(): iterable
     {
-        yield 'the entry `- a`' => ['blankLinesBefore' => '', 'whitespaceAfterIndicator' => ' '];
+        yield 'the entry `- a`' => ['blankLinesBefore' => 0, 'whitespaceAfterIndicator' => ' '];
 
-        yield 'the entry `-   a`' => ['blankLinesBefore' => '', 'whitespaceAfterIndicator' => '   '];
+        yield 'the entry `-   a`' => ['blankLinesBefore' => 0, 'whitespaceAfterIndicator' => '   '];
 
-        yield 'an entry behind blank lines' => ['blankLinesBefore' => "\n  \r\n", 'whitespaceAfterIndicator' => ' '];
+        yield 'an entry behind blank lines' => ['blankLinesBefore' => 2, 'whitespaceAfterIndicator' => ' '];
 
-        yield 'a value below the indicator' => ['blankLinesBefore' => '', 'whitespaceAfterIndicator' => "\n  "];
+        yield 'a value below the indicator' => ['blankLinesBefore' => 0, 'whitespaceAfterIndicator' => "\n  "];
 
-        yield 'an entry without a value' => ['blankLinesBefore' => '', 'whitespaceAfterIndicator' => ''];
+        yield 'an entry without a value' => ['blankLinesBefore' => 0, 'whitespaceAfterIndicator' => ''];
     }
 
     #[DataProvider('provideInvalidCombinationCases')]
     public function testInvalidCombination(
-        string $blankLinesBefore,
+        int $blankLinesBefore,
         string $whitespaceAfterIndicator,
         string $expectedMessage,
     ): void {
@@ -68,27 +68,21 @@ final class SequenceItemFormatTest extends TestCase
 
     /**
      * @return iterable<string, array{
-     *     blankLinesBefore: string,
+     *     blankLinesBefore: int,
      *     whitespaceAfterIndicator: string,
      *     expectedMessage: string,
      * }>
      */
     public static function provideInvalidCombinationCases(): iterable
     {
-        yield 'a comment in the blank lines' => [
-            'blankLinesBefore' => "# c\n",
+        yield 'a negative number of blank lines' => [
+            'blankLinesBefore' => -1,
             'whitespaceAfterIndicator' => ' ',
-            'expectedMessage' => 'SequenceItemFormat $blankLinesBefore must be whitespace only.',
-        ];
-
-        yield 'spaces behind the last blank line' => [
-            'blankLinesBefore' => "\n  ",
-            'whitespaceAfterIndicator' => ' ',
-            'expectedMessage' => 'SequenceItemFormat $blankLinesBefore must end in a line break when it is not empty.',
+            'expectedMessage' => 'SequenceItemFormat $blankLinesBefore must not be negative.',
         ];
 
         yield 'the value behind the indicator' => [
-            'blankLinesBefore' => '',
+            'blankLinesBefore' => 0,
             'whitespaceAfterIndicator' => ' a',
             'expectedMessage' => 'SequenceItemFormat $whitespaceAfterIndicator must be whitespace only.',
         ];
@@ -98,37 +92,35 @@ final class SequenceItemFormatTest extends TestCase
     {
         $format = new SequenceItemFormat()->withWhitespaceAfterIndicator('  ');
 
-        $newFormat = $format->withBlankLinesBefore("\n");
+        $newFormat = $format->withBlankLinesBefore(1);
 
         $this->assertNotSame($format, $newFormat, 'withBlankLinesBefore() should return a new format.');
         $this->assertSame(
-            "\n",
+            1,
             $newFormat->blankLinesBefore,
-            'The new format should carry the blank lines it was given.',
+            'The new format should carry the number of blank lines it was given.',
         );
         $this->assertSame(
             '  ',
             $newFormat->whitespaceAfterIndicator,
             'withBlankLinesBefore() should keep the whitespace behind the indicator.',
         );
-        $this->assertSame('', $format->blankLinesBefore, 'The original format should not change.');
+        $this->assertSame(0, $format->blankLinesBefore, 'The original format should not change.');
     }
 
-    public function testWithBlankLinesBeforeGuardsAgainstSpacesAtTheEnd(): void
+    public function testWithBlankLinesBeforeGuardsAgainstANegativeNumber(): void
     {
         $format = new SequenceItemFormat();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
-            'SequenceItemFormat $blankLinesBefore must end in a line break when it is not empty.',
-        );
+        $this->expectExceptionMessage('SequenceItemFormat $blankLinesBefore must not be negative.');
 
-        $format->withBlankLinesBefore(' ');
+        $format->withBlankLinesBefore(-1);
     }
 
     public function testWithWhitespaceAfterIndicator(): void
     {
-        $format = new SequenceItemFormat()->withBlankLinesBefore("\n");
+        $format = new SequenceItemFormat()->withBlankLinesBefore(1);
 
         $newFormat = $format->withWhitespaceAfterIndicator("\n  ");
 
@@ -139,7 +131,7 @@ final class SequenceItemFormatTest extends TestCase
             'The new format should carry the whitespace it was given.',
         );
         $this->assertSame(
-            "\n",
+            1,
             $newFormat->blankLinesBefore,
             'withWhitespaceAfterIndicator() should keep the blank lines.',
         );
@@ -160,7 +152,7 @@ final class SequenceItemFormatTest extends TestCase
     {
         $format = new SequenceItemFormat();
 
-        $this->assertSame('', $format->blankLinesBefore, 'A new entry should follow the line above directly.');
+        $this->assertSame(0, $format->blankLinesBefore, 'A new entry should follow the line above directly.');
         $this->assertSame(' ', $format->whitespaceAfterIndicator, 'A new entry should have one space behind the "-".');
         $this->assertFalse(
             $format->isValueCommentBehindIndicator,

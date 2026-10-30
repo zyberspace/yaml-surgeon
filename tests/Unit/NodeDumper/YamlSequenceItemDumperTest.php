@@ -1098,7 +1098,7 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat()->withBlankLinesBefore("\n\n"));
+        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat()->withBlankLinesBefore(2));
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('lineComment')->setRawValue($item, null);
         $reflection->getProperty('trailingComment')->setRawValue($item, null);
@@ -1199,7 +1199,7 @@ final class YamlSequenceItemDumperTest extends TestCase
      */
     #[DataProvider('provideDumpMovesTheItemBelowAnotherIndicatorForItsBlankLinesAndCommentLinesCases')]
     public function testDumpMovesTheItemBelowAnotherIndicatorForItsBlankLinesAndCommentLines(
-        string $blankLinesBefore,
+        int $blankLinesBefore,
         bool $hasItemComment,
         bool $hasValueComment,
         array $expectedChunks,
@@ -1253,7 +1253,7 @@ final class YamlSequenceItemDumperTest extends TestCase
 
     /**
      * @return iterable<string, array{
-     *     blankLinesBefore: string,
+     *     blankLinesBefore: int,
      *     hasItemComment: bool,
      *     hasValueComment: bool,
      *     expectedChunks: list<string>,
@@ -1262,21 +1262,21 @@ final class YamlSequenceItemDumperTest extends TestCase
     public static function provideDumpMovesTheItemBelowAnotherIndicatorForItsBlankLinesAndCommentLinesCases(): iterable
     {
         yield 'blank lines' => [
-            'blankLinesBefore' => "\n",
+            'blankLinesBefore' => 1,
             'hasItemComment' => false,
             'hasValueComment' => false,
             'expectedChunks' => ["\n", "\n", '  -'],
         ];
 
         yield 'comment lines of the item' => [
-            'blankLinesBefore' => '',
+            'blankLinesBefore' => 0,
             'hasItemComment' => true,
             'hasValueComment' => false,
             'expectedChunks' => ["\n", "  # item\n", '  -'],
         ];
 
         yield 'comment lines of the value' => [
-            'blankLinesBefore' => '',
+            'blankLinesBefore' => 0,
             'hasItemComment' => false,
             'hasValueComment' => true,
             'expectedChunks' => ["\n", "  # value\n", '  -'],

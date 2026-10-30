@@ -78,15 +78,15 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         // Behind another "-", the blank lines and the comment lines move the item to the line below that indicator
         if (
             $column !== 0
-            && ($format->blankLinesBefore !== '' || $node->lineComment !== null || $valueLineComment !== null)
+            && ($format->blankLinesBefore !== 0 || $node->lineComment !== null || $valueLineComment !== null)
         ) {
             yield "\n";
 
             $column = 0;
         }
 
-        if ($format->blankLinesBefore !== '') {
-            yield $format->blankLinesBefore;
+        if ($format->blankLinesBefore !== 0) {
+            yield str_repeat("\n", $format->blankLinesBefore);
         }
 
         foreach ([$node->lineComment, $valueLineComment] as $lineComment) {

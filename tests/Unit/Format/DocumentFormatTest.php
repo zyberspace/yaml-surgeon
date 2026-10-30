@@ -16,27 +16,27 @@ use YamlSurgeon\Format\DocumentFormat;
 final class DocumentFormatTest extends TestCase
 {
     #[DataProvider('provideValidValueCases')]
-    public function testValidValue(string $blankLinesBehindRootNode): void
+    public function testValidValue(int $blankLinesBehindRootNode): void
     {
         $format = new DocumentFormat()->withBlankLinesBehindRootNode($blankLinesBehindRootNode);
 
         $this->assertSame(
             $blankLinesBehindRootNode,
             $format->blankLinesBehindRootNode,
-            'The format should keep the blank lines it was given.',
+            'The format should keep the number of blank lines it was given.',
         );
     }
 
     /**
-     * @return iterable<string, array{blankLinesBehindRootNode: string}>
+     * @return iterable<string, array{blankLinesBehindRootNode: int}>
      */
     public static function provideValidValueCases(): iterable
     {
-        yield 'nothing behind the root node' => ['blankLinesBehindRootNode' => ''];
+        yield 'nothing behind the root node' => ['blankLinesBehindRootNode' => 0];
 
-        yield 'one blank line' => ['blankLinesBehindRootNode' => "\n"];
+        yield 'one blank line' => ['blankLinesBehindRootNode' => 1];
 
-        yield 'blank lines with spaces and carriage returns' => ['blankLinesBehindRootNode' => "\r\n  \r\n"];
+        yield 'two blank lines' => ['blankLinesBehindRootNode' => 2];
     }
 
     public function testDefaultValues(): void
@@ -58,12 +58,12 @@ final class DocumentFormatTest extends TestCase
             'The comment lines of a new root node should not stand in front of its properties.',
         );
         $this->assertSame(
-            '',
+            0,
             $format->blankLinesBehindRootNode,
             'A new document should have no blank lines behind its root node.',
         );
         $this->assertSame(
-            '',
+            0,
             $format->blankLinesBeforeStartMarker,
             'A new document should have no blank lines above its "---" line.',
         );
@@ -73,7 +73,7 @@ final class DocumentFormatTest extends TestCase
             'The root node of a new document should not start on the "---" line.',
         );
         $this->assertSame(
-            '',
+            0,
             $format->blankLinesBehindEndMarker,
             'A new document should have no blank lines below its "..." line.',
         );
@@ -95,57 +95,19 @@ final class DocumentFormatTest extends TestCase
         );
     }
 
-    #[DataProvider('provideInvalidValueCases')]
-    public function testInvalidValue(string $blankLinesBehindRootNode, string $expectedMessage): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
-
-        new DocumentFormat()->withBlankLinesBehindRootNode($blankLinesBehindRootNode);
-    }
-
-    /**
-     * @return iterable<string, array{blankLinesBehindRootNode: string, expectedMessage: string}>
-     */
-    public static function provideInvalidValueCases(): iterable
-    {
-        yield 'a comment in the blank lines' => [
-            'blankLinesBehindRootNode' => "# c\n",
-            'expectedMessage' => 'DocumentFormat $blankLinesBehindRootNode must be whitespace only.',
-        ];
-
-        yield 'spaces behind the last blank line' => [
-            'blankLinesBehindRootNode' => "\n  ",
-            'expectedMessage' => 'DocumentFormat $blankLinesBehindRootNode must end in a line break when it is not '
-                .'empty.',
-        ];
-    }
-
     public function testWithBlankLinesBehindRootNode(): void
     {
         $format = new DocumentFormat();
 
-        $newFormat = $format->withBlankLinesBehindRootNode("\n\n");
+        $newFormat = $format->withBlankLinesBehindRootNode(2);
 
         $this->assertNotSame($format, $newFormat, 'withBlankLinesBehindRootNode() should return a new format.');
         $this->assertSame(
-            "\n\n",
+            2,
             $newFormat->blankLinesBehindRootNode,
-            'The new format should carry the blank lines it was given.',
+            'The new format should carry the number of blank lines it was given.',
         );
-        $this->assertSame('', $format->blankLinesBehindRootNode, 'The original format should not change.');
-    }
-
-    public function testWithBlankLinesBehindRootNodeGuardsAgainstSpacesAtTheEnd(): void
-    {
-        $format = new DocumentFormat()->withBlankLinesBehindRootNode("\n");
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
-            'DocumentFormat $blankLinesBehindRootNode must end in a line break when it is not empty.',
-        );
-
-        $format->withBlankLinesBehindRootNode(' ');
+        $this->assertSame(0, $format->blankLinesBehindRootNode, 'The original format should not change.');
     }
 
     public function testWithWhitespaceAfterHeader(): void
@@ -201,24 +163,21 @@ final class DocumentFormatTest extends TestCase
     {
         $format = new DocumentFormat();
 
-        $newFormat = $format->{$setter}("\r\n  \n");
+        $newFormat = $format->{$setter}(2);
 
         $this->assertNotSame($format, $newFormat, 'The setter should return a new format.');
-        $this->assertSame("\r\n  \n", $newFormat->{$property}, 'The new format should carry the blank lines.');
-        $this->assertSame('', $format->{$property}, 'The original format should not change.');
-        $this->assertSame('', $format->{$setter}('')->{$property}, 'No blank lines at all should be valid too.');
+        $this->assertSame(2, $newFormat->{$property}, 'The new format should carry the number of blank lines.');
+        $this->assertSame(0, $format->{$property}, 'The original format should not change.');
+        $this->assertSame(0, $newFormat->{$setter}(0)->{$property}, 'No blank lines at all should be valid too.');
     }
 
     #[DataProvider('provideEveryBlankLinesSetterKeepsItsValueCases')]
-    public function testEveryBlankLinesSetterGuardsAgainstSpacesAtTheEnd(string $setter, string $property): void
+    public function testEveryBlankLinesSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf(
-            'DocumentFormat $%s must end in a line break when it is not empty.',
-            $property,
-        ));
+        $this->expectExceptionMessage(\sprintf('DocumentFormat $%s must not be negative.', $property));
 
-        new DocumentFormat()->{$setter}("\n  ");
+        new DocumentFormat()->{$setter}(-1);
     }
 
     /**
@@ -291,24 +250,9 @@ final class DocumentFormatTest extends TestCase
             'expectedMessage' => 'DocumentFormat $whitespaceBeforeRootNode must be whitespace only.',
         ];
 
-        yield 'behind the root node' => [
-            'setter' => 'withBlankLinesBehindRootNode',
-            'expectedMessage' => 'DocumentFormat $blankLinesBehindRootNode must be whitespace only.',
-        ];
-
-        yield 'above the start marker' => [
-            'setter' => 'withBlankLinesBeforeStartMarker',
-            'expectedMessage' => 'DocumentFormat $blankLinesBeforeStartMarker must be whitespace only.',
-        ];
-
         yield 'behind the start marker' => [
             'setter' => 'withWhitespaceBehindStartMarker',
             'expectedMessage' => 'DocumentFormat $whitespaceBehindStartMarker must be spaces only.',
-        ];
-
-        yield 'behind the end marker' => [
-            'setter' => 'withBlankLinesBehindEndMarker',
-            'expectedMessage' => 'DocumentFormat $blankLinesBehindEndMarker must be whitespace only.',
         ];
     }
 }

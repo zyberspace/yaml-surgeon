@@ -19,7 +19,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
     #[DataProvider('provideValidCombinationCases')]
     public function testValidCombination(
         StringType $keyType,
-        string $blankLinesBefore,
+        int $blankLinesBefore,
         string $whitespaceBeforeColon,
         string $whitespaceAfterColon,
     ): void {
@@ -34,7 +34,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
         $this->assertSame(
             $blankLinesBefore,
             $format->blankLinesBefore,
-            'The format should keep the blank lines it was given.',
+            'The format should keep the number of blank lines it was given.',
         );
         $this->assertSame(
             $whitespaceBeforeColon,
@@ -51,7 +51,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
     /**
      * @return iterable<string, array{
      *     keyType: StringType,
-     *     blankLinesBefore: string,
+     *     blankLinesBefore: int,
      *     whitespaceBeforeColon: string,
      *     whitespaceAfterColon: string,
      * }>
@@ -60,35 +60,35 @@ final class MappingKeyValuePairFormatTest extends TestCase
     {
         yield 'the pair `a: 1`' => [
             'keyType' => StringType::PLAIN,
-            'blankLinesBefore' => '',
+            'blankLinesBefore' => 0,
             'whitespaceBeforeColon' => '',
             'whitespaceAfterColon' => ' ',
         ];
 
         yield 'the pair `\'a\' :   1`' => [
             'keyType' => StringType::SINGLE_QUOTED,
-            'blankLinesBefore' => '',
+            'blankLinesBefore' => 0,
             'whitespaceBeforeColon' => ' ',
             'whitespaceAfterColon' => '   ',
         ];
 
         yield 'a double-quoted key behind blank lines' => [
             'keyType' => StringType::DOUBLE_QUOTED,
-            'blankLinesBefore' => "\n  \r\n",
+            'blankLinesBefore' => 2,
             'whitespaceBeforeColon' => '',
             'whitespaceAfterColon' => ' ',
         ];
 
         yield 'a value below the key' => [
             'keyType' => StringType::PLAIN,
-            'blankLinesBefore' => '',
+            'blankLinesBefore' => 0,
             'whitespaceBeforeColon' => '',
             'whitespaceAfterColon' => "\n  ",
         ];
 
         yield 'a pair without a value' => [
             'keyType' => StringType::PLAIN,
-            'blankLinesBefore' => '',
+            'blankLinesBefore' => 0,
             'whitespaceBeforeColon' => '',
             'whitespaceAfterColon' => '',
         ];
@@ -97,7 +97,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
     #[DataProvider('provideInvalidCombinationCases')]
     public function testInvalidCombination(
         StringType $keyType,
-        string $blankLinesBefore,
+        int $blankLinesBefore,
         string $whitespaceBeforeColon,
         string $whitespaceAfterColon,
         string $expectedMessage,
@@ -116,7 +116,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
     /**
      * @return iterable<string, array{
      *     keyType: StringType,
-     *     blankLinesBefore: string,
+     *     blankLinesBefore: int,
      *     whitespaceBeforeColon: string,
      *     whitespaceAfterColon: string,
      *     expectedMessage: string,
@@ -127,7 +127,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
         foreach ([StringType::LITERAL, StringType::FOLDED] as $keyType) {
             yield $keyType->name.' key' => [
                 'keyType' => $keyType,
-                'blankLinesBefore' => '',
+                'blankLinesBefore' => 0,
                 'whitespaceBeforeColon' => '',
                 'whitespaceAfterColon' => ' ',
                 'expectedMessage' => \sprintf(
@@ -138,26 +138,17 @@ final class MappingKeyValuePairFormatTest extends TestCase
         }
 
         foreach ([StringType::PLAIN, StringType::SINGLE_QUOTED, StringType::DOUBLE_QUOTED] as $keyType) {
-            yield $keyType->name.' key with a comment in the blank lines' => [
+            yield $keyType->name.' key with a negative number of blank lines' => [
                 'keyType' => $keyType,
-                'blankLinesBefore' => "# c\n",
+                'blankLinesBefore' => -1,
                 'whitespaceBeforeColon' => '',
                 'whitespaceAfterColon' => ' ',
-                'expectedMessage' => 'MappingKeyValuePairFormat $blankLinesBefore must be whitespace only.',
-            ];
-
-            yield $keyType->name.' key with spaces behind the last blank line' => [
-                'keyType' => $keyType,
-                'blankLinesBefore' => "\n  ",
-                'whitespaceBeforeColon' => '',
-                'whitespaceAfterColon' => ' ',
-                'expectedMessage' => 'MappingKeyValuePairFormat $blankLinesBefore must end in a line break when it is '
-                    .'not empty.',
+                'expectedMessage' => 'MappingKeyValuePairFormat $blankLinesBefore must not be negative.',
             ];
 
             yield $keyType->name.' key with content in front of the colon' => [
                 'keyType' => $keyType,
-                'blankLinesBefore' => '',
+                'blankLinesBefore' => 0,
                 'whitespaceBeforeColon' => ' b',
                 'whitespaceAfterColon' => ' ',
                 'expectedMessage' => 'MappingKeyValuePairFormat $whitespaceBeforeColon must be whitespace only.',
@@ -165,7 +156,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
 
             yield $keyType->name.' key with a line break in front of the colon' => [
                 'keyType' => $keyType,
-                'blankLinesBefore' => '',
+                'blankLinesBefore' => 0,
                 'whitespaceBeforeColon' => "\n",
                 'whitespaceAfterColon' => ' ',
                 'expectedMessage' => 'MappingKeyValuePairFormat $whitespaceBeforeColon must not hold a line break.',
@@ -173,7 +164,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
 
             yield $keyType->name.' key with the value behind the colon' => [
                 'keyType' => $keyType,
-                'blankLinesBefore' => '',
+                'blankLinesBefore' => 0,
                 'whitespaceBeforeColon' => '',
                 'whitespaceAfterColon' => ' 1',
                 'expectedMessage' => 'MappingKeyValuePairFormat $whitespaceAfterColon must be whitespace only.',
@@ -184,7 +175,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
     public function testWithKeyType(): void
     {
         $format = new MappingKeyValuePairFormat()
-            ->withBlankLinesBefore("\n")
+            ->withBlankLinesBefore(1)
             ->withWhitespaceBeforeColon(' ')
             ->withWhitespaceAfterColon('  ')
         ;
@@ -217,15 +208,25 @@ final class MappingKeyValuePairFormatTest extends TestCase
     {
         $format = new MappingKeyValuePairFormat();
 
-        $newFormat = $format->withBlankLinesBefore("\n\n");
+        $newFormat = $format->withBlankLinesBefore(2);
 
         $this->assertNotSame($format, $newFormat, 'withBlankLinesBefore() should return a new format.');
         $this->assertSame(
-            "\n\n",
+            2,
             $newFormat->blankLinesBefore,
-            'The new format should carry the blank lines it was given.',
+            'The new format should carry the number of blank lines it was given.',
         );
-        $this->assertSame('', $format->blankLinesBefore, 'The original format should not change.');
+        $this->assertSame(0, $format->blankLinesBefore, 'The original format should not change.');
+    }
+
+    public function testWithBlankLinesBeforeGuardsAgainstANegativeNumber(): void
+    {
+        $format = new MappingKeyValuePairFormat();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('MappingKeyValuePairFormat $blankLinesBefore must not be negative.');
+
+        $format->withBlankLinesBefore(-1);
     }
 
     public function testWithWhitespaceBeforeColon(): void
@@ -263,7 +264,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
         $format = new MappingKeyValuePairFormat();
 
         $this->assertSame(StringType::PLAIN, $format->keyType, 'A new pair should have a plain key.');
-        $this->assertSame('', $format->blankLinesBefore, 'A new pair should follow the line above directly.');
+        $this->assertSame(0, $format->blankLinesBefore, 'A new pair should follow the line above directly.');
         $this->assertSame('', $format->whitespaceBeforeColon, 'A new pair should have no space in front of the colon.');
         $this->assertSame(' ', $format->whitespaceAfterColon, 'A new pair should have one space behind the colon.');
         $this->assertFalse(
@@ -377,11 +378,6 @@ final class MappingKeyValuePairFormatTest extends TestCase
      */
     public static function provideEveryWhitespaceSetterValidatesItsValueCases(): iterable
     {
-        yield 'blank lines in front of the pair' => [
-            'setter' => 'withBlankLinesBefore',
-            'expectedMessage' => 'MappingKeyValuePairFormat $blankLinesBefore must be whitespace only.',
-        ];
-
         yield 'in front of the colon' => [
             'setter' => 'withWhitespaceBeforeColon',
             'expectedMessage' => 'MappingKeyValuePairFormat $whitespaceBeforeColon must be whitespace only.',

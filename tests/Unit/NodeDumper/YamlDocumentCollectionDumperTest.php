@@ -230,9 +230,9 @@ final class YamlDocumentCollectionDumperTest extends TestCase
     #[DataProvider('provideDumpEndsTheDocumentAboveLinesThatWouldJoinItCases')]
     public function testDumpEndsTheDocumentAboveLinesThatWouldJoinIt(
         bool $firstHasEndMarker,
-        ?string $directiveBlankLines,
+        ?int $directiveBlankLines,
         bool $hasDirectiveComment,
-        string $markerBlankLines,
+        int $markerBlankLines,
         bool $hasMarkerComment,
         array $expectedChunks,
     ): void {
@@ -297,9 +297,9 @@ final class YamlDocumentCollectionDumperTest extends TestCase
     /**
      * @return iterable<string, array{
      *     firstHasEndMarker: bool,
-     *     directiveBlankLines: null|string,
+     *     directiveBlankLines: null|int,
      *     hasDirectiveComment: bool,
-     *     markerBlankLines: string,
+     *     markerBlankLines: int,
      *     hasMarkerComment: bool,
      *     expectedChunks: list<string>,
      * }>
@@ -310,7 +310,7 @@ final class YamlDocumentCollectionDumperTest extends TestCase
             'firstHasEndMarker' => false,
             'directiveBlankLines' => null,
             'hasDirectiveComment' => false,
-            'markerBlankLines' => '',
+            'markerBlankLines' => 0,
             'hasMarkerComment' => true,
             'expectedChunks' => ["a: 1\n", "...\n", "# c\n---\n", "b: 2\n"],
         ];
@@ -319,7 +319,7 @@ final class YamlDocumentCollectionDumperTest extends TestCase
             'firstHasEndMarker' => false,
             'directiveBlankLines' => null,
             'hasDirectiveComment' => false,
-            'markerBlankLines' => "\n",
+            'markerBlankLines' => 1,
             'hasMarkerComment' => false,
             'expectedChunks' => ["a: 1\n", "...\n", "# c\n---\n", "b: 2\n"],
         ];
@@ -328,7 +328,7 @@ final class YamlDocumentCollectionDumperTest extends TestCase
             'firstHasEndMarker' => false,
             'directiveBlankLines' => null,
             'hasDirectiveComment' => false,
-            'markerBlankLines' => '',
+            'markerBlankLines' => 0,
             'hasMarkerComment' => false,
             'expectedChunks' => ["a: 1\n", "# c\n---\n", "b: 2\n"],
         ];
@@ -337,34 +337,34 @@ final class YamlDocumentCollectionDumperTest extends TestCase
             'firstHasEndMarker' => true,
             'directiveBlankLines' => null,
             'hasDirectiveComment' => false,
-            'markerBlankLines' => '',
+            'markerBlankLines' => 0,
             'hasMarkerComment' => true,
             'expectedChunks' => ["a: 1\n", "# c\n---\n", "b: 2\n"],
         ];
 
         yield 'comment lines above the first directive' => [
             'firstHasEndMarker' => false,
-            'directiveBlankLines' => '',
+            'directiveBlankLines' => 0,
             'hasDirectiveComment' => true,
-            'markerBlankLines' => '',
+            'markerBlankLines' => 0,
             'hasMarkerComment' => false,
             'expectedChunks' => ["a: 1\n", "...\n", "# c\n---\n", "b: 2\n"],
         ];
 
         yield 'blank lines above the first directive' => [
             'firstHasEndMarker' => false,
-            'directiveBlankLines' => "\n",
+            'directiveBlankLines' => 1,
             'hasDirectiveComment' => false,
-            'markerBlankLines' => '',
+            'markerBlankLines' => 0,
             'hasMarkerComment' => false,
             'expectedChunks' => ["a: 1\n", "...\n", "# c\n---\n", "b: 2\n"],
         ];
 
         yield 'comment lines between the directives and the marker' => [
             'firstHasEndMarker' => false,
-            'directiveBlankLines' => '',
+            'directiveBlankLines' => 0,
             'hasDirectiveComment' => false,
-            'markerBlankLines' => "\n",
+            'markerBlankLines' => 1,
             'hasMarkerComment' => true,
             'expectedChunks' => ["a: 1\n", "# c\n---\n", "b: 2\n"],
         ];
@@ -600,11 +600,11 @@ final class YamlDocumentCollectionDumperTest extends TestCase
 
         $directive = $this->createStub(Directive::class);
         $reflection = new \ReflectionClass(Directive::class);
-        $reflection->getProperty('blankLinesBefore')->setRawValue($directive, "\n");
+        $reflection->getProperty('blankLinesBefore')->setRawValue($directive, 1);
         $reflection->getProperty('lineComment')->setRawValue($directive, $this->createStub(LineComment::class));
 
         $format = $this->createStub(DocumentFormat::class);
-        new \ReflectionProperty(DocumentFormat::class, 'blankLinesBeforeStartMarker')->setRawValue($format, '');
+        new \ReflectionProperty(DocumentFormat::class, 'blankLinesBeforeStartMarker')->setRawValue($format, 0);
 
         $first = $this->createStub(YamlDocument::class);
         new \ReflectionObject($first)->getProperty('hasEndMarker')->setRawValue($first, false);

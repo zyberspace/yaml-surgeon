@@ -12,7 +12,7 @@ class DirectiveDumper implements DirectiveDumperInterface
 
     public function dump(Directive $directive): string
     {
-        $yaml = $directive->blankLinesBefore;
+        $yaml = str_repeat("\n", $directive->blankLinesBefore);
         if ($directive->lineComment !== null) {
             $yaml .= $this->writeLineComment($directive->lineComment, 0);
         }

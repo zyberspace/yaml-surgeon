@@ -614,7 +614,7 @@ final class YamlStringParserTest extends TestCase
 
         $this->assertInstanceOf(YamlString::class, $stringNode);
         $this->assertSame(
-            [0 => "\n"],
+            [0 => 1],
             $stringNode->lineComment?->blankLines,
             'The comment lines the scalar reads itself should keep the blank line in front of them.',
         );

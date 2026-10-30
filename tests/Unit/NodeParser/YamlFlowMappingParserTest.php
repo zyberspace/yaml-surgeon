@@ -432,7 +432,7 @@ final class YamlFlowMappingParserTest extends TestCase
             $mapping->lineComment?->text,
             'The comment lines in front of the collection should be kept on it.',
         );
-        $this->assertSame([0 => "\n"], $mapping->lineComment->blankLines, 'The blank line in front should be kept.');
+        $this->assertSame([0 => 1], $mapping->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame(
             'behind',
             $mapping->trailingComment?->text,

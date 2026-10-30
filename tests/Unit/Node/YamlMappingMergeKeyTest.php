@@ -43,7 +43,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     public function testTheFormatIsTakenFromTheConstructorWithoutMarkingTheNodeAsChanged(): void
     {
         $format = new MappingKeyValuePairFormat()
-            ->withBlankLinesBefore("\n")
+            ->withBlankLinesBefore(1)
             ->withWhitespaceBeforeColon(' ')
             ->withWhitespaceAfterColon('  ')
         ;

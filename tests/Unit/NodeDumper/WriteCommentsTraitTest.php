@@ -28,7 +28,7 @@ use YamlSurgeon\YamlReference;
 final class WriteCommentsTraitTest extends TestCase
 {
     /**
-     * @param array<int, string> $blankLines
+     * @param array<int, int> $blankLines
      */
     #[DataProvider('provideWriteLineCommentCases')]
     public function testWriteLineComment(
@@ -71,7 +71,7 @@ final class WriteCommentsTraitTest extends TestCase
      *     indentation: int,
      *     leadingSpaces: int,
      *     indentationBelow: int,
-     *     blankLines: array<int, string>,
+     *     blankLines: array<int, int>,
      *     expectedYaml: string,
      * }>
      */
@@ -143,8 +143,8 @@ final class WriteCommentsTraitTest extends TestCase
             'indentation' => 0,
             'leadingSpaces' => 1,
             'indentationBelow' => 4,
-            'blankLines' => [1 => "\n", 2 => "  \n\n"],
-            'expectedYaml' => "    # a\n\n    # b\n  \n\n",
+            'blankLines' => [1 => 1, 2 => 2],
+            'expectedYaml' => "    # a\n\n    # b\n\n\n",
         ];
 
         yield 'blank lines in front of the first line' => [
@@ -153,7 +153,7 @@ final class WriteCommentsTraitTest extends TestCase
             'indentation' => 0,
             'leadingSpaces' => 1,
             'indentationBelow' => 0,
-            'blankLines' => [0 => "\n"],
+            'blankLines' => [0 => 1],
             'expectedYaml' => "\n# c\n",
         ];
     }

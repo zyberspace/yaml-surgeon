@@ -22,10 +22,10 @@ class MappingKeyValuePairFormat
     public private(set) StringType $keyType = StringType::PLAIN;
 
     /**
-     * The blank lines in front of the pair, ahead of its comment lines, such as the "\n" of `a: 1` over a blank line
-     * over `b: 2`. It is empty when the pair follows the line above directly.
+     * The number of blank lines in front of the pair, ahead of its comment lines, such as 1 for `a: 1` over a blank
+     * line over `b: 2`. It is 0 when the pair follows the line above directly.
      */
-    public private(set) string $blankLinesBefore = '';
+    public private(set) int $blankLinesBefore = 0;
 
     /**
      * The whitespace between the key and the colon, as in `a :`.
@@ -82,10 +82,9 @@ class MappingKeyValuePairFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does
-     *                                   not end in a line break.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withBlankLinesBefore(string $blankLinesBefore): self
+    public function withBlankLinesBefore(int $blankLinesBefore): self
     {
         $format = clone ($this, ['blankLinesBefore' => $blankLinesBefore]);
         $format->guard();
@@ -157,21 +156,21 @@ class MappingKeyValuePairFormat
     private function guardPlainKey(): void
     {
         $this->guardSpacingIsWhitespace();
-        $this->guardBlankLinesBeforeEndALine();
+        $this->guardBlankLinesBeforeIsNotNegative();
         $this->guardKeyLineHasNoLineBreak();
     }
 
     private function guardSingleQuotedKey(): void
     {
         $this->guardSpacingIsWhitespace();
-        $this->guardBlankLinesBeforeEndALine();
+        $this->guardBlankLinesBeforeIsNotNegative();
         $this->guardKeyLineHasNoLineBreak();
     }
 
     private function guardDoubleQuotedKey(): void
     {
         $this->guardSpacingIsWhitespace();
-        $this->guardBlankLinesBeforeEndALine();
+        $this->guardBlankLinesBeforeIsNotNegative();
         $this->guardKeyLineHasNoLineBreak();
     }
 
@@ -186,7 +185,6 @@ class MappingKeyValuePairFormat
     private function guardSpacingIsWhitespace(): void
     {
         $spacing = [
-            'blankLinesBefore' => $this->blankLinesBefore,
             'whitespaceBeforeColon' => $this->whitespaceBeforeColon,
             'whitespaceAfterColon' => $this->whitespaceAfterColon,
             'whitespaceBeforeValue' => $this->whitespaceBeforeValue,
@@ -202,16 +200,10 @@ class MappingKeyValuePairFormat
         }
     }
 
-    /**
-     * The spaces in front of the comment lines or the key belong to their line, so the blank lines end in a line
-     * break.
-     */
-    private function guardBlankLinesBeforeEndALine(): void
+    private function guardBlankLinesBeforeIsNotNegative(): void
     {
-        if ($this->blankLinesBefore !== '' && !str_ends_with($this->blankLinesBefore, "\n")) {
-            throw new \InvalidArgumentException(
-                'MappingKeyValuePairFormat $blankLinesBefore must end in a line break when it is not empty.',
-            );
+        if ($this->blankLinesBefore < 0) {
+            throw new \InvalidArgumentException('MappingKeyValuePairFormat $blankLinesBefore must not be negative.');
         }
     }
 

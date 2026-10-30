@@ -1238,7 +1238,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection = new \ReflectionObject($pair);
         $reflection->getProperty('format')->setRawValue(
             $pair,
-            new MappingKeyValuePairFormat()->withBlankLinesBefore("\n\n")->withWhitespaceBeforeColon('  '),
+            new MappingKeyValuePairFormat()->withBlankLinesBefore(2)->withWhitespaceBeforeColon('  '),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
@@ -1344,7 +1344,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
      */
     #[DataProvider('provideDumpMovesThePairBelowAnIndicatorForItsBlankLinesAndCommentLinesCases')]
     public function testDumpMovesThePairBelowAnIndicatorForItsBlankLinesAndCommentLines(
-        string $blankLinesBefore,
+        int $blankLinesBefore,
         bool $hasPairComment,
         bool $hasValueComment,
         array $expectedChunks,
@@ -1402,7 +1402,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
 
     /**
      * @return iterable<string, array{
-     *     blankLinesBefore: string,
+     *     blankLinesBefore: int,
      *     hasPairComment: bool,
      *     hasValueComment: bool,
      *     expectedChunks: list<string>,
@@ -1411,21 +1411,21 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
     public static function provideDumpMovesThePairBelowAnIndicatorForItsBlankLinesAndCommentLinesCases(): iterable
     {
         yield 'blank lines' => [
-            'blankLinesBefore' => "\n",
+            'blankLinesBefore' => 1,
             'hasPairComment' => false,
             'hasValueComment' => false,
             'expectedChunks' => ["\n", "\n", '  5:'],
         ];
 
         yield 'comment lines of the pair' => [
-            'blankLinesBefore' => '',
+            'blankLinesBefore' => 0,
             'hasPairComment' => true,
             'hasValueComment' => false,
             'expectedChunks' => ["\n", "  # pair\n", '  5:'],
         ];
 
         yield 'comment lines of the value' => [
-            'blankLinesBefore' => '',
+            'blankLinesBefore' => 0,
             'hasPairComment' => false,
             'hasValueComment' => true,
             'expectedChunks' => ["\n", "  # value\n", '  5:'],

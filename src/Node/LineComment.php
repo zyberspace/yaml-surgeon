@@ -38,10 +38,10 @@ class LineComment
     public private(set) int $leadingSpaces = 1;
 
     /**
-     * The blank lines in front of a line of the comment, keyed by the index of that line, as in `[1 => "\n"]` for
-     * `# a` over a blank line over `# b`. The blank lines behind the last line are keyed by the number of lines.
+     * The number of blank lines in front of a line of the comment, keyed by the index of that line, as in `[1 => 1]`
+     * for `# a` over a blank line over `# b`. The blank lines behind the last line are keyed by the number of lines.
      *
-     * @var array<int, string>
+     * @var array<int, int>
      */
     public private(set) array $blankLines = [];
 
@@ -96,10 +96,18 @@ class LineComment
     }
 
     /**
-     * @param array<int, string> $blankLines
+     * @param array<int, int> $blankLines
+     *
+     * @throws \InvalidArgumentException When a number is negative.
      */
     public function withBlankLines(array $blankLines): self
     {
+        foreach ($blankLines as $count) {
+            if ($count < 0) {
+                throw new \InvalidArgumentException('LineComment $blankLines must not hold a negative number.');
+            }
+        }
+
         return clone ($this, ['blankLines' => $blankLines]);
     }
 }

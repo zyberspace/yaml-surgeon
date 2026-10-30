@@ -71,7 +71,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         $footerStart = $yaml->start + $yaml->length - \strlen($documentFooter);
 
         $directives = [];
-        $blankLinesAbove = '';
+        $blankLinesAbove = 0;
         $commentAbove = null;
         $bodyStart = $headerEnd;
         $firstLineColumn = 0;
@@ -83,7 +83,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
             $position = $yaml->start;
             while (true) {
                 $rest = $yaml->newFromSelf($position);
-                $blankLinesAbove = $this->readBlankLinesInFront($rest);
+                $blankLinesAbove = substr_count($this->readBlankLinesInFront($rest), "\n");
                 [$rest, $commentAbove] = $this->stripLineComments($rest);
                 $line = $rest->firstLine ?? '';
                 if (!str_starts_with($line, '%')) {
@@ -151,7 +151,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
 
         $closingYaml = $body->newFromSelf($contentEnd, $body->start + $body->length - $contentEnd);
         [, $closingComment] = $this->stripLineComments($closingYaml);
-        $blankLinesBehindRootNode = $this->readBlankLinesInFront($closingYaml);
+        $blankLinesBehindRootNode = substr_count($this->readBlankLinesInFront($closingYaml), "\n");
 
         [$childNode, $setChildNodeParent] = $this->createLazyYamlNode(
             $body->newFromSelf($body->start, $contentEnd - $body->start),
@@ -206,7 +206,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         // belong to the document too.
         $endMarkerTrailingComment = null;
         $endMarkerClosingComment = null;
-        $blankLinesBehindEndMarker = '';
+        $blankLinesBehindEndMarker = 0;
         if ($documentFooter !== '') {
             [$behindComment, $endMarkerTrailingComment] = $this->stripCommentBehindSeparator(
                 $yaml->newFromSelf($footerStart + 3, \strlen($documentFooter) - 3),
@@ -214,7 +214,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
             );
             $closingStart = $behindComment->start + \strlen($behindComment->firstLine ?? '');
             $closingYaml = $yaml->newFromSelf($closingStart, $yaml->start + $yaml->length - $closingStart);
-            $blankLinesBehindEndMarker = $this->readBlankLinesInFront($closingYaml);
+            $blankLinesBehindEndMarker = substr_count($this->readBlankLinesInFront($closingYaml), "\n");
             [, $endMarkerClosingComment] = $this->stripLineComments($closingYaml);
         }
 

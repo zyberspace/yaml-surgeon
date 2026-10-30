@@ -328,7 +328,7 @@ final class YamlNullParserTest extends TestCase
 
         $this->assertInstanceOf(YamlNull::class, $nullNode);
         $this->assertSame('Above', $nullNode->lineComment?->text, 'The comment line above should be read.');
-        $this->assertSame([0 => "\n"], $nullNode->lineComment->blankLines, 'The blank line in front should be kept.');
+        $this->assertSame([0 => 1], $nullNode->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame(2, $nullNode->trailingComment?->spacesBefore, 'The spaces in front of the "#" are kept.');
         $this->assertSame('Behind', $nullNode->trailingComment->text, 'The comment behind should be read.');
     }

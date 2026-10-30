@@ -56,7 +56,7 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         }
 
         [$contentYaml, $lineComment] = $this->stripLineComments($yaml);
-        $blankLinesBefore = $this->readBlankLinesInFront($yaml);
+        $blankLinesBefore = substr_count($this->readBlankLinesInFront($yaml), "\n");
         $firstLine = $contentYaml->firstLine ?? '';
         $firstLineLength = \strlen($firstLine);
 

@@ -151,7 +151,7 @@ final class YamlAliasParserTest extends TestCase
 
         $this->assertInstanceOf(YamlAlias::class, $alias);
         $this->assertSame('above', $alias->lineComment?->text, 'The comment run in front becomes the line comment.');
-        $this->assertSame([0 => "\n"], $alias->lineComment->blankLines, 'The blank line in front should be kept.');
+        $this->assertSame([0 => 1], $alias->lineComment->blankLines, 'The blank line in front should be kept.');
         $this->assertSame('behind', $alias->trailingComment?->text, 'The comment behind it trails the alias.');
     }
 

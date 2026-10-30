@@ -333,7 +333,7 @@ final class YamlBooleanParserTest extends TestCase
         $this->assertTrue($booleanNode->data, 'The comments should not end up in the boolean.');
         $this->assertSame('Above', $booleanNode->lineComment?->text, 'The comment line above should be read.');
         $this->assertSame(
-            [0 => "\n"],
+            [0 => 1],
             $booleanNode->lineComment->blankLines,
             'The blank line in front should be kept.',
         );

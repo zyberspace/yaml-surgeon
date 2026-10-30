@@ -43,7 +43,7 @@ final class DirectiveTest extends TestCase
 
         $this->assertNull($directive->lineComment, 'A new directive should have no comment above it.');
         $this->assertNull($directive->trailingComment, 'A new directive should have no comment behind it.');
-        $this->assertSame('', $directive->blankLinesBefore, 'A new directive should have no blank lines above it.');
+        $this->assertSame(0, $directive->blankLinesBefore, 'A new directive should have no blank lines above it.');
     }
 
     public function testWithTextKeepsEverythingElse(): void
@@ -53,7 +53,7 @@ final class DirectiveTest extends TestCase
         $directive = new Directive('%YAML 1.1')
             ->withLineComment($lineComment)
             ->withTrailingComment($trailingComment)
-            ->withBlankLinesBefore("\n")
+            ->withBlankLinesBefore(1)
         ;
 
         $changed = $directive->withText('%YAML 1.2');
@@ -61,7 +61,7 @@ final class DirectiveTest extends TestCase
         $this->assertSame('%YAML 1.2', $changed->text, 'The new directive should carry the new text.');
         $this->assertSame($lineComment, $changed->lineComment, 'The comment above should survive a new text.');
         $this->assertSame($trailingComment, $changed->trailingComment, 'The comment behind should survive a new text.');
-        $this->assertSame("\n", $changed->blankLinesBefore, 'The blank lines should survive a new text.');
+        $this->assertSame(1, $changed->blankLinesBefore, 'The blank lines should survive a new text.');
         $this->assertSame('%YAML 1.1', $directive->text, 'The directive that changed should be left alone.');
     }
 
@@ -88,26 +88,26 @@ final class DirectiveTest extends TestCase
     }
 
     #[DataProvider('provideWithBlankLinesBeforeCases')]
-    public function testWithBlankLinesBefore(string $blankLines): void
+    public function testWithBlankLinesBefore(int $blankLines): void
     {
         $directive = new Directive('%YAML 1.2');
 
         $changed = $directive->withBlankLinesBefore($blankLines);
 
         $this->assertSame($blankLines, $changed->blankLinesBefore, 'The new directive should carry the blank lines.');
-        $this->assertSame('', $directive->blankLinesBefore, 'The directive that changed should be left alone.');
+        $this->assertSame(0, $directive->blankLinesBefore, 'The directive that changed should be left alone.');
     }
 
     /**
-     * @return iterable<string, array{blankLines: string}>
+     * @return iterable<string, array{blankLines: int}>
      */
     public static function provideWithBlankLinesBeforeCases(): iterable
     {
-        yield 'no blank lines' => ['blankLines' => ''];
+        yield 'no blank lines' => ['blankLines' => 0];
 
-        yield 'one blank line' => ['blankLines' => "\n"];
+        yield 'one blank line' => ['blankLines' => 1];
 
-        yield 'blank lines with spaces and carriage returns' => ['blankLines' => "\r\n  \r\n"];
+        yield 'two blank lines' => ['blankLines' => 2];
     }
 
     #[DataProvider('provideInvalidTextCases')]
@@ -161,30 +161,13 @@ final class DirectiveTest extends TestCase
         ];
     }
 
-    #[DataProvider('provideWithBlankLinesBeforeGuardsTheBlankLinesCases')]
-    public function testWithBlankLinesBeforeGuardsTheBlankLines(string $blankLines, string $expectedMessage): void
+    public function testWithBlankLinesBeforeGuardsAgainstANegativeNumber(): void
     {
         $directive = new Directive('%YAML 1.2');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessage('Directive $blankLinesBefore must not be negative.');
 
-        $directive->withBlankLinesBefore($blankLines);
-    }
-
-    /**
-     * @return iterable<string, array{blankLines: string, expectedMessage: string}>
-     */
-    public static function provideWithBlankLinesBeforeGuardsTheBlankLinesCases(): iterable
-    {
-        yield 'a comment in the blank lines' => [
-            'blankLines' => "# c\n",
-            'expectedMessage' => 'Directive $blankLinesBefore must be whitespace only.',
-        ];
-
-        yield 'spaces behind the last blank line' => [
-            'blankLines' => "\n  ",
-            'expectedMessage' => 'Directive $blankLinesBefore must end in a line break when it is not empty.',
-        ];
+        $directive->withBlankLinesBefore(-1);
     }
 }
