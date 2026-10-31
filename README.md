@@ -13,7 +13,7 @@ using open source projects that contain AI-generated code.*
 
 > [!NOTE]
 > YAML Surgeon is feature complete for now and ready for public review. I'm using it in my own projects right now. As I
-> incorporate learnings from real-world usage, the API might change from one alpha release to the next
+> incorporate learnings from real-world usage, the API might change aggressively from one alpha release to the next
 > (`v0.1.0-alpha1`, `v0.1.0-alpha2` and so on). `v0.1.0` will be released once the API is more battle tested. Feedback
 > is very much welcome.
 
@@ -102,9 +102,9 @@ YAML Surgeon requires PHP 8.5 or later and the `mbstring` extension. It has no o
 composer require "zyberspace/yaml-surgeon:^0.1@alpha"
 ```
 
-The `@alpha` flag lets Composer install an alpha release even when the `minimum-stability` of your project is
+*The `@alpha` flag lets Composer install an alpha release even when the `minimum-stability` of your project is
 `stable`. The constraint `^0.1` also accepts `0.1.0` and every later `0.1.x` release, so you can keep it once `0.1.0`
-is out.
+is out.*
 
 Why YAML Surgeon
 ----------------
@@ -133,9 +133,9 @@ values that `<<: *database` merged. The list `[en, de]` now spans three lines, a
 have before. A configuration file that people edit by hand loses its comments and its structure every time you save it
 this way.
 
-YAML Surgeon reads the file into a tree of nodes. Each node stores where its YAML starts in the file and how long it is.
-When you write the file, `Dumper` copies every node you didn't change straight from the original file. It writes new
-YAML only for the nodes you changed, in the style they had before.
+YAML Surgeon reads the file into a tree of nodes. Each node stores where its YAML starts in the file and how long it
+is. When you write the file, `Dumper` copies every node you didn't change straight from the original file. It writes
+new YAML only for the nodes you changed, in the style they had before.
 
 Usage
 -----
@@ -186,23 +186,23 @@ Without its own `host`, `replica` now takes `db.example.com` from the merge key.
 Documentation
 -------------
 
-New to YAML Surgeon? Start with [Reading YAML](docs/01-reading.md) and follow the link at the end of each page. If you
-already know the basics, pick the page you need from the list below.
+New to YAML Surgeon? Start with [Reading YAML](docs/01-reading.md) and continue with the link to the next doc page at
+the end of each page. If you already know the basics, pick the page you need from the list below.
 
 - [Reading YAML](docs/01-reading.md): Parse a file or a string and read its values.
 - [Editing YAML](docs/02-editing.md): Change, add, remove and rename values, and create new nodes.
 - [Writing YAML](docs/03-writing.md): Save your changes to a file or get them as a string.
 - [Comments](docs/04-comments.md): Read, change, add and remove comments.
 - [Anchors, Aliases and Tags](docs/05-anchors-and-tags.md): Work with `&anchors`, `*aliases`, merge keys and `!tags`.
-- [Formatting](docs/06-formatting.md): Choose the style of new and changed values.
-- [How to Edit the Front Matter of a Markdown File](docs/07-front-matter.md): Change the YAML at the top of a Markdown
-  file and leave the Markdown alone.
+- [Formatting](docs/06-formatting.md): Choose the style of new and changed YAML nodes.
+- [How to Edit the Front Matter of a Markdown File](docs/07-front-matter.md): See how YAML Surgeon allows you to edit
+  the YAML at the top of a Markdown file. The format many static page builders use.
 - [Supported YAML](docs/08-yaml-support.md): The YAML version YAML Surgeon reads, and where it differs from
   `symfony/yaml`.
 
 ### Internals
 
-If you are interested in the internals, these pages explain how the parser and the dumper work.
+If you are interested in the internals, these pages explain how the code of the parser and the dumper works.
 
 - [How YAML Surgeon Works](docs/internals/01-architecture.md): How the parser turns a file into nodes that remember
   their source bytes, and how the dumper copies every unchanged node from those bytes.
@@ -212,17 +212,13 @@ If you are interested in the internals, these pages explain how the parser and t
 Test Coverage
 -------------
 
-YAML Surgeon has over 3,700 tests with more than 13,000 assertions to make sure it reads your YAML files correctly
-and changes only what you edit. Only the best work is expected from a surgeon, and the same is true for YAML
-Surgeon. Every change to the code has to pass these checks:
+YAML Surgeon has over 3,700 tests with more than 13,000 assertions to make sure it reads your YAML files correctly and
+changes only what you edit. You would not expect a surgeon to cut off your legs while working on your spine, and the
+same is true for YAML Surgeon. Every change to the code has to pass these checks:
 
-- **Three times more test code than library code.** The tests are more than three times as long as the library.
+- **PHPStan at level `max`.** PHPStan checks the library and the tests at its strictest level.
 - **100% line coverage.** Every line of the library runs in at least one test. Every `if` statement, every function
   call, every line of code gets tested.
-- **100% mutation coverage.** [Infection](https://infection.github.io/) tests the tests. It makes more than 7,000
-  small changes to a copy of the code, such as turning a `<` into a `<=`, and runs the tests against each changed
-  copy. The tests catch every one of these changes. A change that no test notices would point to a bug that the
-  tests could miss. Infection runs only during the tests, so the code you install never changes.
 - **Automatic tests against the two standard YAML parsers for PHP.** For over 70 sample YAML files, YAML Surgeon must
   return the same data as `symfony/yaml` and the `yaml` PHP extension, unless [Supported YAML](docs/08-yaml-support.md)
   lists the difference.
@@ -230,7 +226,10 @@ Surgeon. Every change to the code has to pass these checks:
   alone, without copying a single byte from the original. The result must be the original file. When you save your own
   files, YAML Surgeon still writes only the values you changed.
   [Writing Every Node Again](docs/03-writing.md#writing-every-node-again) describes the option the tests use.
-- **PHPStan at level `max`.** PHPStan checks the library and the tests at its strictest level.
+- **100% mutation coverage.** [Infection](https://infection.github.io/) tests the tests. It makes more than 7,000 small
+  changes to a copy of the code, such as turning a `<` into a `<=`, and runs the tests against each changed copy. The
+  tests catch every one of these changes. A change that no test notices would point to a bug that the tests could miss.
+  Infection runs only during the tests, so the code you install never changes.
 
 Related Projects
 ----------------
@@ -258,50 +257,57 @@ Contributing
 ------------
 
 Report bugs and send pull requests on [GitHub](https://github.com/zyberspace/yaml-surgeon). The tests run in a Docker
-container, which has every PHP extension they need:
+container, with every needed PHP extension already installed:
 
 ```bash
 docker compose run --rm app composer install
 docker compose run --rm app composer testall
 ```
 
-A pull request needs a green `composer testall`, which includes 100% line and mutation coverage. Read the
-[contributing guide](docs/10-contributing.md) before you start.
+A pull request ideally has a green `composer testall`, but it requires 100% line and 100% mutation coverage. Because
+that's really not easy, I also accept `WIP` PRs. If you have an idea, feel free to contribute, no matter how small or
+incomplete it is. It doesn't have to be perfect. Tests we can fix together.
+
+The [contributing guide](docs/10-contributing.md) has more information.
 
 AI Disclaimer
 -------------
 
-I started YAML Surgeon without AI, and for a long time it stayed that way. The commit
+YAML Surgeon was initially built without AI, and that for a long time in fact. The commit
 [`9de48ed`](https://github.com/zyberspace/yaml-surgeon/commit/9de48ed37796d80fbcf1c8349e2f49c729a73deb) on August 9,
-2026, was the first one made with AI.
+2026, was the first one made with AI. That's almost 1,5 years of development without AI.
 
-The need to edit YAML files while keeping their previous formatting came from another project, an editor for YAML
-config files. But every PHP YAML parser out there deleted the comments and reset the formatting when it saved a file.
-So I set out to write my own, and YAML Surgeon is actually my third attempt over the last few years. Only recently
-have a few other PHP libraries appeared with the same idea.
+The need to edit YAML files, while keeping their exact formatting and specially their comments, comes from another
+project, a CMS-like editor for YAML files, meaning config, game settings, movie data, etc. But every PHP YAML parser at
+that time deleted the comments and reset the formatting when it dumped the YAML data back into the file. So I started
+writing my own YAML library, with YAML Surgeon actually being my third attempt over the last few years.
 
-But progress was slow. If you look at the commit history, you'll see the project stall again and again, often for
-months at a time. Between October 2025 and February 2026, the only commit is a one-line grammar fix. Between April and
-August 2026, there is a single commit that adds a test.
+However, progress was slow. If you look at the commit history, you'll see the project stalling again and again, often
+for months at a time. Between October 2025 and February 2026, the only commit is a one-line grammar fix. Between April
+and August 2026, there is only a single commit, and that did only add a test.
 
-I did try AI during that time, but the models were not good enough yet. They couldn't follow how the parsers decide
-which type a piece of YAML is, and how the parsers depend on each other. They butchered the `supports()` regexes, made
-them much longer than needed, and so on, even after I gave them really detailed instructions. I knew the basics, such
-as `CLAUDE.md` / `AGENTS.md` and skills, but not the many tricks that make Claude work well on a project like this one.
+I did try AI multiple times for this project, but the models were not good enough yet. They were not able to fully
+understand the rather unique parser architecture I choose, and always falling back to the way existing projects like
+the Symfony YAML parser parse their files. They butchered the `supports()` regexes needed for selecting the correct
+parser, made them much longer and more complex than needed, added edge cases not relevant to that specific parser, and
+so on, even after I gave them really detailed instructions. At this time I knew the basics, such  as
+`CLAUDE.md` / `AGENTS.md` and skills, but not the many tricks that make Claude work well on a project like this one.
 Together, those two problems made AI useless for this project. And even once I knew more, the models were still not
 good enough.
 
-That changed with the release of Claude Opus 5. I spent a long weekend writing instructions and skills together with
-Claude to explain the project to it. Then, for the first time, Claude could actually work on the project without
-producing completely useless garbage code. It still had its problems. Often it only reached working code through sheer
-brute force. It tried, the tests failed, and it tried again until they passed. Without the strict tests, that would
-never have worked. But it worked, and that was a great moment for me. After all those months of stalling, the project
-was finally making progress. Opus 5.5 made it even better. It does a very good job now, still thanks to the detailed
-instructions, and only sometimes needs more than one attempt.
+That changed with the release of Claude Opus 5. After realizing the capabilities of this new model at my day-to-day
+work, I spent a long weekend writing instructions and skills together with Claude to explain the project to it. Then,
+for the first time, Claude could actually work on the project without producing completely useless garbage code. It
+still had its problems. Often only reaching working code through sheer brute force. Meaning it built code, the tests
+failed, and it simply altered the code (not the tests) until they passed. Without the strict tests, that would  never
+have worked in the first place. From that moment project progress finally picked up. Opus 5.5 made
+it even better. It does a very good job now, still thanks to the detailed instructions, and only sometimes needs more
+than one attempt.
 
 About three months after that first commit with AI, YAML Surgeon is now feature complete. The architecture is still
-mine, and it was in place before any AI ever saw the code. Most of my time now goes into planning the architecture
-and reviewing every change in detail before it's committed.
+mine, and it was already written before any AI ever saw the code. Most of my time now goes into planning the
+architecture for new features and reviewing every change in detail before it's committed.
 
 **TL;DR:** AI didn't write this library for me. It finally let me finish it. The architecture is mine, and I review
-every change before it gets committed.
+every change before it gets committed. Every change is backed by tests. Old tests are hardly touched to enforce
+consistency.
