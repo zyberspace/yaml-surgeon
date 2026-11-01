@@ -62,12 +62,16 @@ class YamlStringDumper implements NodeDumperInterface
         // A plain or single-quoted scalar writes a line break as a blank line, because a single line break folds to a
         // space
         foreach ($lines as $line) {
-            $scalar .= $line === ''
-                ? "\n"
-                : "\n".$continuation.implode(
-                    $continuation,
-                    $this->wrap($line, $format->lineBreakColumn, $continuationColumn, $continuationColumn),
-                );
+            if ($line === '') {
+                $scalar .= "\n";
+
+                continue;
+            }
+
+            $scalar .= "\n".$continuation.implode(
+                $continuation,
+                $this->wrap($line, $format->lineBreakColumn, $continuationColumn, $continuationColumn),
+            );
         }
 
         yield $scalar;
@@ -91,18 +95,20 @@ class YamlStringDumper implements NodeDumperInterface
         };
         $indentationIndicator = $format->indentationIndicator;
 
-        $comment = $node->trailingComment === null
-            ? ''
-            : $this->writeTrailingComment($node->trailingComment, 0);
+        $comment = '';
+        if ($node->trailingComment !== null) {
+            $comment = $this->writeTrailingComment($node->trailingComment, 0);
+        }
 
         yield ($format->type === StringType::LITERAL ? '|' : '>')
             .($format->chompingBeforeIndentation ? $chomping.$indentationIndicator : $indentationIndicator.$chomping)
             .$comment;
 
         // The reader takes the indentation from the indicator when there is one, and `|0` means none
-        $bodyIndentation = $format->indentationIndicator > 0
-            ? $format->indentationIndicator
-            : $format->bodyIndentation ?? 2;
+        $bodyIndentation = $format->bodyIndentation ?? 2;
+        if ($format->indentationIndicator > 0) {
+            $bodyIndentation = $format->indentationIndicator;
+        }
         $bodyColumn = $indent + $bodyIndentation;
         $indentation = str_repeat(' ', $bodyColumn);
 
@@ -115,9 +121,10 @@ class YamlStringDumper implements NodeDumperInterface
             }
 
             // A line indented deeper keeps its line breaks, so it can not be broken
-            $wrappedLines = $line[0] === ' '
-                ? [$line]
-                : $this->wrap($line, $format->lineBreakColumn, $bodyColumn, $bodyColumn);
+            $wrappedLines = [$line];
+            if ($line[0] !== ' ') {
+                $wrappedLines = $this->wrap($line, $format->lineBreakColumn, $bodyColumn, $bodyColumn);
+            }
             foreach ($wrappedLines as $wrappedLine) {
                 yield "\n".$indentation.$wrappedLine;
             }

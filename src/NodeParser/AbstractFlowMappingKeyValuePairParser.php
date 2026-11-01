@@ -196,14 +196,15 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
             ];
         }
         // A key on the line below its tag keeps the indentation of its line in its YAML string
-        $keyGap = $keyTag === null
-            ? [0, null]
-            : $this->readGap(
+        $keyGap = [0, null];
+        if ($keyTag !== null) {
+            $keyGap = $this->readGap(
                 whitespace: $whitespaceBehindKeyTag.str_repeat(' ', strspn($key, ' ')),
                 sameLineSpaces: 1,
                 baseColumn: $entryColumn,
                 newLineSpaces: 2,
             );
+        }
         $colonGap = $this->readGap(
             whitespace: $whitespaceInFrontOfColon,
             sameLineSpaces: 0,
@@ -211,22 +212,24 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
             newLineSpaces: 2,
         );
         $hasProperties = $anchor !== null || $tag !== null;
-        $propertiesGap = !$hasProperties
-            ? [0, null]
-            : $this->readGap(
+        $propertiesGap = [0, null];
+        if ($hasProperties) {
+            $propertiesGap = $this->readGap(
                 whitespace: $whitespaceBehindColon,
                 sameLineSpaces: 1,
                 baseColumn: $entryColumn,
                 newLineSpaces: 2,
             );
-        $betweenGap = $anchor !== null && $tag !== null
-            ? $this->readGap(
+        }
+        $betweenGap = [0, null];
+        if ($anchor !== null && $tag !== null) {
+            $betweenGap = $this->readGap(
                 whitespace: $whitespaceBetweenProperties,
                 sameLineSpaces: 1,
                 baseColumn: $entryColumn,
                 newLineSpaces: 2,
-            )
-            : [0, null];
+            );
+        }
         $lastWhitespace = !$hasProperties ? $whitespaceBehindColon : $whitespaceBehindProperties;
         $valueGap = $this->readGap(
             whitespace: $lastWhitespace.$whitespaceInFrontOfValue,
@@ -239,14 +242,15 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
             $valueGap = [str_contains($lastWhitespace, "\n") ? 1 : 0, $spaces === 2 ? null : $spaces];
         }
         $isFollowedByComma = $yaml->newFromSelf($yaml->start + $yaml->length, 1)->read() === ',';
-        $commaGap = $isFollowedByComma
-            ? $this->readGap(
+        $commaGap = [0, null];
+        if ($isFollowedByComma) {
+            $commaGap = $this->readGap(
                 whitespace: $whitespaceBeforeComma,
                 sameLineSpaces: 0,
                 baseColumn: $holderColumn,
                 newLineSpaces: 0,
-            )
-            : [0, null];
+            );
+        }
 
         $entry = $this->createEntry(
             new FlowMappingKeyValuePairFormat()

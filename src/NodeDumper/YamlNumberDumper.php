@@ -115,7 +115,11 @@ class YamlNumberDumper implements NodeDumperInterface
             $digits = strtoupper($digits);
         }
 
-        return $format->splitByUnderscore ? strrev(implode('_', str_split(strrev($digits), $groupSize))) : $digits;
+        if ($format->splitByUnderscore) {
+            $digits = strrev(implode('_', str_split(strrev($digits), $groupSize)));
+        }
+
+        return $digits;
     }
 
     /**

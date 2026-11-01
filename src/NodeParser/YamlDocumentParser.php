@@ -146,9 +146,11 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         // block follows them. The root node sits in column -1 (YAML 1.2.2 section 9.1.3), so the body of a block
         // scalar may start in column 0, as in example 9.5. A comment line in that column is then body text.
         [$content] = $this->stripLineComments($childNode->yaml ?? $body);
-        $blocks = \in_array(substr(trim($content->firstLine ?? ''), 0, 1), ['|', '>'], true)
-            ? $this->blockParser->parseBlocks($content, -1)
-            : $this->blockParser->parseBlocks($body, $firstLineColumn);
+        if (\in_array(substr(trim($content->firstLine ?? ''), 0, 1), ['|', '>'], true)) {
+            $blocks = $this->blockParser->parseBlocks($content, -1);
+        } else {
+            $blocks = $this->blockParser->parseBlocks($body, $firstLineColumn);
+        }
         $contentEnd = \count($blocks) === 0 ? $body->start : $blocks->last->start + $blocks->last->length;
 
         $closingYaml = $body->newFromSelf($contentEnd, $body->start + $body->length - $contentEnd);
@@ -217,14 +219,15 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         $lead = $firstLineColumn > 0 ? $whitespaceBehindMarker : "\n".$whitespaceBehindHeader;
         $hasProperties = $anchor !== null || $tag !== null;
         $propertiesGap = [0, null];
-        $betweenGap = $anchor !== null && $tag !== null
-            ? $this->readGap(
+        $betweenGap = [0, null];
+        if ($anchor !== null && $tag !== null) {
+            $betweenGap = $this->readGap(
                 whitespace: $whitespaceBetweenProperties,
                 sameLineSpaces: 1,
                 baseColumn: 0,
                 newLineSpaces: 0,
-            )
-            : [0, null];
+            );
+        }
         $lastWhitespace = !$hasProperties ? $lead : $whitespaceBehindProperties;
         if ($hasProperties) {
             $propertiesGap = $this->readGap(
@@ -266,6 +269,10 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
             [, $endMarkerClosingComment] = $this->stripLineComments($closingYaml);
         }
 
+        $rootNodeCommentPlacement = LineCommentPlacement::BEHIND_PROPERTIES;
+        if ($propertiesComment !== null || ($isBelowComment && $anchor === null && $tag === null)) {
+            $rootNodeCommentPlacement = LineCommentPlacement::IN_FRONT_OF_PROPERTIES;
+        }
         $format = new DocumentFormat()
             ->withBlankLinesBeforeStartMarker($blankLinesAbove)
             ->withLineBreaksBeforeProperties($propertiesGap[0])
@@ -274,11 +281,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
             ->withSpacesBetweenProperties($betweenGap[1])
             ->withLineBreaksBeforeRootNode($lineBreaksBeforeRootNode)
             ->withSpacesBeforeRootNode($spacesBeforeRootNode)
-            ->withRootNodeCommentPlacement(
-                $propertiesComment !== null || ($isBelowComment && $anchor === null && $tag === null)
-                    ? LineCommentPlacement::IN_FRONT_OF_PROPERTIES
-                    : LineCommentPlacement::BEHIND_PROPERTIES,
-            )
+            ->withRootNodeCommentPlacement($rootNodeCommentPlacement)
             ->withBlankLinesBehindRootNode($blankLinesBehindRootNode)
             ->withBlankLinesBehindEndMarker($blankLinesBehindEndMarker)
         ;

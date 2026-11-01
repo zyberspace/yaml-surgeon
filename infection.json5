@@ -36,15 +36,15 @@
                 // A gap in a document counts its columns on a new line from column 0, and the usual column is 0 as
                 // well. A usual column of -1 is written as column 0, so no test can kill these mutants.
                 "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::73",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::103",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::104",
                 // A comment behind the header of a block scalar can not continue on the next line, because that line
                 // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
-                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::96",
+                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::100",
                 // The YAML string behind "---" and behind "..." ends at the start of a line. One more byte adds at most
                 // the first column of the next line, but a comment line continues the comment behind a marker only with
                 // its '#' sign in column 4 or later. No test can kill these mutants.
                 "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::115",
-                "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::260"
+                "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::263"
             ],
         },
         "IncrementInteger": {
@@ -58,7 +58,7 @@
                 "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::44",
                 // A comment behind the header of a block scalar can not continue on the next line, because that line
                 // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
-                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::96"
+                "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::100"
             ],
         },
         "Break_": {
@@ -76,7 +76,7 @@
                 // This check skips the lines in front of the closing quote of a scalar spanning lines. The two sides
                 // are only equal when the quote ends exactly at a line end. That leaves nothing on the line to search
                 // for a comment either way, so no test can tell the two comparisons apart.
-                "YamlSurgeon\\NodeParser\\CommentParserTrait::stripScalarComment::166"
+                "YamlSurgeon\\NodeParser\\CommentParserTrait::stripScalarComment::168"
             ],
         },
         "TrueValue": {
@@ -113,7 +113,7 @@
                 // The body indentation is only compared with ">" and ">=" against an int. PHP compares a numeric
                 // string with an int as a number, so the string of digits works the same way, and no test can kill
                 // this mutant.
-                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::275"
+                "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::276"
             ],
         },
         "ReturnRemoval": {

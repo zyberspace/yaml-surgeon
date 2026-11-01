@@ -370,9 +370,11 @@ abstract class AbstractNodeParser
             return [$yaml, $anchor, $tag, $comment, '', $whitespaceBehindProperty];
         }
 
-        return $tag->isInFrontOfAnchor
-            ? [$yaml, $anchor, $tag, $comment, $whitespaceBehindTag, $whitespaceBehindAnchor]
-            : [$yaml, $anchor, $tag, $comment, $whitespaceBehindAnchor, $whitespaceBehindTag];
+        if ($tag->isInFrontOfAnchor) {
+            return [$yaml, $anchor, $tag, $comment, $whitespaceBehindTag, $whitespaceBehindAnchor];
+        }
+
+        return [$yaml, $anchor, $tag, $comment, $whitespaceBehindAnchor, $whitespaceBehindTag];
     }
 
     /**
@@ -546,9 +548,10 @@ abstract class AbstractNodeParser
     private function skipLinesInFront(YamlReference $yaml): array
     {
         [$contentYaml, $comment] = $this->stripLineComments($yaml, true);
-        $blankLines = $comment === null
-            ? $yaml->newFromSelf($yaml->start, $contentYaml->start - $yaml->start)->read()
-            : '';
+        $blankLines = '';
+        if ($comment === null) {
+            $blankLines = $yaml->newFromSelf($yaml->start, $contentYaml->start - $yaml->start)->read();
+        }
         $firstLine = $contentYaml->firstLine ?? '';
 
         return [$contentYaml, $blankLines.substr($firstLine, 0, strspn($firstLine, ' ')), $comment];

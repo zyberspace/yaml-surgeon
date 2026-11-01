@@ -78,16 +78,17 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         // Comment lines in a gap put what follows them on a new line, and so does a document without a "---" line.
         // A comment line holds its own indentation, so the gap in front of it ends in its line break.
         $isRootBelowComment = $child->lineComment !== null && !$isBlockCollection && !$isCommentInFrontOfProperties;
-        [$lineBreaksInFront, $spacesInFront] = $hasProperties
-            ? [$format->lineBreaksBeforeProperties, $format->spacesBeforeProperties]
-            : [$format->lineBreaksBeforeRootNode, $format->spacesBeforeRootNode];
+        $lineBreaksInFront = $format->lineBreaksBeforeRootNode;
+        $spacesInFront = $format->spacesBeforeRootNode;
+        $needsNewLine = $isRootBelowComment || $isBlockCollection;
+        if ($hasProperties) {
+            $lineBreaksInFront = $format->lineBreaksBeforeProperties;
+            $spacesInFront = $format->spacesBeforeProperties;
+            $needsNewLine = $isCommentInFrontOfProperties;
+        }
         if (
             $lineBreaksInFront === 0
-            && (
-                !$node->hasStartMarker
-                || $node->startMarkerTrailingComment !== null
-                || ($hasProperties ? $isCommentInFrontOfProperties : $isRootBelowComment || $isBlockCollection)
-            )
+            && (!$node->hasStartMarker || $node->startMarkerTrailingComment !== null || $needsNewLine)
         ) {
             // Spaces on record for the same line say nothing about a new line
             $lineBreaksInFront = 1;
@@ -160,11 +161,9 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         $header = match (true) {
             $isMarkerLineOpen => $prefix.'---'.$whitespaceBehindMarker,
             $isMarkerAdded => $prefix.'--- ',
-            $node->hasStartMarker => $prefix.'---'.(
-                $node->startMarkerTrailingComment === null
-                    ? ''
-                    : $this->writeTrailingComment($node->startMarkerTrailingComment, 3)
-            )."\n",
+            $node->hasStartMarker && $node->startMarkerTrailingComment !== null => $prefix.'---'
+                .$this->writeTrailingComment($node->startMarkerTrailingComment, 3)."\n",
+            $node->hasStartMarker => $prefix.'---'."\n",
             default => '',
         };
 
@@ -218,9 +217,10 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
 
         // A block collection starts on a new line and takes the indentation on record as the column of its
         // entries. Any other root node writes its comment lines in front of the whitespace before it.
-        $whitespaceInFront = $properties === '' && $isBlockCollection
-            ? $whitespaceBehindHeader
-            : $whitespaceInFrontOfRootNode;
+        $whitespaceInFront = $whitespaceInFrontOfRootNode;
+        if ($properties === '' && $isBlockCollection) {
+            $whitespaceInFront = $whitespaceBehindHeader;
+        }
         $rootIndent = \strlen($whitespaceInFront) - \strlen(rtrim($whitespaceInFront, ' '));
 
         // The comment lines continue the line of the properties, or start below the marker or the properties
@@ -241,7 +241,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             $isCommentWritten => $whitespaceInFrontOfRootNode,
             $isLineEnded => "\n".($isChildCopied ? '' : $whitespaceInFrontOfRootNode),
             $isBelowProperties => "\n".($isChildCopied ? '' : $whitespaceInFrontOfRootNode),
-            $properties !== '' => $isBlockCollection ? "\n" : $whitespace,
+            $properties !== '' => $whitespace,
             $isChildCopied => '',
             default => $whitespaceBehindHeader,
         };

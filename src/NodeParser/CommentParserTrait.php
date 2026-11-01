@@ -102,9 +102,11 @@ trait CommentParserTrait
             [$text, $leadingSpaces] = $this->joinCommentLines($comments);
             $comment = new LineComment($text)->withLeadingSpaces($leadingSpaces)->withBlankLines($blankLines);
             $column = strspn($firstCommentLine, ' ');
-            $comment = $column === 0 && $indentationBelow > 0
-                ? $comment->asLineStart()
-                : $comment->withIndentation($column - $indentationBelow);
+            if ($column === 0 && $indentationBelow > 0) {
+                $comment = $comment->asLineStart();
+            } else {
+                $comment = $comment->withIndentation($column - $indentationBelow);
+            }
         }
 
         return [
@@ -270,7 +272,11 @@ trait CommentParserTrait
         $commentLength = 0;
         $commentLineCount = \count($comments);
         foreach ($yaml->lines($commentLineCount) as $line) {
-            $commentLength += --$commentLineCount === 0 ? \strlen(rtrim($line, "\r\n")) : \strlen($line);
+            $commentLineCount--;
+            if ($commentLineCount === 0) {
+                $line = rtrim($line, "\r\n");
+            }
+            $commentLength += \strlen($line);
         }
 
         return [

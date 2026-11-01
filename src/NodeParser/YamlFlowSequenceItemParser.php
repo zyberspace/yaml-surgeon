@@ -143,14 +143,15 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
             ];
         }
         $hasProperties = $anchor !== null || $tag !== null;
-        $betweenGap = $anchor !== null && $tag !== null
-            ? $this->readGap(
+        $betweenGap = [0, null];
+        if ($anchor !== null && $tag !== null) {
+            $betweenGap = $this->readGap(
                 whitespace: $whitespaceBetweenProperties,
                 sameLineSpaces: 1,
                 baseColumn: $entryColumn,
                 newLineSpaces: 2,
-            )
-            : [0, null];
+            );
+        }
         $valueGap = [0, null];
         if ($ownLineComment !== null) {
             $spaces = \strlen($whitespaceInFrontOfValue) - $entryColumn;
@@ -164,14 +165,15 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
             );
         }
         $isFollowedByComma = $yaml->newFromSelf($yaml->start + $yaml->length, 1)->read() === ',';
-        $commaGap = $isFollowedByComma
-            ? $this->readGap(
+        $commaGap = [0, null];
+        if ($isFollowedByComma) {
+            $commaGap = $this->readGap(
                 whitespace: $whitespaceBeforeComma,
                 sameLineSpaces: 0,
                 baseColumn: $holderColumn,
                 newLineSpaces: 0,
-            )
-            : [0, null];
+            );
+        }
 
         $item = new YamlFlowSequenceItem(
             $value,

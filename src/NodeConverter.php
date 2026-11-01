@@ -189,9 +189,15 @@ class NodeConverter
             }
 
             $trailingComment = $lastEntry->value->trailingComment;
-            $lastEntry->value->trailingComment = $trailingComment === null
-                ? new TrailingComment($closingComment->text)->withLeadingSpaces($closingComment->leadingSpaces)
-                : $trailingComment->withText($trailingComment->text."\n".$closingComment->text);
+            if ($trailingComment === null) {
+                $lastEntry->value->trailingComment = new TrailingComment($closingComment->text)
+                    ->withLeadingSpaces($closingComment->leadingSpaces)
+                ;
+            } else {
+                $lastEntry->value->trailingComment = $trailingComment->withText(
+                    $trailingComment->text."\n".$closingComment->text,
+                );
+            }
         }
 
         return $blockMapping;
@@ -248,9 +254,15 @@ class NodeConverter
             }
 
             $trailingComment = $lastEntry->value->trailingComment;
-            $lastEntry->value->trailingComment = $trailingComment === null
-                ? new TrailingComment($closingComment->text)->withLeadingSpaces($closingComment->leadingSpaces)
-                : $trailingComment->withText($trailingComment->text."\n".$closingComment->text);
+            if ($trailingComment === null) {
+                $lastEntry->value->trailingComment = new TrailingComment($closingComment->text)
+                    ->withLeadingSpaces($closingComment->leadingSpaces)
+                ;
+            } else {
+                $lastEntry->value->trailingComment = $trailingComment->withText(
+                    $trailingComment->text."\n".$closingComment->text,
+                );
+            }
         }
 
         return $blockSequence;

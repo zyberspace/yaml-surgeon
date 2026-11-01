@@ -189,17 +189,19 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
             $setParentCallbacks[] = $setParent;
         }
 
+        $closingComment = null;
+        if ($commentRun !== null) {
+            [, $closingComment] = $this->stripLineComments(
+                $commentRun,
+                indentationBelow: \strlen(array_last(explode("\n", $whitespaceInFrontOfCloser))),
+            );
+        }
         $sequence = new YamlFlowSequence(
             $items,
             format: $format,
             lineComment: $lineComment,
             trailingComment: $trailingComment,
-            closingComment: $commentRun === null
-                ? null
-                : $this->stripLineComments(
-                    $commentRun,
-                    indentationBelow: \strlen(array_last(explode("\n", $whitespaceInFrontOfCloser))),
-                )[1],
+            closingComment: $closingComment,
             parent: $parent,
             yaml: $yaml,
         );

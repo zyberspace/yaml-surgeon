@@ -287,22 +287,24 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         // Each gap counts from the colon. On a new line, its spaces count from the key's column. Comment lines hold the
         // blank lines around them, so the value below them takes the indentation of its line.
         $keyColumn = $firstLineColumn + strspn($firstLine, ' ');
-        $propertiesGap = !$hasProperties
-            ? [0, null]
-            : $this->readGap(
+        $propertiesGap = [0, null];
+        if ($hasProperties) {
+            $propertiesGap = $this->readGap(
                 whitespace: $whitespaceBehindColon,
                 sameLineSpaces: 1,
                 baseColumn: $keyColumn,
                 newLineSpaces: 2,
             );
-        $betweenGap = $anchor !== null && $tag !== null
-            ? $this->readGap(
+        }
+        $betweenGap = [0, null];
+        if ($anchor !== null && $tag !== null) {
+            $betweenGap = $this->readGap(
                 whitespace: $whitespaceBetweenProperties,
                 sameLineSpaces: 1,
                 baseColumn: $keyColumn,
                 newLineSpaces: 2,
-            )
-            : [0, null];
+            );
+        }
         $lastWhitespace = !$hasProperties ? $whitespaceBehindColon : $whitespaceBehindProperties;
         $spacesInFrontOfValue = \strlen($whitespaceInFrontOfValue) - $keyColumn;
         $valueGap = match (true) {

@@ -115,9 +115,11 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         // A `? ` that opens a line is a complex mapping, while Symfony reads `- ? ` as the plain scalar "?". Detection
         // never sees where a YAML string starts, so this parser picks the parser for that spelling itself, the way
         // YamlMappingKeyValuePairParser does for `k: ? a`.
-        $valueParser = $isOnIndicatorLine && trim($valueYaml->firstLine ?? '') === '?'
-            ? $this->nodeParsers->getParser(YamlString::class)
-            : $this->findParserForYaml($valueYaml, $isOnIndicatorLine, true);
+        if ($isOnIndicatorLine && trim($valueYaml->firstLine ?? '') === '?') {
+            $valueParser = $this->nodeParsers->getParser(YamlString::class);
+        } else {
+            $valueParser = $this->findParserForYaml($valueYaml, $isOnIndicatorLine, true);
+        }
 
         // An anchor or a tag in front of the value moves the node further right on the indicator's line, or onto the
         // next line. A block-splitting parser has to count its first line's indentation from there.
@@ -192,22 +194,24 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         // Each gap counts from the "-". On a new line, its spaces count from the column of the "-". Comment lines hold
         // the blank lines around them, so the value below them takes the indentation of its line.
         $indicatorColumn = $firstLineColumn + $indicatorPosition;
-        $propertiesGap = !$hasProperties
-            ? [0, null]
-            : $this->readGap(
+        $propertiesGap = [0, null];
+        if ($hasProperties) {
+            $propertiesGap = $this->readGap(
                 whitespace: $whitespaceBehindIndicator,
                 sameLineSpaces: 1,
                 baseColumn: $indicatorColumn,
                 newLineSpaces: 2,
             );
-        $betweenGap = $anchor !== null && $tag !== null
-            ? $this->readGap(
+        }
+        $betweenGap = [0, null];
+        if ($anchor !== null && $tag !== null) {
+            $betweenGap = $this->readGap(
                 whitespace: $whitespaceBetweenProperties,
                 sameLineSpaces: 1,
                 baseColumn: $indicatorColumn,
                 newLineSpaces: 2,
-            )
-            : [0, null];
+            );
+        }
         $lastWhitespace = !$hasProperties ? $whitespaceBehindIndicator : $whitespaceBehindProperties;
         $spacesInFrontOfValue = \strlen($whitespaceInFrontOfValue) - $indicatorColumn;
         $valueGap = match (true) {

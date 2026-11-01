@@ -71,10 +71,9 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
         ) {
             $valueLineComment = null;
         }
-        $valueCommentBehindColon = $format->valueCommentPlacement !== LineCommentPlacement::IN_FRONT_OF_ENTRY
-            ? $valueLineComment
-            : null;
-        if ($valueCommentBehindColon !== null) {
+        $valueCommentBehindColon = null;
+        if ($format->valueCommentPlacement !== LineCommentPlacement::IN_FRONT_OF_ENTRY) {
+            $valueCommentBehindColon = $valueLineComment;
             $valueLineComment = null;
         }
 
@@ -91,17 +90,18 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
                 $lineComments .= $this->writeLineComment($lineComment, $indent + ($format->spacesBefore ?? $step));
             }
         }
-        $whitespaceInFront = $lineComments === ''
-            ? $this->writeGap(
-                lineBreaks: $format->lineBreaksBefore,
-                spaces: $format->spacesBefore,
-                sameLineSpaces: $isBehindOpener ? 0 : 1,
-                minimumSpaces: 0,
-                baseColumn: $indent,
-                newLineSpaces: $step,
-            )
-            : str_repeat("\n", $format->lineBreaksBefore).$lineComments
+        $whitespaceInFront = $this->writeGap(
+            lineBreaks: $format->lineBreaksBefore,
+            spaces: $format->spacesBefore,
+            sameLineSpaces: $isBehindOpener ? 0 : 1,
+            minimumSpaces: 0,
+            baseColumn: $indent,
+            newLineSpaces: $step,
+        );
+        if ($lineComments !== '') {
+            $whitespaceInFront = str_repeat("\n", $format->lineBreaksBefore).$lineComments
                 .str_repeat(' ', max(0, $indent + ($format->spacesBefore ?? $step)));
+        }
 
         // Every gap inside the pair counts from the column of the pair
         $entryColumn = \strlen(array_last(explode("\n", $line.$whitespaceInFront)));
@@ -125,9 +125,12 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
 
         // A comment behind the colon ends the line, and so do comment lines in front of the properties. Spaces on
         // record for the same line say nothing about a new line.
-        [$lineBreaksInFront, $spacesInFront] = $hasProperties
-            ? [$format->lineBreaksBeforeProperties, $format->spacesBeforeProperties]
-            : [$format->lineBreaksBeforeValue, $format->spacesBeforeValue];
+        $lineBreaksInFront = $format->lineBreaksBeforeValue;
+        $spacesInFront = $format->spacesBeforeValue;
+        if ($hasProperties) {
+            $lineBreaksInFront = $format->lineBreaksBeforeProperties;
+            $spacesInFront = $format->spacesBeforeProperties;
+        }
         if (
             $lineBreaksInFront === 0
             && ($node->trailingComment !== null || ($valueCommentBehindColon !== null && !$hasProperties)
@@ -216,7 +219,10 @@ abstract class AbstractFlowMappingKeyValuePairDumper extends AbstractNodeDumper 
         // closer to the next line
         $lastChunk = null;
         $valueDumper = $this->nodeDumpers->getDumper($value::class);
-        $valueColumn = $startsLine ? 0 : \strlen($line) + ($needsSpace ? 1 : 0);
+        $valueColumn = 0;
+        if (!$startsLine) {
+            $valueColumn = \strlen($line) + ($needsSpace ? 1 : 0);
+        }
         foreach (
             $valueDumper->dump($value, $options, $indent, $valueColumn) as $chunk
         ) {

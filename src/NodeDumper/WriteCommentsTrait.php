@@ -125,9 +125,10 @@ trait WriteCommentsTrait
             && array_last($collection->data) === $entry
             && !$collection->format->hasTrailingComma
         ) {
-            $lineBreaks = $collection->closingComment === null
-                ? $collection->format->lineBreaksBeforeCloser
-                : $collection->format->lineBreaksBeforeClosingComment;
+            $lineBreaks = $collection->format->lineBreaksBeforeCloser;
+            if ($collection->closingComment !== null) {
+                $lineBreaks = $collection->format->lineBreaksBeforeClosingComment;
+            }
         }
 
         return $lineBreaks > 0 || $this->isTrailingCommentCopied($value, $forceRecreate);

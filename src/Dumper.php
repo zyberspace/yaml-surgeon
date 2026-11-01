@@ -238,9 +238,10 @@ readonly class Dumper
             $startsLine = $isBlockCollection
                 || ($isCopied && $node->yaml !== null && $this->isAtLineStart($node->yaml));
 
-            $comment = $markerComment === null
-                ? ''
-                : $this->writeTrailingComment($markerComment, $column + \strlen($properties));
+            $comment = '';
+            if ($markerComment !== null) {
+                $comment = $this->writeTrailingComment($markerComment, $column + \strlen($properties));
+            }
             $isLineEnded = $comment !== '' || $lineComment !== null || $startsLine;
             $lastChunk = $properties.($isLineEnded ? $comment."\n" : ' ');
 

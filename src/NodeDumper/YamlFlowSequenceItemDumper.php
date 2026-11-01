@@ -66,11 +66,9 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
         ) {
             $valueLineComment = null;
         }
-        $valueCommentBehindProperties = $format->valueCommentPlacement === LineCommentPlacement::BEHIND_PROPERTIES
-            && $hasProperties
-            ? $valueLineComment
-            : null;
-        if ($valueCommentBehindProperties !== null) {
+        $valueCommentBehindProperties = null;
+        if ($format->valueCommentPlacement === LineCommentPlacement::BEHIND_PROPERTIES && $hasProperties) {
+            $valueCommentBehindProperties = $valueLineComment;
             $valueLineComment = null;
         }
 
@@ -85,17 +83,18 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
                 $lineComments .= $this->writeLineComment($lineComment, $indent + ($format->spacesBefore ?? $step));
             }
         }
-        $whitespaceInFront = $lineComments === ''
-            ? $this->writeGap(
-                lineBreaks: $format->lineBreaksBefore,
-                spaces: $format->spacesBefore,
-                sameLineSpaces: $isBehindOpener ? 0 : 1,
-                minimumSpaces: 0,
-                baseColumn: $indent,
-                newLineSpaces: $step,
-            )
-            : str_repeat("\n", $format->lineBreaksBefore).$lineComments
+        $whitespaceInFront = $this->writeGap(
+            lineBreaks: $format->lineBreaksBefore,
+            spaces: $format->spacesBefore,
+            sameLineSpaces: $isBehindOpener ? 0 : 1,
+            minimumSpaces: 0,
+            baseColumn: $indent,
+            newLineSpaces: $step,
+        );
+        if ($lineComments !== '') {
+            $whitespaceInFront = str_repeat("\n", $format->lineBreaksBefore).$lineComments
                 .str_repeat(' ', max(0, $indent + ($format->spacesBefore ?? $step)));
+        }
 
         yield $whitespaceInFront;
 

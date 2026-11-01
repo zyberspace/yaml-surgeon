@@ -207,11 +207,12 @@ class BlockParser implements BlockParserInterface
                 // already. Any other comment line ends the body, so the blank lines held back in front of it join the
                 // next block.
                 if ($blockScalarBlock !== null) {
-                    $isBodyLine = $isEmptyLine
-                        ? $blockScalarKeepsBlankLines
-                            || ($blockScalarBodyIndent !== null && $lineIndent > $blockScalarBodyIndent)
-                        : $blockDetectionLineIndent > $blockScalarIndent
-                            && ($blockScalarBodyIndent === null || $lineIndent >= $blockScalarBodyIndent);
+                    $isBodyLine = $blockDetectionLineIndent > $blockScalarIndent
+                        && ($blockScalarBodyIndent === null || $lineIndent >= $blockScalarBodyIndent);
+                    if ($isEmptyLine) {
+                        $isBodyLine = $blockScalarKeepsBlankLines
+                            || ($blockScalarBodyIndent !== null && $lineIndent > $blockScalarBodyIndent);
+                    }
                     if ($isBodyLine) {
                         $blockScalarBlock->length += $emptyLinesForNextBlockLength + $lineLength;
                         $emptyLinesForNextBlockStart = null;
@@ -250,21 +251,21 @@ class BlockParser implements BlockParserInterface
 
             // A line below counts its columns from the start of its line in the file. The first line can start behind a
             // "- " indicator, so its comment column and its plain scalar column need the first line indent added.
-            $trailingCommentColumn = $commentColumn === null || !$isCurrentLineFirstLine
-                ? $commentColumn
-                : $commentColumn + $firstLineIndent;
-            $plainScalarColumn = $linePlainScalarColumn === null || !$isCurrentLineFirstLine
-                ? $linePlainScalarColumn
-                : $linePlainScalarColumn + $firstLineIndent;
+            $trailingCommentColumn = $commentColumn;
+            if ($commentColumn !== null && $isCurrentLineFirstLine) {
+                $trailingCommentColumn += $firstLineIndent;
+            }
+            $plainScalarColumn = $linePlainScalarColumn;
+            if ($linePlainScalarColumn !== null && $isCurrentLineFirstLine) {
+                $plainScalarColumn += $firstLineIndent;
+            }
 
             // A block scalar body ends at the first line that is not more indented than its header
-            $blockScalarIndicators = $staysInBlockScalarBody
-                ? null
-                : $this->readBlockScalarIndicators($line, $commentColumn);
-            $opensBlockScalar = $blockScalarIndicators !== null;
+            $blockScalarIndicators = null;
             if ($staysInBlockScalarBody) {
                 $blockScalarBodyIndent ??= $lineIndent;
             } else {
+                $blockScalarIndicators = $this->readBlockScalarIndicators($line, $commentColumn);
                 $blockScalarBlock = null;
                 $blockScalarIndent = $blockDetectionLineIndent;
                 $blockScalarKeepsBlankLines = str_contains($blockScalarIndicators ?? '', '+');
@@ -274,6 +275,7 @@ class BlockParser implements BlockParserInterface
                 // never leaves the body. A zero counts as no indicator, as in the parser.
                 $blockScalarBodyIndent = (int) trim($blockScalarIndicators ?? '', '+-') ?: null;
             }
+            $opensBlockScalar = $blockScalarIndicators !== null;
 
             // Cheap detect sequence entries
             $isSequenceEntry = $line[$lineIndent] === '-' && ctype_space($line[$lineIndent + 1] ?? "\n");
@@ -392,22 +394,26 @@ class BlockParser implements BlockParserInterface
                 continue;
             }
 
-            if (
-                $character === '#'
-                && ($depth > 0
-                    ? $this->opensComment($previousCharacter)
-                    : $previousCharacter === '' || $previousCharacter === ' ')
-            ) {
-                $commentColumn = $i;
+            if ($character === '#') {
+                $opensComment = $previousCharacter === '' || $previousCharacter === ' ';
+                if ($depth > 0) {
+                    $opensComment = $this->opensComment($previousCharacter);
+                }
+                if ($opensComment) {
+                    $commentColumn = $i;
 
-                break;
+                    break;
+                }
             }
 
             // A flow indicator only starts a node inside a flow collection, so `a: x, "b` is a plain scalar
-            $startsNode = $plainScalarColumn === null && ($depth > 0
-                ? $this->opensQuotedScalar($previousNonSpace)
-                : $previousNonSpace === ''
-                    || (\in_array($previousNonSpace, [':', '-'], true) && $previousCharacter === ' '));
+            $startsNode = false;
+            if ($plainScalarColumn === null && $depth > 0) {
+                $startsNode = $this->opensQuotedScalar($previousNonSpace);
+            } elseif ($plainScalarColumn === null) {
+                $startsNode = $previousNonSpace === ''
+                    || (\in_array($previousNonSpace, [':', '-'], true) && $previousCharacter === ' ');
+            }
 
             // A continuation line has to be indented past the key or the sequence indicator in front of the plain
             // scalar. A plain scalar that opens its line only has to keep that line's indentation.

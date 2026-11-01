@@ -56,11 +56,12 @@ class YamlDocumentCollectionDumper extends AbstractNodeDumper implements NodeDum
             // directive or the "---" of a document would read back as the lines behind the document above, unless a
             // "..." ends that one.
             if ($previousDocument?->hasEndMarker === false) {
-                $firstDirective = $options->withDirectives ? $document->directives[0] ?? null : null;
-                $hasLinesAbove = $firstDirective === null
-                    ? $document->format->blankLinesBeforeStartMarker !== 0
-                        || $document->startMarkerLineComment !== null
-                    : $firstDirective->blankLinesBefore !== 0 || $firstDirective->lineComment !== null;
+                $hasLinesAbove = $document->format->blankLinesBeforeStartMarker !== 0
+                    || $document->startMarkerLineComment !== null;
+                $firstDirective = $document->directives[0] ?? null;
+                if ($options->withDirectives && $firstDirective !== null) {
+                    $hasLinesAbove = $firstDirective->blankLinesBefore !== 0 || $firstDirective->lineComment !== null;
+                }
 
                 if ($hasLinesAbove) {
                     yield '...'."\n";

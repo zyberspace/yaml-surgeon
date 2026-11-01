@@ -200,9 +200,11 @@ class YamlStringParser implements NodeParserInterface
 
             // A single-quoted scalar knows exactly one escape, the doubled single quote. A backslash escapes nothing
             // in it (YAML 1.2.2 section 7.3.2).
-            $string = $type === StringType::SINGLE_QUOTED
-                ? str_replace('\'\'', '\'', $content)
-                : $this->unescapeDoubleQuoted($content);
+            if ($type === StringType::SINGLE_QUOTED) {
+                $string = str_replace('\'\'', '\'', $content);
+            } else {
+                $string = $this->unescapeDoubleQuoted($content);
+            }
         }
 
         $format = match ($type) {
@@ -352,9 +354,10 @@ class YamlStringParser implements NodeParserInterface
         $parentIndent = $this->readParentIndentOption($options);
 
         // Symfony reads "|0" as "detect the indentation", so a zero indicator counts as no indicator here too
-        $indentation = $indentationIndicator !== null && $indentationIndicator > 0
-            ? $parentIndent + $indentationIndicator
-            : null;
+        $indentation = null;
+        if ($indentationIndicator !== null && $indentationIndicator > 0) {
+            $indentation = $parentIndent + $indentationIndicator;
+        }
 
         [$bodyLines, $endsWithLineBreak, $bodyIndentation, $lineEnds] = $this->readBlockScalarBody(
             $yaml,
@@ -362,9 +365,11 @@ class YamlStringParser implements NodeParserInterface
             $indentation,
         );
 
-        $text = $type === StringType::LITERAL
-            ? implode("\n", $bodyLines)
-            : $this->foldBlockScalarLines($bodyLines);
+        if ($type === StringType::LITERAL) {
+            $text = implode("\n", $bodyLines);
+        } else {
+            $text = $this->foldBlockScalarLines($bodyLines);
+        }
         if ($endsWithLineBreak) {
             $text .= "\n";
         }

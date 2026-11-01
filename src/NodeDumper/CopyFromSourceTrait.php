@@ -150,8 +150,10 @@ trait CopyFromSourceTrait
         $prefix = $yaml->newFromSelf($parentYaml->start, $yaml->start - $parentYaml->start)->read();
         $lineBreak = strrpos($prefix, "\n");
 
-        return $lineBreak === false
-            ? $this->readColumn($parent) + \strlen($prefix)
-            : \strlen($prefix) - $lineBreak - 1;
+        if ($lineBreak !== false) {
+            return \strlen($prefix) - $lineBreak - 1;
+        }
+
+        return $this->readColumn($parent) + \strlen($prefix);
     }
 }

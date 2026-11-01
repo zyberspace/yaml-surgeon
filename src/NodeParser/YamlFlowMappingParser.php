@@ -204,6 +204,14 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             }
         }
 
+        $closingComment = null;
+        if ($commentRun !== null) {
+            [, $closingComment] = $this->stripLineComments(
+                $commentRun,
+                indentationBelow: \strlen(array_last(explode("\n", $whitespaceInFrontOfCloser))),
+            );
+        }
+
         return $this->createMapping(
             array_filter($entryYamls, $this->hasContent(...)),
             $format,
@@ -214,12 +222,7 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
             $yaml,
             $lineComment,
             $trailingComment,
-            $commentRun === null
-                ? null
-                : $this->stripLineComments(
-                    $commentRun,
-                    indentationBelow: \strlen(array_last(explode("\n", $whitespaceInFrontOfCloser))),
-                )[1],
+            $closingComment,
             $commentsBehindCommas,
         );
     }

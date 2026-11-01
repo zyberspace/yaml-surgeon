@@ -42,9 +42,9 @@ class YamlFlowMappingKeyValuePairDumper extends AbstractFlowMappingKeyValuePairD
         }
 
         $format = $node->format;
-        $keyTag = $node->keyTag === null
-            ? ''
-            : $node->keyTag->name.$this->writeGap(
+        $keyTag = '';
+        if ($node->keyTag !== null) {
+            $keyTag = $node->keyTag->name.$this->writeGap(
                 lineBreaks: $format->lineBreaksBeforeKey,
                 spaces: $format->spacesBeforeKey,
                 sameLineSpaces: 1,
@@ -52,6 +52,7 @@ class YamlFlowMappingKeyValuePairDumper extends AbstractFlowMappingKeyValuePairD
                 baseColumn: $column,
                 newLineSpaces: 2,
             );
+        }
 
         return [$keyTag.$key, $keyType === StringType::PLAIN];
     }

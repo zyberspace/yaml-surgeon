@@ -79,13 +79,15 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
                 LineCommentPlacement::IN_FRONT_OF_PROPERTIES => !$hasProperties,
                 LineCommentPlacement::BEHIND_PROPERTIES => true,
             };
-        [$lineBreaksInFront, $spacesInFront] = $hasProperties
-            ? [$format->lineBreaksBeforeProperties, $format->spacesBeforeProperties]
-            : [$format->lineBreaksBeforeValue, $format->spacesBeforeValue];
-        if (
-            $lineBreaksInFront === 0
-            && ($hasProperties ? $isCommentInFrontOfProperties && $value->lineComment !== null : $isValueBelowComment)
-        ) {
+        $lineBreaksInFront = $format->lineBreaksBeforeValue;
+        $spacesInFront = $format->spacesBeforeValue;
+        $hasCommentInFront = $isValueBelowComment;
+        if ($hasProperties) {
+            $lineBreaksInFront = $format->lineBreaksBeforeProperties;
+            $spacesInFront = $format->spacesBeforeProperties;
+            $hasCommentInFront = $isCommentInFrontOfProperties && $value->lineComment !== null;
+        }
+        if ($lineBreaksInFront === 0 && $hasCommentInFront) {
             $lineBreaksInFront = 1;
             $spacesInFront = null;
         }
@@ -99,16 +101,17 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         );
 
         // The comment lines behind the properties continue their line
-        $whitespace = $isValueBelowComment && $format->lineBreaksBeforeValue === 0
-            ? ' '
-            : $this->writeGap(
-                lineBreaks: $format->lineBreaksBeforeValue,
-                spaces: $format->spacesBeforeValue,
-                sameLineSpaces: 1,
-                minimumSpaces: 1,
-                baseColumn: $indent,
-                newLineSpaces: 2,
-            );
+        $whitespace = $this->writeGap(
+            lineBreaks: $format->lineBreaksBeforeValue,
+            spaces: $format->spacesBeforeValue,
+            sameLineSpaces: 1,
+            minimumSpaces: 1,
+            baseColumn: $indent,
+            newLineSpaces: 2,
+        );
+        if ($isValueBelowComment && $format->lineBreaksBeforeValue === 0) {
+            $whitespace = ' ';
+        }
         $valueIndentation = str_repeat(' ', max(0, $indent + ($format->spacesBeforeValue ?? 2)));
 
         // The comment lines of the value stand in front of the key or behind it, unless the copied value writes them
@@ -121,14 +124,12 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         ) {
             $valueLineComment = null;
         }
-        $valueCommentBehindKey = (
-            $format->valueCommentPlacement !== LineCommentPlacement::IN_FRONT_OF_ENTRY
-            && !$isBlockCollection
-        )
+        $valueCommentBehindKey = null;
+        if (
+            ($format->valueCommentPlacement !== LineCommentPlacement::IN_FRONT_OF_ENTRY && !$isBlockCollection)
             || $isCommentInFrontOfProperties
-            ? $valueLineComment
-            : null;
-        if ($valueCommentBehindKey !== null) {
+        ) {
+            $valueCommentBehindKey = $valueLineComment;
             $valueLineComment = null;
         }
 
@@ -175,10 +176,13 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         // A comment behind the key ends the line. A block collection or an empty value holds the comment behind the
         // key, so the pair writes it. It stands behind properties on the key's line. When the properties sit on a line
         // below the key, the format records whether the comment stands behind the key or behind the properties.
-        $valueTrailingComment = $value->trailingComment !== null
+        $valueTrailingComment = null;
+        if (
+            $value->trailingComment !== null
             && ($isBlockCollection || ($value instanceof YamlNull && $value->format->type === NullType::EMPTY))
-            ? $value->trailingComment
-            : null;
+        ) {
+            $valueTrailingComment = $value->trailingComment;
+        }
         $isValueCommentBehindProperties = $properties !== ''
             && (!$isLineBelowKey || !$format->isValueTrailingCommentBehindKey);
         $keyLineComments = array_filter([
@@ -249,9 +253,8 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         // separator.
         $separator = match (true) {
             $valueCommentBehindKey !== null => $whitespaceBelowComment,
-            $isLineEnded && !$startsLine => $isLineBelowKey
-                ? $colonGap
-                : $lineBreakAndIndent,
+            $isLineEnded && !$startsLine && $isLineBelowKey => $colonGap,
+            $isLineEnded && !$startsLine => $lineBreakAndIndent,
             $startsLine => "\n",
             $properties === '' => $colonGap,
             default => $whitespace,
@@ -277,8 +280,9 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
         }
 
         // A copied value writes its own trailing comment, and a block scalar writes it behind its header
+        $trailingComment = $value->trailingComment;
         if (
-            $value->trailingComment !== null
+            $trailingComment !== null
             && $valueTrailingComment === null
             && !(
                 $value instanceof YamlString
@@ -286,7 +290,7 @@ abstract class AbstractMappingKeyValuePairDumper extends AbstractNodeDumper impl
             )
             && !($isValueCopied && $this->isTrailingCommentInSource($value))
         ) {
-            yield $this->writeTrailingComment($value->trailingComment, \strlen($line));
+            yield $this->writeTrailingComment($trailingComment, \strlen($line));
         }
     }
 
