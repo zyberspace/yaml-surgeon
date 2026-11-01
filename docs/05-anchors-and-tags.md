@@ -55,7 +55,7 @@ $config['payment_api']->dataOnly;
 
 An alias points to the last node with that anchor above it. After you edit the document, the alias looks its anchor
 up again on the next read, so it points to the same node as in the file you write. When no such node exists, reading
-the alias throws a `ParserException` with the message `Reference "defaults" does not exist.`
+the `data` of the alias throws a `ParserException` with a message such as `Reference "defaults" does not exist.`
 
 ### Changing a Value Through an Alias
 
@@ -121,6 +121,7 @@ longer parses. Rename each alias as well:
 
 ```php
 $config['payment_api']['limits']->name = 'api_defaults';
+$config['search_api']['limits']->name = 'api_defaults';
 ```
 
 To remove an anchor, set `anchor` to `null`. Its aliases then throw the same `ParserException` when you read them,
@@ -185,7 +186,7 @@ $replica->data = [
 +  port: 6543
 ```
 
-Now `replica` has its own `port`, which wins over the merged one, and the `port` of `database` stays as it is.
+The new `port` of `replica` wins over the merged one.
 
 The merge key itself is a `YamlMappingMergeKey` entry in the `data` list. Its `value` property holds the alias, or
 the sequence of aliases in `<<: [*database, *defaults]`. When you rename the anchor `database` to `primary`, rename
@@ -201,7 +202,7 @@ Read the entry into a variable first. The `data` property has hooks, so PHP thro
 
 ## Tags
 
-A tag in front of a value decides its type. Read it from the `tag` property:
+Read the tag of a node from its `tag` property:
 
 ```yaml
 # config/app.yaml
@@ -231,7 +232,8 @@ the node, so your code can read it and act on it. `tag` is `null` for a node wit
 
 ### Tags on Keys
 
-A key is a plain `string` or `int` and not a node, so the entry of the key holds its tag in the `keyTag` property:
+A key is a plain `string` or `int`, so it can't hold a tag. The entry of the key holds the tag in its `keyTag`
+property:
 
 ```yaml
 # config/errors.yaml
@@ -322,8 +324,8 @@ $config = new Parser()->parseFile('config/secrets.yaml')[0];
 $config['password']->tag->isInFrontOfAnchor;   // true
 ```
 
-YAML Surgeon writes an anchor you add in front of the tag. To write the tag first, create a copy of the tag with
-`withIsInFrontOfAnchor()` and assign it:
+When you add an anchor to a node with a tag, YAML Surgeon writes the anchor first. To write the tag first, create a
+copy of the tag with `withIsInFrontOfAnchor()` and assign it:
 
 ```php
 use YamlSurgeon\Node\Anchor;
@@ -337,7 +339,7 @@ $config['api_key']->tag = $config['api_key']->tag->withIsInFrontOfAnchor(true);
 +api_key: !vault &api_key prod/api_key
 ```
 
-Without the second line, the value becomes `api_key: &api_key !vault prod/api_key`. YAML reads both orders the same
+Without the second line, the line becomes `api_key: &api_key !vault prod/api_key`. YAML reads both orders the same
 way. `isInFrontOfAnchor` is `false` for a new tag, and it changes nothing on a node without an anchor.
 
 ## Learn More

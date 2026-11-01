@@ -47,7 +47,11 @@ final class YamlAliasTest extends TestCase
     {
         $alias = new YamlAlias('base');
 
-        $this->assertEquals(new AliasFormat(), $alias->format, 'An alias should carry the empty alias format.');
+        $this->assertSame(
+            get_object_vars(new AliasFormat()),
+            get_object_vars($alias->format),
+            'An alias should carry the empty alias format.',
+        );
     }
 
     public function testConstructorTakesTheFormatWithoutMarkingTheAliasAsChanged(): void

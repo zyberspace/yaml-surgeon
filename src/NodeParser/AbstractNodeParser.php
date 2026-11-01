@@ -106,6 +106,7 @@ abstract class AbstractNodeParser
         $anchor = null;
         $tag = null;
         $propertiesComment = null;
+        $whitespaceBehindProperties = '';
         $canContainAnchor = ($parserOptions[self::OPTION_CAN_CONTAIN_ANCHOR] ?? false) === true;
         $canContainTag = ($parserOptions[self::OPTION_CAN_CONTAIN_TAG] ?? false) === true;
         $lineComment = $parserOptions[self::OPTION_LINE_COMMENT] ?? null;
@@ -114,7 +115,7 @@ abstract class AbstractNodeParser
         unset($parserOptions[self::OPTION_TRAILING_COMMENT]);
         if ($canContainAnchor || $canContainTag) {
             $regionStart = $yaml->start;
-            [$yaml, $anchor, $tag, $propertiesComment] = $this->stripNodeProperties(
+            [$yaml, $anchor, $tag, $propertiesComment, , $whitespaceBehindProperties] = $this->stripNodeProperties(
                 $yaml,
                 $canContainAnchor,
                 $canContainTag,
@@ -139,14 +140,13 @@ abstract class AbstractNodeParser
 
         // A comment behind the properties ends their line. A block collection or an empty value reads no trailing
         // comment of its own, so it takes this one and starts on the next line, as it does behind a key.
-        $lastProperty = $tag !== null && ($anchor === null || !$tag->isInFrontOfAnchor) ? $tag : $anchor;
         if (
-            $lastProperty !== null
+            ($anchor !== null || $tag !== null)
             && $trailingComment === null
-            && !str_contains($lastProperty->whitespaceAfter, "\n")
+            && !str_contains($whitespaceBehindProperties, "\n")
             && str_starts_with($yaml->firstLine ?? '', '#')
         ) {
-            $whitespaceLength = \strlen($lastProperty->whitespaceAfter);
+            $whitespaceLength = \strlen($whitespaceBehindProperties);
             [$behindComment, $comment] = $this->stripCommentBehindSeparator(
                 $yaml->newFromSelf(
                     $yaml->start - $whitespaceLength,
@@ -171,12 +171,6 @@ abstract class AbstractNodeParser
                     $parserOptions[YamlMappingParser::OPTION_FIRST_LINE_INDENT],
                     $parserOptions[YamlSequenceParser::OPTION_FIRST_LINE_INDENT],
                 );
-                if ($lastProperty instanceof Tag) {
-                    $tag = $lastProperty->withWhitespaceAfter($lineBreak);
-                    $parserOptions[self::OPTION_TAG] = $tag;
-                } else {
-                    $anchor = $lastProperty->withWhitespaceAfter($lineBreak);
-                }
             }
         }
 
@@ -297,11 +291,11 @@ abstract class AbstractNodeParser
     }
 
     /**
-     * Removes the node properties written in front of a node, its anchor and its tag, from the selected YAML.
+     * Removes the node properties written in front of a node, its anchor and its tag, from the selected YAML. Returns
+     * the YAML behind the properties, the properties, the comment lines in front of them, the whitespace between the
+     * two properties, and the whitespace behind the last one.
      *
-     * @return array{0: YamlReference, 1: null|Anchor, 2: null|Tag, 3: null|LineComment} The YAML behind the properties,
-     *                                                                                   the properties, and the comment
-     *                                                                                   lines in front of them, if any.
+     * @return array{0: YamlReference, 1: null|Anchor, 2: null|Tag, 3: null|LineComment, 4: string, 5: string}
      *
      * @throws ParserException When comment lines stand between the two properties.
      */
@@ -313,6 +307,8 @@ abstract class AbstractNodeParser
         $anchor = null;
         $tag = null;
         $comment = null;
+        $whitespaceBehindAnchor = '';
+        $whitespaceBehindTag = '';
 
         // A property may stand below blank lines and comment lines. When it stands below the first property, the
         // whitespace behind the first one ends in those blank lines and in the indentation of its line.
@@ -321,7 +317,7 @@ abstract class AbstractNodeParser
 
             if ($canContainAnchor && $anchor === null) {
                 [$propertyYaml, $whitespace, $linesComment] = $this->skipLinesInFront($yaml);
-                [$shortenedYaml, $anchor] = $this->stripAnchor($propertyYaml);
+                [$shortenedYaml, $anchor, $whitespaceBehindAnchor] = $this->stripAnchor($propertyYaml);
                 $cut = $anchor !== null;
 
                 if ($cut) {
@@ -336,20 +332,19 @@ abstract class AbstractNodeParser
                     $yaml = $shortenedYaml;
                     $comment ??= $linesComment;
                     if ($tag !== null) {
-                        $tag = $tag
-                            ->withWhitespaceAfter($tag->whitespaceAfter.$whitespace)
-                            ->withIsInFrontOfAnchor(true)
-                        ;
+                        $tag = $tag->withIsInFrontOfAnchor(true);
+                        $whitespaceBehindTag .= $whitespace;
                     }
                 }
             }
 
             if ($canContainTag && $tag === null) {
                 [$propertyYaml, $whitespace, $linesComment] = $this->skipLinesInFront($yaml);
-                [$shortenedYaml, $tag] = $this->stripTag($propertyYaml);
+                [$shortenedYaml, $tag, $whitespaceBehindTag] = $this->stripTag($propertyYaml);
 
-                if ($tag !== null && $this->belongsToMappingKey($tag, $shortenedYaml)) {
+                if ($tag !== null && $this->belongsToMappingKey($whitespaceBehindTag, $shortenedYaml)) {
                     $tag = null;
+                    $whitespaceBehindTag = '';
                 } elseif ($tag !== null) {
                     if ($linesComment !== null && $anchor !== null) {
                         throw new ParserException(
@@ -362,16 +357,27 @@ abstract class AbstractNodeParser
                     $yaml = $shortenedYaml;
                     $cut = true;
                     $comment ??= $linesComment;
-                    $anchor = $anchor?->withWhitespaceAfter($anchor->whitespaceAfter.$whitespace);
+                    if ($anchor !== null) {
+                        $whitespaceBehindAnchor .= $whitespace;
+                    }
                 }
             }
         } while ($cut);
 
-        return [$yaml, $anchor, $tag, $comment];
+        if ($anchor === null || $tag === null) {
+            $whitespaceBehindProperty = $anchor === null ? $whitespaceBehindTag : $whitespaceBehindAnchor;
+
+            return [$yaml, $anchor, $tag, $comment, '', $whitespaceBehindProperty];
+        }
+
+        return $tag->isInFrontOfAnchor
+            ? [$yaml, $anchor, $tag, $comment, $whitespaceBehindTag, $whitespaceBehindAnchor]
+            : [$yaml, $anchor, $tag, $comment, $whitespaceBehindAnchor, $whitespaceBehindTag];
     }
 
     /**
-     * @return array{0: YamlReference, 1: null|Tag} The YAML without the tag, and the tag itself, if any.
+     * @return array{0: YamlReference, 1: null|Tag, 2: string} The YAML without the tag, the tag itself, if any, and the
+     *                                                         whitespace behind it.
      *
      * @throws ParserException On a tag that could not be written back as a tag.
      */
@@ -380,7 +386,7 @@ abstract class AbstractNodeParser
         $firstLine = $yaml->firstLine ?? '';
         $indicator = strspn($firstLine, ' ');
         if (($firstLine[$indicator] ?? '') !== '!') {
-            return [$yaml, null];
+            return [$yaml, null, ''];
         }
 
         if (($firstLine[$indicator + 1] ?? '') === '<') {
@@ -390,7 +396,7 @@ abstract class AbstractNodeParser
             // A verbatim tag that never closes on its line is no tag, and the text stays the scalar it looks like.
             // {@see self::stripAnchor()} decides the same way for a '&' with no name behind it.
             if ($closingBracket === false) {
-                return [$yaml, null];
+                return [$yaml, null, ''];
             }
 
             $nameLength = $closingBracket + 1 - $indicator;
@@ -405,9 +411,7 @@ abstract class AbstractNodeParser
         $name = substr($firstLine, $indicator, $nameLength);
 
         try {
-            $tag = new Tag($name)
-                ->withWhitespaceAfter(substr($firstLine, $nodeStart, $whitespaceLength))
-            ;
+            $tag = new Tag($name);
         } catch (\InvalidArgumentException $exception) {
             throw new ParserException(
                 'Can not parse tag "'.addslashes($name).'". '.$exception->getMessage(),
@@ -421,25 +425,27 @@ abstract class AbstractNodeParser
                 length: $yaml->length === null ? null : $yaml->length - $nodeStart - $whitespaceLength,
             ),
             $tag,
+            substr($firstLine, $nodeStart, $whitespaceLength),
         ];
     }
 
     /**
-     * @return array{0: YamlReference, 1: null|Anchor} The YAML without the anchor, and the anchor itself, if any.
+     * @return array{0: YamlReference, 1: null|Anchor, 2: string} The YAML without the anchor, the anchor itself, if
+     *                                                            any, and the whitespace behind it.
      */
     protected function stripAnchor(YamlReference $yaml): array
     {
         $firstLine = $yaml->firstLine ?? '';
         $indicator = strspn($firstLine, ' ');
         if (($firstLine[$indicator] ?? '') !== '&') {
-            return [$yaml, null];
+            return [$yaml, null, ''];
         }
 
         $nameLength = strcspn($firstLine, " \r\n[]{},", $indicator + 1);
 
         // A '&' with no name behind it is no anchor and stays the plain scalar it looks like, in Symfony as well
         if ($nameLength === 0) {
-            return [$yaml, null];
+            return [$yaml, null, ''];
         }
 
         $nodeStart = $indicator + 1 + $nameLength;
@@ -450,9 +456,34 @@ abstract class AbstractNodeParser
                 start: $yaml->start + $nodeStart + $whitespaceLength,
                 length: $yaml->length === null ? null : $yaml->length - $nodeStart - $whitespaceLength,
             ),
-            new Anchor(substr($firstLine, $indicator + 1, $nameLength))
-                ->withWhitespaceAfter(substr($firstLine, $nodeStart, $whitespaceLength)),
+            new Anchor(substr($firstLine, $indicator + 1, $nameLength)),
+            substr($firstLine, $nodeStart, $whitespaceLength),
         ];
+    }
+
+    /**
+     * Returns the number of line breaks in the whitespace of a gap and the spaces behind the last one. On the same line
+     * the spaces are a count, and on a new line a column right of the base column. The spacing the dumper writes for
+     * `null` comes back as `null`.
+     *
+     * @param int $sameLineSpaces The spaces the dumper writes for `null` on the same line.
+     * @param int $baseColumn     The column the spaces on a new line count from.
+     * @param int $newLineSpaces  The columns right of the base column the dumper writes for `null` on a new line.
+     *
+     * @return array{0: int, 1: null|int}
+     */
+    protected function readGap(string $whitespace, int $sameLineSpaces, int $baseColumn, int $newLineSpaces): array
+    {
+        $lineBreaks = substr_count($whitespace, "\n");
+        if ($lineBreaks === 0) {
+            $spaces = \strlen($whitespace);
+
+            return [0, $spaces === $sameLineSpaces ? null : $spaces];
+        }
+
+        $spaces = \strlen(array_last(explode("\n", $whitespace))) - $baseColumn;
+
+        return [$lineBreaks, $spaces === $newLineSpaces ? null : $spaces];
     }
 
     protected function shiftColumnPastNodeProperties(int $column, int $regionStart, YamlReference $yaml): int
@@ -523,9 +554,9 @@ abstract class AbstractNodeParser
         return [$contentYaml, $blankLines.substr($firstLine, 0, strspn($firstLine, ' ')), $comment];
     }
 
-    private function belongsToMappingKey(Tag $tag, YamlReference $remainingYaml): bool
+    private function belongsToMappingKey(string $whitespaceBehindTag, YamlReference $remainingYaml): bool
     {
-        if (str_contains($tag->whitespaceAfter, "\n")) {
+        if (str_contains($whitespaceBehindTag, "\n")) {
             return false;
         }
 

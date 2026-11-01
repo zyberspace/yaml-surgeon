@@ -44,8 +44,8 @@ final class YamlMappingMergeKeyTest extends TestCase
     {
         $format = new MappingKeyValuePairFormat()
             ->withBlankLinesBefore(1)
-            ->withWhitespaceBeforeColon(' ')
-            ->withWhitespaceAfterColon('  ')
+            ->withSpacesBeforeColon(1)
+            ->withSpacesBeforeValue(2)
         ;
 
         $mergeKey = new YamlMappingMergeKey($this->createStub(YamlNode::class), format: $format);
@@ -56,7 +56,7 @@ final class YamlMappingMergeKeyTest extends TestCase
 
     public function testChangingTheFormatMarksTheNodeAsChanged(): void
     {
-        $format = new MappingKeyValuePairFormat()->withWhitespaceBeforeColon(' ');
+        $format = new MappingKeyValuePairFormat()->withSpacesBeforeColon(1);
         $mergeKey = new YamlMappingMergeKey($this->createStub(YamlNode::class));
 
         $mergeKey->format = $format;

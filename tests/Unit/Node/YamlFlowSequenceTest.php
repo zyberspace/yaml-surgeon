@@ -194,14 +194,9 @@ final class YamlFlowSequenceTest extends TestCase
         $this->assertSame($newValue, $yamlFlowSequence[1], 'The appended value should be found behind the last item.');
         $this->assertTrue($yamlFlowSequence->wasChanged, 'Appending an item should mark the sequence as changed.');
         $this->assertSame(
-            ' ',
-            $yamlFlowSequence->data[1]->format->whitespaceBefore,
-            'An appended entry is separated from the one in front of it by a single space.',
-        );
-        $this->assertSame(
-            '',
-            $yamlFlowSequence->data[1]->format->whitespaceAfter,
-            'And carries no whitespace of its own behind it.',
+            get_object_vars(new FlowSequenceItemFormat()),
+            get_object_vars($yamlFlowSequence->data[1]->format),
+            'An appended entry should get the default format, which writes one space behind a comma.',
         );
     }
 
@@ -211,10 +206,9 @@ final class YamlFlowSequenceTest extends TestCase
 
         $yamlFlowSequence[] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
 
-        $this->assertSame(
-            '',
-            $yamlFlowSequence->data[0]->format->whitespaceBefore,
-            'The first entry of a collection follows no comma, so it needs no space.',
+        $this->assertNull(
+            $yamlFlowSequence->data[0]->format->spacesBefore,
+            'The first entry of a collection writes the usual spacing, which is no space behind the opener.',
         );
     }
 

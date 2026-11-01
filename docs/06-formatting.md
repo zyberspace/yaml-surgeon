@@ -14,10 +14,11 @@
    1. [Block Collections](#block-collections)
    2. [Flow Collections](#flow-collections)
 9. [Keys and Entries](#keys-and-entries)
-   1. [Block Mapping Entries](#block-mapping-entries)
-   2. [Block Sequence Entries](#block-sequence-entries)
-   3. [Flow Mapping Entries](#flow-mapping-entries)
-   4. [Flow Sequence Entries](#flow-sequence-entries)
+   1. [Line Breaks and Spaces Between the Parts of an Entry](#line-breaks-and-spaces-between-the-parts-of-an-entry)
+   2. [Block Mapping Entries](#block-mapping-entries)
+   3. [Block Sequence Entries](#block-sequence-entries)
+   4. [Flow Mapping Entries](#flow-mapping-entries)
+   5. [Flow Sequence Entries](#flow-sequence-entries)
 10. [Documents and Document Collections](#documents-and-document-collections)
     1. [Document Collections](#document-collections)
     2. [Documents](#documents)
@@ -347,8 +348,8 @@ A format you assign to `$limits->data` changes how the anchored node is written.
 
 ## Collections
 
-The format of a collection records the indentation of its entries and the whitespace that belongs to no single entry.
-A block collection and a flow collection each have a format class of their own.
+The format of a collection records the indentation of its entries and the gaps (aka the whitespace) that belong to no
+single entry. A block collection and a flow collection each have a format class of their own.
 
 ### Block Collections
 
@@ -381,7 +382,7 @@ $compose['services']['worker'] = $worker;
 | `indentation` | `int` | `2`     | A number of spaces, such as `4` |
 
 `indentation` counts the spaces from the key or the `-` that holds the collection. A sequence in the column of its
-key, as in `locales:` over `- en`, has the indentation `0`.
+key, as in `locales:\n- en`, has the indentation `0`.
 
 ### Flow Collections
 
@@ -390,10 +391,10 @@ sequence can be written without braces, as in `[name: Acme Shop]`, which is a se
 `{name: Acme Shop}`. The `asBraced()` and `asBraceless()` methods of `FlowCollectionFormat` choose between the two
 spellings:
 
-| Method                 | Written as                               | Also changes                                                                                                                                |
-| ---------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `asBraced()` (default) | `{name: Acme Shop}`                      | Nothing.                                                                                                                                    |
-| `asBraceless()`        | `name: Acme Shop` in `[name: Acme Shop]` | Sets `hasTrailingComma` to `false`, and `paddingBeforeClosingComment` and `paddingBeforeCloser` to `''`, because only braces can hold them. |
+| Method                 | Written as                               | Also changes                                                                                                                             |
+| ---------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `asBraced()` (default) | `{name: Acme Shop}`                      | Nothing.                                                                                                                                 |
+| `asBraceless()`        | `name: Acme Shop` in `[name: Acme Shop]` | Sets `hasTrailingComma` to `false`, both line break counts to `0` and `spacesBeforeCloser` to `null`, because only braces can hold them. |
 
 When a mapping without braces holds no pair or more than one, or moves out of a flow sequence, YAML Surgeon writes
 its braces again, because YAML can't read the mapping without them.
@@ -412,20 +413,25 @@ $locales->format = $locales->format->withHasTrailingComma(true);
 
 `FlowCollectionFormat` has these properties:
 
-| Property                      | Type     | Default | Values                                                                                                |
-| ----------------------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------- |
-| `indentation`                 | `int`    | `2`     | A number of spaces, such as `4`                                                                       |
-| `hasBraces`                   | `bool`   | `true`  | `true` (`{name: Acme Shop}`)<br>`false` (`name: Acme Shop` in `[name: Acme Shop]`)                    |
-| `hasTrailingComma`            | `bool`   | `false` | `false` (`[80, 443]`)<br>`true` (`[80, 443,]`)                                                        |
-| `paddingBeforeClosingComment` | `string` | `''`    | `''` when no comment line ends the collection<br>Whitespace that ends in a line break, such as `"\n"` |
-| `paddingBeforeCloser`         | `string` | `''`    | `''` (`[80, 443,]`)<br>Whitespace, such as `' '` (`[80, 443, ]`)                                      |
+| Property                         | Type   | Default | Values                                                                             |
+| -------------------------------- | ------ | ------- | ---------------------------------------------------------------------------------- |
+| `indentation`                    | `int`  | `2`     | A number of spaces, such as `4`                                                    |
+| `hasBraces`                      | `bool` | `true`  | `true` (`{name: Acme Shop}`)<br>`false` (`name: Acme Shop` in `[name: Acme Shop]`) |
+| `hasTrailingComma`               | `bool` | `false` | `false` (`[80, 443]`)<br>`true` (`[80, 443,]`)                                     |
+| `lineBreaksBeforeClosingComment` | `int`  | `0`     | `0`<pre>[80, 443]</pre>`1`<pre>[80, 443,<br>  # HTTPS only<br>]</pre>              |
+| `lineBreaksBeforeCloser`         | `int`  | `0`     | `0`<pre>[80, 443]</pre>`1`<pre>[80, 443<br>]</pre>                                 |
+| `spacesBeforeCloser`             | `?int` | `null`  | `null` (`[80, 443]`)<br>`1` (`[80, 443 ]`)                                         |
 
-`indentation` sets the indentation of a line that YAML Surgeon has to start inside the collection, such as the line
-behind a new comment. It counts from the key or the `-` that holds the collection.
+`indentation` sets the column of an entry on a new line whose format holds `null` spaces, such as an entry you move
+to a new line with `withLineBreaksBefore(1)`. It counts from the key, the `-` or the flow entry that holds the
+collection.
 
-`paddingBeforeClosingComment` holds the whitespace up to and including the line break in front of a comment at the end
-of the collection. In an empty collection, `paddingBeforeCloser` holds everything between the brackets, which is how
-`[ ]` and `[]` differ.
+The gap in front of the closer belongs to the collection and not to its last entry. So an entry you append to
+`[\n  80\n]` stands behind `80`, and the `]` keeps its line. Comment lines in front of the closer are the
+`closingComment` of the collection. `lineBreaksBeforeClosingComment` counts the line breaks in front of them, and
+`lineBreaksBeforeCloser` the line breaks between their end and the closer. On a new line, `spacesBeforeCloser` counts
+the columns right of the key or the `-` that holds the collection, and `null` writes the closer in that column. In an
+empty collection, `spacesBeforeCloser` holds the spaces between the brackets, which is how `[ ]` and `[]` differ.
 
 ## Keys and Entries
 
@@ -443,15 +449,66 @@ its own:
 Array access on a collection returns the value. To reach the entry, find it in the `data` list of the collection, as
 [Editing YAML](02-editing.md#renaming-a-key) shows, and change its format there.
 
-Some property names of the entry formats contain `Properties`, such as `isValueCommentInFrontOfProperties`. In these
-names, the **properties** of a value are its anchor and its tag, such as `!vault` in `api_key: !vault prod/api_key`.
-The parser records where the comment lines and the properties of a value stand, so that an edited entry keeps its
-layout.
+In the names of the entry formats, the **properties** of a value are its anchor and its tag, such as `!vault` in
+`api_key: !vault prod/api_key`. So `lineBreaksBeforeProperties` counts the line breaks in front of the anchor or the
+tag, and the `LineCommentPlacement` case `IN_FRONT_OF_PROPERTIES` puts comment lines above them. The parser records
+where the comment lines and the properties of a value stand, so that an edited entry keeps its layout.
 
-The `Anchor` and the `Tag` of a value record their own layout. Both have a `whitespaceAfter` property, which holds the
-whitespace behind the anchor or the tag, such as the line break behind `!vault` in `api_key: !vault` over
-`  prod/api_key`. The `isInFrontOfAnchor` property of a `Tag` records whether the tag stands in front of the anchor,
-as [Writing a Tag in Front of an Anchor](05-anchors-and-tags.md#writing-a-tag-in-front-of-an-anchor) shows.
+The `valueCommentPlacement` of an entry format is a `LineCommentPlacement`, which says where the comment lines of the
+value stand. `IN_FRONT_OF_ENTRY` puts them above the key, the `-` or the flow entry. `IN_FRONT_OF_PROPERTIES` puts
+them behind the key, the `-` or the colon, above the anchor and the tag. `BEHIND_PROPERTIES` puts them behind the
+anchor and the tag, above the value. A value without an anchor or a tag writes its comment lines below the key for
+both of the last two cases. The parser records `IN_FRONT_OF_PROPERTIES` for such a value, so a tag you add later goes
+between the comment and the value.
+
+An `Anchor` and a `Tag` hold no whitespace. The line breaks and spaces around them belong to the format of the entry or
+the document that holds the value. Besides its name, a `Tag` records in `isInFrontOfAnchor` whether it stands in front
+of the anchor, as
+[Writing a Tag in Front of an Anchor](05-anchors-and-tags.md#writing-a-tag-in-front-of-an-anchor) shows.
+
+### Line Breaks and Spaces Between the Parts of an Entry
+
+The formats of entries record the whitespace between two parts of the YAML, such as the colon and the value. Each of
+these **gaps** has two properties in the format, a count of line breaks and a number of spaces. This example moves the
+value of `name` to the line below its key:
+
+```php
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
+
+foreach ($config['shop']->data as $entry) {
+    if ($entry instanceof YamlMappingKeyValuePair && $entry->key === 'name') {
+        $entry->format = $entry->format->withLineBreaksBeforeValue(1);
+    }
+}
+```
+
+```diff
+-  name: Acme Shop    # shown in the page title
++  name:
++    Acme Shop    # shown in the page title
+```
+
+The two properties of a gap work like this:
+
+- `lineBreaksBeforeValue` counts the line breaks in front of the value. `0` keeps the value on the line in front of
+  it, `1` puts it on the next line, and `2` leaves one blank line in between.
+- `spacesBeforeValue` is the number of spaces in front of the value on the same line. On a new line, it counts the
+  columns right of the key, or right of the `-` in a block sequence. `null` writes the usual spacing for the place the
+  gap is in now, which is one space on the same line and two columns on a new line.
+
+The parser records `null` wherever the file uses the usual spacing, so the example above needs only one call to write
+`Acme Shop` two columns right of its key. A value that sits further right keeps its number, such as `4` for
+`host:    localhost`. Aligned values then stay aligned after an edit. The spaces on a new line count from the key, so an
+entry you move into a deeper collection keeps its shape.
+
+Comment lines inside a gap always put what follows them on a new line. The comment holds the blank lines above,
+between and below its lines, so the `lineBreaksBefore` property of the gap counts only the line break in front of the
+comment. The `spacesBefore` property places what follows below the comment.
+
+On the same line, YAML Surgeon writes at least one space where YAML needs one, such as behind a `-` or behind the
+colon of a key without quotes. On a new line, it writes the column that the gap holds and doesn't check it. In a
+block collection, a value on a new line must stand right of its key or its `-`, so keep `spacesBeforeValue` above `0`
+there, or YAML can't read the file.
 
 ### Block Mapping Entries
 
@@ -476,16 +533,20 @@ foreach ($config['shop']->data as $entry) {
 
 `MappingKeyValuePairFormat` has these properties:
 
-| Property                            | Type         | Default | Values                                                                                                                                  |
-| ----------------------------------- | ------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `keyType`                           | `StringType` | `PLAIN` | `PLAIN` (`locales:`)<br>`SINGLE_QUOTED` (`'locales':`)<br>`DOUBLE_QUOTED` (`"locales":`)                                                |
-| `blankLinesBefore`                  | `int`        | `0`     | `0` (no blank line)<br>`1` (one blank line)<br>`2` (two blank lines)                                                                    |
-| `whitespaceBeforeColon`             | `string`     | `''`    | `''` (`name:`)<br>Spaces, such as `' '` (`name :`)                                                                                      |
-| `whitespaceAfterColon`              | `string`     | `' '`   | `' '` (`name: Acme Shop`)<br>More spaces, such as `'   '` (`name:   Acme Shop`)                                                         |
-| `isValueCommentBehindKey`           | `bool`       | `false` | `false` (`# Shop name` over `name: Acme Shop`)<br>`true` (`name:` over `  # Shop name` over `  Acme Shop`)                              |
-| `isValueCommentInFrontOfProperties` | `bool`       | `false` | `false` (`api_key: !vault # API key` over `  prod/api_key`)<br>`true` (`api_key:` over `  # API key` over `  !vault prod/api_key`)      |
-| `isValueTrailingCommentBehindKey`   | `bool`       | `false` | `false` (`limits:` over `  !quota # per day` over `  orders: 100`)<br>`true` (`limits: # per day` over `  !quota` over `  orders: 100`) |
-| `whitespaceBeforeValue`             | `string`     | `''`    | `''` (`api_key: !vault prod/api_key`)<br>Whitespace, such as `'  '` (`api_key: !vault` over `  prod/api_key`)                           |
+| Property                          | Type                   | Default             | Values                                                                                                                                                                                                                   |
+| --------------------------------- | ---------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `blankLinesBefore`                | `int`                  | `0`                 | `0` (no blank line)<br>`1` (one blank line)<br>`2` (two blank lines)                                                                                                                                                     |
+| `keyType`                         | `StringType`           | `PLAIN`             | `PLAIN` (`locales:`)<br>`SINGLE_QUOTED` (`'locales':`)<br>`DOUBLE_QUOTED` (`"locales":`)                                                                                                                                 |
+| `spacesBeforeKey`                 | `int`                  | `1`                 | `1` (`!!str 404: Not Found`)<br>`3` (`!!str   404: Not Found`)                                                                                                                                                           |
+| `spacesBeforeColon`               | `int`                  | `0`                 | `0` (`name:`)<br>`1` (`name :`)                                                                                                                                                                                          |
+| `lineBreaksBeforeProperties`      | `int`                  | `0`                 | `0`<pre>api_key: !vault prod/api_key</pre>`1`<pre>api_key:<br>  !vault prod/api_key</pre>                                                                                                                                |
+| `spacesBeforeProperties`          | `?int`                 | `null`              | `null` (`api_key: !vault prod/api_key`)<br>`3` (`api_key:   !vault prod/api_key`)                                                                                                                                        |
+| `lineBreaksBetweenProperties`     | `int`                  | `0`                 | `0`<pre>api_key: &key !vault prod/api_key</pre>`1`<pre>api_key: &key<br>  !vault prod/api_key</pre>                                                                                                                      |
+| `spacesBetweenProperties`         | `?int`                 | `null`              | `null` (`api_key: &key !vault prod/api_key`)<br>`2` (`api_key: &key  !vault prod/api_key`)                                                                                                                               |
+| `lineBreaksBeforeValue`           | `int`                  | `0`                 | `0`<pre>name: Acme Shop</pre>`1`<pre>name:<br>  Acme Shop</pre>`2`<pre>name:<br><br>  Acme Shop</pre>                                                                                                                    |
+| `spacesBeforeValue`               | `?int`                 | `null`              | `null` (`name: Acme Shop`)<br>`4` (`host:    localhost`)                                                                                                                                                                 |
+| `valueCommentPlacement`           | `LineCommentPlacement` | `IN_FRONT_OF_ENTRY` | `IN_FRONT_OF_ENTRY`<pre># Shop name<br>name: Acme Shop</pre>`IN_FRONT_OF_PROPERTIES`<pre>api_key:<br>  # API key<br>  !vault prod/api_key</pre>`BEHIND_PROPERTIES`<pre>api_key: !vault # API key<br>  prod/api_key</pre> |
+| `isValueTrailingCommentBehindKey` | `bool`                 | `false`             | `false`<pre>limits:<br>  !quota # per day<br>  orders: 100</pre>`true`<pre>limits: # per day<br>  !quota<br>  orders: 100</pre>                                                                                          |
 
 A new key gets the quotes it needs. A key can't be a block scalar, so `withKeyType()` throws for `LITERAL` and
 `FOLDED`. A merge key (`<<`) accepts only a format with the key type `PLAIN`, in block and flow style alike, because
@@ -494,8 +555,11 @@ A new key gets the quotes it needs. A key can't be a block scalar, so `withKeyTy
 `isValueTrailingCommentBehindKey` applies to a block collection or an empty value whose anchor or tag stands on a line
 below the key. When the anchor or the tag stands on the line of the key, the comment always stands behind it.
 
-`whitespaceBeforeValue` holds the indentation of a value that starts on a new line below its properties or its comment
-lines. A block collection keeps it in its own `indentation` instead.
+`spacesBeforeKey` applies only to a key with a tag.
+
+A block collection as the value always starts on a new line and takes the column of its entries from its own
+`indentation`. So the parser records `lineBreaksBeforeValue` `0` for it, and the entry ignores `spacesBeforeValue`.
+When you replace the collection with a scalar, the scalar stands behind the colon.
 
 ### Block Sequence Entries
 
@@ -528,17 +592,21 @@ $second->format = $second->format->withBlankLinesBefore(1);
 
 `SequenceItemFormat` has these properties:
 
-| Property                                | Type     | Default | Values                                                                                                                      |
-| --------------------------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `blankLinesBefore`                      | `int`    | `0`     | `0` (no blank line)<br>`1` (one blank line)<br>`2` (two blank lines)                                                        |
-| `whitespaceAfterIndicator`              | `string` | `' '`   | `' '` (`- en`)<br>More spaces, such as `'   '` (`-   en`)                                                                   |
-| `isValueCommentBehindIndicator`         | `bool`   | `false` | `false` (`# Default` over `- en`)<br>`true` (`-` over `  # Default` over `  en`)                                            |
-| `isValueCommentInFrontOfProperties`     | `bool`   | `false` | `false` (`- !vault # API key` over `  prod/api_key`)<br>`true` (`-` over `  # API key` over `  !vault prod/api_key`)        |
-| `isValueTrailingCommentBehindIndicator` | `bool`   | `false` | `false` (`-` over `  !quota # per day` over `  orders: 100`)<br>`true` (`- # per day` over `  !quota` over `  orders: 100`) |
-| `whitespaceBeforeValue`                 | `string` | `''`    | `''` (`- !vault prod/api_key`)<br>Whitespace, such as `'  '` (`- !vault` over `  prod/api_key`)                             |
+| Property                                | Type                   | Default             | Values                                                                                                                                                                                        |
+| --------------------------------------- | ---------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blankLinesBefore`                      | `int`                  | `0`                 | `0` (no blank line)<br>`1` (one blank line)<br>`2` (two blank lines)                                                                                                                          |
+| `lineBreaksBeforeProperties`            | `int`                  | `0`                 | `0`<pre>- !vault prod/api_key</pre>`1`<pre>-<br>  !vault prod/api_key</pre>                                                                                                                   |
+| `spacesBeforeProperties`                | `?int`                 | `null`              | `null` (`- !vault prod/api_key`)<br>`3` (`-   !vault prod/api_key`)                                                                                                                           |
+| `lineBreaksBetweenProperties`           | `int`                  | `0`                 | `0`<pre>- &key !vault prod/api_key</pre>`1`<pre>- &key<br>  !vault prod/api_key</pre>                                                                                                         |
+| `spacesBetweenProperties`               | `?int`                 | `null`              | `null` (`- &key !vault prod/api_key`)<br>`2` (`- &key  !vault prod/api_key`)                                                                                                                  |
+| `lineBreaksBeforeValue`                 | `int`                  | `0`                 | `0`<pre>- en</pre>`1`<pre>-<br>  en</pre>`2`<pre>-<br><br>  en</pre>                                                                                                                          |
+| `spacesBeforeValue`                     | `?int`                 | `null`              | `null` (`- en`)<br>`3` (`-   en`)                                                                                                                                                             |
+| `valueCommentPlacement`                 | `LineCommentPlacement` | `IN_FRONT_OF_ENTRY` | `IN_FRONT_OF_ENTRY`<pre># Default<br>- en</pre>`IN_FRONT_OF_PROPERTIES`<pre>-<br>  # API key<br>  !vault prod/api_key</pre>`BEHIND_PROPERTIES`<pre>- !vault # API key<br>  prod/api_key</pre> |
+| `isValueTrailingCommentBehindIndicator` | `bool`                 | `false`             | `false`<pre>-<br>  !quota # per day<br>  orders: 100</pre>`true`<pre>- # per day<br>  !quota<br>  orders: 100</pre>                                                                           |
 
-The last four properties work like those of a [block mapping entry](#block-mapping-entries), with the `-` in place of
-the key.
+The properties work like those of a [block mapping entry](#block-mapping-entries), with the `-` in place of the key.
+The spaces on a new line count from the column of the `-`. A block mapping behind the `-` takes its column from its own
+`indentation` too, so `-   name: Acme Shop` records an `indentation` of `4` on the mapping and no spaces on the entry.
 
 ### Flow Mapping Entries
 
@@ -569,28 +637,57 @@ foreach ($redis->data as $entry) {
 +redis: {"host": cache.example.com, "port": 6379}
 ```
 
-`FlowMappingKeyValuePairFormat` has these properties:
+`FlowMappingKeyValuePairFormat` has these properties, in the order of the parts they place, from the `{` or the comma
+in front of the entry to the comma or the `}` behind it:
 
-| Property                            | Type         | Default | Values                                                                                                                                                                         |
-| ----------------------------------- | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `keyType`                           | `StringType` | `PLAIN` | `PLAIN` (`{port: 6379}`)<br>`SINGLE_QUOTED` (`{'port': 6379}`)<br>`DOUBLE_QUOTED` (`{"port": 6379}`)                                                                           |
-| `whitespaceBeforeLineComment`       | `string`     | `''`    | `''` when no comment line stands in front of the entry<br>Whitespace that ends in a line break, such as `"\n"` (`{` over `  # Cache server` over `  host: cache.example.com}`) |
-| `whitespaceBefore`                  | `string`     | `''`    | `''` (`{host: cache.example.com}`)<br>Whitespace, such as `' '` (`{ host: cache.example.com}`)                                                                                 |
-| `whitespaceBeforeColon`             | `string`     | `''`    | `''` (`{port: 6379}`)<br>Whitespace, such as `' '` (`{port : 6379}`)                                                                                                           |
-| `whitespaceAfterColon`              | `string`     | `' '`   | `' '` (`{port: 6379}`)<br>`''` (`{"port":6379}`)                                                                                                                               |
-| `isValueCommentBehindColon`         | `bool`       | `false` | `false` (`{# Cache server` over `  host: cache.example.com}`)<br>`true` (`{host:` over `  # Cache server` over `  cache.example.com}`)                                         |
-| `isValueCommentInFrontOfProperties` | `bool`       | `false` | `false` (`{api_key: !vault` over `  # API key` over `  prod/api_key}`)<br>`true` (`{api_key:` over `  # API key` over `  !vault prod/api_key}`)                                |
-| `whitespaceBeforeValue`             | `string`     | `''`    | `''` (`{api_key: !vault prod/api_key}`)<br>Whitespace, such as `'  '` (`{api_key: !vault` over `  prod/api_key}`)                                                              |
-| `whitespaceAfter`                   | `string`     | `''`    | `''` (`{port: 6379}`)<br>Whitespace, such as `' '` (`{port: 6379 }`)                                                                                                           |
+| Property                      | Type                   | Default             | Values                                                                                                                                                                                                                                           |
+| ----------------------------- | ---------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lineBreaksBefore`            | `int`                  | `0`                 | `0`<pre>{host: cache.example.com}</pre>`1`<pre>{<br>  host: cache.example.com}</pre>                                                                                                                                                             |
+| `spacesBefore`                | `?int`                 | `null`              | `null` (`{host: cache.example.com}`)<br>`1` (`{ host: cache.example.com}`)                                                                                                                                                                       |
+| `keyType`                     | `StringType`           | `PLAIN`             | `PLAIN` (`{port: 6379}`)<br>`SINGLE_QUOTED` (`{'port': 6379}`)<br>`DOUBLE_QUOTED` (`{"port": 6379}`)                                                                                                                                             |
+| `lineBreaksBeforeKey`         | `int`                  | `0`                 | `0`<pre>{!!str 404: Not Found}</pre>`1`<pre>{!!str<br>  404: Not Found}</pre>                                                                                                                                                                    |
+| `spacesBeforeKey`             | `?int`                 | `null`              | `null` (`{!!str 404: Not Found}`)<br>`2` (`{!!str  404: Not Found}`)                                                                                                                                                                             |
+| `lineBreaksBeforeColon`       | `int`                  | `0`                 | `0`<pre>{port: 6379}</pre>`1`<pre>{port<br>  : 6379}</pre>                                                                                                                                                                                       |
+| `spacesBeforeColon`           | `?int`                 | `null`              | `null` (`{port: 6379}`)<br>`1` (`{port : 6379}`)                                                                                                                                                                                                 |
+| `lineBreaksBeforeProperties`  | `int`                  | `0`                 | `0`<pre>{api_key: !vault prod/api_key}</pre>`1`<pre>{api_key:<br>  !vault prod/api_key}</pre>                                                                                                                                                    |
+| `spacesBeforeProperties`      | `?int`                 | `null`              | `null` (`{api_key: !vault prod/api_key}`)<br>`3` (`{api_key:   !vault prod/api_key}`)                                                                                                                                                            |
+| `lineBreaksBetweenProperties` | `int`                  | `0`                 | `0`<pre>{api_key: &key !vault prod/api_key}</pre>`1`<pre>{api_key: &key<br>  !vault prod/api_key}</pre>                                                                                                                                          |
+| `spacesBetweenProperties`     | `?int`                 | `null`              | `null` (`{api_key: &key !vault prod/api_key}`)<br>`2` (`{api_key: &key  !vault prod/api_key}`)                                                                                                                                                   |
+| `lineBreaksBeforeValue`       | `int`                  | `0`                 | `0`<pre>{port: 6379}</pre>`1`<pre>{port:<br>    6379}</pre>                                                                                                                                                                                      |
+| `spacesBeforeValue`           | `?int`                 | `null`              | `null` (`{port: 6379}`)<br>`0` (`{"port":6379}`)                                                                                                                                                                                                 |
+| `lineBreaksBeforeComma`       | `int`                  | `0`                 | `0`<pre>{port: 6379, db: 0}</pre>`1`<pre>{port: 6379<br>, db: 0}</pre>                                                                                                                                                                           |
+| `spacesBeforeComma`           | `?int`                 | `null`              | `null` (`{port: 6379, db: 0}`)<br>`1` (`{port: 6379 , db: 0}`)                                                                                                                                                                                   |
+| `valueCommentPlacement`       | `LineCommentPlacement` | `IN_FRONT_OF_ENTRY` | `IN_FRONT_OF_ENTRY`<pre>{# Cache server<br>  host: cache.example.com}</pre>`IN_FRONT_OF_PROPERTIES`<pre>{api_key:<br>  # API key<br>  !vault prod/api_key}</pre>`BEHIND_PROPERTIES`<pre>{api_key: !vault<br>  # API key<br>  prod/api_key}</pre> |
 
-The rows below `keyType` are in the order of the parts they describe, from the `{` or the comma in front of the entry
-to the comma or the `}` behind it. The whitespace properties can hold line breaks, which is how a flow mapping spans
-several lines.
+The gaps work like those of a [block mapping entry](#line-breaks-and-spaces-between-the-parts-of-an-entry). On a new
+line, the spaces in front of the pair and in front of the comma count from the key, the `-` or the flow entry that
+holds the mapping, and every other gap counts from the column of the pair. `null` writes no space behind the `{` and
+one space behind a comma. On a new line in front of the pair, it writes the `indentation` of the mapping. This example
+puts each pair and the `}` on a line of its own:
 
-Behind a key without quotes, a colon ends the key only when whitespace or a bracket follows it. So when
-`whitespaceAfterColon` is `''`, YAML Surgeon still writes a space behind the colon of such a key, unless the value is a
-flow collection, as in `{ports:[80, 443]}`. A quoted key keeps the colon directly in front of its value, as in
-`{"port":6379}`. A key can't be a block scalar here either, so `withKeyType()` throws for `LITERAL` and `FOLDED`.
+```php
+$redis = new Parser()->parseFile('config/cache.yaml')[0]['redis'];
+
+foreach ($redis->data as $entry) {
+    $entry->format = $entry->format->withLineBreaksBefore(1);
+}
+$redis->format = $redis->format->withLineBreaksBeforeCloser(1);
+```
+
+```diff
+-redis: {host: cache.example.com, port: 6379}
++redis: {
++  host: cache.example.com,
++  port: 6379
++}
+```
+
+The gap behind the last entry belongs to the mapping, as
+[Flow Collections](#flow-collections) shows. Behind a key without quotes, a colon ends the key only when whitespace or
+a bracket follows it. So when `spacesBeforeValue` is `0`, YAML Surgeon still writes a space behind the colon of such a
+key, unless the value is a flow collection, as in `{ports:[80, 443]}`. A quoted key keeps the colon directly in front
+of its value, as in `{"port":6379}`. A key can't be a block scalar here either, so `withKeyType()` throws for
+`LITERAL` and `FOLDED`.
 
 ### Flow Sequence Entries
 
@@ -598,13 +695,11 @@ An entry of a flow sequence has a `FlowSequenceItemFormat`. This example writes 
 `locales`:
 
 ```php
-$entries = $config['shop']['locales']->data;
+$locales = $config['shop']['locales'];
 
-$first = $entries[0];
-$first->format = $first->format->withWhitespaceBefore(' ');
-
-$last = $entries[array_key_last($entries)];
-$last->format = $last->format->withWhitespaceAfter(' ');
+$first = $locales->data[0];
+$first->format = $first->format->withSpacesBefore(1);
+$locales->format = $locales->format->withSpacesBeforeCloser(1);
 ```
 
 ```diff
@@ -612,18 +707,25 @@ $last->format = $last->format->withWhitespaceAfter(' ');
 +  locales: [ en, de, fr ]
 ```
 
-`FlowSequenceItemFormat` has these properties, in the order of the parts they describe, from the `[` or the comma in
+The space in front of the `]` belongs to the sequence, so the example sets it on the `FlowCollectionFormat`.
+`FlowSequenceItemFormat` has these properties, in the order of the parts they place, from the `[` or the comma in
 front of the entry to the comma or the `]` behind it:
 
-| Property                         | Type     | Default | Values                                                                                                                                               |
-| -------------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `whitespaceBeforeLineComment`    | `string` | `''`    | `''` when no comment line stands in front of the entry<br>Whitespace that ends in a line break, such as `"\n"` (`[` over `  # Default` over `  en]`) |
-| `whitespaceBefore`               | `string` | `''`    | `''` (`[en]`)<br>Whitespace, such as `' '` (`[ en]`) or `"\n  "` (`[` over `  en]`)                                                                  |
-| `isValueCommentBehindProperties` | `bool`   | `false` | `false` (`[# API key` over `  !vault prod/api_key]`)<br>`true` (`[!vault` over `  # API key` over `  prod/api_key]`)                                 |
-| `whitespaceBeforeValue`          | `string` | `''`    | `''` (`[!vault prod/api_key]`)<br>Whitespace, such as `'  '` (`[!vault` over `  prod/api_key]`)                                                      |
-| `whitespaceAfter`                | `string` | `''`    | `''` (`[en, de]`)<br>Whitespace, such as `' '` (`[en , de]`)                                                                                         |
+| Property                      | Type                   | Default             | Values                                                                                                                                    |
+| ----------------------------- | ---------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `lineBreaksBefore`            | `int`                  | `0`                 | `0`<pre>[en, de]</pre>`1`<pre>[<br>  en, de]</pre>                                                                                        |
+| `spacesBefore`                | `?int`                 | `null`              | `null` (`[en, de]`)<br>`1` (`[ en, de]`)                                                                                                  |
+| `lineBreaksBetweenProperties` | `int`                  | `0`                 | `0`<pre>[&key !vault prod/api_key]</pre>`1`<pre>[&key<br>  !vault prod/api_key]</pre>                                                     |
+| `spacesBetweenProperties`     | `?int`                 | `null`              | `null` (`[&key !vault prod/api_key]`)<br>`2` (`[&key  !vault prod/api_key]`)                                                              |
+| `lineBreaksBeforeValue`       | `int`                  | `0`                 | `0`<pre>[!vault prod/api_key]</pre>`1`<pre>[!vault<br>  prod/api_key]</pre>                                                               |
+| `spacesBeforeValue`           | `?int`                 | `null`              | `null` (`[!vault prod/api_key]`)<br>`2` (`[!vault  prod/api_key]`)                                                                        |
+| `lineBreaksBeforeComma`       | `int`                  | `0`                 | `0`<pre>[en, de]</pre>`1`<pre>[en<br>, de]</pre>                                                                                          |
+| `spacesBeforeComma`           | `?int`                 | `null`              | `null` (`[en, de]`)<br>`1` (`[en , de]`)                                                                                                  |
+| `valueCommentPlacement`       | `LineCommentPlacement` | `IN_FRONT_OF_ENTRY` | `IN_FRONT_OF_ENTRY`<pre>[# API key<br>  !vault prod/api_key]</pre>`BEHIND_PROPERTIES`<pre>[!vault<br>  # API key<br>  prod/api_key]</pre> |
 
-The whitespace properties can hold line breaks, which is how a flow sequence spans several lines.
+The gaps work like those of a [flow mapping entry](#flow-mapping-entries). An entry starts with the anchor and the
+tag of its value, so its `lineBreaksBefore` and `spacesBefore` place them, and `withValueCommentPlacement()` throws for
+`IN_FRONT_OF_PROPERTIES`.
 
 ## Documents and Document Collections
 
@@ -697,36 +799,64 @@ Without a `...` line, the blank line would belong to the document in front of it
 
 `DocumentFormat` has these properties, in the order they appear in the file:
 
-| Property                               | Type     | Default | Values                                                                                                                |
-| -------------------------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
-| `blankLinesBeforeStartMarker`          | `int`    | `0`     | `0` (no blank line)<br>`1` (one blank line above `---`)                                                               |
-| `whitespaceBehindStartMarker`          | `string` | `''`    | `''` when the root node starts below `---`<br>Spaces, such as `' '` (`--- Acme Shop`)                                 |
-| `whitespaceAfterHeader`                | `string` | `''`    | `''` (`---` over `Acme Shop`)<br>Whitespace, such as `"\n  "` (`---` over a blank line over `  Acme Shop`)            |
-| `whitespaceBeforeRootNode`             | `string` | `''`    | `''` (`--- !vault prod/api_key`)<br>Whitespace, such as `'  '` (`--- !vault` over `  prod/api_key`)                   |
-| `isRootNodeCommentInFrontOfProperties` | `bool`   | `false` | `false` (`--- !vault` over `# API key` over `prod/api_key`)<br>`true` (`# API key` over `!vault` over `prod/api_key`) |
-| `blankLinesBehindRootNode`             | `int`    | `0`     | `0` (no blank line)<br>`1` (one blank line below the root node)                                                       |
-| `blankLinesBehindEndMarker`            | `int`    | `0`     | `0` (no blank line)<br>`1` (one blank line below `...`)                                                               |
+| Property                      | Type                   | Default             | Values                                                                                                                                      |
+| ----------------------------- | ---------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blankLinesBeforeStartMarker` | `int`                  | `0`                 | `0` (no blank line)<br>`1` (one blank line above `---`)                                                                                     |
+| `lineBreaksBeforeProperties`  | `int`                  | `0`                 | `0`<pre>--- !vault prod/api_key</pre>`1`<pre>---<br>!vault prod/api_key</pre>                                                               |
+| `spacesBeforeProperties`      | `?int`                 | `null`              | `null` (`--- !vault prod/api_key`)<br>`3` (`---   !vault prod/api_key`)                                                                     |
+| `lineBreaksBetweenProperties` | `int`                  | `0`                 | `0`<pre>--- &key !vault prod/api_key</pre>`1`<pre>--- &key<br>!vault prod/api_key</pre>                                                     |
+| `spacesBetweenProperties`     | `?int`                 | `null`              | `null` (`--- &key !vault prod/api_key`)<br>`2` (`--- &key  !vault prod/api_key`)                                                            |
+| `lineBreaksBeforeRootNode`    | `int`                  | `1`                 | `0`<pre>--- Acme Shop</pre>`1`<pre>---<br>Acme Shop</pre>`2`<pre>---<br><br>Acme Shop</pre>                                                 |
+| `spacesBeforeRootNode`        | `?int`                 | `null`              | `null`<pre>--- !vault<br>prod/api_key</pre>`2`<pre>--- !vault<br>  prod/api_key</pre>                                                       |
+| `rootNodeCommentPlacement`    | `LineCommentPlacement` | `BEHIND_PROPERTIES` | `IN_FRONT_OF_PROPERTIES`<pre># API key<br>!vault<br>prod/api_key</pre>`BEHIND_PROPERTIES`<pre>--- !vault<br># API key<br>prod/api_key</pre> |
+| `blankLinesBehindRootNode`    | `int`                  | `0`                 | `0` (no blank line)<br>`1` (one blank line below the root node)                                                                             |
+| `blankLinesBehindEndMarker`   | `int`                  | `0`                 | `0` (no blank line)<br>`1` (one blank line below `...`)                                                                                     |
 
-`whitespaceAfterHeader` holds the whitespace between the `---` line and what follows it: the root node, its anchor or
-tag, or its comment lines. Without a `---` line, it holds the whitespace at the start of the document.
-`whitespaceBeforeRootNode` holds the whitespace in front of a root node that starts on a new line below its anchor,
-its tag or its comment lines. `isRootNodeCommentInFrontOfProperties` records whether the comment lines of the root
-node stand above its anchor and tag or below them.
+The properties of the root node are its anchor and its tag, as for the value of an entry. Each gap between the `---`,
+the properties and the root node has a count of line breaks and a number of spaces. The `lineBreaksBefore` property
+counts the line breaks in front of a part, and the `spacesBefore` property holds the spaces in front of it on the same
+line, or its column on a new line. `null` writes one space on the line of the `---` and column 0 on a new line. This
+example moves the root node onto the line of its tag:
+
+```php
+$documents = new Parser()->parseString("--- !vault\nprod/api_key\n");
+
+$documents[0]->format = $documents[0]->format->withLineBreaksBeforeRootNode(0);
+```
+
+```diff
+---- !vault
+-prod/api_key
++--- !vault prod/api_key
+```
+
+A document without a `---` line counts as if that line stood above its first line. So `lineBreaksBeforeRootNode`
+`1` puts the root node on the first line, `2` leaves one blank line on top, and `0` writes the same as `1`.
+
+Comment lines in front of the root node always put the root node on a new line. A root block collection always starts
+on a new line too. When `lineBreaksBeforeRootNode` is `0`, `spacesBeforeRootNode` counts the spaces on the line of the
+`---`, so the collection starts in column 0. Otherwise the collection takes the column of its entries from
+`spacesBeforeRootNode`. YAML Surgeon writes a column left of 0 as 0, and at least one space where YAML needs one, such
+as behind `---`.
+
+`rootNodeCommentPlacement` records whether the comment lines of the root node stand above its anchor and tag or below
+them. A document has no entry, so `withRootNodeCommentPlacement()` throws for `IN_FRONT_OF_ENTRY`.
 
 `blankLinesBehindRootNode` counts the blank lines behind the root node. When the document ends in comment lines, the
 **closing comment**, it counts only the blank lines in front of them, as
 [Comments at the End of a File](04-comments.md#comments-at-the-end-of-a-file) shows.
 
 The `---` and `...` lines themselves are the `hasStartMarker` and `hasEndMarker` properties of the document, as
-[Adding and Removing Documents](02-editing.md#adding-and-removing-documents) shows. The blank lines and spaces around
-a `---` line need that line. A document without one throws an `\InvalidArgumentException` when its format has a
-`blankLinesBeforeStartMarker` other than `0` or a `whitespaceBehindStartMarker` other than `''`:
+[Adding and Removing Documents](02-editing.md#adding-and-removing-documents) shows. The blank lines above a `---` line
+need that line. A document without one throws an `\InvalidArgumentException` when its format has a
+`blankLinesBeforeStartMarker` other than `0`:
 
 ```text
-A YamlDocument without a "---" line can not have directives, nor comments, blank lines or spaces around that line.
+A YamlDocument without a "---" line can not have directives, nor comments or blank lines around that line.
 ```
 
-A document without a `...` line throws the same way for a `blankLinesBehindEndMarker` other than `0`.
+A document without a `...` line throws an `\InvalidArgumentException` for a `blankLinesBehindEndMarker` other than
+`0`, with the message `A YamlDocument without a "..." line can not have comments or blank lines behind that line.`
 
 ## Spellings YAML Surgeon Does Not Keep
 
@@ -760,24 +890,26 @@ The `NumberFormat` of the node records that the number is a float, but not how m
 
 YAML Surgeon writes one spelling for each of these cases:
 
-| Spelling                                                                | In the file                                                         | YAML Surgeon writes                                               |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| A casing other than lowercase, uppercase or capitalized                 | `nUlL`, `TrUe`, `0xaB`                                              | `null`, `True`, `0xab`                                            |
-| Underscores in other places than every third digit                      | `12_34`, `1_2.3_4`, `0x1_A`                                         | `1_234`, `12.34`, `0x1A`                                          |
-| Leading zeros in front of another digit                                 | `00.5`, `0x00FF`, `0o014`                                           | `0.5`, `0xFF`, `0o14`                                             |
-| Trailing zeros behind another digit after the point                     | `1.50`, `1.50e3`                                                    | `1.5`, `1.5e3`                                                    |
-| No digit in front of or behind the point                                | `.5`, `1.`                                                          | `0.5`, `1.0`                                                      |
-| An exponent in another form than `1.5e3` or `1e3`                       | `15e2`, `1.0e3`, `1e03`                                             | `1.5e3`, `1e3`, `1e3`                                             |
-| More digits than a PHP `float` holds                                    | `0.12345678901234567890`                                            | `0.12345678901234568`                                             |
-| An escape for a character YAML can print                                | `"a\tb"`, `"\/"`, `"\x41"`, `"\u00e4"`, `"\_"`                      | The character itself                                              |
-| A long escape or lowercase hex for a control character                  | `"\x1b"`, `"\u000a"`, `"\x7f"`                                      | `"\e"`, `"\n"`, `"\x7F"`                                          |
-| A blank line in double quotes, which YAML reads as single `\n`          | <pre>"first<br><br>  second"</pre>                                  | `"first\nsecond"`                                                 |
-| A `\` at a line end, which drops the line break from the text           | <pre>"first \\<br>  second"</pre>                                   | `"first second"`                                                  |
-| A folded string or a string over several lines broken at another column | Column 60 or 100                                                    | Column 80 or 120                                                  |
-| A line break that differs from the one of the first line                | `\n` when the first line ends with `\r\n`                           | `\r\n`                                                            |
-| Spaces at the end of a line                                             | `shop:` followed by a space                                         | `shop:`                                                           |
-| A `#` sign directly behind a comma or a colon in flow style             | `[80,# HTTP`, `{"host":# Cache server`                              | `[80, # HTTP`, `{"host": # Cache server`                          |
-| Comment lines that start in different columns                           | <pre># Supported locales<br>  # The first one is the default.</pre> | <pre># Supported locales<br># The first one is the default.</pre> |
+| Spelling                                                                                                     | In the file                                                         | YAML Surgeon writes                                               |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| A casing other than lowercase, uppercase or capitalized                                                      | `nUlL`, `TrUe`, `0xaB`                                              | `null`, `True`, `0xab`                                            |
+| Underscores in other places than every third digit                                                           | `12_34`, `1_2.3_4`, `0x1_A`                                         | `1_234`, `12.34`, `0x1A`                                          |
+| Leading zeros in front of another digit                                                                      | `00.5`, `0x00FF`, `0o014`                                           | `0.5`, `0xFF`, `0o14`                                             |
+| Trailing zeros behind another digit after the point                                                          | `1.50`, `1.50e3`                                                    | `1.5`, `1.5e3`                                                    |
+| No digit in front of or behind the point                                                                     | `.5`, `1.`                                                          | `0.5`, `1.0`                                                      |
+| An exponent in another form than `1.5e3` or `1e3`                                                            | `15e2`, `1.0e3`, `1e03`                                             | `1.5e3`, `1e3`, `1e3`                                             |
+| More digits than a PHP `float` holds                                                                         | `0.12345678901234567890`                                            | `0.12345678901234568`                                             |
+| An escape for a character YAML can print                                                                     | `"a\tb"`, `"\/"`, `"\x41"`, `"\u00e4"`, `"\_"`                      | The character itself                                              |
+| A long escape or lowercase hex for a control character                                                       | `"\x1b"`, `"\u000a"`, `"\x7f"`                                      | `"\e"`, `"\n"`, `"\x7F"`                                          |
+| A blank line in double quotes, which YAML reads as single `\n`                                               | <pre>"first<br><br>  second"</pre>                                  | `"first\nsecond"`                                                 |
+| A `\` at a line end, which drops the line break from the text                                                | <pre>"first \\<br>  second"</pre>                                   | `"first second"`                                                  |
+| A folded string or a string over several lines broken at another column                                      | Column 60 or 100                                                    | Column 80 or 120                                                  |
+| A line break that differs from the one of the first line                                                     | `\n` when the first line ends with `\r\n`                           | `\r\n`                                                            |
+| Spaces at the end of a line                                                                                  | `shop:` followed by a space                                         | `shop:`                                                           |
+| A tab between two parts of a line                                                                            | `port:` followed by a tab and `5432`                                | `port: 5432`                                                      |
+| Several spaces between an anchor or a tag and the comment behind it, when the value starts below the comment | <pre>api_key: !vault   # API key<br>  prod/api_key</pre>            | <pre>api_key: !vault # API key<br>  prod/api_key</pre>            |
+| A `#` sign directly behind a comma or a colon in flow style                                                  | `[80,# HTTP`, `{"host":# Cache server`                              | `[80, # HTTP`, `{"host": # Cache server`                          |
+| Comment lines that start in different columns                                                                | <pre># Supported locales<br>  # The first one is the default.</pre> | <pre># Supported locales<br># The first one is the default.</pre> |
 
 In mixed case, the first letter decides the casing, and in a hexadecimal number the first letter behind `0x`. An
 underscore splits the digits into groups of three, or of four in a hexadecimal number. In a comment over several

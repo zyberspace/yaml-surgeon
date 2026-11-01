@@ -164,8 +164,8 @@ final class YamlDocumentTest extends TestCase
      */
     public static function provideAPartOfAMissingMarkerThrowsCases(): iterable
     {
-        $startMessage = 'A YamlDocument without a "---" line can not have directives, nor comments, blank lines or '
-            .'spaces around that line.';
+        $startMessage = 'A YamlDocument without a "---" line can not have directives, nor comments or blank lines '
+            .'around that line.';
         $endMessage = 'A YamlDocument without a "..." line can not have comments or blank lines behind that line.';
 
         yield 'directives' => [
@@ -185,11 +185,6 @@ final class YamlDocumentTest extends TestCase
 
         yield 'blank lines above the start marker' => [
             'arguments' => ['format' => new DocumentFormat()->withBlankLinesBeforeStartMarker(1)],
-            'expectedMessage' => $startMessage,
-        ];
-
-        yield 'spaces behind the start marker' => [
-            'arguments' => ['format' => new DocumentFormat()->withWhitespaceBehindStartMarker(' ')],
             'expectedMessage' => $startMessage,
         ];
 
@@ -214,7 +209,7 @@ final class YamlDocumentTest extends TestCase
         $directives = [new Directive('%YAML 1.2')];
         $format = new DocumentFormat()
             ->withBlankLinesBeforeStartMarker(1)
-            ->withWhitespaceBehindStartMarker(' ')
+            ->withLineBreaksBeforeRootNode(0)
             ->withBlankLinesBehindEndMarker(1)
         ;
 
@@ -292,8 +287,8 @@ final class YamlDocumentTest extends TestCase
      */
     public static function provideASetterGuardsTheMarkerItNeedsCases(): iterable
     {
-        $startMessage = 'A YamlDocument without a "---" line can not have directives, nor comments, blank lines or '
-            .'spaces around that line.';
+        $startMessage = 'A YamlDocument without a "---" line can not have directives, nor comments or blank lines '
+            .'around that line.';
         $endMessage = 'A YamlDocument without a "..." line can not have comments or blank lines behind that line.';
 
         yield 'removing the start marker of a document with directives' => [
@@ -345,13 +340,6 @@ final class YamlDocumentTest extends TestCase
             'arguments' => [],
             'property' => 'startMarkerTrailingComment',
             'value' => new TrailingComment('c'),
-            'expectedMessage' => $startMessage,
-        ];
-
-        yield 'adding spaces behind a missing start marker' => [
-            'arguments' => [],
-            'property' => 'format',
-            'value' => new DocumentFormat()->withWhitespaceBehindStartMarker(' '),
             'expectedMessage' => $startMessage,
         ];
 
@@ -815,8 +803,7 @@ final class YamlDocumentTest extends TestCase
         new \ReflectionObject($body)->getProperty('data')
             ->setRawValue($body, [$unanchoredNodePair, $anchoredNodePair])
         ;
-        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, new Anchor('base')
-            ->withWhitespaceAfter("\n"));
+        new \ReflectionObject($body)->getProperty('anchor')->setRawValue($body, new Anchor('base'));
 
         $document = new YamlDocument(
             $body,
@@ -930,7 +917,7 @@ final class YamlDocumentTest extends TestCase
     {
         $anchoredNode = $this->createStub(YamlMapping::class);
         new \ReflectionObject($anchoredNode)->getProperty('anchor')
-            ->setRawValue($anchoredNode, new Anchor('defaults')->withWhitespaceAfter("\n"))
+            ->setRawValue($anchoredNode, new Anchor('defaults'))
         ;
         new \ReflectionObject($anchoredNode)->getProperty('data')->setRawValue($anchoredNode, []);
         new \ReflectionObject($anchoredNode)->getProperty('yaml')

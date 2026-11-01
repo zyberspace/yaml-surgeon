@@ -4,128 +4,233 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Format;
 
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 
 /**
  * Records how one entry of a flow sequence was spaced, so that an edited {@see YamlFlowSequenceItem} dumps back the way
  * it was written. `[ 1 , 2 ]` stays `[ 1 , 2 ]` and does not become `[1, 2]`.
  *
- * A flow entry has no indicator of its own, unlike the `-` of a block sequence entry, so the whitespace on either side
- * is its whole spelling. A line break counts as whitespace here, which is how a flow sequence spans several lines.
+ * A flow entry has no indicator of its own, unlike the `-` of a block sequence entry, so the gaps on either side are
+ * its whole spelling. On a new line, the gap in front of the entry and the gap in front of its comma count their spaces
+ * from the key, the "-" or the flow entry that holds the sequence. The gaps behind the anchor and the tag count from
+ * the column of the entry. `null` writes the usual spacing, which the docblock of each gap names.
  */
 class FlowSequenceItemFormat
 {
-    /**
-     * The whitespace between the opener or the comma in front of the entry and the comment lines in front of the entry,
-     * such as the "\n" of `[` over `  # c` over `  1]`. It is empty without comment lines, and when they start on the
-     * line of the opener or the comma.
-     */
-    public private(set) string $whitespaceBeforeLineComment = '';
+    // ----------------------------------------------------- //
+    // In front of the entry, and between its anchor and tag //
+    // ----------------------------------------------------- //
 
     /**
-     * The whitespace between the opener, the comma or the comment lines in front of the entry and the entry itself.
+     * The number of line breaks between the opener or the comma in front of the entry and the entry. Comment lines in
+     * front of the entry hold the indentation of their own line, put the entry on the line below them, and this counts
+     * the line breaks in front of them. This is 1:
+     *
+     * ```
+     * [
+     *   1]
+     * ```
      */
-    public private(set) string $whitespaceBefore = '';
+    public private(set) int $lineBreaksBefore = 0;
 
     /**
-     * Whether the comment lines of the value stand between its properties and the value, as the `# c` of `[!t` over `
-     * # c` over `  a]`. Otherwise they stand in front of the entry, as in `[# c` over `  !t a]`.
+     * The spaces in front of the entry. On the same line they are the spaces behind the opener or the comma, and on a
+     * new line the columns right of the holder of the sequence. `null` writes no space behind the opener, one space
+     * behind a comma, and {@see FlowCollectionFormat::$indentation} on a new line. This is 1:
+     *
+     * ```
+     * [ 1, 2]
+     * ```
      */
-    public private(set) bool $isValueCommentBehindProperties = false;
+    public private(set) ?int $spacesBefore = null;
 
     /**
-     * The whitespace in front of a value that starts on a new line below its properties or its comment lines, such
-     * as the "  " of `[!t` over `  a]`. Below the properties it holds the blank lines too, as the "\n  " of `[!t` over
-     * a blank line over `  a]`. Comment lines keep the blank lines behind them. It is empty when the value follows on
-     * the line of its properties.
+     * The number of line breaks between the anchor and the tag of the value. This is 1:
+     *
+     * ```
+     * [&x
+     *   !t a]
+     * ```
      */
-    public private(set) string $whitespaceBeforeValue = '';
+    public private(set) int $lineBreaksBetweenProperties = 0;
 
     /**
-     * The whitespace between the entry and the comma or closer behind it.
+     * The spaces between the anchor and the tag of the value, or the columns right of the entry on a new line. `null`
+     * writes one space or two columns. This is 2:
+     *
+     * ```
+     * [&x  !t a]
+     * ```
      */
-    public private(set) string $whitespaceAfter = '';
+    public private(set) ?int $spacesBetweenProperties = null;
+
+    // ----- //
+    // Value //
+    // ----- //
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does
-     *                                   not end in a line break.
+     * The number of line breaks between the last property and the value. Comment lines in front of the value hold the
+     * blank lines around them and put the value on the line below them, and this counts the line breaks in front of
+     * them. This is 1:
+     *
+     * ```
+     * [!t
+     *   a]
+     * ```
      */
-    public function withWhitespaceBeforeLineComment(string $whitespaceBeforeLineComment): self
+    public private(set) int $lineBreaksBeforeValue = 0;
+
+    /**
+     * The spaces between the last property and the value, or the columns right of the entry on a new line. `null`
+     * writes one space or two columns. This is 3:
+     *
+     * ```
+     * [!t   a]
+     * ```
+     */
+    public private(set) ?int $spacesBeforeValue = null;
+
+    // ----- //
+    // Comma //
+    // ----- //
+
+    /**
+     * The number of line breaks between the entry and the comma behind it. A comment behind the entry ends the line,
+     * and the line break behind it counts. This is 1:
+     *
+     * ```
+     * [1
+     *   , 2]
+     * ```
+     */
+    public private(set) int $lineBreaksBeforeComma = 0;
+
+    /**
+     * The spaces in front of the comma. On the same line they are the spaces behind the entry, and on a new line the
+     * columns right of the holder of the sequence. `null` writes no space or that column. This is 1:
+     *
+     * ```
+     * [1 , 2]
+     * ```
+     */
+    public private(set) ?int $spacesBeforeComma = null;
+
+    // --------------------- //
+    // Comments of the value //
+    // --------------------- //
+
+    /**
+     * Where the comment lines of the value stand. An entry starts with its properties, so no comment line stands in
+     * front of them inside the entry. This is {@see LineCommentPlacement::BEHIND_PROPERTIES}:
+     *
+     * ```
+     * [!t
+     *   # c
+     *   a]
+     * ```
+     */
+    public private(set) LineCommentPlacement $valueCommentPlacement = LineCommentPlacement::IN_FRONT_OF_ENTRY;
+
+    /**
+     * @throws \InvalidArgumentException When the value is negative.
+     */
+    public function withLineBreaksBefore(int $lineBreaksBefore): self
     {
-        $format = clone ($this, ['whitespaceBeforeLineComment' => $whitespaceBeforeLineComment]);
+        $format = clone ($this, ['lineBreaksBefore' => $lineBreaksBefore]);
+        $format->guard();
+
+        return $format;
+    }
+
+    public function withSpacesBefore(?int $spacesBefore): self
+    {
+        return clone ($this, ['spacesBefore' => $spacesBefore]);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value is negative.
+     */
+    public function withLineBreaksBetweenProperties(int $lineBreaksBetweenProperties): self
+    {
+        $format = clone ($this, ['lineBreaksBetweenProperties' => $lineBreaksBetweenProperties]);
+        $format->guard();
+
+        return $format;
+    }
+
+    public function withSpacesBetweenProperties(?int $spacesBetweenProperties): self
+    {
+        return clone ($this, ['spacesBetweenProperties' => $spacesBetweenProperties]);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value is negative.
+     */
+    public function withLineBreaksBeforeValue(int $lineBreaksBeforeValue): self
+    {
+        $format = clone ($this, ['lineBreaksBeforeValue' => $lineBreaksBeforeValue]);
+        $format->guard();
+
+        return $format;
+    }
+
+    public function withSpacesBeforeValue(?int $spacesBeforeValue): self
+    {
+        return clone ($this, ['spacesBeforeValue' => $spacesBeforeValue]);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value is negative.
+     */
+    public function withLineBreaksBeforeComma(int $lineBreaksBeforeComma): self
+    {
+        $format = clone ($this, ['lineBreaksBeforeComma' => $lineBreaksBeforeComma]);
+        $format->guard();
+
+        return $format;
+    }
+
+    public function withSpacesBeforeComma(?int $spacesBeforeComma): self
+    {
+        return clone ($this, ['spacesBeforeComma' => $spacesBeforeComma]);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the placement is {@see LineCommentPlacement::IN_FRONT_OF_PROPERTIES}.
+     */
+    public function withValueCommentPlacement(LineCommentPlacement $valueCommentPlacement): self
+    {
+        $format = clone ($this, ['valueCommentPlacement' => $valueCommentPlacement]);
         $format->guard();
 
         return $format;
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
-     */
-    public function withWhitespaceBefore(string $whitespaceBefore): self
-    {
-        $format = clone ($this, ['whitespaceBefore' => $whitespaceBefore]);
-        $format->guard();
-
-        return $format;
-    }
-
-    public function withIsValueCommentBehindProperties(bool $isValueCommentBehindProperties): self
-    {
-        return clone ($this, ['isValueCommentBehindProperties' => $isValueCommentBehindProperties]);
-    }
-
-    /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
-     */
-    public function withWhitespaceBeforeValue(string $whitespaceBeforeValue): self
-    {
-        $format = clone ($this, ['whitespaceBeforeValue' => $whitespaceBeforeValue]);
-        $format->guard();
-
-        return $format;
-    }
-
-    /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
-     */
-    public function withWhitespaceAfter(string $whitespaceAfter): self
-    {
-        $format = clone ($this, ['whitespaceAfter' => $whitespaceAfter]);
-        $format->guard();
-
-        return $format;
-    }
-
-    /**
-     * @throws \InvalidArgumentException On an invalid combination. See the withX() methods above.
+     * @throws \InvalidArgumentException On an invalid value. See the withX() methods above.
      */
     private function guard(): void
     {
-        if (trim($this->whitespaceBeforeLineComment) !== '') {
+        if ($this->valueCommentPlacement === LineCommentPlacement::IN_FRONT_OF_PROPERTIES) {
             throw new \InvalidArgumentException(
-                'FlowSequenceItemFormat $whitespaceBeforeLineComment must be whitespace only.',
+                'FlowSequenceItemFormat $valueCommentPlacement must not be IN_FRONT_OF_PROPERTIES. A flow sequence '
+                .'entry starts with its properties.',
             );
         }
 
-        // The spaces in front of the '#' sign belong to the comment, so this whitespace ends in a line break
-        if ($this->whitespaceBeforeLineComment !== '' && !str_ends_with($this->whitespaceBeforeLineComment, "\n")) {
-            throw new \InvalidArgumentException(
-                'FlowSequenceItemFormat $whitespaceBeforeLineComment must end in a line break when it is not empty.',
-            );
-        }
-
-        if (trim($this->whitespaceBefore) !== '') {
-            throw new \InvalidArgumentException('FlowSequenceItemFormat $whitespaceBefore must be whitespace only.');
-        }
-
-        if (trim($this->whitespaceBeforeValue) !== '') {
-            throw new \InvalidArgumentException(
-                'FlowSequenceItemFormat $whitespaceBeforeValue must be whitespace only.',
-            );
-        }
-
-        if (trim($this->whitespaceAfter) !== '') {
-            throw new \InvalidArgumentException('FlowSequenceItemFormat $whitespaceAfter must be whitespace only.');
+        $counts = [
+            'lineBreaksBefore' => $this->lineBreaksBefore,
+            'lineBreaksBetweenProperties' => $this->lineBreaksBetweenProperties,
+            'lineBreaksBeforeValue' => $this->lineBreaksBeforeValue,
+            'lineBreaksBeforeComma' => $this->lineBreaksBeforeComma,
+        ];
+        foreach ($counts as $name => $value) {
+            if ($value < 0) {
+                throw new \InvalidArgumentException(
+                    \sprintf('FlowSequenceItemFormat $%s must not be negative.', $name),
+                );
+            }
         }
     }
 }

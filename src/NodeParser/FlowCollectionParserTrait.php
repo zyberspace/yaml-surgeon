@@ -6,6 +6,7 @@ namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\BlockParser\BlockParser;
 use YamlSurgeon\Exception\ParserException;
+use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\YamlReference;
 
@@ -27,6 +28,33 @@ trait FlowCollectionParserTrait
      * @see CommentParserTrait::stripCommentBehindSeparator()
      */
     public const string OPTION_COMMENT_BEHIND_COMMA = 'commentBehindComma';
+
+    /**
+     * Holds the {@see FlowCollectionFormat::$indentation} the collection parser read, for its entries. An entry on a
+     * new line that sits at that indentation records its spaces as `null`.
+     */
+    public const string OPTION_ENTRY_INDENTATION = 'entryIndentation';
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @throws ParserException If the option is set but not an integer.
+     */
+    protected function readEntryIndentationOption(array $options): int
+    {
+        // An entry parsed without its collection counts from the default indentation
+        $indentation = $options[self::OPTION_ENTRY_INDENTATION] ?? 2;
+
+        if (!\is_int($indentation)) {
+            throw new ParserException(\sprintf(
+                'Option "%s" has to be an integer, %s given.',
+                self::OPTION_ENTRY_INDENTATION,
+                get_debug_type($indentation),
+            ));
+        }
+
+        return $indentation;
+    }
 
     /**
      * Returns the offsets of the opener the selected YAML starts with and of the closer that matches it.

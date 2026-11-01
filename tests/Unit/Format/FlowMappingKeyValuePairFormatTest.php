@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\Format;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 
@@ -16,307 +17,61 @@ use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 #[CoversClass(FlowMappingKeyValuePairFormat::class)]
 final class FlowMappingKeyValuePairFormatTest extends TestCase
 {
-    #[DataProvider('provideValidCombinationCases')]
-    public function testValidCombination(
-        StringType $keyType,
-        string $whitespaceBeforeLineComment,
-        string $whitespaceBefore,
-        string $whitespaceBeforeColon,
-        string $whitespaceAfterColon,
-        string $whitespaceAfter,
-    ): void {
-        $format = new FlowMappingKeyValuePairFormat()
-            ->withKeyType($keyType)
-            ->withWhitespaceBeforeLineComment($whitespaceBeforeLineComment)
-            ->withWhitespaceBefore($whitespaceBefore)
-            ->withWhitespaceBeforeColon($whitespaceBeforeColon)
-            ->withWhitespaceAfterColon($whitespaceAfterColon)
-            ->withWhitespaceAfter($whitespaceAfter)
-        ;
-
-        $this->assertSame($keyType, $format->keyType, 'The format should keep the key type it was given.');
-        $this->assertSame(
-            $whitespaceBeforeLineComment,
-            $format->whitespaceBeforeLineComment,
-            'The format should keep the whitespace in front of the comment lines it was given.',
-        );
-        $this->assertSame(
-            $whitespaceBefore,
-            $format->whitespaceBefore,
-            'The format should keep the whitespace in front of the pair it was given.',
-        );
-        $this->assertSame(
-            $whitespaceBeforeColon,
-            $format->whitespaceBeforeColon,
-            'The format should keep the whitespace in front of the colon it was given.',
-        );
-        $this->assertSame(
-            $whitespaceAfterColon,
-            $format->whitespaceAfterColon,
-            'The format should keep the whitespace behind the colon it was given.',
-        );
-        $this->assertSame(
-            $whitespaceAfter,
-            $format->whitespaceAfter,
-            'The format should keep the whitespace behind the pair it was given.',
-        );
-    }
-
-    /**
-     * @return iterable<string, array{
-     *     keyType: StringType,
-     *     whitespaceBeforeLineComment: string,
-     *     whitespaceBefore: string,
-     *     whitespaceBeforeColon: string,
-     *     whitespaceAfterColon: string,
-     *     whitespaceAfter: string,
-     * }>
-     */
-    public static function provideValidCombinationCases(): iterable
-    {
-        yield 'the pair of `{a: 1}`' => [
-            'keyType' => StringType::PLAIN,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'the glued colon of `{"a":1}`' => [
-            'keyType' => StringType::DOUBLE_QUOTED,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => '',
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'a single quoted key' => [
-            'keyType' => StringType::SINGLE_QUOTED,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => ' ',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'the space in front of the colon of `{b : c}`' => [
-            'keyType' => StringType::PLAIN,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => ' ',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'a pair of a mapping spanning lines' => [
-            'keyType' => StringType::PLAIN,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => "\n  ",
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'a pair below comment lines on a line of their own' => [
-            'keyType' => StringType::PLAIN,
-            'whitespaceBeforeLineComment' => "\n",
-            'whitespaceBefore' => '  ',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'a quoted key below comment lines that follow a blank line' => [
-            'keyType' => StringType::DOUBLE_QUOTED,
-            'whitespaceBeforeLineComment' => " \r\n\n",
-            'whitespaceBefore' => "\n  ",
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => '',
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'a key without a value, as in `{b:}`' => [
-            'keyType' => StringType::PLAIN,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => '',
-            'whitespaceAfter' => '',
-        ];
-    }
-
-    #[DataProvider('provideInvalidCombinationCases')]
-    public function testInvalidCombination(
-        StringType $keyType,
-        string $whitespaceBeforeLineComment,
-        string $whitespaceBefore,
-        string $whitespaceBeforeColon,
-        string $whitespaceAfterColon,
-        string $whitespaceAfter,
-        string $expectedMessage,
-    ): void {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
-
-        new FlowMappingKeyValuePairFormat()
-            ->withKeyType($keyType)
-            ->withWhitespaceBeforeLineComment($whitespaceBeforeLineComment)
-            ->withWhitespaceBefore($whitespaceBefore)
-            ->withWhitespaceBeforeColon($whitespaceBeforeColon)
-            ->withWhitespaceAfterColon($whitespaceAfterColon)
-            ->withWhitespaceAfter($whitespaceAfter)
-        ;
-    }
-
-    /**
-     * @return iterable<string, array{
-     *     keyType: StringType,
-     *     whitespaceBeforeLineComment: string,
-     *     whitespaceBefore: string,
-     *     whitespaceBeforeColon: string,
-     *     whitespaceAfterColon: string,
-     *     whitespaceAfter: string,
-     *     expectedMessage: string,
-     * }>
-     */
-    public static function provideInvalidCombinationCases(): iterable
-    {
-        yield 'a literal block scalar as a key' => [
-            'keyType' => StringType::LITERAL,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $keyType must not be LITERAL. A key is never a block '
-                .'scalar.',
-        ];
-
-        yield 'a folded block scalar as a key' => [
-            'keyType' => StringType::FOLDED,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $keyType must not be FOLDED. A key is never a block '
-                .'scalar.',
-        ];
-
-        yield 'the comment itself in front of the comment lines' => [
-            'keyType' => StringType::PLAIN,
-            'whitespaceBeforeLineComment' => "# c\n",
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceBeforeLineComment must be whitespace only.',
-        ];
-
-        yield 'spaces in front of the comment lines of a plain key' => [
-            'keyType' => StringType::PLAIN,
-            'whitespaceBeforeLineComment' => "\n  ",
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceBeforeLineComment must end in a line break '
-                .'when it is not empty.',
-        ];
-
-        yield 'spaces in front of the comment lines of a single quoted key' => [
-            'keyType' => StringType::SINGLE_QUOTED,
-            'whitespaceBeforeLineComment' => "\n  ",
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceBeforeLineComment must end in a line break '
-                .'when it is not empty.',
-        ];
-
-        yield 'spaces in front of the comment lines of a double quoted key' => [
-            'keyType' => StringType::DOUBLE_QUOTED,
-            'whitespaceBeforeLineComment' => "\n  ",
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceBeforeLineComment must end in a line break '
-                .'when it is not empty.',
-        ];
-
-        yield 'the pair itself in front of it' => [
-            'keyType' => StringType::PLAIN,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => 'a',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceBefore must be whitespace only.',
-        ];
-
-        yield 'the colon in the whitespace in front of it' => [
-            'keyType' => StringType::SINGLE_QUOTED,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => ':',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceBeforeColon must be whitespace only.',
-        ];
-
-        yield 'the value in the whitespace behind the colon' => [
-            'keyType' => StringType::DOUBLE_QUOTED,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' 1',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceAfterColon must be whitespace only.',
-        ];
-
-        yield 'a separator behind the pair' => [
-            'keyType' => StringType::PLAIN,
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => '',
-            'whitespaceBeforeColon' => '',
-            'whitespaceAfterColon' => ' ',
-            'whitespaceAfter' => ',',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceAfter must be whitespace only.',
-        ];
-    }
-
     public function testDefaultValues(): void
     {
         $format = new FlowMappingKeyValuePairFormat();
 
         $this->assertSame(StringType::PLAIN, $format->keyType, 'A new pair should have a plain key.');
+        $this->assertSame(0, $format->lineBreaksBefore, 'A new pair should have no line break in front of it.');
+        $this->assertSame(0, $format->lineBreaksBeforeKey, 'A new pair should have no line break in front of its key.');
         $this->assertSame(
-            '',
-            $format->whitespaceBeforeLineComment,
-            'A new pair should have no whitespace in front of comment lines.',
+            0,
+            $format->lineBreaksBeforeColon,
+            'A new pair should have no line break in front of its colon.',
         );
-        $this->assertSame('', $format->whitespaceBefore, 'A new pair should have no whitespace in front of the key.');
-        $this->assertSame('', $format->whitespaceBeforeColon, 'A new pair should have no space in front of the colon.');
-        $this->assertSame(' ', $format->whitespaceAfterColon, 'A new pair should have one space behind the colon.');
-        $this->assertFalse(
-            $format->isValueCommentBehindColon,
+        $this->assertSame(
+            0,
+            $format->lineBreaksBeforeProperties,
+            'A new pair should have no line break in front of the properties.',
+        );
+        $this->assertSame(
+            0,
+            $format->lineBreaksBetweenProperties,
+            'A new pair should have no line break between the properties.',
+        );
+        $this->assertSame(
+            0,
+            $format->lineBreaksBeforeValue,
+            'A new pair should have no line break in front of the value.',
+        );
+        $this->assertSame(
+            0,
+            $format->lineBreaksBeforeComma,
+            'A new pair should have no line break in front of the comma.',
+        );
+        $this->assertNull($format->spacesBefore, 'A new pair should have usual spacing in front of it.');
+        $this->assertNull($format->spacesBeforeKey, 'A new pair should have usual spacing in front of its key.');
+        $this->assertNull($format->spacesBeforeColon, 'A new pair should have usual spacing in front of its colon.');
+        $this->assertNull(
+            $format->spacesBeforeProperties,
+            'A new pair should have usual spacing in front of the properties.',
+        );
+        $this->assertNull(
+            $format->spacesBetweenProperties,
+            'A new pair should have usual spacing between the properties.',
+        );
+        $this->assertNull($format->spacesBeforeValue, 'A new pair should have usual spacing in front of the value.');
+        $this->assertNull($format->spacesBeforeComma, 'A new pair should have usual spacing in front of the comma.');
+        $this->assertSame(
+            LineCommentPlacement::IN_FRONT_OF_ENTRY,
+            $format->valueCommentPlacement,
             'The comment lines of a new value should stand in front of the pair.',
         );
-        $this->assertFalse(
-            $format->isValueCommentInFrontOfProperties,
-            'The comment lines of a new value should not stand in front of its properties.',
-        );
-        $this->assertSame('', $format->whitespaceBeforeValue, 'A new value should have no whitespace below the colon.');
-        $this->assertSame('', $format->whitespaceAfter, 'A new pair should have no whitespace behind the value.');
     }
 
     public function testWithKeyType(): void
     {
-        $format = new FlowMappingKeyValuePairFormat();
+        $format = new FlowMappingKeyValuePairFormat()->withSpacesBeforeValue(0);
 
         $newFormat = $format->withKeyType(StringType::DOUBLE_QUOTED);
 
@@ -326,219 +81,254 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
             $newFormat->keyType,
             'The new format should carry the key type it was given.',
         );
-        $this->assertSame(' ', $newFormat->whitespaceAfterColon, 'withKeyType() should keep the spacing.');
+        $this->assertSame(0, $newFormat->spacesBeforeValue, 'withKeyType() should keep the spacing.');
         $this->assertSame(StringType::PLAIN, $format->keyType, 'The original format should not change.');
     }
 
-    public function testWithKeyTypeGuardsAgainstABlockScalar(): void
+    #[DataProvider('provideWithKeyTypeGuardsAgainstABlockScalarCases')]
+    public function testWithKeyTypeGuardsAgainstABlockScalar(StringType $keyType): void
     {
         $format = new FlowMappingKeyValuePairFormat();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
-            'FlowMappingKeyValuePairFormat $keyType must not be LITERAL. A key is never a block scalar.',
-        );
+        $this->expectExceptionMessage(\sprintf(
+            'FlowMappingKeyValuePairFormat $keyType must not be %s. A key is never a block scalar.',
+            $keyType->name,
+        ));
 
-        $format->withKeyType(StringType::LITERAL);
-    }
-
-    public function testWithWhitespaceBeforeLineComment(): void
-    {
-        $format = new FlowMappingKeyValuePairFormat();
-
-        $newFormat = $format->withWhitespaceBeforeLineComment("\n");
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeLineComment() should return a new format.');
-        $this->assertSame(
-            "\n",
-            $newFormat->whitespaceBeforeLineComment,
-            'The new format should carry the whitespace it was given.',
-        );
-        $this->assertSame('', $format->whitespaceBeforeLineComment, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceBefore(): void
-    {
-        $format = new FlowMappingKeyValuePairFormat();
-
-        $newFormat = $format->withWhitespaceBefore(' ');
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceBefore() should return a new format.');
-        $this->assertSame(' ', $newFormat->whitespaceBefore, 'The new format should carry the whitespace it was given.');
-        $this->assertSame('', $format->whitespaceBefore, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceBeforeColon(): void
-    {
-        $format = new FlowMappingKeyValuePairFormat();
-
-        $newFormat = $format->withWhitespaceBeforeColon(' ');
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeColon() should return a new format.');
-        $this->assertSame(
-            ' ',
-            $newFormat->whitespaceBeforeColon,
-            'The new format should carry the whitespace it was given.',
-        );
-        $this->assertSame('', $format->whitespaceBeforeColon, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceAfterColon(): void
-    {
-        $format = new FlowMappingKeyValuePairFormat()
-            ->withKeyType(StringType::DOUBLE_QUOTED)
-            ->withWhitespaceAfterColon('')
-        ;
-
-        $newFormat = $format->withWhitespaceAfterColon(' ');
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceAfterColon() should return a new format.');
-        $this->assertSame(
-            ' ',
-            $newFormat->whitespaceAfterColon,
-            'The new format should carry the whitespace it was given.',
-        );
-        $this->assertSame('', $format->whitespaceAfterColon, 'The original format should not change.');
-    }
-
-    public function testWithIsValueCommentBehindColon(): void
-    {
-        $format = new FlowMappingKeyValuePairFormat();
-
-        $newFormat = $format->withIsValueCommentBehindColon(true);
-
-        $this->assertNotSame(
-            $format,
-            $newFormat,
-            'withIsValueCommentBehindColon() should return a new format.',
-        );
-        $this->assertTrue(
-            $newFormat->isValueCommentBehindColon,
-            'The new format should carry the place of the comment lines it was given.',
-        );
-        $this->assertFalse($format->isValueCommentBehindColon, 'The original format should not change.');
-    }
-
-    public function testWithIsValueCommentInFrontOfProperties(): void
-    {
-        $format = new FlowMappingKeyValuePairFormat();
-
-        $newFormat = $format->withIsValueCommentInFrontOfProperties(true);
-
-        $this->assertNotSame(
-            $format,
-            $newFormat,
-            'withIsValueCommentInFrontOfProperties() should return a new format.',
-        );
-        $this->assertTrue(
-            $newFormat->isValueCommentInFrontOfProperties,
-            'The new format should carry the place of the comment lines it was given.',
-        );
-        $this->assertFalse($format->isValueCommentInFrontOfProperties, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceBeforeValue(): void
-    {
-        $format = new FlowMappingKeyValuePairFormat();
-
-        $newFormat = $format->withWhitespaceBeforeValue("\n  ");
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeValue() should return a new format.');
-        $this->assertSame(
-            "\n  ",
-            $newFormat->whitespaceBeforeValue,
-            'The new format should carry the whitespace it was given.',
-        );
-        $this->assertSame('', $format->whitespaceBeforeValue, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceAfter(): void
-    {
-        $format = new FlowMappingKeyValuePairFormat();
-
-        $newFormat = $format->withWhitespaceAfter(' ');
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceAfter() should return a new format.');
-        $this->assertSame(' ', $newFormat->whitespaceAfter, 'The new format should carry the whitespace it was given.');
-        $this->assertSame('', $format->whitespaceAfter, 'The original format should not change.');
-    }
-
-    #[DataProvider('provideEveryWhitespaceSetterValidatesItsValueCases')]
-    public function testEveryWhitespaceSetterValidatesItsValue(string $setter, string $expectedMessage): void
-    {
-        $format = new FlowMappingKeyValuePairFormat();
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
-
-        $format->{$setter}('1');
+        $format->withKeyType($keyType);
     }
 
     /**
-     * @return iterable<string, array{setter: string, expectedMessage: string}>
+     * @return iterable<string, array{keyType: StringType}>
      */
-    public static function provideEveryWhitespaceSetterValidatesItsValueCases(): iterable
+    public static function provideWithKeyTypeGuardsAgainstABlockScalarCases(): iterable
     {
-        yield 'in front of the comment lines' => [
-            'setter' => 'withWhitespaceBeforeLineComment',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceBeforeLineComment must be whitespace only.',
+        yield 'literal' => ['keyType' => StringType::LITERAL];
+
+        yield 'folded' => ['keyType' => StringType::FOLDED];
+    }
+
+    #[DataProvider('provideEveryKeyTypeGuardsTheCountsCases')]
+    public function testEveryKeyTypeGuardsTheCounts(StringType $keyType): void
+    {
+        $format = new FlowMappingKeyValuePairFormat()->withKeyType($keyType);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('FlowMappingKeyValuePairFormat $lineBreaksBefore must not be negative.');
+
+        $format->withLineBreaksBefore(-1);
+    }
+
+    /**
+     * @return iterable<string, array{keyType: StringType}>
+     */
+    public static function provideEveryKeyTypeGuardsTheCountsCases(): iterable
+    {
+        yield 'plain' => ['keyType' => StringType::PLAIN];
+
+        yield 'single-quoted' => ['keyType' => StringType::SINGLE_QUOTED];
+
+        yield 'double-quoted' => ['keyType' => StringType::DOUBLE_QUOTED];
+    }
+
+    #[DataProvider('provideEveryCountSetterKeepsItsValueCases')]
+    public function testEveryCountSetterKeepsItsValue(string $setter, string $property, int $value): void
+    {
+        $format = new FlowMappingKeyValuePairFormat();
+
+        $newFormat = $format->{$setter}($value);
+
+        $this->assertNotSame($format, $newFormat, 'The setter should return a new format.');
+        $this->assertSame($value, $newFormat->{$property}, 'The new format should carry the count it was given.');
+        $this->assertSame(
+            new FlowMappingKeyValuePairFormat()->{$property},
+            $format->{$property},
+            'The original format should not change.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{setter: string, property: string, value: int}>
+     */
+    public static function provideEveryCountSetterKeepsItsValueCases(): iterable
+    {
+        $setters = [
+            'in front of the entry' => [
+                'setter' => 'withLineBreaksBefore',
+                'property' => 'lineBreaksBefore',
+            ],
+            'in front of the key' => [
+                'setter' => 'withLineBreaksBeforeKey',
+                'property' => 'lineBreaksBeforeKey',
+            ],
+            'in front of the colon' => [
+                'setter' => 'withLineBreaksBeforeColon',
+                'property' => 'lineBreaksBeforeColon',
+            ],
+            'in front of the properties' => [
+                'setter' => 'withLineBreaksBeforeProperties',
+                'property' => 'lineBreaksBeforeProperties',
+            ],
+            'between the properties' => [
+                'setter' => 'withLineBreaksBetweenProperties',
+                'property' => 'lineBreaksBetweenProperties',
+            ],
+            'in front of the value' => [
+                'setter' => 'withLineBreaksBeforeValue',
+                'property' => 'lineBreaksBeforeValue',
+            ],
+            'in front of the comma' => [
+                'setter' => 'withLineBreaksBeforeComma',
+                'property' => 'lineBreaksBeforeComma',
+            ],
+        ];
+        foreach ($setters as $name => $count) {
+            foreach ([0, 1, 2] as $value) {
+                yield $name.' '.$value => [
+                    'setter' => $count['setter'],
+                    'property' => $count['property'],
+                    'value' => $value,
+                ];
+            }
+        }
+    }
+
+    #[DataProvider('provideEveryCountSetterGuardsAgainstANegativeNumberCases')]
+    public function testEveryCountSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('FlowMappingKeyValuePairFormat $%s must not be negative.', $property));
+
+        new FlowMappingKeyValuePairFormat()->{$setter}(-1);
+    }
+
+    /**
+     * @return iterable<string, array{setter: string, property: string}>
+     */
+    public static function provideEveryCountSetterGuardsAgainstANegativeNumberCases(): iterable
+    {
+        yield 'in front of the entry' => [
+            'setter' => 'withLineBreaksBefore',
+            'property' => 'lineBreaksBefore',
         ];
 
-        yield 'in front of the pair' => [
-            'setter' => 'withWhitespaceBefore',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceBefore must be whitespace only.',
+        yield 'in front of the key' => [
+            'setter' => 'withLineBreaksBeforeKey',
+            'property' => 'lineBreaksBeforeKey',
         ];
 
         yield 'in front of the colon' => [
-            'setter' => 'withWhitespaceBeforeColon',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceBeforeColon must be whitespace only.',
+            'setter' => 'withLineBreaksBeforeColon',
+            'property' => 'lineBreaksBeforeColon',
         ];
 
-        yield 'behind the colon' => [
-            'setter' => 'withWhitespaceAfterColon',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceAfterColon must be whitespace only.',
+        yield 'in front of the properties' => [
+            'setter' => 'withLineBreaksBeforeProperties',
+            'property' => 'lineBreaksBeforeProperties',
+        ];
+
+        yield 'between the properties' => [
+            'setter' => 'withLineBreaksBetweenProperties',
+            'property' => 'lineBreaksBetweenProperties',
         ];
 
         yield 'in front of the value' => [
-            'setter' => 'withWhitespaceBeforeValue',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceBeforeValue must be whitespace only.',
+            'setter' => 'withLineBreaksBeforeValue',
+            'property' => 'lineBreaksBeforeValue',
         ];
 
-        yield 'behind the pair' => [
-            'setter' => 'withWhitespaceAfter',
-            'expectedMessage' => 'FlowMappingKeyValuePairFormat $whitespaceAfter must be whitespace only.',
+        yield 'in front of the comma' => [
+            'setter' => 'withLineBreaksBeforeComma',
+            'property' => 'lineBreaksBeforeComma',
         ];
     }
 
-    public function testARejectedChangeLeavesTheOriginalFormatUntouched(): void
+    #[DataProvider('provideEverySpacesSetterKeepsItsValueCases')]
+    public function testEverySpacesSetterKeepsItsValue(string $setter, string $property, ?int $value): void
     {
-        $format = new FlowMappingKeyValuePairFormat()
-            ->withKeyType(StringType::SINGLE_QUOTED)
-            ->withWhitespaceBefore(' ')
-        ;
+        $format = new FlowMappingKeyValuePairFormat()->{$setter}(5);
 
-        try {
-            $format->withKeyType(StringType::FOLDED);
-        } catch (\InvalidArgumentException) {
-            // The point of the test is what the original format looks like afterwards
+        $newFormat = $format->{$setter}($value);
+
+        $this->assertNotSame($format, $newFormat, 'The setter should return a new format.');
+        $this->assertSame($value, $newFormat->{$property}, 'The new format should carry the spaces it was given.');
+        $this->assertSame(5, $format->{$property}, 'The original format should not change.');
+    }
+
+    /**
+     * @return iterable<string, array{setter: string, property: string, value: null|int}>
+     */
+    public static function provideEverySpacesSetterKeepsItsValueCases(): iterable
+    {
+        $setters = [
+            'in front of the entry' => [
+                'setter' => 'withSpacesBefore',
+                'property' => 'spacesBefore',
+            ],
+            'in front of the key' => [
+                'setter' => 'withSpacesBeforeKey',
+                'property' => 'spacesBeforeKey',
+            ],
+            'in front of the colon' => [
+                'setter' => 'withSpacesBeforeColon',
+                'property' => 'spacesBeforeColon',
+            ],
+            'in front of the properties' => [
+                'setter' => 'withSpacesBeforeProperties',
+                'property' => 'spacesBeforeProperties',
+            ],
+            'between the properties' => [
+                'setter' => 'withSpacesBetweenProperties',
+                'property' => 'spacesBetweenProperties',
+            ],
+            'in front of the value' => [
+                'setter' => 'withSpacesBeforeValue',
+                'property' => 'spacesBeforeValue',
+            ],
+            'in front of the comma' => [
+                'setter' => 'withSpacesBeforeComma',
+                'property' => 'spacesBeforeComma',
+            ],
+        ];
+        foreach ($setters as $name => $spaces) {
+            foreach (['usual' => null, 'negative' => -1, 'none' => 0, 'three' => 3] as $valueName => $value) {
+                yield $name.' '.$valueName => [
+                    'setter' => $spaces['setter'],
+                    'property' => $spaces['property'],
+                    'value' => $value,
+                ];
+            }
         }
+    }
 
-        $this->assertSame(StringType::SINGLE_QUOTED, $format->keyType, 'A rejected change should not touch the type.');
-        $this->assertSame(' ', $format->whitespaceBefore, 'A rejected change should not touch the spacing.');
+    #[DataProvider('provideWithValueCommentPlacementCases')]
+    public function testWithValueCommentPlacement(LineCommentPlacement $placement): void
+    {
+        $format = new FlowMappingKeyValuePairFormat();
+
+        $newFormat = $format->withValueCommentPlacement($placement);
+
+        $this->assertNotSame($format, $newFormat, 'withValueCommentPlacement() should return a new format.');
         $this->assertSame(
-            '',
-            $format->whitespaceBeforeColon,
-            'A rejected change should not touch the spacing in front of the colon.',
+            $placement,
+            $newFormat->valueCommentPlacement,
+            'The new format should carry the place of the comment lines it was given.',
         );
         $this->assertSame(
-            ' ',
-            $format->whitespaceAfterColon,
-            'A rejected change should not touch the spacing behind the colon.',
+            LineCommentPlacement::IN_FRONT_OF_ENTRY,
+            $format->valueCommentPlacement,
+            'The original format should not change.',
         );
-        $this->assertSame(
-            '',
-            $format->whitespaceAfter,
-            'A rejected change should not touch the spacing behind the pair.',
-        );
+    }
+
+    /**
+     * @return iterable<string, array{placement: LineCommentPlacement}>
+     */
+    public static function provideWithValueCommentPlacementCases(): iterable
+    {
+        yield 'in front of properties' => ['placement' => LineCommentPlacement::IN_FRONT_OF_PROPERTIES];
+
+        yield 'behind properties' => ['placement' => LineCommentPlacement::BEHIND_PROPERTIES];
     }
 }

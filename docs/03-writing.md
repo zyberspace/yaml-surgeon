@@ -106,10 +106,10 @@ new Dumper()->writeFile($about, 'config/about.yaml');
 +  single day off.
 ```
 
-When YAML Surgeon reads the file, it guesses the column from the lines of the original string. It picks 80 when every
-line fits into 80 columns, and 120 otherwise. Every line of the original description fits into 80 columns, so the
-dumper fits the new text into 80 columns as well. The column counts from the start of the line, so a string that moves
-to a deeper indentation gets new line breaks as well. A literal string (`|`) keeps its lines as you wrote them.
+The dumper breaks the text at a column that YAML Surgeon guesses when it reads the file. It picks 80 when every line
+of the original string fits into 80 columns, and 120 otherwise. Every line of the original description fits into 80
+columns, so the new text fits into 80 columns too. The column counts from the start of the line, so a string that moves
+to a deeper indentation gets new line breaks. A literal string (`|`) keeps its lines as you wrote them.
 
 To break the text at another column, set it on the format of the string before you write the file:
 
@@ -174,9 +174,11 @@ shop:
   owner: !acme!user ada
 ```
 
-Pass the `shop` node to `asString()`:
+Parse the file and pass the `shop` node to `asString()`:
 
 ```php
+$documents = new Parser()->parseFile('config/shop.yaml');
+
 echo new Dumper()->asString($documents[0]['shop']);
 ```
 
@@ -206,7 +208,7 @@ collection, so `withDirectives: false` leaves out the directives of every docume
 
 ## Writing Every Node Again
 
-YAML Surgeon normally copies every node you did not change from the original file. Pass `forceRecreate: true` to
+By default, the dumper copies every node you did not change from the original file. Pass `forceRecreate: true` to
 write every node from its value and its format instead:
 
 ```php
@@ -218,8 +220,8 @@ records no spelling. For example, `nUlL` comes back as `null`, `1.` as `1.0` and
 character. [Spellings YAML Surgeon Does Not Keep](06-formatting.md#spellings-yaml-surgeon-does-not-keep) lists them
 all. `writeFile()` takes the same option.
 
-`forceRecreate` should write each file back the way it was written, with some well-thought-out exceptions. If it
-changes a spelling or a layout that you think the format should keep, please open an issue on
+Apart from those spellings, `forceRecreate` is meant to write each file back the way it was written. If it changes a
+spelling or a layout that you think the format should keep, please open an issue on
 [GitHub](https://github.com/zyberspace/yaml-surgeon/issues).
 
 YAML Surgeon uses this option in its own tests, to check that the formats record enough to write each file again. To

@@ -24,7 +24,7 @@ class YamlFlowMappingKeyValuePairDumper extends AbstractFlowMappingKeyValuePairD
     /**
      * @param YamlFlowMappingKeyValuePair $node
      */
-    protected function writeKey(YamlNode $node, NodeDumperCollection $nodeDumpers): array
+    protected function writeKey(YamlNode $node, NodeDumperCollection $nodeDumpers, int $column): array
     {
         $key = $node->key;
         $keyType = $node->format->keyType;
@@ -41,9 +41,18 @@ class YamlFlowMappingKeyValuePairDumper extends AbstractFlowMappingKeyValuePairD
             $key = implode('', [...$keyDumper->dump($keyNode, new DumpOptions(forceRecreate: true))]);
         }
 
-        return [
-            ($node->keyTag === null ? '' : $node->keyTag->name.$node->keyTag->whitespaceAfter).$key,
-            $keyType === StringType::PLAIN,
-        ];
+        $format = $node->format;
+        $keyTag = $node->keyTag === null
+            ? ''
+            : $node->keyTag->name.$this->writeGap(
+                lineBreaks: $format->lineBreaksBeforeKey,
+                spaces: $format->spacesBeforeKey,
+                sameLineSpaces: 1,
+                minimumSpaces: 1,
+                baseColumn: $column,
+                newLineSpaces: 2,
+            );
+
+        return [$keyTag.$key, $keyType === StringType::PLAIN];
     }
 }

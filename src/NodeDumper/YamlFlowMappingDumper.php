@@ -17,6 +17,7 @@ class YamlFlowMappingDumper extends AbstractNodeDumper implements NodeDumperInte
 {
     use CopyFromSourceTrait;
     use WriteCommentsTrait;
+    use WriteGapTrait;
 
     public function willDump(): string
     {
@@ -42,7 +43,6 @@ class YamlFlowMappingDumper extends AbstractNodeDumper implements NodeDumperInte
             throw new DumperException('YamlFlowMappingDumper requires the node dumper collection to be set.');
         }
 
-        $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
         $line = str_repeat(' ', $column);
 
         // The single pair of `[a: b]` has no braces of its own, and so no comma or padding either
@@ -100,26 +100,44 @@ class YamlFlowMappingDumper extends AbstractNodeDumper implements NodeDumperInte
             $canTakeComment = $endsInComment;
         }
 
-        // Comment lines end in a line break, so the padding behind them starts a line
-        $padding = $node->closingComment === null
-            ? $this->moveIndentation($format->paddingBeforeCloser, $shift)
-            : substr($this->moveIndentation("\n".$format->paddingBeforeCloser, $shift), 1);
+        // The single pair of `[a: b]` has no braces of its own, and so no comma or closer either
+        if (!$format->hasBraces) {
+            return;
+        }
 
+        // The gap in front of the closer counts from the holder of the mapping. A closing comment ends in a line
+        // break, which counts toward the gap behind it, so the closer starts a line below it.
+        $isLastLineEnded = $isLineEnded || ($node->data !== [] && $this->endsInComment(
+            $node->data[array_key_last($node->data)],
+            $options->forceRecreate,
+        ) && !$format->hasTrailingComma);
+        $closerIndentation = str_repeat(' ', max(0, $indent + ($format->spacesBeforeCloser ?? 0)));
+        // The line break that ends the comment of an empty entry counts toward the gap in front of a closing comment.
+        // A closing comment stands behind the opener or the last comma only where it can't be read as the comment of
+        // an entry.
         if ($node->closingComment !== null) {
-            $comment = $format->paddingBeforeClosingComment
-                .$this->writeLineComment($node->closingComment, \strlen(array_last(explode("\n", $padding))));
+            yield str_repeat("\n", match (true) {
+                $line === '' => max(0, $format->lineBreaksBeforeClosingComment - 1),
+                $isLineEnded || !$canTakeComment => max(1, $format->lineBreaksBeforeClosingComment),
+                default => $format->lineBreaksBeforeClosingComment,
+            }).$this->writeLineComment($node->closingComment, \strlen($closerIndentation));
 
-            yield $this->breakLineInFront($comment, $isLineEnded, $canTakeComment, $lineIndent);
+            yield str_repeat("\n", max(0, $format->lineBreaksBeforeCloser - 1)).$closerIndentation.'}';
 
-            $isLineEnded = false;
+            return;
         }
 
-        if ($format->hasBraces) {
-            if ($isLineEnded && !str_contains($padding, "\n")) {
-                $padding = "\n".str_repeat(' ', $indent);
-            }
-
-            yield $padding.'}';
-        }
+        yield match (true) {
+            $line === '' => str_repeat("\n", max(0, $format->lineBreaksBeforeCloser - 1)).$closerIndentation,
+            $isLastLineEnded && $format->lineBreaksBeforeCloser === 0 => "\n".str_repeat(' ', $indent),
+            default => $this->writeGap(
+                lineBreaks: $format->lineBreaksBeforeCloser,
+                spaces: $format->spacesBeforeCloser,
+                sameLineSpaces: 0,
+                minimumSpaces: 0,
+                baseColumn: $indent,
+                newLineSpaces: 0,
+            ),
+        }.'}';
     }
 }

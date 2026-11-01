@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\SequenceItemFormat;
 use YamlSurgeon\Node\TrailingComment;
@@ -120,7 +121,14 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
 
         // An anchor or a tag in front of the value moves the node further right on the indicator's line, or onto the
         // next line. A block-splitting parser has to count its first line's indentation from there.
-        [$nodeYaml, $anchor, $tag, $propertiesComment] = $this->stripNodeProperties(
+        [
+            $nodeYaml,
+            $anchor,
+            $tag,
+            $propertiesComment,
+            $whitespaceBetweenProperties,
+            $whitespaceBehindProperties,
+        ] = $this->stripNodeProperties(
             $valueYaml,
             $isOnIndicatorLine,
             true,
@@ -146,17 +154,10 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         // A value or properties on a line below the indicator keep the line breaks and the indentation in front of
         // them. A comment line of the value keeps its own indentation.
         $hasProperties = $anchor !== null || $tag !== null;
-        $whitespaceAfterIndicator = '';
         if ($isOnIndicatorLine) {
-            $whitespaceAfterIndicator = substr(
-                $firstLine,
-                $indicatorPosition + 1,
-                $valuePosition - $indicatorPosition - 1,
-            );
-        } elseif ((!$hasNoValue || $hasProperties) && (!$isBlockCollection || $hasProperties)) {
-            $whitespaceAfterIndicator = $indicatorLineComment === null
-                ? substr($firstLine, $indicatorPosition + 1)
-                : substr($firstLine, \strlen(rtrim($firstLine, "\r\n")));
+            $whitespaceBehindIndicator = str_repeat(' ', $valuePosition - $indicatorPosition - 1);
+        } else {
+            $whitespaceBehindIndicator = "\n";
             $blankLines = '';
             foreach ($valueYaml->lines() as $line) {
                 // The comment in front of the properties holds the blank lines around it
@@ -168,7 +169,7 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
                 }
 
                 if ($line[$indentation] !== '#') {
-                    $whitespaceAfterIndicator .= $blankLines.substr($line, 0, $indentation);
+                    $whitespaceBehindIndicator .= $blankLines.str_repeat(' ', $indentation);
                 }
 
                 break;
@@ -179,22 +180,56 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
         // its properties
         $isValueCommentBehindIndicator = (!$isBlockCollection && !$hasNoValue && $ownLineComment !== null)
             || $propertiesComment !== null;
-        $whitespaceBeforeValue = '';
-        $propertiesYaml = $valueYaml->newFromSelf($valueYaml->start, $nodeYaml->start - $valueYaml->start);
-        if (
-            !$isBlockCollection
-            && !$hasNoValue
-            && ($isValueCommentBehindIndicator || str_contains((string) $propertiesYaml, "\n"))
-        ) {
-            $valueLine = $valueContentYaml->firstLine ?? '';
-            $whitespaceBeforeValue = substr($valueLine, 0, strspn($valueLine, ' '));
-            if ($ownLineComment === null) {
-                $whitespaceBeforeValue = $nodeYaml->newFromSelf(
-                    $nodeYaml->start,
-                    $valueContentYaml->start - $nodeYaml->start,
-                )->read().$whitespaceBeforeValue;
-            }
+        $valueLine = $valueContentYaml->firstLine ?? '';
+        $whitespaceInFrontOfValue = str_repeat(' ', strspn($valueLine, ' '));
+        if ($ownLineComment === null) {
+            $whitespaceInFrontOfValue = $nodeYaml->newFromSelf(
+                $nodeYaml->start,
+                $valueContentYaml->start - $nodeYaml->start,
+            )->read().$whitespaceInFrontOfValue;
         }
+
+        // Each gap counts from the "-". On a new line, its spaces count from the column of the "-". Comment lines hold
+        // the blank lines around them, so the value below them takes the indentation of its line.
+        $indicatorColumn = $firstLineColumn + $indicatorPosition;
+        $propertiesGap = !$hasProperties
+            ? [0, null]
+            : $this->readGap(
+                whitespace: $whitespaceBehindIndicator,
+                sameLineSpaces: 1,
+                baseColumn: $indicatorColumn,
+                newLineSpaces: 2,
+            );
+        $betweenGap = $anchor !== null && $tag !== null
+            ? $this->readGap(
+                whitespace: $whitespaceBetweenProperties,
+                sameLineSpaces: 1,
+                baseColumn: $indicatorColumn,
+                newLineSpaces: 2,
+            )
+            : [0, null];
+        $lastWhitespace = !$hasProperties ? $whitespaceBehindIndicator : $whitespaceBehindProperties;
+        $spacesInFrontOfValue = \strlen($whitespaceInFrontOfValue) - $indicatorColumn;
+        $valueGap = match (true) {
+            $isBlockCollection => [0, null],
+            $hasNoValue => [0, null],
+            $ownLineComment !== null => [
+                !$hasProperties || str_contains($lastWhitespace, "\n") ? 1 : 0,
+                $spacesInFrontOfValue === 2 ? null : $spacesInFrontOfValue,
+            ],
+            !$hasProperties => $this->readGap(
+                whitespace: $whitespaceBehindIndicator,
+                sameLineSpaces: 1,
+                baseColumn: $indicatorColumn,
+                newLineSpaces: 2,
+            ),
+            default => $this->readGap(
+                whitespace: $lastWhitespace.$whitespaceInFrontOfValue,
+                sameLineSpaces: 1,
+                baseColumn: $indicatorColumn,
+                newLineSpaces: 2,
+            ),
+        };
 
         $valueParserOptions = array_merge(
             [
@@ -223,11 +258,19 @@ class YamlSequenceItemParser extends AbstractNodeParser implements NodeParserInt
             $value,
             format: new SequenceItemFormat()
                 ->withBlankLinesBefore($blankLinesBefore)
-                ->withWhitespaceAfterIndicator($whitespaceAfterIndicator)
-                ->withIsValueCommentBehindIndicator($isValueCommentBehindIndicator)
-                ->withIsValueCommentInFrontOfProperties($propertiesComment !== null)
-                ->withIsValueTrailingCommentBehindIndicator($valueTrailingComment !== null)
-                ->withWhitespaceBeforeValue($whitespaceBeforeValue),
+                ->withLineBreaksBeforeProperties($propertiesGap[0])
+                ->withSpacesBeforeProperties($propertiesGap[1])
+                ->withLineBreaksBetweenProperties($betweenGap[0])
+                ->withSpacesBetweenProperties($betweenGap[1])
+                ->withLineBreaksBeforeValue($valueGap[0])
+                ->withSpacesBeforeValue($valueGap[1])
+                ->withValueCommentPlacement(match (true) {
+                    $propertiesComment !== null,
+                    $isValueCommentBehindIndicator && !$hasProperties => LineCommentPlacement::IN_FRONT_OF_PROPERTIES,
+                    $isValueCommentBehindIndicator => LineCommentPlacement::BEHIND_PROPERTIES,
+                    default => LineCommentPlacement::IN_FRONT_OF_ENTRY,
+                })
+                ->withIsValueTrailingCommentBehindIndicator($valueTrailingComment !== null),
             lineComment: $valueLineComment === $lineComment ? null : $lineComment,
             trailingComment: $valueTrailingComment === null ? $indicatorLineComment : null,
             parent: $parent,

@@ -399,16 +399,16 @@ A `LineComment` records comment lines, the lines that hold only a comment. A new
 it lines up with the `---` line below it. `Dumper` also writes a `...` line, because without it the parser would read
 the comment as the last line of the document in front of it.
 
-The comments next to the `---` line and the [directives](08-yaml-support.md#directives) of a document, such as
-`%YAML 1.2`, need that line. Creating a document without a `---` line that holds one of them throws an
-`\InvalidArgumentException`, and so does setting `hasStartMarker` to `false` on such a document:
+The [directives](08-yaml-support.md#directives) of a document, such as `%YAML 1.2`, the comments next to the `---`
+line and the blank lines above it need the `---` line. Creating a document without a `---` line that holds one of them
+throws an `\InvalidArgumentException`, and so does setting `hasStartMarker` to `false` on such a document:
 
 ```text
-A YamlDocument without a "---" line can not have directives, nor comments, blank lines or spaces around that line.
+A YamlDocument without a "---" line can not have directives, nor comments or blank lines around that line.
 ```
 
-Remove the comment before you set `hasStartMarker` to `false`. In the same way, the comments behind the `...` line
-need `hasEndMarker`.
+Remove them before you set `hasStartMarker` to `false`. In the same way, the comments and the blank lines behind the
+`...` line need `hasEndMarker`.
 
 ## Creating a File from Scratch
 
@@ -445,7 +445,8 @@ locales:
 - [Formatting](06-formatting.md): Choose the quotes, number style or indentation of a value you change or add.
 - [Writing YAML](03-writing.md): See what `Dumper` writes for a changed node, and where it breaks a folded string.
 - [Comments](04-comments.md): Give a new node a comment, or change or remove the comment of an existing one.
-- [Anchors, Aliases and Tags](05-anchors-and-tags.md): Edits through an alias or a merged key change the anchored node.
+- [Anchors, Aliases and Tags](05-anchors-and-tags.md): Change a value through an alias or a merged key, or give it a
+  value of its own.
 
 ---
 

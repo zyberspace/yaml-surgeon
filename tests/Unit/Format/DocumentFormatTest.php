@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\Format;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Format\DocumentFormat;
 
 /**
@@ -15,47 +16,40 @@ use YamlSurgeon\Format\DocumentFormat;
 #[CoversClass(DocumentFormat::class)]
 final class DocumentFormatTest extends TestCase
 {
-    #[DataProvider('provideValidValueCases')]
-    public function testValidValue(int $blankLinesBehindRootNode): void
-    {
-        $format = new DocumentFormat()->withBlankLinesBehindRootNode($blankLinesBehindRootNode);
-
-        $this->assertSame(
-            $blankLinesBehindRootNode,
-            $format->blankLinesBehindRootNode,
-            'The format should keep the number of blank lines it was given.',
-        );
-    }
-
-    /**
-     * @return iterable<string, array{blankLinesBehindRootNode: int}>
-     */
-    public static function provideValidValueCases(): iterable
-    {
-        yield 'nothing behind the root node' => ['blankLinesBehindRootNode' => 0];
-
-        yield 'one blank line' => ['blankLinesBehindRootNode' => 1];
-
-        yield 'two blank lines' => ['blankLinesBehindRootNode' => 2];
-    }
-
     public function testDefaultValues(): void
     {
         $format = new DocumentFormat();
 
         $this->assertSame(
-            '',
-            $format->whitespaceAfterHeader,
-            'A new document should have no whitespace behind its header.',
+            0,
+            $format->blankLinesBeforeStartMarker,
+            'A new document should have no blank lines above its "---" line.',
         );
         $this->assertSame(
-            '',
-            $format->whitespaceBeforeRootNode,
-            'A new document should have no whitespace in front of its root node.',
+            0,
+            $format->lineBreaksBeforeProperties,
+            'The properties of a new root node should stand on the line of the "---".',
         );
-        $this->assertFalse(
-            $format->isRootNodeCommentInFrontOfProperties,
-            'The comment lines of a new root node should not stand in front of its properties.',
+        $this->assertNull(
+            $format->spacesBeforeProperties,
+            'The properties of a new root node should have usual spacing.',
+        );
+        $this->assertSame(
+            0,
+            $format->lineBreaksBetweenProperties,
+            'The anchor and the tag of a new root node should stand on one line.',
+        );
+        $this->assertNull($format->spacesBetweenProperties, 'The anchor and the tag should have usual spacing.');
+        $this->assertSame(
+            1,
+            $format->lineBreaksBeforeRootNode,
+            'A new root node should start on the line below the "---" or its properties.',
+        );
+        $this->assertNull($format->spacesBeforeRootNode, 'A new root node should have usual spacing.');
+        $this->assertSame(
+            LineCommentPlacement::BEHIND_PROPERTIES,
+            $format->rootNodeCommentPlacement,
+            'The comment lines of a new root node should stand behind its properties.',
         );
         $this->assertSame(
             0,
@@ -64,115 +58,71 @@ final class DocumentFormatTest extends TestCase
         );
         $this->assertSame(
             0,
-            $format->blankLinesBeforeStartMarker,
-            'A new document should have no blank lines above its "---" line.',
-        );
-        $this->assertSame(
-            '',
-            $format->whitespaceBehindStartMarker,
-            'The root node of a new document should not start on the "---" line.',
-        );
-        $this->assertSame(
-            0,
             $format->blankLinesBehindEndMarker,
-            'A new document should have no blank lines below its "..." line.',
+            'A new document should have no blank lines behind its "..." line.',
         );
     }
 
-    public function testTheWhitespaceAroundTheHeaderIsKept(): void
-    {
-        $format = new DocumentFormat()->withWhitespaceAfterHeader("\n  ")->withWhitespaceBeforeRootNode("\n");
-
-        $this->assertSame(
-            "\n  ",
-            $format->whitespaceAfterHeader,
-            'The format should keep the whitespace behind the header it was given.',
-        );
-        $this->assertSame(
-            "\n",
-            $format->whitespaceBeforeRootNode,
-            'The format should keep the whitespace in front of the root node it was given.',
-        );
-    }
-
-    public function testWithBlankLinesBehindRootNode(): void
+    #[DataProvider('provideEveryCountSetterKeepsItsValueCases')]
+    public function testEveryCountSetterKeepsItsValue(string $setter, string $property, int $value): void
     {
         $format = new DocumentFormat();
 
-        $newFormat = $format->withBlankLinesBehindRootNode(2);
-
-        $this->assertNotSame($format, $newFormat, 'withBlankLinesBehindRootNode() should return a new format.');
-        $this->assertSame(
-            2,
-            $newFormat->blankLinesBehindRootNode,
-            'The new format should carry the number of blank lines it was given.',
-        );
-        $this->assertSame(0, $format->blankLinesBehindRootNode, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceAfterHeader(): void
-    {
-        $format = new DocumentFormat();
-
-        $newFormat = $format->withWhitespaceAfterHeader("\n  ");
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceAfterHeader() should return a new format.');
-        $this->assertSame(
-            "\n  ",
-            $newFormat->whitespaceAfterHeader,
-            'The new format should carry the whitespace it was given.',
-        );
-        $this->assertSame('', $format->whitespaceAfterHeader, 'The original format should not change.');
-    }
-
-    public function testWithIsRootNodeCommentInFrontOfProperties(): void
-    {
-        $format = new DocumentFormat();
-
-        $newFormat = $format->withIsRootNodeCommentInFrontOfProperties(true);
-
-        $this->assertNotSame(
-            $format,
-            $newFormat,
-            'withIsRootNodeCommentInFrontOfProperties() should return a new format.',
-        );
-        $this->assertTrue(
-            $newFormat->isRootNodeCommentInFrontOfProperties,
-            'The new format should carry the place of the comment lines it was given.',
-        );
-        $this->assertFalse($format->isRootNodeCommentInFrontOfProperties, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceBeforeRootNode(): void
-    {
-        $format = new DocumentFormat();
-
-        $newFormat = $format->withWhitespaceBeforeRootNode('  ');
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeRootNode() should return a new format.');
-        $this->assertSame(
-            '  ',
-            $newFormat->whitespaceBeforeRootNode,
-            'The new format should carry the whitespace it was given.',
-        );
-        $this->assertSame('', $format->whitespaceBeforeRootNode, 'The original format should not change.');
-    }
-
-    #[DataProvider('provideEveryBlankLinesSetterKeepsItsValueCases')]
-    public function testEveryBlankLinesSetterKeepsItsValue(string $setter, string $property): void
-    {
-        $format = new DocumentFormat();
-
-        $newFormat = $format->{$setter}(2);
+        $newFormat = $format->{$setter}($value);
 
         $this->assertNotSame($format, $newFormat, 'The setter should return a new format.');
-        $this->assertSame(2, $newFormat->{$property}, 'The new format should carry the number of blank lines.');
-        $this->assertSame(0, $format->{$property}, 'The original format should not change.');
-        $this->assertSame(0, $newFormat->{$setter}(0)->{$property}, 'No blank lines at all should be valid too.');
+        $this->assertSame($value, $newFormat->{$property}, 'The new format should carry the count it was given.');
+        $this->assertSame(
+            new DocumentFormat()->{$property},
+            $format->{$property},
+            'The original format should not change.',
+        );
     }
 
-    #[DataProvider('provideEveryBlankLinesSetterKeepsItsValueCases')]
-    public function testEveryBlankLinesSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
+    /**
+     * @return iterable<string, array{setter: string, property: string, value: int}>
+     */
+    public static function provideEveryCountSetterKeepsItsValueCases(): iterable
+    {
+        $setters = [
+            'above the start marker' => [
+                'setter' => 'withBlankLinesBeforeStartMarker',
+                'property' => 'blankLinesBeforeStartMarker',
+            ],
+            'in front of the properties' => [
+                'setter' => 'withLineBreaksBeforeProperties',
+                'property' => 'lineBreaksBeforeProperties',
+            ],
+            'between the properties' => [
+                'setter' => 'withLineBreaksBetweenProperties',
+                'property' => 'lineBreaksBetweenProperties',
+            ],
+            'in front of the root node' => [
+                'setter' => 'withLineBreaksBeforeRootNode',
+                'property' => 'lineBreaksBeforeRootNode',
+            ],
+            'behind the root node' => [
+                'setter' => 'withBlankLinesBehindRootNode',
+                'property' => 'blankLinesBehindRootNode',
+            ],
+            'behind the end marker' => [
+                'setter' => 'withBlankLinesBehindEndMarker',
+                'property' => 'blankLinesBehindEndMarker',
+            ],
+        ];
+        foreach ($setters as $name => $count) {
+            foreach ([0, 1, 2] as $value) {
+                yield $name.' '.$value => [
+                    'setter' => $count['setter'],
+                    'property' => $count['property'],
+                    'value' => $value,
+                ];
+            }
+        }
+    }
+
+    #[DataProvider('provideEveryCountSetterGuardsAgainstANegativeNumberCases')]
+    public function testEveryCountSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage(\sprintf('DocumentFormat $%s must not be negative.', $property));
@@ -183,16 +133,31 @@ final class DocumentFormatTest extends TestCase
     /**
      * @return iterable<string, array{setter: string, property: string}>
      */
-    public static function provideEveryBlankLinesSetterKeepsItsValueCases(): iterable
+    public static function provideEveryCountSetterGuardsAgainstANegativeNumberCases(): iterable
     {
-        yield 'behind the root node' => [
-            'setter' => 'withBlankLinesBehindRootNode',
-            'property' => 'blankLinesBehindRootNode',
-        ];
-
         yield 'above the start marker' => [
             'setter' => 'withBlankLinesBeforeStartMarker',
             'property' => 'blankLinesBeforeStartMarker',
+        ];
+
+        yield 'in front of the properties' => [
+            'setter' => 'withLineBreaksBeforeProperties',
+            'property' => 'lineBreaksBeforeProperties',
+        ];
+
+        yield 'between the properties' => [
+            'setter' => 'withLineBreaksBetweenProperties',
+            'property' => 'lineBreaksBetweenProperties',
+        ];
+
+        yield 'in front of the root node' => [
+            'setter' => 'withLineBreaksBeforeRootNode',
+            'property' => 'lineBreaksBeforeRootNode',
+        ];
+
+        yield 'behind the root node' => [
+            'setter' => 'withBlankLinesBehindRootNode',
+            'property' => 'blankLinesBehindRootNode',
         ];
 
         yield 'behind the end marker' => [
@@ -201,58 +166,85 @@ final class DocumentFormatTest extends TestCase
         ];
     }
 
-    public function testWithWhitespaceBehindStartMarker(): void
+    #[DataProvider('provideEverySpacesSetterKeepsItsValueCases')]
+    public function testEverySpacesSetterKeepsItsValue(string $setter, string $property, ?int $value): void
     {
-        $format = new DocumentFormat();
+        $format = new DocumentFormat()->{$setter}(5);
 
-        $newFormat = $format->withWhitespaceBehindStartMarker('   ');
+        $newFormat = $format->{$setter}($value);
 
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceBehindStartMarker() should return a new format.');
-        $this->assertSame(
-            '   ',
-            $newFormat->whitespaceBehindStartMarker,
-            'The new format should carry the spaces it was given.',
-        );
-        $this->assertSame('', $format->whitespaceBehindStartMarker, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceBehindStartMarkerGuardsAgainstALineBreak(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('DocumentFormat $whitespaceBehindStartMarker must be spaces only.');
-
-        new DocumentFormat()->withWhitespaceBehindStartMarker(" \n");
-    }
-
-    #[DataProvider('provideEveryWhitespaceSetterValidatesItsValueCases')]
-    public function testEveryWhitespaceSetterValidatesItsValue(string $setter, string $expectedMessage): void
-    {
-        $format = new DocumentFormat();
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
-
-        $format->{$setter}('1');
+        $this->assertNotSame($format, $newFormat, 'The setter should return a new format.');
+        $this->assertSame($value, $newFormat->{$property}, 'The new format should carry the spaces it was given.');
+        $this->assertSame(5, $format->{$property}, 'The original format should not change.');
     }
 
     /**
-     * @return iterable<string, array{setter: string, expectedMessage: string}>
+     * @return iterable<string, array{setter: string, property: string, value: null|int}>
      */
-    public static function provideEveryWhitespaceSetterValidatesItsValueCases(): iterable
+    public static function provideEverySpacesSetterKeepsItsValueCases(): iterable
     {
-        yield 'behind the header' => [
-            'setter' => 'withWhitespaceAfterHeader',
-            'expectedMessage' => 'DocumentFormat $whitespaceAfterHeader must be whitespace only.',
+        $setters = [
+            'in front of the properties' => [
+                'setter' => 'withSpacesBeforeProperties',
+                'property' => 'spacesBeforeProperties',
+            ],
+            'between the properties' => [
+                'setter' => 'withSpacesBetweenProperties',
+                'property' => 'spacesBetweenProperties',
+            ],
+            'in front of the root node' => [
+                'setter' => 'withSpacesBeforeRootNode',
+                'property' => 'spacesBeforeRootNode',
+            ],
         ];
+        foreach ($setters as $name => $spaces) {
+            foreach (['usual' => null, 'negative' => -1, 'none' => 0, 'three' => 3] as $valueName => $value) {
+                yield $name.' '.$valueName => [
+                    'setter' => $spaces['setter'],
+                    'property' => $spaces['property'],
+                    'value' => $value,
+                ];
+            }
+        }
+    }
 
-        yield 'in front of the root node' => [
-            'setter' => 'withWhitespaceBeforeRootNode',
-            'expectedMessage' => 'DocumentFormat $whitespaceBeforeRootNode must be whitespace only.',
-        ];
+    #[DataProvider('provideWithRootNodeCommentPlacementCases')]
+    public function testWithRootNodeCommentPlacement(LineCommentPlacement $placement): void
+    {
+        $format = new DocumentFormat();
 
-        yield 'behind the start marker' => [
-            'setter' => 'withWhitespaceBehindStartMarker',
-            'expectedMessage' => 'DocumentFormat $whitespaceBehindStartMarker must be spaces only.',
-        ];
+        $newFormat = $format->withRootNodeCommentPlacement($placement);
+
+        $this->assertNotSame($format, $newFormat, 'withRootNodeCommentPlacement() should return a new format.');
+        $this->assertSame(
+            $placement,
+            $newFormat->rootNodeCommentPlacement,
+            'The new format should carry the place of the comment lines it was given.',
+        );
+        $this->assertSame(
+            LineCommentPlacement::BEHIND_PROPERTIES,
+            $format->rootNodeCommentPlacement,
+            'The original format should not change.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{placement: LineCommentPlacement}>
+     */
+    public static function provideWithRootNodeCommentPlacementCases(): iterable
+    {
+        yield 'in front of properties' => ['placement' => LineCommentPlacement::IN_FRONT_OF_PROPERTIES];
+
+        yield 'behind properties' => ['placement' => LineCommentPlacement::BEHIND_PROPERTIES];
+    }
+
+    public function testWithRootNodeCommentPlacementGuardsAgainstInFrontOfEntry(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'DocumentFormat $rootNodeCommentPlacement must not be IN_FRONT_OF_ENTRY. A document has no entry.',
+        );
+
+        new DocumentFormat()->withRootNodeCommentPlacement(LineCommentPlacement::IN_FRONT_OF_ENTRY);
     }
 }

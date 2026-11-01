@@ -197,22 +197,23 @@ the end of each page. If you already know the basics, pick the page you need fro
 - [Formatting](docs/06-formatting.md): Choose the style of new and changed YAML nodes.
 - [How to Edit the Front Matter of a Markdown File](docs/07-front-matter.md): See how YAML Surgeon allows you to edit
   the YAML at the top of a Markdown file. The format many static page builders use.
-- [Supported YAML](docs/08-yaml-support.md): The YAML version YAML Surgeon reads, and where it differs from
+- [Supported YAML](docs/08-yaml-support.md): Check which YAML version YAML Surgeon reads and where it differs from
   `symfony/yaml`.
 
 ### Internals
 
-If you are interested in the internals, these pages explain how the code of the parser and the dumper works.
+If you are interested in the internals, these pages explain how the code of the parser and the dumper works. You don't
+need them to use the library.
 
-- [How YAML Surgeon Works](docs/internals/01-architecture.md): How the parser turns a file into nodes that remember
+- [How YAML Surgeon Works](docs/internals/01-architecture.md): See how the parser turns a file into nodes that remember
   their source bytes, and how the dumper copies every unchanged node from those bytes.
-- [Anchor Discovery](docs/internals/02-anchor-discovery.md): How an alias finds its anchor without parsing the whole
-  document.
+- [Anchor Discovery](docs/internals/02-anchor-discovery.md): See how an alias finds its anchor without parsing the
+  whole document.
 
 Test Coverage
 -------------
 
-YAML Surgeon has over 3,700 tests with more than 13,000 assertions to make sure it reads your YAML files correctly and
+YAML Surgeon has over 4,000 tests with more than 14,000 assertions to make sure it reads your YAML files correctly and
 changes only what you edit. You would not expect a surgeon to cut off your legs while working on your spine, and the
 same is true for YAML Surgeon. Every change to the code has to pass these checks:
 
@@ -226,7 +227,7 @@ same is true for YAML Surgeon. Every change to the code has to pass these checks
   alone, without copying a single byte from the original. The result must be the original file. When you save your own
   files, YAML Surgeon still writes only the values you changed.
   [Writing Every Node Again](docs/03-writing.md#writing-every-node-again) describes the option the tests use.
-- **100% mutation coverage.** [Infection](https://infection.github.io/) tests the tests. It makes more than 7,000 small
+- **100% mutation coverage.** [Infection](https://infection.github.io/) tests the tests. It makes more than 8,000 small
   changes to a copy of the code, such as turning a `<` into a `<=`, and runs the tests against each changed copy. The
   tests catch every one of these changes. A change that no test notices would point to a bug that the tests could miss.
   Infection runs only during the tests, so the code you install never changes.

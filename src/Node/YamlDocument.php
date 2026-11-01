@@ -338,8 +338,8 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     /**
      * @param list<Directive> $directives
      *
-     * @throws \InvalidArgumentException When the document has no `---` line, but has directives, or comments, blank
-     *                                   lines or spaces that only exist around a `---` line.
+     * @throws \InvalidArgumentException When the document has no `---` line, but has directives, or comments or blank
+     *                                   lines that only exist around a `---` line.
      */
     private function guardStartMarker(
         bool $hasStartMarker,
@@ -355,12 +355,11 @@ class YamlDocument extends YamlNode implements \ArrayAccess
                 || $startMarkerLineComment !== null
                 || $startMarkerTrailingComment !== null
                 || $format->blankLinesBeforeStartMarker !== 0
-                || $format->whitespaceBehindStartMarker !== ''
             )
         ) {
             throw new \InvalidArgumentException(
-                'A YamlDocument without a "---" line can not have directives, nor comments, blank lines or spaces '
-                .'around that line.',
+                'A YamlDocument without a "---" line can not have directives, nor comments or blank lines around that '
+                .'line.',
             );
         }
     }

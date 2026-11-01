@@ -113,11 +113,24 @@ trait WriteCommentsTrait
         bool $forceRecreate,
     ): bool {
         $value = $entry->value;
+        if ($value->trailingComment === null) {
+            return false;
+        }
 
-        return $value->trailingComment !== null && (
-            str_contains($entry->format->whitespaceAfter, "\n")
-            || $this->isTrailingCommentCopied($value, $forceRecreate)
-        );
+        // Behind the last entry without a comma, the gap in front of the closer or the closing comment follows it
+        $collection = $entry->parent;
+        $lineBreaks = $entry->format->lineBreaksBeforeComma;
+        if (
+            $collection !== null
+            && array_last($collection->data) === $entry
+            && !$collection->format->hasTrailingComma
+        ) {
+            $lineBreaks = $collection->closingComment === null
+                ? $collection->format->lineBreaksBeforeCloser
+                : $collection->format->lineBreaksBeforeClosingComment;
+        }
+
+        return $lineBreaks > 0 || $this->isTrailingCommentCopied($value, $forceRecreate);
     }
 
     /**

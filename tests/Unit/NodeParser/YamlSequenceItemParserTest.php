@@ -8,9 +8,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\SequenceItemFormat;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
@@ -34,6 +36,7 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlSequenceItemParser::class)]
+#[UsesClass(Anchor::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(LineComment::class)]
 #[UsesClass(TrailingComment::class)]
@@ -258,7 +261,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YamlSequenceItemParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_ANCHOR => true,
                 YamlSequenceItemParser::OPTION_CAN_CONTAIN_TAG => true,
-                YamlSequenceItemParser::OPTION_TAG => new Tag('!Foo')->withWhitespaceAfter("\n"),
+                YamlSequenceItemParser::OPTION_TAG => new Tag('!Foo'),
                 YamlMappingParser::OPTION_FIRST_LINE_INDENT => 0,
             ],
         ];
@@ -952,7 +955,11 @@ final class YamlSequenceItemParserTest extends TestCase
         $item = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlSequence::class));
 
         $this->assertInstanceOf(YamlSequenceItem::class, $item);
-        $this->assertEquals($expectedFormat, $item->format, 'The whitespace around the item should be recorded.');
+        $this->assertSame(
+            get_object_vars($expectedFormat),
+            get_object_vars($item->format),
+            'The whitespace around the item should be recorded.',
+        );
     }
 
     /**
@@ -973,7 +980,32 @@ final class YamlSequenceItemParserTest extends TestCase
         yield 'spaces behind the indicator' => [
             'yaml' => "  -   a\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator('   '),
+            'expectedFormat' => new SequenceItemFormat()->withSpacesBeforeValue(3),
+        ];
+
+        yield 'anchor and tag behind the indicator' => [
+            'yaml' => "- &x !t b\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat(),
+        ];
+
+        yield 'spaces between the anchor and the tag' => [
+            'yaml' => "- &x  !t b\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat()->withSpacesBetweenProperties(2),
+        ];
+
+        yield 'tag below the anchor and scalar below the tag' => [
+            'yaml' => <<<'YAML'
+                - &x
+                  !t
+                  b
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat()
+                ->withLineBreaksBetweenProperties(1)
+                ->withLineBreaksBeforeValue(1),
         ];
 
         yield 'blank lines in front' => [
@@ -1001,13 +1033,13 @@ final class YamlSequenceItemParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n  "),
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeValue(1),
         ];
 
         yield 'scalar below the indicator and a blank line' => [
             'yaml' => "-  \n\n    a\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator("  \n\n    "),
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeValue(2)->withSpacesBeforeValue(4),
         ];
 
         yield 'scalar spanning lines below the indicator' => [
@@ -1019,7 +1051,7 @@ final class YamlSequenceItemParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n  "),
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeValue(1),
         ];
 
         yield 'block mapping below the indicator' => [
@@ -1029,7 +1061,7 @@ final class YamlSequenceItemParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlMapping::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator(''),
+            'expectedFormat' => new SequenceItemFormat(),
         ];
 
         yield 'scalar below a comment behind the indicator' => [
@@ -1039,13 +1071,13 @@ final class YamlSequenceItemParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n  "),
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeValue(1),
         ];
 
         yield 'scalar below a comment behind the indicator and a blank line' => [
             'yaml' => "- # c\n\n     a\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n\n     "),
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeValue(2)->withSpacesBeforeValue(5),
         ];
 
         yield 'tag below a comment behind the indicator' => [
@@ -1055,7 +1087,7 @@ final class YamlSequenceItemParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n  "),
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeProperties(1),
         ];
 
         yield 'block mapping below its tag below the indicator' => [
@@ -1066,7 +1098,7 @@ final class YamlSequenceItemParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlMapping::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n  "),
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeProperties(1),
         ];
 
         yield 'block mapping below its tag below a comment behind the indicator' => [
@@ -1078,7 +1110,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'valueNodeClass' => YamlMapping::class,
             'expectedFormat' => new SequenceItemFormat()
-                ->withWhitespaceAfterIndicator("\n  ")
+                ->withLineBreaksBeforeProperties(1)
                 ->withIsValueTrailingCommentBehindIndicator(true),
         ];
 
@@ -1100,7 +1132,7 @@ final class YamlSequenceItemParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlMapping::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n  "),
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeProperties(1),
         ];
 
         yield 'empty value below its tag below a comment behind the indicator' => [
@@ -1111,16 +1143,14 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'valueNodeClass' => YamlNull::class,
             'expectedFormat' => new SequenceItemFormat()
-                ->withWhitespaceAfterIndicator("\n  ")
+                ->withLineBreaksBeforeProperties(1)
                 ->withIsValueTrailingCommentBehindIndicator(true),
         ];
 
         yield 'no value behind a comment behind the indicator' => [
             'yaml' => "- # c\n",
             'valueNodeClass' => YamlNull::class,
-            'expectedFormat' => new SequenceItemFormat()
-                ->withWhitespaceAfterIndicator('')
-                ->withIsValueTrailingCommentBehindIndicator(true),
+            'expectedFormat' => new SequenceItemFormat()->withIsValueTrailingCommentBehindIndicator(true),
         ];
 
         yield 'comment lines of the value below the indicator' => [
@@ -1133,9 +1163,8 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'valueNodeClass' => YamlString::class,
             'expectedFormat' => new SequenceItemFormat()
-                ->withWhitespaceAfterIndicator("\n")
-                ->withIsValueCommentBehindIndicator(true)
-                ->withWhitespaceBeforeValue('  '),
+                ->withLineBreaksBeforeValue(1)
+                ->withValueCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES),
         ];
 
         yield 'comment lines of the value behind its tag' => [
@@ -1146,8 +1175,7 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'valueNodeClass' => YamlString::class,
             'expectedFormat' => new SequenceItemFormat()
-                ->withIsValueCommentBehindIndicator(true)
-                ->withWhitespaceBeforeValue('  '),
+                ->withValueCommentPlacement(LineCommentPlacement::BEHIND_PROPERTIES),
         ];
 
         yield 'scalar below its tag below comment lines' => [
@@ -1162,10 +1190,9 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'valueNodeClass' => YamlString::class,
             'expectedFormat' => new SequenceItemFormat()
-                ->withWhitespaceAfterIndicator("\n  ")
-                ->withIsValueCommentBehindIndicator(true)
-                ->withIsValueCommentInFrontOfProperties(true)
-                ->withWhitespaceBeforeValue('  '),
+                ->withLineBreaksBeforeProperties(1)
+                ->withLineBreaksBeforeValue(1)
+                ->withValueCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES),
         ];
 
         yield 'block mapping below its tag below comment lines' => [
@@ -1178,9 +1205,8 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'valueNodeClass' => YamlMapping::class,
             'expectedFormat' => new SequenceItemFormat()
-                ->withWhitespaceAfterIndicator("\n  ")
-                ->withIsValueCommentBehindIndicator(true)
-                ->withIsValueCommentInFrontOfProperties(true),
+                ->withLineBreaksBeforeProperties(1)
+                ->withValueCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES),
         ];
 
         yield 'empty value below its tag' => [
@@ -1190,7 +1216,7 @@ final class YamlSequenceItemParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlNull::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n  "),
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeProperties(1),
         ];
 
         yield 'comment lines of the value below its tag' => [
@@ -1202,14 +1228,15 @@ final class YamlSequenceItemParserTest extends TestCase
                 YAML,
             'valueNodeClass' => YamlString::class,
             'expectedFormat' => new SequenceItemFormat()
-                ->withIsValueCommentBehindIndicator(true)
-                ->withWhitespaceBeforeValue('    '),
+                ->withLineBreaksBeforeValue(1)
+                ->withSpacesBeforeValue(4)
+                ->withValueCommentPlacement(LineCommentPlacement::BEHIND_PROPERTIES),
         ];
 
         yield 'scalar below its tag and a blank line' => [
             'yaml' => "- !t\n\n  a\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceBeforeValue("\n  "),
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeValue(2),
         ];
 
         yield 'tag in front of the value' => [
@@ -1227,13 +1254,13 @@ final class YamlSequenceItemParserTest extends TestCase
         yield 'scalar below two blank lines' => [
             'yaml' => "-\n\n\n  a\n",
             'valueNodeClass' => YamlString::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator("\n\n\n  "),
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeValue(3),
         ];
 
         yield 'no value' => [
             'yaml' => "-\n",
             'valueNodeClass' => YamlNull::class,
-            'expectedFormat' => new SequenceItemFormat()->withWhitespaceAfterIndicator(''),
+            'expectedFormat' => new SequenceItemFormat(),
         ];
 
         yield 'tag on the indicator line' => [
@@ -1243,9 +1270,88 @@ final class YamlSequenceItemParserTest extends TestCase
 
                 YAML,
             'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat()->withSpacesBeforeProperties(2)->withLineBreaksBeforeValue(1),
+        ];
+
+        yield 'spaces behind the indicator in front of a scalar' => [
+            'yaml' => "-   a\n",
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat()->withSpacesBeforeValue(3),
+        ];
+
+        yield 'scalar below its tag and a blank line at the usual column' => [
+            'yaml' => <<<'YAML'
+                - !t
+
+                  b
+
+                YAML,
+            'valueNodeClass' => YamlString::class,
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeValue(2),
+        ];
+
+        yield 'block mapping behind spaces behind the indicator, whose format holds the column' => [
+            'yaml' => <<<'YAML'
+                -   a: 1
+                    b: 2
+
+                YAML,
+            'valueNodeClass' => YamlMapping::class,
+            'expectedFormat' => new SequenceItemFormat(),
+        ];
+    }
+
+    #[DataProvider('provideParseCountsTheGapsFromTheColumnOfTheIndicatorCases')]
+    public function testParseCountsTheGapsFromTheColumnOfTheIndicator(
+        string $yaml,
+        SequenceItemFormat $expectedFormat,
+    ): void {
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlSequenceItemParser()->setNodeParsers($nodeParsers);
+        $item = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlSequence::class),
+            [YamlSequenceItemParser::OPTION_FIRST_LINE_COLUMN => 2],
+        );
+
+        $this->assertInstanceOf(YamlSequenceItem::class, $item);
+        $this->assertSame(
+            get_object_vars($expectedFormat),
+            get_object_vars($item->format),
+            'A value two columns right of the indicator in the file should stand at the usual indentation.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedFormat: SequenceItemFormat}>
+     */
+    public static function provideParseCountsTheGapsFromTheColumnOfTheIndicatorCases(): iterable
+    {
+        yield 'value below its tag' => [
+            'yaml' => <<<'YAML'
+                  - !t
+                      a
+
+                YAML,
+            'expectedFormat' => new SequenceItemFormat()->withLineBreaksBeforeValue(1),
+        ];
+
+        yield 'value below its comment lines' => [
+            'yaml' => <<<'YAML'
+                  - !t
+                      # c
+                      a
+
+                YAML,
             'expectedFormat' => new SequenceItemFormat()
-                ->withWhitespaceAfterIndicator('  ')
-                ->withWhitespaceBeforeValue('  '),
+                ->withLineBreaksBeforeValue(1)
+                ->withValueCommentPlacement(LineCommentPlacement::BEHIND_PROPERTIES),
         ];
     }
 }

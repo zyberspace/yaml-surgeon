@@ -81,22 +81,6 @@ trait CopyFromSourceTrait
     }
 
     /**
-     * Moves the line that the whitespace ends on by as many columns as the nearest block collection moves, the way
-     * {@see copyFromSource()} moves a copied line. Whitespace without a line break stays as it is.
-     */
-    protected function moveIndentation(string $whitespace, int $shift): string
-    {
-        $lineBreak = strrpos($whitespace, "\n");
-        if ($lineBreak === false) {
-            return $whitespace;
-        }
-
-        $indentation = \strlen($whitespace) - $lineBreak - 1;
-
-        return substr($whitespace, 0, $lineBreak + 1).str_repeat(' ', max(0, $indentation + $shift));
-    }
-
-    /**
      * Returns the column the keys or "-" indicators of the nearest block collection sat at in the source, that
      * collection being the node itself or the one it belongs to. A node outside any block collection sat at 0.
      *

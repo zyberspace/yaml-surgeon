@@ -44,12 +44,13 @@ final class YamlFlowMappingMergeKeyDumperTest extends TestCase
 
         $mergeKey = $this->createStub(YamlFlowMappingMergeKey::class);
         $reflection = new \ReflectionObject($mergeKey);
+        $reflection->getProperty('parent')->setValue($mergeKey, null);
         $reflection->getProperty('yaml')->setValue($mergeKey, null);
         $reflection->getProperty('lineComment')->setRawValue($mergeKey, null);
         $reflection->getProperty('trailingComment')->setRawValue($mergeKey, null);
         $reflection->getProperty('format')->setRawValue(
             $mergeKey,
-            new FlowMappingKeyValuePairFormat()->withWhitespaceBefore(' ')->withWhitespaceAfterColon(''),
+            new FlowMappingKeyValuePairFormat()->withSpacesBefore(1)->withSpacesBeforeValue(0),
         );
         $mergeKey->method(PropertyHook::get('value'))->willReturn($value);
 

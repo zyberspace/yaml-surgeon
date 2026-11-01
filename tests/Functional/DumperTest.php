@@ -747,8 +747,8 @@ final class DumperTest extends TestCase
                   2]
                 t: [x,
                   # in front
-                 y # two
-                   # lines
+                  y # two
+                    # lines
                 ]
 
                 YAML,
@@ -1316,8 +1316,637 @@ final class DumperTest extends TestCase
             'expectedYaml' => <<<'YAML'
                 map: {
                     a: # key
-                    1,
+                      1,
                 }
+
+                YAML,
+        ];
+    }
+
+    #[DataProvider('provideARegeneratedNodeKeepsItsGapsCases')]
+    public function testARegeneratedNodeKeepsItsGaps(string $yaml): void
+    {
+        $this->assertSame(
+            $yaml,
+            new Dumper()->asString(new Parser()->parseString($yaml), forceRecreate: true),
+            'A node written from its format should keep every line break and every space around it.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string}>
+     */
+    public static function provideARegeneratedNodeKeepsItsGapsCases(): iterable
+    {
+        yield 'root node behind the marker' => ['yaml' => "--- foo\n"];
+
+        yield 'root node indented below a blank line' => [
+            'yaml' => <<<'YAML'
+                ---
+
+                  foo
+
+                YAML,
+        ];
+
+        yield 'root node indented below its tag on the marker line' => [
+            'yaml' => <<<'YAML'
+                --- !t
+                  foo
+
+                YAML,
+        ];
+
+        yield 'tag and root node each indented on a line of their own' => [
+            'yaml' => <<<'YAML'
+                ---
+                  !t
+
+                    foo
+
+                YAML,
+        ];
+
+        yield 'root node indented below its comment and a blank line' => [
+            'yaml' => <<<'YAML'
+                ---
+                # c
+
+                  foo
+
+                YAML,
+        ];
+
+        yield 'root mapping indented below its tag' => [
+            'yaml' => <<<'YAML'
+                --- !t
+                  a: 1
+
+                YAML,
+        ];
+
+        yield 'root node below a blank line without a marker' => ['yaml' => "\nfoo\n"];
+
+        yield 'space in front of the colon and spaces behind it' => ['yaml' => "a :   1\n"];
+
+        yield 'flow sequence indented below its key' => [
+            'yaml' => <<<'YAML'
+                a:
+                    [1, 2]
+
+                YAML,
+        ];
+
+        yield 'tag below the comment behind the colon' => [
+            'yaml' => <<<'YAML'
+                a: # c
+                  !t b
+
+                YAML,
+        ];
+
+        yield 'value indented below its tag and a blank line' => [
+            'yaml' => <<<'YAML'
+                a: !t
+
+                    b
+
+                YAML,
+        ];
+
+        yield 'tag below the anchor and value below the tag' => [
+            'yaml' => <<<'YAML'
+                a: &x
+                  !t
+                  b
+
+                YAML,
+        ];
+
+        yield 'aligned values' => [
+            'yaml' => <<<'YAML'
+                host:    localhost
+                port:    5432
+
+                YAML,
+        ];
+
+        yield 'spaces behind the indicator' => ['yaml' => "-   a\n"];
+
+        yield 'value below its tag and a blank line behind the indicator' => [
+            'yaml' => <<<'YAML'
+                - !t
+
+                  b
+
+                YAML,
+        ];
+
+        yield 'mapping behind spaces behind the indicator' => [
+            'yaml' => <<<'YAML'
+                -   a: 1
+                    b: 2
+
+                YAML,
+        ];
+
+        yield 'spaces inside the brackets and in front of a comma' => ['yaml' => "a: [ 1 , 2 ]\n"];
+
+        yield 'flow sequence entries indented below the opener and a blank line' => [
+            'yaml' => <<<'YAML'
+                a: [
+                    1,
+
+                    2
+                  ]
+
+                YAML,
+        ];
+
+        yield 'flow mapping values below their keys and a blank line' => [
+            'yaml' => <<<'YAML'
+                a: {
+                  b:
+                    1,
+                  c: !t
+
+                    2
+                }
+
+                YAML,
+        ];
+
+        yield 'comma on a line of its own' => [
+            'yaml' => <<<'YAML'
+                a: [1
+                  , 2]
+
+                YAML,
+        ];
+
+        yield 'closing comment behind a trailing comma and a blank line' => [
+            'yaml' => <<<'YAML'
+                a: [1,
+
+                  # c
+                ]
+
+                YAML,
+        ];
+
+        yield 'key on the line below its tag in a flow mapping' => [
+            'yaml' => <<<'YAML'
+                x:
+                  a: {!!str
+                      404: Not Found}
+
+                YAML,
+        ];
+
+        yield 'colon on a line of its own' => [
+            'yaml' => <<<'YAML'
+                a: {b
+                  : 1}
+
+                YAML,
+        ];
+    }
+
+    /**
+     * @param \Closure(YamlDocumentCollection): void $edit
+     */
+    #[DataProvider('provideAnEditOfAGapWritesValidYamlCases')]
+    public function testAnEditOfAGapWritesValidYaml(string $yaml, \Closure $edit, string $expectedYaml): void
+    {
+        $documents = new Parser()->parseString($yaml);
+        $edit($documents);
+        $dumped = new Dumper()->asString($documents);
+
+        $this->assertSame($expectedYaml, $dumped, 'The edited gap should be written with the usual spacing.');
+        $this->assertSame(
+            new Parser()->parseString($dumped)->dataOnly,
+            $documents->dataOnly,
+            'The written YAML should read back as the edited data.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     edit: \Closure(YamlDocumentCollection): void,
+     *     expectedYaml: string,
+     * }>
+     */
+    public static function provideAnEditOfAGapWritesValidYamlCases(): iterable
+    {
+        yield 'root node moved onto the marker line' => [
+            'yaml' => <<<'YAML'
+                ---
+                foo
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->format = $documents[0]->format->withLineBreaksBeforeRootNode(0);
+            },
+            'expectedYaml' => "--- foo\n",
+        ];
+
+        yield 'root node moved off the marker line' => [
+            'yaml' => "--- foo\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->format = $documents[0]->format->withLineBreaksBeforeRootNode(1);
+            },
+            'expectedYaml' => <<<'YAML'
+                ---
+                foo
+
+                YAML,
+        ];
+
+        yield 'root node moved below its tag' => [
+            'yaml' => "--- !t foo\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->format = $documents[0]->format->withLineBreaksBeforeRootNode(1);
+            },
+            'expectedYaml' => <<<'YAML'
+                --- !t
+                foo
+
+                YAML,
+        ];
+
+        yield 'tag added in front of a root node below the marker' => [
+            'yaml' => <<<'YAML'
+                ---
+                  foo
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->data->tag = new Tag('!t');
+            },
+            'expectedYaml' => <<<'YAML'
+                --- !t
+                  foo
+
+                YAML,
+        ];
+
+        yield 'tag removed from a root node below it' => [
+            'yaml' => <<<'YAML'
+                --- !t
+                  foo
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->data->tag = null;
+            },
+            'expectedYaml' => <<<'YAML'
+                ---
+                  foo
+
+                YAML,
+        ];
+
+        yield 'marker removed in front of a root node on its line' => [
+            'yaml' => "--- foo\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->hasStartMarker = false;
+            },
+            'expectedYaml' => "foo\n",
+        ];
+
+        yield 'negative spaces on the marker line' => [
+            'yaml' => "--- foo\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->format = $documents[0]->format->withSpacesBeforeRootNode(-3);
+            },
+            'expectedYaml' => "--- foo\n",
+        ];
+
+        yield 'column left of the first column' => [
+            'yaml' => <<<'YAML'
+                ---
+                foo
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]->format = $documents[0]->format->withSpacesBeforeRootNode(-2);
+            },
+            'expectedYaml' => <<<'YAML'
+                ---
+                foo
+
+                YAML,
+        ];
+
+        yield 'value moved below its key' => [
+            'yaml' => "a: b\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $root */
+                $root = $documents[0]->data;
+
+                /** @var YamlMappingKeyValuePair $pair */
+                $pair = $root->data[0];
+                $pair->format = $pair->format->withLineBreaksBeforeValue(1);
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                  b
+
+                YAML,
+        ];
+
+        yield 'value moved behind its key' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $root */
+                $root = $documents[0]->data;
+
+                /** @var YamlMappingKeyValuePair $pair */
+                $pair = $root->data[0];
+                $pair->format = $pair->format->withLineBreaksBeforeValue(0);
+            },
+            'expectedYaml' => "a: b\n",
+        ];
+
+        yield 'tag added in front of a value below its key' => [
+            'yaml' => <<<'YAML'
+                a:
+                  b
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]['a']->tag = new Tag('!t');
+            },
+            'expectedYaml' => <<<'YAML'
+                a: !t
+                  b
+
+                YAML,
+        ];
+
+        yield 'tag removed from a value below it' => [
+            'yaml' => <<<'YAML'
+                a: !t
+                  b
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]['a']->tag = null;
+            },
+            'expectedYaml' => <<<'YAML'
+                a:
+                  b
+
+                YAML,
+        ];
+
+        yield 'no space behind the colon of a plain key' => [
+            'yaml' => "a: b\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $root */
+                $root = $documents[0]->data;
+
+                /** @var YamlMappingKeyValuePair $pair */
+                $pair = $root->data[0];
+                $pair->format = $pair->format->withSpacesBeforeValue(0);
+            },
+            'expectedYaml' => "a: b\n",
+        ];
+
+        yield 'negative spaces behind the colon' => [
+            'yaml' => "a: b\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $root */
+                $root = $documents[0]->data;
+
+                /** @var YamlMappingKeyValuePair $pair */
+                $pair = $root->data[0];
+                $pair->format = $pair->format->withSpacesBeforeValue(-5);
+            },
+            'expectedYaml' => "a: b\n",
+        ];
+
+        yield 'pair moved into a deeper mapping with the spaces it records' => [
+            'yaml' => <<<'YAML'
+                a:
+                    b
+                c:
+                  d: 1
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlMapping $root */
+                $root = $documents[0]->data;
+                $entries = $root->data;
+                $pair = array_shift($entries);
+                $root->data = $entries;
+
+                /** @var YamlMapping $c */
+                $c = $root['c'];
+                $c->data = [...$c->data, $pair];
+            },
+            'expectedYaml' => <<<'YAML'
+                c:
+                  d: 1
+                  a:
+                      b
+
+                YAML,
+        ];
+
+        yield 'value moved below the indicator' => [
+            'yaml' => "- b\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlSequence $root */
+                $root = $documents[0]->data;
+                $item = $root->data[0];
+                $item->format = $item->format->withLineBreaksBeforeValue(1);
+            },
+            'expectedYaml' => <<<'YAML'
+                -
+                  b
+
+                YAML,
+        ];
+
+        yield 'mapping behind the indicator replaced with a scalar' => [
+            'yaml' => <<<'YAML'
+                -   a: 1
+                    b: 2
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0][0] = new YamlString('x');
+            },
+            'expectedYaml' => "- x\n",
+        ];
+
+        yield 'entry appended to a flow sequence with its closer on a line of its own' => [
+            'yaml' => <<<'YAML'
+                a: [
+                  1,
+                  2
+                ]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $sequence */
+                $sequence = $documents[0]['a'];
+                $sequence[] = new YamlNumber(3);
+            },
+            'expectedYaml' => <<<'YAML'
+                a: [
+                  1,
+                  2, 3
+                ]
+
+                YAML,
+        ];
+
+        yield 'trailing comma added to a flow sequence with its closer on a line of its own' => [
+            'yaml' => <<<'YAML'
+                a: [
+                  1,
+                  2
+                ]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $sequence */
+                $sequence = $documents[0]['a'];
+                $sequence->format = $sequence->format->withHasTrailingComma(true);
+            },
+            'expectedYaml' => <<<'YAML'
+                a: [
+                  1,
+                  2,
+                ]
+
+                YAML,
+        ];
+
+        yield 'closing comment added above a closer on a line of its own' => [
+            'yaml' => <<<'YAML'
+                ports: [
+                  80,
+                  443,
+                ]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $sequence */
+                $sequence = $documents[0]['ports'];
+                $sequence->closingComment = new LineComment('end')->withIndentation(2);
+            },
+            'expectedYaml' => <<<'YAML'
+                ports: [
+                  80,
+                  443,
+                  # end
+                ]
+
+                YAML,
+        ];
+
+        yield 'closing comment added behind the last entry' => [
+            'yaml' => "ports: [80, 443]\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $sequence */
+                $sequence = $documents[0]['ports'];
+                $sequence->closingComment = new LineComment('end')->withIndentation(2);
+            },
+            'expectedYaml' => <<<'YAML'
+                ports: [80, 443
+                  # end
+                ]
+
+                YAML,
+        ];
+
+        yield 'flow sequence entry and closer moved to lines of their own' => [
+            'yaml' => "a: [1, 2]\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $sequence */
+                $sequence = $documents[0]['a'];
+                $item = $sequence->data[1];
+                $item->format = $item->format->withLineBreaksBefore(1);
+                $sequence->format = $sequence->format->withLineBreaksBeforeCloser(1);
+            },
+            'expectedYaml' => <<<'YAML'
+                a: [1,
+                  2
+                ]
+
+                YAML,
+        ];
+
+        yield 'flow sequence closer moved behind the last entry' => [
+            'yaml' => <<<'YAML'
+                a: [
+                  1,
+                  2
+                ]
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $sequence */
+                $sequence = $documents[0]['a'];
+                $sequence->format = $sequence->format->withLineBreaksBeforeCloser(0);
+            },
+            'expectedYaml' => <<<'YAML'
+                a: [
+                  1,
+                  2]
+
+                YAML,
+        ];
+
+        yield 'flow sequence value moved below its tag' => [
+            'yaml' => "a: [!vault prod/api_key]\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $sequence */
+                $sequence = $documents[0]['a'];
+                $item = $sequence->data[0];
+                $item->format = $item->format->withLineBreaksBeforeValue(1);
+            },
+            'expectedYaml' => <<<'YAML'
+                a: [!vault
+                      prod/api_key]
+
+                YAML,
+        ];
+
+        yield 'flow mapping value moved below its key' => [
+            'yaml' => "a: {b: 1, c: 2}\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowMapping $mapping */
+                $mapping = $documents[0]['a'];
+                $pair = $mapping->data[0];
+                $pair->format = $pair->format->withLineBreaksBeforeValue(1);
+            },
+            'expectedYaml' => <<<'YAML'
+                a: {b:
+                      1, c: 2}
+
+                YAML,
+        ];
+
+        yield 'tagged root node built in code' => [
+            'yaml' => "a: 1\n",
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $root = new YamlString('foo');
+                $root->tag = new Tag('!t');
+                $documents[] = new YamlDocument($root, hasStartMarker: true);
+            },
+            'expectedYaml' => <<<'YAML'
+                a: 1
+                --- !t
+                foo
 
                 YAML,
         ];

@@ -4,10 +4,11 @@
 2. [Parsing](#parsing)
 3. [Lazy Nodes](#lazy-nodes)
 4. [Recording How a Node Is Written](#recording-how-a-node-is-written)
-5. [Tracking Changes](#tracking-changes)
-6. [Dumping](#dumping)
-7. [Reading and Writing Comments](#reading-and-writing-comments)
-8. [Learn More](#learn-more)
+5. [Recording Line Breaks and Spaces](#recording-line-breaks-and-spaces)
+6. [Tracking Changes](#tracking-changes)
+7. [Dumping](#dumping)
+8. [Reading and Writing Comments](#reading-and-writing-comments)
+9. [Learn More](#learn-more)
 
 YAML Surgeon parses a file into a tree of nodes that remember their source bytes. When it dumps the tree, it copies
 every unchanged node from those bytes and writes only the changed nodes again. This page explains the parser and the
@@ -43,8 +44,9 @@ The parser reads the YAML in three steps:
 
 A node parser receives a **YAML string**, the part of the YAML that holds its node. It cuts the parts of its own node
 out of this YAML string, such as a key, a `- ` indicator or a comment, and hands the rest to the parser of the child.
-`createLazyYamlNode()` cuts the anchor and the tag off the child. A node parser also fills the format of its node,
-which [Recording How a Node Is Written](#recording-how-a-node-is-written) explains.
+`createLazyYamlNode()` cuts the anchor and the tag off the YAML string of the child, when the parser of the parent
+allows them in that place. A node parser also fills the format of its node, which
+[Recording How a Node Is Written](#recording-how-a-node-is-written) explains.
 
 `Parser` takes a `NodeParserCollection` in its constructor, so you can register a parser of your own with
 `addParser()`. The collection holds one parser per node class, and a parser for an existing class replaces the default
@@ -87,8 +89,8 @@ $name->wasChanged;      // true
 
 A format takes no constructor arguments. Each of its properties starts with the default value on its declaration and
 is `public private(set)`, so code outside the class can't write it. Each method of a format returns a changed copy,
-and the code assigns this copy to the node. The setter of `format` checks the class of the new format and
-marks the node as changed. A format of the wrong class throws an `\InvalidArgumentException` such as
+and the code assigns this copy to the node. The setter of `format` checks the class of the new format and marks the
+node as changed. A format of the wrong class throws an `\InvalidArgumentException` such as
 `YamlString format must be a StringFormat.` The `AliasFormat` of a `YamlAlias` has no properties, because an alias is
 always written as `*name`.
 
@@ -101,7 +103,7 @@ take their text. `LineComment` switches its `isAtLineStart` with the `asX()` met
 `asIndented()`, as [Reading and Writing Comments](#reading-and-writing-comments) explains. You set every other
 property of the four classes with a `withX()` method.
 
-The parser records no byte offset for an anchor or a tag. When a node has both, `Tag::$isInFrontOfAnchor` records
+An `Anchor` and a `Tag` hold no byte offset and no whitespace. When a node has both, `Tag::$isInFrontOfAnchor` records
 which one is written first. `AbstractNodeParser::stripNodeProperties()` sets it to `true` for `!Acme &limits`, and the
 dumper then writes the tag in front of the anchor.
 
@@ -109,6 +111,56 @@ Setting `data` changes the format to fit the new data as well. When the text of 
 string gets single quotes, because a plain `true` reads as a boolean. Each node class does this in
 `fitFormatToData()`, which writes the format without its setter. A node built in code has no reference, so its
 constructor calls `fitFormatToData()` once.
+
+## Recording Line Breaks and Spaces
+
+The formats of entries and documents record each **gap**, the whitespace between two parts of the YAML, such as the
+colon and the value. A gap is a count of line breaks and a number of spaces:
+
+```php
+use YamlSurgeon\Parser;
+
+$documents = new Parser()->parseString(<<<'YAML'
+    server:
+      host:    localhost
+      port:
+          6379
+      user: admin
+
+    YAML);
+$pairs = $documents[0]['server']->data;
+
+// host:    localhost
+$pairs[0]->format->lineBreaksBeforeValue;  // 0
+$pairs[0]->format->spacesBeforeValue;      // 4
+
+// port:
+//     6379
+$pairs[1]->format->lineBreaksBeforeValue;  // 1
+$pairs[1]->format->spacesBeforeValue;      // 4
+
+// user: admin
+$pairs[2]->format->lineBreaksBeforeValue;  // 0
+$pairs[2]->format->spacesBeforeValue;      // null
+```
+
+`localhost` stands four spaces behind its colon. `6379` stands one line below its key and four columns right of it,
+because the spaces of a gap on a new line count from a base column, here the column of the key. `admin` has the usual
+spacing of one space, which the parser records as `null`.
+
+The node parsers read each gap with `AbstractNodeParser::readGap()`. It takes the whitespace, the spaces the dumper
+writes for `null` on the same line, the base column and the columns right of the base column the dumper writes for
+`null` on a new line. It returns `null` when the spaces match that usual spacing. The dumpers write the gap back with
+`WriteGapTrait::writeGap()`, which takes the same values and the spaces the syntax needs on the same line, such as the
+one space behind a `-`. The default formats hold `null` spaces, so an entry built in code gets the usual spacing. An
+entry that moves to another column keeps its gaps, because the spaces on a new line count from a column that moves
+with it, such as the column of its key.
+
+`stripAnchor()`, `stripTag()` and `stripNodeProperties()` return the whitespace behind each property they cut, and the
+parser of the entry or the document reads its gaps from that whitespace. The gap behind the last entry of a flow
+collection belongs to the collection. In `[1, 2 ]`, the `yaml` of the last item is ` 2`, and
+`FlowCollectionFormat::$spacesBeforeCloser` is `1`.
+[Formatting](../06-formatting.md#line-breaks-and-spaces-between-the-parts-of-an-entry) lists the gaps of each format.
 
 ## Tracking Changes
 
@@ -260,11 +312,11 @@ the lines back as one comment.
 ## Learn More
 
 - [Anchor Discovery](02-anchor-discovery.md): See how an alias finds its anchor and skips the nodes that can't hold it.
-- [Comments](../04-comments.md): See which node holds each comment of a file before you change how the parser cuts it.
-- [Contributing](../10-contributing.md): Set up the project and run the checks that a change to the code must pass.
-- [Formatting](../06-formatting.md): Look up what each format class records and which spellings it doesn't keep.
 - [Writing YAML](../03-writing.md): Make every dumper write its node again with `forceRecreate`, as the tests do.
+- [Comments](../04-comments.md): See which node holds each comment of a file before you change how the parser cuts it.
+- [Formatting](../06-formatting.md): Look up what each format class records and which spellings it doesn't keep.
 - [Supported YAML](../08-yaml-support.md): Check if a result that differs from `symfony/yaml` is a listed difference.
+- [Contributing](../10-contributing.md): Set up the project and run the checks that a change to the code must pass.
 
 ---
 

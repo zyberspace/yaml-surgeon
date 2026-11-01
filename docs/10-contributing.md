@@ -64,8 +64,7 @@ PHP-CS-Fixer and normalizes `composer.json`.
 
 ## What a Pull Request Needs
 
-A pull request needs a green `composer testall`. GitHub Actions runs the same checks on every pull request.
-`composer testall` checks five things:
+A pull request needs a green `composer testall`, which checks five things:
 
 - PHP-CS-Fixer finds no coding style issue, and `composer.json` is normalized and valid;
 - PHPStan passes at level `max`, for `src/` and `tests/`;
@@ -73,17 +72,19 @@ A pull request needs a green `composer testall`. GitHub Actions runs the same ch
 - The line coverage of `src/` is 100%;
 - Infection finds no change to the tested code that the tests miss.
 
+GitHub Actions runs the same checks on every push and pull request, except the check for 100% line coverage.
+
+**Line coverage** is the share of the lines in `src/` that at least one test executes. The tests must cover every
+line and every branch, including guard clauses and exceptions. `composer testall` fails when the line coverage is
+below 100%, and the coverage report in `quality/coverage/` marks the lines that no test executes. GitHub Actions
+sends the line coverage to [Codecov](https://codecov.io/gh/zyberspace/yaml-surgeon) instead, which fails its check
+when the line coverage goes down.
+
 [Infection](https://infection.github.io/) makes small changes to a copy of the code, such as turning a `<` into a
 `<=`, and runs the tests against each changed copy. `infection.json5` sets `minCoveredMsi` to `100`, so one change in
 a tested line that no test notices fails the run. Infection lists such a change as an escaped mutant in
 `quality/infection/infection.log`. Fix it with an assertion that notices the change. `infection.json5` ignores only
 changes that no test can ever notice, and each ignore has a comment that says why.
-
-**Line coverage** is the share of the lines in `src/` that at least one test executes. The tests must cover every
-line and every branch, including guard clauses and exceptions. `composer testall` fails when the line coverage is
-below 100%, and the coverage report in `quality/coverage/` marks the lines that no test executes. On a pull request,
-GitHub Actions sends the line coverage to [Codecov](https://codecov.io/gh/zyberspace/yaml-surgeon), which fails its
-check when the line coverage goes down.
 
 A parser decides how to read each byte of a file. A small change to the parser can make it read valid YAML in another
 way, and only the tests notice this. That is why the checks above are this strict.
@@ -98,7 +99,6 @@ and a `#[UsesClass]` attribute for every other class whose code the test runs:
 
 ```php
 #[CoversClass(YamlString::class)]
-#[UsesClass(YamlNode::class)]
 #[UsesClass(StringFormat::class)]
 #[UsesClass(YamlDocument::class)]
 final class AcmeStringTest extends TestCase
@@ -119,8 +119,9 @@ final class AcmeStringTest extends TestCase
 A test double from `createStub()` or `createMock()` replaces the public methods of its class, so it needs no
 `#[UsesClass]`. Its protected methods keep their real code. The edit of the string calls the protected
 `onChildNodeChanged()` method on its parent, and that method runs the code of `YamlDocument`, so the test needs
-`#[UsesClass(YamlDocument::class)]` although the document is a stub. The `parent` property of a stub is not set, so
-the test sets it to `null` before the edit reads it.
+`#[UsesClass(YamlDocument::class)]` although the document is a stub. An attribute for a class also covers the code of
+its parent classes, so `YamlNode` needs no attribute of its own. A stub is created without its constructor, so its
+`parent` property is not set, and the test sets it to `null` before the edit reads it.
 
 `vendor/bin/phpunit` runs without coverage and doesn't notice a missing attribute. `composer testall` collects the
 coverage, marks the test as risky with `This test executed code that is not listed as code to be covered or used` and
@@ -132,11 +133,13 @@ fails.
 `symfony/yaml` and the `yaml` extension, and expects the same data from all three. `symfony/yaml` can't read a file
 with more than one document, so the test compares its result with the first document only.
 
-`tests/Functional/DumperTest.php` dumps each fixture with the `forceRecreate` option from
-[Writing Every Node Again](03-writing.md#writing-every-node-again), so every node is written from its value and its
-format instead of being copied from the file, even though no node was changed. The test expects the file itself
-back, byte for byte. A `.recreated.yaml` file next to a fixture holds a different result, but only where a
-documented decision demands it, such as a spelling that YAML Surgeon doesn't keep. Document each new decision of that
+`tests/Functional/DumperTest.php` dumps each fixture twice. The first dump changes nothing and expects the file back
+byte for byte. This dump also covers the Markdown files in `tests/Functional/fixtures/frontmatter/`. The second dump
+uses the `forceRecreate` option from [Writing Every Node Again](03-writing.md#writing-every-node-again), so every
+node is written from its value and its format instead of being copied from the file. It expects the file itself
+back as well, unless a `.recreated.yaml` file holds a different result, such as `0003_numbers.recreated.yaml` next to
+`0003_numbers.yaml`. Such a file is allowed only where a documented decision demands it, such as a spelling that
+YAML Surgeon doesn't keep. Document each new decision of that
 kind in [Spellings YAML Surgeon Does Not Keep](06-formatting.md#spellings-yaml-surgeon-does-not-keep). When a fixture
 comes back wrong because of a bug in a dumper, fix the dumper instead of adding a `.recreated.yaml` file.
 
@@ -162,7 +165,8 @@ protected function onChildNodeChanged(): void
 
 `YamlNode::markAsChanged()` is `final`, so no node can stop the change flag on its way up. It calls
 `onChildNodeChanged()` on each parent, and `YamlDocument` overrides that hook to count its `$revision` up and to empty
-its anchor index. [Tracking Changes](internals/01-architecture.md#tracking-changes) lists every hook of `YamlNode`.
+its anchor index. [Tracking Changes](internals/01-architecture.md#tracking-changes) lists the hooks of `YamlNode`
+that let a node react to an edit.
 
 When your change needs a subclass to act at a point that has no hook yet, add a hook to the base class. Don't remove a
 `final` to change behavior, because the base class can then no longer enforce what every subclass has to do.
@@ -172,14 +176,15 @@ When your change needs a subclass to act at a point that has no hook yet, add a 
 The pages in `docs/` explain how to use the library, for readers who know PHP but not YAML Surgeon. The pages in
 `docs/internals/` explain the architecture to readers who want to change the parser or the dumper, or who want to
 know how YAML Surgeon works inside. When your change alters public behavior, an API or a message, update every page
-that shows it in the same pull request.
+that shows it and `README.md` in the same pull request.
 
 The pages follow the style of the [Symfony documentation][symfony-docs-standards]: second person, present tense and
 an example before each explanation. Use simple English, because many readers don't speak English as their first
-language, and explain each term where it first appears. Each page starts with a numbered table of contents and ends
-with a `## Learn More` section, followed by links to the previous and the next page. Each link in `## Learn More`
-carries one short sentence that says why a reader of this page would follow it. Run every example before you add it to
-a page.
+language, and explain each term where it first appears. Run every example before you add it to a page.
+
+Each page starts with a numbered table of contents and ends with a `## Learn More` section, followed by links to the
+previous and the next page. Each link in `## Learn More` carries one short sentence that says why a reader of this
+page would follow it.
 
 ## Learn More
 

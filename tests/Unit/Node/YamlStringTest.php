@@ -253,7 +253,11 @@ final class YamlStringTest extends TestCase
 
         $yamlString->data = $data;
 
-        $this->assertEquals($expectedFormat, $yamlString->format, 'The header should be able to write the data.');
+        $this->assertSame(
+            get_object_vars($expectedFormat),
+            get_object_vars($yamlString->format),
+            'The header should be able to write the data.',
+        );
     }
 
     /**

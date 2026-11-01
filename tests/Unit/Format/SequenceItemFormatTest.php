@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\Format;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Format\SequenceItemFormat;
 
 /**
@@ -15,205 +16,191 @@ use YamlSurgeon\Format\SequenceItemFormat;
 #[CoversClass(SequenceItemFormat::class)]
 final class SequenceItemFormatTest extends TestCase
 {
-    #[DataProvider('provideValidCombinationCases')]
-    public function testValidCombination(int $blankLinesBefore, string $whitespaceAfterIndicator): void
-    {
-        $format = new SequenceItemFormat()
-            ->withBlankLinesBefore($blankLinesBefore)
-            ->withWhitespaceAfterIndicator($whitespaceAfterIndicator)
-        ;
-
-        $this->assertSame(
-            $blankLinesBefore,
-            $format->blankLinesBefore,
-            'The format should keep the number of blank lines it was given.',
-        );
-        $this->assertSame(
-            $whitespaceAfterIndicator,
-            $format->whitespaceAfterIndicator,
-            'The format should keep the whitespace behind the indicator it was given.',
-        );
-    }
-
-    /**
-     * @return iterable<string, array{blankLinesBefore: int, whitespaceAfterIndicator: string}>
-     */
-    public static function provideValidCombinationCases(): iterable
-    {
-        yield 'the entry `- a`' => ['blankLinesBefore' => 0, 'whitespaceAfterIndicator' => ' '];
-
-        yield 'the entry `-   a`' => ['blankLinesBefore' => 0, 'whitespaceAfterIndicator' => '   '];
-
-        yield 'an entry behind blank lines' => ['blankLinesBefore' => 2, 'whitespaceAfterIndicator' => ' '];
-
-        yield 'a value below the indicator' => ['blankLinesBefore' => 0, 'whitespaceAfterIndicator' => "\n  "];
-
-        yield 'an entry without a value' => ['blankLinesBefore' => 0, 'whitespaceAfterIndicator' => ''];
-    }
-
-    #[DataProvider('provideInvalidCombinationCases')]
-    public function testInvalidCombination(
-        int $blankLinesBefore,
-        string $whitespaceAfterIndicator,
-        string $expectedMessage,
-    ): void {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
-
-        new SequenceItemFormat()
-            ->withBlankLinesBefore($blankLinesBefore)
-            ->withWhitespaceAfterIndicator($whitespaceAfterIndicator)
-        ;
-    }
-
-    /**
-     * @return iterable<string, array{
-     *     blankLinesBefore: int,
-     *     whitespaceAfterIndicator: string,
-     *     expectedMessage: string,
-     * }>
-     */
-    public static function provideInvalidCombinationCases(): iterable
-    {
-        yield 'a negative number of blank lines' => [
-            'blankLinesBefore' => -1,
-            'whitespaceAfterIndicator' => ' ',
-            'expectedMessage' => 'SequenceItemFormat $blankLinesBefore must not be negative.',
-        ];
-
-        yield 'the value behind the indicator' => [
-            'blankLinesBefore' => 0,
-            'whitespaceAfterIndicator' => ' a',
-            'expectedMessage' => 'SequenceItemFormat $whitespaceAfterIndicator must be whitespace only.',
-        ];
-    }
-
-    public function testWithBlankLinesBefore(): void
-    {
-        $format = new SequenceItemFormat()->withWhitespaceAfterIndicator('  ');
-
-        $newFormat = $format->withBlankLinesBefore(1);
-
-        $this->assertNotSame($format, $newFormat, 'withBlankLinesBefore() should return a new format.');
-        $this->assertSame(
-            1,
-            $newFormat->blankLinesBefore,
-            'The new format should carry the number of blank lines it was given.',
-        );
-        $this->assertSame(
-            '  ',
-            $newFormat->whitespaceAfterIndicator,
-            'withBlankLinesBefore() should keep the whitespace behind the indicator.',
-        );
-        $this->assertSame(0, $format->blankLinesBefore, 'The original format should not change.');
-    }
-
-    public function testWithBlankLinesBeforeGuardsAgainstANegativeNumber(): void
-    {
-        $format = new SequenceItemFormat();
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('SequenceItemFormat $blankLinesBefore must not be negative.');
-
-        $format->withBlankLinesBefore(-1);
-    }
-
-    public function testWithWhitespaceAfterIndicator(): void
-    {
-        $format = new SequenceItemFormat()->withBlankLinesBefore(1);
-
-        $newFormat = $format->withWhitespaceAfterIndicator("\n  ");
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceAfterIndicator() should return a new format.');
-        $this->assertSame(
-            "\n  ",
-            $newFormat->whitespaceAfterIndicator,
-            'The new format should carry the whitespace it was given.',
-        );
-        $this->assertSame(
-            1,
-            $newFormat->blankLinesBefore,
-            'withWhitespaceAfterIndicator() should keep the blank lines.',
-        );
-        $this->assertSame(' ', $format->whitespaceAfterIndicator, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceAfterIndicatorGuardsAgainstContent(): void
-    {
-        $format = new SequenceItemFormat();
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('SequenceItemFormat $whitespaceAfterIndicator must be whitespace only.');
-
-        $format->withWhitespaceAfterIndicator('a');
-    }
-
     public function testDefaultValues(): void
     {
         $format = new SequenceItemFormat();
 
         $this->assertSame(0, $format->blankLinesBefore, 'A new entry should follow the line above directly.');
-        $this->assertSame(' ', $format->whitespaceAfterIndicator, 'A new entry should have one space behind the "-".');
-        $this->assertFalse(
-            $format->isValueCommentBehindIndicator,
-            'The comment lines of a new value should stand in front of the "-".',
+        $this->assertSame(
+            0,
+            $format->lineBreaksBeforeProperties,
+            'The properties of a new value should stand on the line of the "-".',
         );
-        $this->assertFalse(
-            $format->isValueCommentInFrontOfProperties,
-            'The comment lines of a new value should not stand in front of its properties.',
+        $this->assertNull($format->spacesBeforeProperties, 'The properties of a new value should have usual spacing.');
+        $this->assertSame(
+            0,
+            $format->lineBreaksBetweenProperties,
+            'The anchor and the tag of a new value should stand on one line.',
+        );
+        $this->assertNull($format->spacesBetweenProperties, 'The anchor and the tag should have usual spacing.');
+        $this->assertSame(0, $format->lineBreaksBeforeValue, 'A new value should stand on the line of the "-".');
+        $this->assertNull($format->spacesBeforeValue, 'A new value should have usual spacing.');
+        $this->assertSame(
+            LineCommentPlacement::IN_FRONT_OF_ENTRY,
+            $format->valueCommentPlacement,
+            'The comment lines of a new value should stand in front of the "-".',
         );
         $this->assertFalse(
             $format->isValueTrailingCommentBehindIndicator,
             'The trailing comment of a new value should stand behind its properties.',
         );
-        $this->assertSame('', $format->whitespaceBeforeValue, 'A new value should have no whitespace below the "-".');
     }
 
-    public function testTheValueCommentAndTheWhitespaceBeforeTheValueAreKept(): void
+    #[DataProvider('provideEveryCountSetterKeepsItsValueCases')]
+    public function testEveryCountSetterKeepsItsValue(string $setter, string $property, int $value): void
     {
-        $format = new SequenceItemFormat()->withIsValueCommentBehindIndicator(true)->withWhitespaceBeforeValue("\n  ");
+        $format = new SequenceItemFormat();
 
-        $this->assertTrue(
-            $format->isValueCommentBehindIndicator,
-            'The format should keep the place of the comment lines it was given.',
+        $newFormat = $format->{$setter}($value);
+
+        $this->assertNotSame($format, $newFormat, 'The setter should return a new format.');
+        $this->assertSame($value, $newFormat->{$property}, 'The new format should carry the count it was given.');
+        $this->assertSame(
+            new SequenceItemFormat()->{$property},
+            $format->{$property},
+            'The original format should not change.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{setter: string, property: string, value: int}>
+     */
+    public static function provideEveryCountSetterKeepsItsValueCases(): iterable
+    {
+        $setters = [
+            'above the entry' => [
+                'setter' => 'withBlankLinesBefore',
+                'property' => 'blankLinesBefore',
+            ],
+            'in front of the properties' => [
+                'setter' => 'withLineBreaksBeforeProperties',
+                'property' => 'lineBreaksBeforeProperties',
+            ],
+            'between the properties' => [
+                'setter' => 'withLineBreaksBetweenProperties',
+                'property' => 'lineBreaksBetweenProperties',
+            ],
+            'in front of the value' => [
+                'setter' => 'withLineBreaksBeforeValue',
+                'property' => 'lineBreaksBeforeValue',
+            ],
+        ];
+        foreach ($setters as $name => $count) {
+            foreach ([0, 1, 2] as $value) {
+                yield $name.' '.$value => [
+                    'setter' => $count['setter'],
+                    'property' => $count['property'],
+                    'value' => $value,
+                ];
+            }
+        }
+    }
+
+    #[DataProvider('provideEveryCountSetterGuardsAgainstANegativeNumberCases')]
+    public function testEveryCountSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('SequenceItemFormat $%s must not be negative.', $property));
+
+        new SequenceItemFormat()->{$setter}(-1);
+    }
+
+    /**
+     * @return iterable<string, array{setter: string, property: string}>
+     */
+    public static function provideEveryCountSetterGuardsAgainstANegativeNumberCases(): iterable
+    {
+        yield 'above the entry' => [
+            'setter' => 'withBlankLinesBefore',
+            'property' => 'blankLinesBefore',
+        ];
+
+        yield 'in front of the properties' => [
+            'setter' => 'withLineBreaksBeforeProperties',
+            'property' => 'lineBreaksBeforeProperties',
+        ];
+
+        yield 'between the properties' => [
+            'setter' => 'withLineBreaksBetweenProperties',
+            'property' => 'lineBreaksBetweenProperties',
+        ];
+
+        yield 'in front of the value' => [
+            'setter' => 'withLineBreaksBeforeValue',
+            'property' => 'lineBreaksBeforeValue',
+        ];
+    }
+
+    #[DataProvider('provideEverySpacesSetterKeepsItsValueCases')]
+    public function testEverySpacesSetterKeepsItsValue(string $setter, string $property, ?int $value): void
+    {
+        $format = new SequenceItemFormat()->{$setter}(5);
+
+        $newFormat = $format->{$setter}($value);
+
+        $this->assertNotSame($format, $newFormat, 'The setter should return a new format.');
+        $this->assertSame($value, $newFormat->{$property}, 'The new format should carry the spaces it was given.');
+        $this->assertSame(5, $format->{$property}, 'The original format should not change.');
+    }
+
+    /**
+     * @return iterable<string, array{setter: string, property: string, value: null|int}>
+     */
+    public static function provideEverySpacesSetterKeepsItsValueCases(): iterable
+    {
+        $setters = [
+            'in front of the properties' => [
+                'setter' => 'withSpacesBeforeProperties',
+                'property' => 'spacesBeforeProperties',
+            ],
+            'between the properties' => [
+                'setter' => 'withSpacesBetweenProperties',
+                'property' => 'spacesBetweenProperties',
+            ],
+            'in front of the value' => [
+                'setter' => 'withSpacesBeforeValue',
+                'property' => 'spacesBeforeValue',
+            ],
+        ];
+        foreach ($setters as $name => $spaces) {
+            foreach (['usual' => null, 'negative' => -1, 'none' => 0, 'three' => 3] as $valueName => $value) {
+                yield $name.' '.$valueName => [
+                    'setter' => $spaces['setter'],
+                    'property' => $spaces['property'],
+                    'value' => $value,
+                ];
+            }
+        }
+    }
+
+    #[DataProvider('provideWithValueCommentPlacementCases')]
+    public function testWithValueCommentPlacement(LineCommentPlacement $placement): void
+    {
+        $format = new SequenceItemFormat();
+
+        $newFormat = $format->withValueCommentPlacement($placement);
+
+        $this->assertNotSame($format, $newFormat, 'withValueCommentPlacement() should return a new format.');
+        $this->assertSame(
+            $placement,
+            $newFormat->valueCommentPlacement,
+            'The new format should carry the place of the comment lines it was given.',
         );
         $this->assertSame(
-            "\n  ",
-            $format->whitespaceBeforeValue,
-            'The format should keep the whitespace in front of the value it was given.',
+            LineCommentPlacement::IN_FRONT_OF_ENTRY,
+            $format->valueCommentPlacement,
+            'The original format should not change.',
         );
     }
 
-    public function testWithIsValueCommentBehindIndicator(): void
+    /**
+     * @return iterable<string, array{placement: LineCommentPlacement}>
+     */
+    public static function provideWithValueCommentPlacementCases(): iterable
     {
-        $format = new SequenceItemFormat();
+        yield 'in front of properties' => ['placement' => LineCommentPlacement::IN_FRONT_OF_PROPERTIES];
 
-        $newFormat = $format->withIsValueCommentBehindIndicator(true);
-
-        $this->assertNotSame($format, $newFormat, 'withIsValueCommentBehindIndicator() should return a new format.');
-        $this->assertTrue(
-            $newFormat->isValueCommentBehindIndicator,
-            'The new format should carry the place of the comment lines it was given.',
-        );
-        $this->assertFalse($format->isValueCommentBehindIndicator, 'The original format should not change.');
-    }
-
-    public function testWithIsValueCommentInFrontOfProperties(): void
-    {
-        $format = new SequenceItemFormat();
-
-        $newFormat = $format->withIsValueCommentInFrontOfProperties(true);
-
-        $this->assertNotSame(
-            $format,
-            $newFormat,
-            'withIsValueCommentInFrontOfProperties() should return a new format.',
-        );
-        $this->assertTrue(
-            $newFormat->isValueCommentInFrontOfProperties,
-            'The new format should carry the place of the comment lines it was given.',
-        );
-        $this->assertFalse($format->isValueCommentInFrontOfProperties, 'The original format should not change.');
+        yield 'behind properties' => ['placement' => LineCommentPlacement::BEHIND_PROPERTIES];
     }
 
     public function testWithIsValueTrailingCommentBehindIndicator(): void
@@ -227,35 +214,7 @@ final class SequenceItemFormatTest extends TestCase
             $newFormat,
             'withIsValueTrailingCommentBehindIndicator() should return a new format.',
         );
-        $this->assertTrue(
-            $newFormat->isValueTrailingCommentBehindIndicator,
-            'The new format should carry the place of the trailing comment it was given.',
-        );
+        $this->assertTrue($newFormat->isValueTrailingCommentBehindIndicator, 'The new format should carry the value.');
         $this->assertFalse($format->isValueTrailingCommentBehindIndicator, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceBeforeValue(): void
-    {
-        $format = new SequenceItemFormat();
-
-        $newFormat = $format->withWhitespaceBeforeValue('  ');
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeValue() should return a new format.');
-        $this->assertSame(
-            '  ',
-            $newFormat->whitespaceBeforeValue,
-            'The new format should carry the whitespace it was given.',
-        );
-        $this->assertSame('', $format->whitespaceBeforeValue, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceBeforeValueGuardsAgainstContent(): void
-    {
-        $format = new SequenceItemFormat();
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('SequenceItemFormat $whitespaceBeforeValue must be whitespace only.');
-
-        $format->withWhitespaceBeforeValue('1');
     }
 }

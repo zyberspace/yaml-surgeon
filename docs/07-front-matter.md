@@ -51,6 +51,7 @@ $frontMatter->dataOnly;
 The parser splits the file into documents but parses a document only when you read a value from it. As long as you
 don't read a value from the second document, the parser never reads the Markdown as YAML. Read `dataOnly` on the
 front matter and not on `$documents`, because `$documents->dataOnly` parses every document, including the Markdown.
+When the Markdown is not valid YAML, `$documents->dataOnly` throws a `ParserException`.
 
 `$markdown->raw` returns the second document as it is in the file, without parsing it. This string starts with the
 `---` line that ends the front matter:
@@ -116,9 +117,11 @@ into two documents, so the number of documents alone doesn't prove that the file
 first document as it is in the file, and in a file with front matter, it starts with the `---` line that opens the
 front matter.
 
-The count comes first because `raw` reads the whole first document into a string, which is the whole Markdown in a
-file without front matter. Don't check `hasStartMarker` instead of `raw`. When only headings and blank lines stand
-above the first `---` line, the parser reads the headings as YAML comments in front of a start marker. Then
+The count comes first, because `raw` reads the whole first document into a string. In a file without a `---` line,
+that document is the whole Markdown.
+
+Don't check the `hasStartMarker` property of the first document instead of `raw`. When only headings and blank lines
+stand above the first `---` line, the parser reads the headings as YAML comments in front of a start marker. Then
 `hasStartMarker` is `true`, although the file has no front matter.
 
 ## Checking the Result

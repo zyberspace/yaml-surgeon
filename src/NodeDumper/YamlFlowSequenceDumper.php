@@ -7,6 +7,7 @@ namespace YamlSurgeon\NodeDumper;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\TrailingComment;
+use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlNode;
 
@@ -17,6 +18,7 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
 {
     use CopyFromSourceTrait;
     use WriteCommentsTrait;
+    use WriteGapTrait;
 
     public function willDump(): string
     {
@@ -42,7 +44,6 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
             throw new DumperException('YamlFlowSequenceDumper requires the node dumper collection to be set.');
         }
 
-        $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
         $format = $node->format;
         $lineIndent = $indent + $format->indentation;
         $line = str_repeat(' ', $column);
@@ -100,23 +101,48 @@ class YamlFlowSequenceDumper extends AbstractNodeDumper implements NodeDumperInt
             $canTakeComment = $endsInComment;
         }
 
-        // Comment lines end in a line break, so the padding behind them starts a line
-        $padding = $node->closingComment === null
-            ? $this->moveIndentation($format->paddingBeforeCloser, $shift)
-            : substr($this->moveIndentation("\n".$format->paddingBeforeCloser, $shift), 1);
-
+        // The gap in front of the closer counts from the holder of the sequence. A closing comment ends in a line
+        // break, which counts toward the gap behind it, so the closer starts a line below it.
+        $lastItem = array_last($node->data);
+        $isLastLineEnded = $isLineEnded || (
+            $lastItem !== null
+            && !$format->hasTrailingComma
+            && (
+                $this->endsInComment($lastItem, $options->forceRecreate)
+                || (
+                    $lastItem->value instanceof YamlFlowMapping
+                    && !$lastItem->value->format->hasBraces
+                    && array_first($lastItem->value->data)?->value->trailingComment !== null
+                )
+            )
+        );
+        $closerIndentation = str_repeat(' ', max(0, $indent + ($format->spacesBeforeCloser ?? 0)));
+        // The line break that ends the comment of an empty entry counts toward the gap in front of a closing comment.
+        // A closing comment stands behind the opener or the last comma only where it can't be read as the comment of
+        // an entry.
         if ($node->closingComment !== null) {
-            $comment = $format->paddingBeforeClosingComment
-                .$this->writeLineComment($node->closingComment, \strlen(array_last(explode("\n", $padding))));
+            yield str_repeat("\n", match (true) {
+                $line === '' => max(0, $format->lineBreaksBeforeClosingComment - 1),
+                $isLineEnded || !$canTakeComment => max(1, $format->lineBreaksBeforeClosingComment),
+                default => $format->lineBreaksBeforeClosingComment,
+            }).$this->writeLineComment($node->closingComment, \strlen($closerIndentation));
 
-            yield $this->breakLineInFront($comment, $isLineEnded, $canTakeComment, $lineIndent);
+            yield str_repeat("\n", max(0, $format->lineBreaksBeforeCloser - 1)).$closerIndentation.']';
 
-            $isLineEnded = false;
+            return;
         }
-        if ($isLineEnded && !str_contains($padding, "\n")) {
-            $padding = "\n".str_repeat(' ', $indent);
-        }
 
-        yield $padding.']';
+        yield match (true) {
+            $line === '' => str_repeat("\n", max(0, $format->lineBreaksBeforeCloser - 1)).$closerIndentation,
+            $isLastLineEnded && $format->lineBreaksBeforeCloser === 0 => "\n".str_repeat(' ', $indent),
+            default => $this->writeGap(
+                lineBreaks: $format->lineBreaksBeforeCloser,
+                spaces: $format->spacesBeforeCloser,
+                sameLineSpaces: 0,
+                minimumSpaces: 0,
+                baseColumn: $indent,
+                newLineSpaces: 0,
+            ),
+        }.']';
     }
 }

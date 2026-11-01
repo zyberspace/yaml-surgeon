@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Node\TrailingComment;
@@ -63,18 +64,25 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         // The cut comment lines ended with their line break, so the rest starts on a new line
         $firstLineColumn = $entryYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
-        $whitespaceBeforeLineComment = $lineComment === null ? '' : $this->readBlankLinesInFront($yaml);
+        $whitespaceInFrontOfComment = $lineComment === null ? '' : $this->readBlankLinesInFront($yaml);
 
         // An entry has no indicator of its own, so only whitespace surrounds its value
         $text = (string) $entryYaml;
         $valueText = trim($text);
-        $whitespaceBefore = substr($text, 0, \strlen($text) - \strlen(ltrim($text)));
-        $whitespaceAfter = substr($text, \strlen($whitespaceBefore) + \strlen($valueText));
+        $whitespaceInFront = substr($text, 0, \strlen($text) - \strlen(ltrim($text)));
+        $whitespaceBeforeComma = substr($text, \strlen($whitespaceInFront) + \strlen($valueText));
 
-        $valueStart = $entryYaml->start + \strlen($whitespaceBefore);
+        $valueStart = $entryYaml->start + \strlen($whitespaceInFront);
         $valueYaml = $entryYaml->newFromSelf($valueStart, \strlen($valueText));
 
-        [$nodeYaml] = $this->stripNodeProperties($valueYaml, true, true);
+        [
+            $nodeYaml,
+            $anchor,
+            $tag,
+            ,
+            $whitespaceBetweenProperties,
+            $whitespaceBehindProperties,
+        ] = $this->stripNodeProperties($valueYaml, true, true);
         $valueParser = $this->resolveValueParser($nodeYaml);
 
         // The comment lines in front of the entry belong to the value. The value can also have its own comment lines,
@@ -83,14 +91,14 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         $valueLineComment = $ownLineComment === null ? $lineComment : null;
 
         // A value below its properties or its comment lines keeps the whitespace in front of it. The whitespace in
-        // front of any other value is part of $whitespaceBefore, so this whitespace is empty.
+        // front of any other value is part of $whitespaceInFront, so this whitespace is empty.
         $valueLine = $valueContentYaml->firstLine ?? '';
-        $whitespaceBeforeValue = substr($valueLine, 0, strspn($valueLine, ' '));
+        $whitespaceInFrontOfValue = str_repeat(' ', strspn($valueLine, ' '));
         if ($ownLineComment === null) {
-            $whitespaceBeforeValue = $nodeYaml->newFromSelf(
+            $whitespaceInFrontOfValue = $nodeYaml->newFromSelf(
                 $nodeYaml->start,
                 $valueContentYaml->start - $nodeYaml->start,
-            )->read().$whitespaceBeforeValue;
+            )->read().$whitespaceInFrontOfValue;
         }
 
         // The comment behind the comma describes this entry, but the YAML string of this entry ends at the comma
@@ -113,14 +121,74 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
 
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, $valueOptions);
 
+        // The gaps in front of the entry and its comma count from the holder of the sequence, and the gaps behind the
+        // properties from the column of the entry. Comment lines hold the blank lines around them, so what follows
+        // them takes the indentation of its line.
+        $holderColumn = $this->readParentIndentOption($options);
+        $entryIndentation = $this->readEntryIndentationOption($options);
+        $entryColumn = $this->columnOf($entryYaml, $valueStart, $firstLineColumn);
+        $isBehindOpener = $yaml->start === 0
+            || \in_array($yaml->newFromSelf($yaml->start - 1, 1)->read(), ['[', '{'], true);
+        $beforeGap = $this->readGap(
+            whitespace: $whitespaceInFront,
+            sameLineSpaces: $isBehindOpener ? 0 : 1,
+            baseColumn: $holderColumn,
+            newLineSpaces: $entryIndentation,
+        );
+        if ($lineComment !== null) {
+            $spaces = \strlen($whitespaceInFront) - $holderColumn;
+            $beforeGap = [
+                substr_count($whitespaceInFrontOfComment, "\n"),
+                $spaces === $entryIndentation ? null : $spaces,
+            ];
+        }
+        $hasProperties = $anchor !== null || $tag !== null;
+        $betweenGap = $anchor !== null && $tag !== null
+            ? $this->readGap(
+                whitespace: $whitespaceBetweenProperties,
+                sameLineSpaces: 1,
+                baseColumn: $entryColumn,
+                newLineSpaces: 2,
+            )
+            : [0, null];
+        $valueGap = [0, null];
+        if ($ownLineComment !== null) {
+            $spaces = \strlen($whitespaceInFrontOfValue) - $entryColumn;
+            $valueGap = [str_contains($whitespaceBehindProperties, "\n") ? 1 : 0, $spaces === 2 ? null : $spaces];
+        } elseif ($hasProperties) {
+            $valueGap = $this->readGap(
+                whitespace: $whitespaceBehindProperties.$whitespaceInFrontOfValue,
+                sameLineSpaces: 1,
+                baseColumn: $entryColumn,
+                newLineSpaces: 2,
+            );
+        }
+        $isFollowedByComma = $yaml->newFromSelf($yaml->start + $yaml->length, 1)->read() === ',';
+        $commaGap = $isFollowedByComma
+            ? $this->readGap(
+                whitespace: $whitespaceBeforeComma,
+                sameLineSpaces: 0,
+                baseColumn: $holderColumn,
+                newLineSpaces: 0,
+            )
+            : [0, null];
+
         $item = new YamlFlowSequenceItem(
             $value,
             format: new FlowSequenceItemFormat()
-                ->withWhitespaceBeforeLineComment($whitespaceBeforeLineComment)
-                ->withWhitespaceBefore($whitespaceBefore)
-                ->withIsValueCommentBehindProperties($ownLineComment !== null)
-                ->withWhitespaceBeforeValue($whitespaceBeforeValue)
-                ->withWhitespaceAfter($whitespaceAfter),
+                ->withLineBreaksBefore($beforeGap[0])
+                ->withSpacesBefore($beforeGap[1])
+                ->withLineBreaksBetweenProperties($betweenGap[0])
+                ->withSpacesBetweenProperties($betweenGap[1])
+                ->withLineBreaksBeforeValue($valueGap[0])
+                ->withSpacesBeforeValue($valueGap[1])
+                ->withLineBreaksBeforeComma($commaGap[0])
+                ->withSpacesBeforeComma($commaGap[1])
+                ->withValueCommentPlacement(
+                    $ownLineComment === null
+                        ? LineCommentPlacement::IN_FRONT_OF_ENTRY
+                        : LineCommentPlacement::BEHIND_PROPERTIES,
+                ),
             lineComment: $valueLineComment === null ? $lineComment : null,
             parent: $parent,
             yaml: $yaml,
@@ -128,6 +196,27 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         $setValueParent($item);
 
         return $item;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @throws ParserException If the option is set but not an integer.
+     */
+    private function readParentIndentOption(array $options): int
+    {
+        // A root collection counts from the start of the line
+        $parentIndent = $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0;
+
+        if (!\is_int($parentIndent)) {
+            throw new ParserException(\sprintf(
+                'Option "%s" of the YamlFlowSequenceItemParser has to be an integer, %s given.',
+                YamlStringParser::OPTION_PARENT_INDENT,
+                get_debug_type($parentIndent),
+            ));
+        }
+
+        return $parentIndent;
     }
 
     /**

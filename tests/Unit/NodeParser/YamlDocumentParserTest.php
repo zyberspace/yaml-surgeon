@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\BlockCollectionInterface;
 use YamlSurgeon\BlockParser\BlockInterface;
 use YamlSurgeon\BlockParser\BlockParserInterface;
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Node\Anchor;
@@ -962,7 +963,7 @@ final class YamlDocumentParserTest extends TestCase
         string $nodeClass,
         ?string $expectedComment,
         string $expectedRootNode,
-        string $expectedWhitespaceAfterHeader,
+        DocumentFormat $expectedFormat,
     ): void {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
@@ -988,9 +989,9 @@ final class YamlDocumentParserTest extends TestCase
             'The root node should start on the line below the comment.',
         );
         $this->assertSame(
-            $expectedWhitespaceAfterHeader,
-            $document->format->whitespaceAfterHeader,
-            'The document should hold the indentation of the line below the comment.',
+            get_object_vars($expectedFormat),
+            get_object_vars($document->format),
+            'The document should count the line below the comment and hold its indentation.',
         );
     }
 
@@ -1001,7 +1002,7 @@ final class YamlDocumentParserTest extends TestCase
      *     nodeClass: class-string<YamlNode<mixed>>,
      *     expectedComment: null|string,
      *     expectedRootNode: string,
-     *     expectedWhitespaceAfterHeader: string,
+     *     expectedFormat: DocumentFormat,
      * }>
      */
     public static function provideACommentBehindABareMarkerGoesToTheDocumentCases(): iterable
@@ -1016,7 +1017,7 @@ final class YamlDocumentParserTest extends TestCase
             'nodeClass' => YamlMapping::class,
             'expectedComment' => 'c',
             'expectedRootNode' => "a: 1\n",
-            'expectedWhitespaceAfterHeader' => '',
+            'expectedFormat' => new DocumentFormat(),
         ];
 
         yield 'a sequence below a directive' => [
@@ -1030,7 +1031,7 @@ final class YamlDocumentParserTest extends TestCase
             'nodeClass' => YamlSequence::class,
             'expectedComment' => 'c',
             'expectedRootNode' => "- a\n",
-            'expectedWhitespaceAfterHeader' => '',
+            'expectedFormat' => new DocumentFormat(),
         ];
 
         yield 'an indented mapping below a comment spanning lines' => [
@@ -1044,7 +1045,7 @@ final class YamlDocumentParserTest extends TestCase
             'nodeClass' => YamlMapping::class,
             'expectedComment' => "c\nd",
             'expectedRootNode' => "  a: 1\n",
-            'expectedWhitespaceAfterHeader' => '  ',
+            'expectedFormat' => new DocumentFormat()->withSpacesBeforeRootNode(2),
         ];
 
         yield 'a scalar, which can have a trailing comment of its own' => [
@@ -1057,7 +1058,7 @@ final class YamlDocumentParserTest extends TestCase
             'nodeClass' => YamlString::class,
             'expectedComment' => 'c',
             'expectedRootNode' => "foo\n",
-            'expectedWhitespaceAfterHeader' => '',
+            'expectedFormat' => new DocumentFormat(),
         ];
 
         yield 'a mapping below its tag' => [
@@ -1071,7 +1072,7 @@ final class YamlDocumentParserTest extends TestCase
             'nodeClass' => YamlMapping::class,
             'expectedComment' => 'c',
             'expectedRootNode' => "a: 1\n",
-            'expectedWhitespaceAfterHeader' => '',
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeProperties(1),
         ];
 
         yield 'a comment behind the tag below the marker' => [
@@ -1085,7 +1086,7 @@ final class YamlDocumentParserTest extends TestCase
             'nodeClass' => YamlMapping::class,
             'expectedComment' => null,
             'expectedRootNode' => "a: 1\n",
-            'expectedWhitespaceAfterHeader' => '',
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeProperties(1),
         ];
 
         yield 'an empty root node' => [
@@ -1094,7 +1095,7 @@ final class YamlDocumentParserTest extends TestCase
             'nodeClass' => YamlNull::class,
             'expectedComment' => 'c',
             'expectedRootNode' => '',
-            'expectedWhitespaceAfterHeader' => '',
+            'expectedFormat' => new DocumentFormat(),
         ];
 
         yield 'an empty root node at the end of the file' => [
@@ -1103,7 +1104,7 @@ final class YamlDocumentParserTest extends TestCase
             'nodeClass' => YamlNull::class,
             'expectedComment' => 'c',
             'expectedRootNode' => '',
-            'expectedWhitespaceAfterHeader' => '',
+            'expectedFormat' => new DocumentFormat(),
         ];
     }
 
@@ -1303,7 +1304,7 @@ final class YamlDocumentParserTest extends TestCase
     public function testTheSpacesBehindTheMarkerAreRecorded(
         string $yaml,
         string $header,
-        string $expectedWhitespace,
+        DocumentFormat $expectedFormat,
     ): void {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
@@ -1319,33 +1320,45 @@ final class YamlDocumentParserTest extends TestCase
 
         $this->assertInstanceOf(YamlDocument::class, $document);
         $this->assertSame(
-            $expectedWhitespace,
-            $document->format->whitespaceBehindStartMarker,
+            get_object_vars($expectedFormat),
+            get_object_vars($document->format),
             'The format should hold the spaces between "---" and a root node on the same line.',
         );
     }
 
     /**
-     * @return iterable<string, array{yaml: string, header: string, expectedWhitespace: string}>
+     * @return iterable<string, array{yaml: string, header: string, expectedFormat: DocumentFormat}>
      */
     public static function provideTheSpacesBehindTheMarkerAreRecordedCases(): iterable
     {
-        yield 'one space' => ['yaml' => "--- foo\n", 'header' => '--- ', 'expectedWhitespace' => ' '];
+        yield 'one space' => [
+            'yaml' => "--- foo\n",
+            'header' => '--- ',
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeRootNode(0),
+        ];
 
-        yield 'several spaces' => ['yaml' => "---   foo\n", 'header' => '---   ', 'expectedWhitespace' => '   '];
+        yield 'several spaces' => [
+            'yaml' => "---   foo\n",
+            'header' => '---   ',
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeRootNode(0)->withSpacesBeforeRootNode(3),
+        ];
 
         yield 'below a directive' => [
             'yaml' => "%YAML 1.2\n--- foo\n",
             'header' => "%YAML 1.2\n--- ",
-            'expectedWhitespace' => ' ',
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeRootNode(0),
         ];
 
-        yield 'spaces at the end of the file' => ['yaml' => '--- ', 'header' => '--- ', 'expectedWhitespace' => ''];
+        yield 'spaces at the end of the file' => [
+            'yaml' => '--- ',
+            'header' => '--- ',
+            'expectedFormat' => new DocumentFormat(),
+        ];
 
         yield 'spaces at the end of the line' => [
             'yaml' => "--- \nfoo\n",
             'header' => "--- \n",
-            'expectedWhitespace' => '',
+            'expectedFormat' => new DocumentFormat(),
         ];
     }
 
@@ -1430,7 +1443,7 @@ final class YamlDocumentParserTest extends TestCase
      * @param array{
      *     startMarkerLineComment: ?string,
      *     startMarkerTrailingComment: ?string,
-     *     whitespaceBehindStartMarker: string,
+     *     lineBreaksBeforeRootNode: int,
      *     endMarkerTrailingComment: ?string,
      *     endMarkerClosingComment: ?string,
      *     rootNode: string,
@@ -1466,7 +1479,7 @@ final class YamlDocumentParserTest extends TestCase
             [
                 'startMarkerLineComment' => $document->startMarkerLineComment?->text,
                 'startMarkerTrailingComment' => $document->startMarkerTrailingComment?->text,
-                'whitespaceBehindStartMarker' => $document->format->whitespaceBehindStartMarker,
+                'lineBreaksBeforeRootNode' => $document->format->lineBreaksBeforeRootNode,
                 'endMarkerTrailingComment' => $document->endMarkerTrailingComment?->text,
                 'endMarkerClosingComment' => $document->endMarkerClosingComment?->text,
                 'rootNode' => (string) $document->data->yaml,
@@ -1485,7 +1498,7 @@ final class YamlDocumentParserTest extends TestCase
      *     expected: array{
      *         startMarkerLineComment: ?string,
      *         startMarkerTrailingComment: ?string,
-     *         whitespaceBehindStartMarker: string,
+     *         lineBreaksBeforeRootNode: int,
      *         endMarkerTrailingComment: ?string,
      *         endMarkerClosingComment: ?string,
      *         rootNode: string,
@@ -1503,7 +1516,7 @@ final class YamlDocumentParserTest extends TestCase
             'expected' => [
                 'startMarkerLineComment' => null,
                 'startMarkerTrailingComment' => null,
-                'whitespaceBehindStartMarker' => '',
+                'lineBreaksBeforeRootNode' => 1,
                 'endMarkerTrailingComment' => null,
                 'endMarkerClosingComment' => null,
                 'rootNode' => "\n# c\nbar\n",
@@ -1519,7 +1532,7 @@ final class YamlDocumentParserTest extends TestCase
             'expected' => [
                 'startMarkerLineComment' => null,
                 'startMarkerTrailingComment' => null,
-                'whitespaceBehindStartMarker' => ' ',
+                'lineBreaksBeforeRootNode' => 0,
                 'endMarkerTrailingComment' => null,
                 'endMarkerClosingComment' => null,
                 'rootNode' => "bar\n",
@@ -1535,7 +1548,7 @@ final class YamlDocumentParserTest extends TestCase
             'expected' => [
                 'startMarkerLineComment' => null,
                 'startMarkerTrailingComment' => 'a',
-                'whitespaceBehindStartMarker' => '',
+                'lineBreaksBeforeRootNode' => 1,
                 'endMarkerTrailingComment' => null,
                 'endMarkerClosingComment' => null,
                 'rootNode' => '',
@@ -1551,7 +1564,7 @@ final class YamlDocumentParserTest extends TestCase
             'expected' => [
                 'startMarkerLineComment' => null,
                 'startMarkerTrailingComment' => null,
-                'whitespaceBehindStartMarker' => '',
+                'lineBreaksBeforeRootNode' => 1,
                 'endMarkerTrailingComment' => 'e',
                 'endMarkerClosingComment' => null,
                 'rootNode' => "bar\n",
@@ -1613,8 +1626,7 @@ final class YamlDocumentParserTest extends TestCase
         string $yaml,
         string $header,
         string $nodeClass,
-        string $expectedWhitespaceAfterHeader,
-        string $expectedWhitespaceBeforeRootNode,
+        DocumentFormat $expectedFormat,
     ): void {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
@@ -1630,14 +1642,9 @@ final class YamlDocumentParserTest extends TestCase
 
         $this->assertInstanceOf(YamlDocument::class, $document);
         $this->assertSame(
-            $expectedWhitespaceAfterHeader,
-            $document->format->whitespaceAfterHeader,
-            'The document should hold the whitespace between the header and the root node or its properties.',
-        );
-        $this->assertSame(
-            $expectedWhitespaceBeforeRootNode,
-            $document->format->whitespaceBeforeRootNode,
-            'The document should hold the whitespace in front of a root node below its properties or comment lines.',
+            get_object_vars($expectedFormat),
+            get_object_vars($document->format),
+            'The document should count the gaps in front of the root node and its properties.',
         );
     }
 
@@ -1646,8 +1653,7 @@ final class YamlDocumentParserTest extends TestCase
      *     yaml: string,
      *     header: string,
      *     nodeClass: class-string<YamlNode<mixed>>,
-     *     expectedWhitespaceAfterHeader: string,
-     *     expectedWhitespaceBeforeRootNode: string,
+     *     expectedFormat: DocumentFormat,
      * }>
      */
     public static function provideTheWhitespaceInFrontOfTheRootNodeIsRecordedCases(): iterable
@@ -1656,8 +1662,7 @@ final class YamlDocumentParserTest extends TestCase
             'yaml' => "--- foo\n",
             'header' => '--- ',
             'nodeClass' => YamlString::class,
-            'expectedWhitespaceAfterHeader' => '',
-            'expectedWhitespaceBeforeRootNode' => '',
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeRootNode(0),
         ];
 
         yield 'an indented scalar below the marker' => [
@@ -1668,16 +1673,14 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "---\n",
             'nodeClass' => YamlString::class,
-            'expectedWhitespaceAfterHeader' => '  ',
-            'expectedWhitespaceBeforeRootNode' => '',
+            'expectedFormat' => new DocumentFormat()->withSpacesBeforeRootNode(2),
         ];
 
         yield 'a scalar below a blank line without a header' => [
             'yaml' => "\nfoo\n",
             'header' => '',
             'nodeClass' => YamlString::class,
-            'expectedWhitespaceAfterHeader' => "\n",
-            'expectedWhitespaceBeforeRootNode' => '',
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeRootNode(2),
         ];
 
         yield 'an indented scalar below its comment lines' => [
@@ -1690,8 +1693,9 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "---\n",
             'nodeClass' => YamlString::class,
-            'expectedWhitespaceAfterHeader' => '',
-            'expectedWhitespaceBeforeRootNode' => '  ',
+            'expectedFormat' => new DocumentFormat()
+                ->withSpacesBeforeRootNode(2)
+                ->withRootNodeCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES),
         ];
 
         yield 'an indented scalar below its tag' => [
@@ -1702,16 +1706,14 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => '--- ',
             'nodeClass' => YamlString::class,
-            'expectedWhitespaceAfterHeader' => '',
-            'expectedWhitespaceBeforeRootNode' => '  ',
+            'expectedFormat' => new DocumentFormat()->withSpacesBeforeRootNode(2),
         ];
 
         yield 'an indented scalar below its tag and a blank line' => [
             'yaml' => "--- !t\n\n  foo\n",
             'header' => '--- ',
             'nodeClass' => YamlString::class,
-            'expectedWhitespaceAfterHeader' => '',
-            'expectedWhitespaceBeforeRootNode' => "\n  ",
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeRootNode(2)->withSpacesBeforeRootNode(2),
         ];
 
         yield 'an indented scalar below its anchor and its tag' => [
@@ -1722,24 +1724,48 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => '--- ',
             'nodeClass' => YamlString::class,
-            'expectedWhitespaceAfterHeader' => '',
-            'expectedWhitespaceBeforeRootNode' => '  ',
+            'expectedFormat' => new DocumentFormat()->withSpacesBeforeRootNode(2),
+        ];
+
+        yield 'a scalar below a comment behind its tag' => [
+            'yaml' => <<<'YAML'
+                --- !t # c
+                foo
+
+                YAML,
+            'header' => '--- ',
+            'nodeClass' => YamlString::class,
+            'expectedFormat' => new DocumentFormat()
+                ->withLineBreaksBeforeProperties(0)
+                ->withLineBreaksBeforeRootNode(0),
+        ];
+
+        yield 'a tag below the anchor on the marker line' => [
+            'yaml' => <<<'YAML'
+                --- &a
+                !t foo
+
+                YAML,
+            'header' => '--- ',
+            'nodeClass' => YamlString::class,
+            'expectedFormat' => new DocumentFormat()
+                ->withLineBreaksBeforeProperties(0)
+                ->withLineBreaksBetweenProperties(1)
+                ->withLineBreaksBeforeRootNode(0),
         ];
 
         yield 'a scalar below two blank lines without a header' => [
             'yaml' => "\n\nfoo\n",
             'header' => '',
             'nodeClass' => YamlString::class,
-            'expectedWhitespaceAfterHeader' => "\n\n",
-            'expectedWhitespaceBeforeRootNode' => '',
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeRootNode(3),
         ];
 
         yield 'a scalar behind its tag' => [
             'yaml' => "--- !t foo\n",
             'header' => '--- ',
             'nodeClass' => YamlString::class,
-            'expectedWhitespaceAfterHeader' => '',
-            'expectedWhitespaceBeforeRootNode' => '',
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeRootNode(0),
         ];
 
         yield 'an indented tag below the marker' => [
@@ -1751,8 +1777,10 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "---\n",
             'nodeClass' => YamlString::class,
-            'expectedWhitespaceAfterHeader' => "\n  ",
-            'expectedWhitespaceBeforeRootNode' => '',
+            'expectedFormat' => new DocumentFormat()
+                ->withLineBreaksBeforeProperties(2)
+                ->withSpacesBeforeProperties(2)
+                ->withLineBreaksBeforeRootNode(0),
         ];
 
         yield 'an indented mapping below the marker' => [
@@ -1765,8 +1793,7 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "---\n",
             'nodeClass' => YamlMapping::class,
-            'expectedWhitespaceAfterHeader' => '  ',
-            'expectedWhitespaceBeforeRootNode' => '',
+            'expectedFormat' => new DocumentFormat()->withSpacesBeforeRootNode(2),
         ];
 
         yield 'an indented mapping below its tag below a blank line' => [
@@ -1779,8 +1806,10 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "---\n",
             'nodeClass' => YamlMapping::class,
-            'expectedWhitespaceAfterHeader' => "\n  ",
-            'expectedWhitespaceBeforeRootNode' => '  ',
+            'expectedFormat' => new DocumentFormat()
+                ->withLineBreaksBeforeProperties(2)
+                ->withSpacesBeforeProperties(2)
+                ->withSpacesBeforeRootNode(2),
         ];
 
         yield 'an indented mapping below its tag and a blank line' => [
@@ -1792,8 +1821,7 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => '--- ',
             'nodeClass' => YamlMapping::class,
-            'expectedWhitespaceAfterHeader' => '',
-            'expectedWhitespaceBeforeRootNode' => '  ',
+            'expectedFormat' => new DocumentFormat()->withSpacesBeforeRootNode(2),
         ];
 
         yield 'an indented mapping below a comment behind its anchor' => [
@@ -1804,8 +1832,7 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => '--- ',
             'nodeClass' => YamlMapping::class,
-            'expectedWhitespaceAfterHeader' => '',
-            'expectedWhitespaceBeforeRootNode' => '  ',
+            'expectedFormat' => new DocumentFormat()->withSpacesBeforeRootNode(2),
         ];
 
         yield 'a mapping below its tag below a comment behind the marker' => [
@@ -1817,16 +1844,14 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "--- # c\n",
             'nodeClass' => YamlMapping::class,
-            'expectedWhitespaceAfterHeader' => '',
-            'expectedWhitespaceBeforeRootNode' => '',
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeProperties(1),
         ];
 
         yield 'an empty root node' => [
             'yaml' => "---\n\n",
             'header' => "---\n",
             'nodeClass' => YamlNull::class,
-            'expectedWhitespaceAfterHeader' => '',
-            'expectedWhitespaceBeforeRootNode' => '',
+            'expectedFormat' => new DocumentFormat(),
         ];
 
         yield 'an indented tag of an empty root node below the marker' => [
@@ -1838,8 +1863,62 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "---\n",
             'nodeClass' => YamlNull::class,
-            'expectedWhitespaceAfterHeader' => "\n  ",
-            'expectedWhitespaceBeforeRootNode' => '',
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeProperties(2)->withSpacesBeforeProperties(2),
+        ];
+
+        yield 'a scalar indented below a blank line below the marker' => [
+            'yaml' => <<<'YAML'
+                ---
+
+                  foo
+
+                YAML,
+            'header' => "---\n",
+            'nodeClass' => YamlString::class,
+            'expectedFormat' => new DocumentFormat()->withLineBreaksBeforeRootNode(2)->withSpacesBeforeRootNode(2),
+        ];
+
+        yield 'a tag and a scalar each indented on a line of their own' => [
+            'yaml' => <<<'YAML'
+                ---
+                  !t
+
+                    foo
+
+                YAML,
+            'header' => "---\n",
+            'nodeClass' => YamlString::class,
+            'expectedFormat' => new DocumentFormat()
+                ->withLineBreaksBeforeProperties(1)
+                ->withSpacesBeforeProperties(2)
+                ->withLineBreaksBeforeRootNode(2)
+                ->withSpacesBeforeRootNode(4),
+        ];
+
+        yield 'a scalar indented below its comment lines and a blank line' => [
+            'yaml' => <<<'YAML'
+                ---
+                # c
+
+                  foo
+
+                YAML,
+            'header' => "---\n",
+            'nodeClass' => YamlString::class,
+            'expectedFormat' => new DocumentFormat()
+                ->withSpacesBeforeRootNode(2)
+                ->withRootNodeCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES),
+        ];
+
+        yield 'a mapping indented below its tag on the marker line' => [
+            'yaml' => <<<'YAML'
+                --- !t
+                  a: 1
+
+                YAML,
+            'header' => '--- ',
+            'nodeClass' => YamlMapping::class,
+            'expectedFormat' => new DocumentFormat()->withSpacesBeforeRootNode(2),
         ];
     }
 
@@ -1848,8 +1927,7 @@ final class YamlDocumentParserTest extends TestCase
         string $yaml,
         string $header,
         string $nodeClass,
-        string $expectedWhitespaceAfterHeader,
-        string $expectedWhitespaceBeforeRootNode,
+        DocumentFormat $expectedFormat,
     ): void {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
@@ -1864,19 +1942,10 @@ final class YamlDocumentParserTest extends TestCase
         );
 
         $this->assertInstanceOf(YamlDocument::class, $document);
-        $this->assertTrue(
-            $document->format->isRootNodeCommentInFrontOfProperties,
-            'The document should record that the comment lines stand in front of the properties.',
-        );
         $this->assertSame(
-            $expectedWhitespaceAfterHeader,
-            $document->format->whitespaceAfterHeader,
-            'The document should hold the indentation of the properties below the comment lines.',
-        );
-        $this->assertSame(
-            $expectedWhitespaceBeforeRootNode,
-            $document->format->whitespaceBeforeRootNode,
-            'The document should hold the whitespace in front of the root node below its properties.',
+            get_object_vars($expectedFormat),
+            get_object_vars($document->format),
+            'The document should record the comment lines in front of the properties and the gaps around them.',
         );
         $this->assertSame('c', $document->data->lineComment?->text, 'The root node should hold the comment.');
     }
@@ -1886,8 +1955,7 @@ final class YamlDocumentParserTest extends TestCase
      *     yaml: string,
      *     header: string,
      *     nodeClass: class-string<YamlNode<mixed>>,
-     *     expectedWhitespaceAfterHeader: string,
-     *     expectedWhitespaceBeforeRootNode: string,
+     *     expectedFormat: DocumentFormat,
      * }>
      */
     public static function provideACommentAboveTheRootTagIsRecordedCases(): iterable
@@ -1904,8 +1972,11 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => "---\n",
             'nodeClass' => YamlString::class,
-            'expectedWhitespaceAfterHeader' => '  ',
-            'expectedWhitespaceBeforeRootNode' => '  ',
+            'expectedFormat' => new DocumentFormat()
+                ->withLineBreaksBeforeProperties(1)
+                ->withSpacesBeforeProperties(2)
+                ->withSpacesBeforeRootNode(2)
+                ->withRootNodeCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES),
         ];
 
         yield 'a mapping without a header' => [
@@ -1917,8 +1988,9 @@ final class YamlDocumentParserTest extends TestCase
                 YAML,
             'header' => '',
             'nodeClass' => YamlMapping::class,
-            'expectedWhitespaceAfterHeader' => '',
-            'expectedWhitespaceBeforeRootNode' => '',
+            'expectedFormat' => new DocumentFormat()
+                ->withLineBreaksBeforeProperties(1)
+                ->withRootNodeCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES),
         ];
     }
 
@@ -1937,9 +2009,14 @@ final class YamlDocumentParserTest extends TestCase
         );
 
         $this->assertInstanceOf(YamlDocument::class, $document);
-        $this->assertFalse(
-            $document->format->isRootNodeCommentInFrontOfProperties,
+        $this->assertNull(
+            $document->data->anchor,
             'Below the marker, "&a" is no anchor, so the comment stands in front of the root node itself.',
+        );
+        $this->assertSame(
+            LineCommentPlacement::IN_FRONT_OF_PROPERTIES,
+            $document->format->rootNodeCommentPlacement,
+            'Comment lines below the marker of a root node without properties stand in front of a tag added later.',
         );
     }
 

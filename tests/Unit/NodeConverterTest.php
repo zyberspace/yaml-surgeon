@@ -91,20 +91,20 @@ final class NodeConverterTest extends TestCase
 
         $yamlFlowMapping = new NodeConverter()->blockMappingToFlowMapping($mapping);
 
-        $this->assertEquals(
-            new FlowCollectionFormat(),
-            $yamlFlowMapping->format,
+        $this->assertSame(
+            get_object_vars(new FlowCollectionFormat()),
+            get_object_vars($yamlFlowMapping->format),
             'The mapping should get braces and nothing else.',
         );
-        $this->assertEquals(
-            new FlowMappingKeyValuePairFormat(),
-            $yamlFlowMapping->data[0]->format,
+        $this->assertSame(
+            get_object_vars(new FlowMappingKeyValuePairFormat()),
+            get_object_vars($yamlFlowMapping->data[0]->format),
             'The first pair follows no comma, so it should need no space.',
         );
-        $this->assertEquals(
-            new FlowMappingKeyValuePairFormat()->withWhitespaceBefore(' '),
-            $yamlFlowMapping->data[1]->format,
-            'Every pair behind it should be separated by a single space.',
+        $this->assertSame(
+            get_object_vars(new FlowMappingKeyValuePairFormat()),
+            get_object_vars($yamlFlowMapping->data[1]->format),
+            'Every pair behind it should keep the default format, which writes one space behind a comma.',
         );
     }
 
@@ -257,20 +257,20 @@ final class NodeConverterTest extends TestCase
 
         $yamlFlowSequence = new NodeConverter()->blockSequenceToFlowSequence($sequence);
 
-        $this->assertEquals(
-            new FlowCollectionFormat(),
-            $yamlFlowSequence->format,
+        $this->assertSame(
+            get_object_vars(new FlowCollectionFormat()),
+            get_object_vars($yamlFlowSequence->format),
             'The sequence should get brackets and nothing else.',
         );
-        $this->assertEquals(
-            new FlowSequenceItemFormat(),
-            $yamlFlowSequence->data[0]->format,
+        $this->assertSame(
+            get_object_vars(new FlowSequenceItemFormat()),
+            get_object_vars($yamlFlowSequence->data[0]->format),
             'The first item follows no comma, so it should need no space.',
         );
-        $this->assertEquals(
-            new FlowSequenceItemFormat()->withWhitespaceBefore(' '),
-            $yamlFlowSequence->data[1]->format,
-            'Every item behind it should be separated by a single space.',
+        $this->assertSame(
+            get_object_vars(new FlowSequenceItemFormat()),
+            get_object_vars($yamlFlowSequence->data[1]->format),
+            'Every item behind it should keep the default format, which writes one space behind a comma.',
         );
     }
 

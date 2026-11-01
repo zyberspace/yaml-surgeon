@@ -13,41 +13,32 @@ use YamlSurgeon\Node\YamlNode;
 trait WriteNodePropertiesTrait
 {
     /**
-     * Returns the anchor and the tag of the node in the order they were written, as in `&base !Foo`, and the whitespace
-     * behind the last of them. Only the caller knows whether the node starts on the line of its properties or on the
-     * next one, so the caller writes that whitespace itself.
+     * Returns the anchor and the tag of the node in the order they were written, with the gap between them, as in
+     * `&base !Foo`. The caller writes the gaps around them from its own format.
      *
      * @param YamlNode<mixed> $node
-     * @param int             $shift The number of columns the nearest block collection moved. A property on the line
-     *                               below the first one moves by the same number.
-     *
-     * @return array{0: string, 1: string} The properties, and the whitespace behind the last of them
      */
-    protected function writeNodeProperties(YamlNode $node, int $shift): array
+    protected function writeNodeProperties(YamlNode $node, string $gapBetween): string
     {
-        $properties = [];
-        if ($node->anchor !== null) {
-            $properties[] = ['&'.$node->anchor->name, $node->anchor->whitespaceAfter];
+        $anchor = $node->anchor;
+        $tag = $node->tag;
+
+        if ($anchor === null && $tag === null) {
+            return '';
         }
 
-        if ($node->tag !== null) {
-            $tag = [$node->tag->name, $node->tag->whitespaceAfter];
-            if ($node->anchor !== null && $node->tag->isInFrontOfAnchor) {
-                array_unshift($properties, $tag);
-            } else {
-                $properties[] = $tag;
-            }
+        if ($tag === null) {
+            return '&'.$anchor->name;
         }
 
-        $written = '';
-        $whitespace = '';
-        foreach ($properties as [$name, $whitespaceAfter]) {
-            $written .= $this->moveIndentation($whitespace, $shift).$name;
-            $whitespace = $whitespaceAfter;
+        if ($anchor === null) {
+            return $tag->name;
         }
 
-        return [$written, $whitespace];
+        if ($tag->isInFrontOfAnchor) {
+            return $tag->name.$gapBetween.'&'.$anchor->name;
+        }
+
+        return '&'.$anchor->name.$gapBetween.$tag->name;
     }
-
-    abstract protected function moveIndentation(string $whitespace, int $shift): string;
 }

@@ -6,7 +6,6 @@ namespace YamlSurgeon\Node;
 
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
-use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -181,7 +180,6 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
         $pair = new YamlFlowMappingKeyValuePair(
             $offset,
             $value,
-            format: new FlowMappingKeyValuePairFormat()->withWhitespaceBefore($data === [] ? '' : ' '),
             parent: $this,
         );
         $pair->adoptChild($value);

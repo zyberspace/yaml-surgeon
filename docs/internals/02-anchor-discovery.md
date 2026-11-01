@@ -62,12 +62,12 @@ The alias builds its path from the tree as it is when you read `$alias->data`. S
 you built in code or moved to another place. A byte offset into the source would be missing for the first and point
 to the old place for the second.
 
-To find a position, the alias compares each entry of a parent collection with the node it comes from. A parser
-creates the children of a node while it parses the real instance behind a lazy proxy. So the `$parent` of a child is
-that real instance, while the collection above holds the proxy. For this reason, the alias compares an entry with
-`ReflectionClass::isUninitializedLazyObject()` and `initializeLazyObject()`, which returns the real instance of a
-parsed proxy and parses nothing. An entry that is still a proxy can't lie on the way to the alias, so the alias
-skips it without parsing it.
+To find a position, the alias looks for the node it comes from among the entries of each collection above it. A
+parser creates the children of a node while it parses the real instance behind a lazy proxy. So the `$parent` of a
+child is that real instance, while the collection above holds the proxy. For an entry that
+`ReflectionClass::isUninitializedLazyObject()` reports as parsed, the alias compares the real instance that
+`initializeLazyObject()` returns. On a parsed proxy, that call parses nothing. An entry that is still a proxy can't
+lie on the way to the alias, so the alias skips it without parsing it.
 
 The alias holds the anchored node itself, so every alias shows an edit of that node. Later reads don't search again
 until you edit the document, as [Editing the Document](#editing-the-document) explains.
@@ -78,15 +78,15 @@ If the alias can't find its anchor, it throws a `ParserException`:
   holds it. Add the alias, or the node that holds it, to a document before you read its data.` This happens for an
   alias you built in code and didn't add to a document yet.
 - When no anchor with this name comes before the alias, the message is `Reference "shared-limits" does not exist.`
-- The search may parse parts of the document that you never read. When one of these parts is invalid YAML, the alias
-  throws `Can not resolve alias "*shared-limits": …` with the original message behind the colon. Without this
-  prefix, the error would look like it is about an unrelated part of the file.
+- When the search parses a part of the document that you never read and that part is invalid YAML, the message is
+  `Can not resolve alias "*shared-limits": …` with the original message behind the colon. Without this prefix, the
+  error would look like it is about an unrelated part of the file.
 
 ## Skipping Branches Without Parsing Them
 
 To save time and memory, the lookup doesn't parse branches that can't hold the anchor. Parsing the whole document for
 one alias would undo the benefit of lazy parsing, where you only pay for the parts you read. So the lookup has to
-decide whether a branch can hold the anchor without parsing that branch. Four parts of the parser make this possible:
+decide whether a branch can hold the anchor without parsing that branch. Four pieces of the code make this possible:
 
 - `BlockParser` collects the anchor names. Its `scanLine()` method already reads every character of a line, to find
   open quotes, open flow collections and the column of a comment. When it finds an `&` at a place where a node can
@@ -160,9 +160,9 @@ that was parsed before the walk, `●` a node the walk parses and `○` a proxy 
 
 ### The First Lookup
 
-The first lookup searches for `&shared-limits`, the anchor that the alias `*shared-limits` with the path `[2]` names.
-Reading `$documents[0]['use']` parses the root mapping and its pairs. Reading `$alias->data` parses the alias and
-starts the walk. At that point all other values are still proxies:
+The alias `*shared-limits` has the path `[2]` and starts the first lookup for the name `shared-limits`. Reading
+`$documents[0]['use']` parses the root mapping and its pairs. Reading `$alias->data` parses the alias and starts the
+walk. At that point all other values are still proxies:
 
 ```text
 YamlDocument ■                            anchors['shared-limits'] not set, walk
@@ -268,10 +268,10 @@ revision number after you move an alias from one to the other.
 
 ## Where the Parser Reads an Anchor
 
-`BlockParser` adds a possible name wherever an `&` could start an anchor. Only `AbstractNodeParser::stripAnchor()`
-creates a real `Anchor`. `createLazyYamlNode()` calls it through `stripNodeProperties()` for a YAML string when the
-parser that created the string passed `OPTION_CAN_CONTAIN_ANCHOR`. Five classes pass this option, each for a value
-that it cuts out of a line it is still reading:
+`BlockParser` adds a possible name wherever an `&` could start an anchor. In the parser, only
+`AbstractNodeParser::stripAnchor()` creates a real `Anchor`. `createLazyYamlNode()` calls it through
+`stripNodeProperties()` for a YAML string when the parser that created the string set `OPTION_CAN_CONTAIN_ANCHOR` to
+`true`. Five classes set this option, each for a value that it cuts out of a line it is still reading:
 
 - `AbstractMappingKeyValuePairParser`, for `YamlMappingKeyValuePairParser` and `YamlMappingMergeKeyParser`;
 - `YamlSequenceItemParser`;
@@ -279,8 +279,9 @@ that it cuts out of a line it is still reading:
 - `YamlFlowSequenceItemParser`;
 - `YamlDocumentParser`, for a root node that starts on the line of its `---` marker.
 
-The option follows Symfony's rule, measured against `symfony/yaml` v8.1.6. What matters is the line the `&` is
-on, not the line where the node starts:
+The block key/value pair parsers and `YamlSequenceItemParser` set the option to `true` only for a value that starts
+on the line of its key or its `-` indicator. This follows Symfony's rule, measured against `symfony/yaml` v8.1.6. The
+line that holds the `&` decides whether it starts an anchor:
 
 | Written                          | Read as                        | Why                                                                  |
 | -------------------------------- | ------------------------------ | -------------------------------------------------------------------- |

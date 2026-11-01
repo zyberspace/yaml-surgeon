@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\Format;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 
 /**
@@ -15,306 +16,198 @@ use YamlSurgeon\Format\FlowSequenceItemFormat;
 #[CoversClass(FlowSequenceItemFormat::class)]
 final class FlowSequenceItemFormatTest extends TestCase
 {
-    #[DataProvider('provideValidCombinationCases')]
-    public function testValidCombination(
-        string $whitespaceBeforeLineComment,
-        string $whitespaceBefore,
-        string $whitespaceAfter,
-    ): void {
-        $format = new FlowSequenceItemFormat()
-            ->withWhitespaceBeforeLineComment($whitespaceBeforeLineComment)
-            ->withWhitespaceBefore($whitespaceBefore)
-            ->withWhitespaceAfter($whitespaceAfter)
-        ;
-
-        $this->assertSame(
-            $whitespaceBeforeLineComment,
-            $format->whitespaceBeforeLineComment,
-            'The format should keep the whitespace in front of the comment lines it was given.',
-        );
-        $this->assertSame(
-            $whitespaceBefore,
-            $format->whitespaceBefore,
-            'The format should keep the whitespace in front of the entry it was given.',
-        );
-        $this->assertSame(
-            $whitespaceAfter,
-            $format->whitespaceAfter,
-            'The format should keep the whitespace behind the entry it was given.',
-        );
-    }
-
-    /**
-     * @return iterable<string, array{
-     *     whitespaceBeforeLineComment: string,
-     *     whitespaceBefore: string,
-     *     whitespaceAfter: string,
-     * }>
-     */
-    public static function provideValidCombinationCases(): iterable
-    {
-        yield 'the first entry of `[1,2]`' => [
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => '',
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'the second entry of `[1, 2]`' => [
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => ' ',
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'an entry of `[ 1 , 2 ]`' => [
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => ' ',
-            'whitespaceAfter' => ' ',
-        ];
-
-        yield 'an entry of a collection spanning lines' => [
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => "\n  ",
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'an entry below comment lines on a line of their own' => [
-            'whitespaceBeforeLineComment' => "\n",
-            'whitespaceBefore' => '  ',
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'an entry below comment lines that follow a blank line' => [
-            'whitespaceBeforeLineComment' => " \r\n\n",
-            'whitespaceBefore' => "\n  ",
-            'whitespaceAfter' => '',
-        ];
-    }
-
-    #[DataProvider('provideInvalidCombinationCases')]
-    public function testInvalidCombination(
-        string $whitespaceBeforeLineComment,
-        string $whitespaceBefore,
-        string $whitespaceAfter,
-        string $expectedMessage,
-    ): void {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
-
-        new FlowSequenceItemFormat()
-            ->withWhitespaceBeforeLineComment($whitespaceBeforeLineComment)
-            ->withWhitespaceBefore($whitespaceBefore)
-            ->withWhitespaceAfter($whitespaceAfter)
-        ;
-    }
-
-    /**
-     * @return iterable<string, array{
-     *     whitespaceBeforeLineComment: string,
-     *     whitespaceBefore: string,
-     *     whitespaceAfter: string,
-     *     expectedMessage: string,
-     * }>
-     */
-    public static function provideInvalidCombinationCases(): iterable
-    {
-        yield 'the comment itself in front of the comment lines' => [
-            'whitespaceBeforeLineComment' => "# c\n",
-            'whitespaceBefore' => '',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowSequenceItemFormat $whitespaceBeforeLineComment must be whitespace only.',
-        ];
-
-        yield 'spaces in front of the comment lines' => [
-            'whitespaceBeforeLineComment' => "\n  ",
-            'whitespaceBefore' => '',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowSequenceItemFormat $whitespaceBeforeLineComment must end in a line break when it '
-                .'is not empty.',
-        ];
-
-        yield 'the entry itself in front of it' => [
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => ' 1',
-            'whitespaceAfter' => '',
-            'expectedMessage' => 'FlowSequenceItemFormat $whitespaceBefore must be whitespace only.',
-        ];
-
-        yield 'a separator behind it' => [
-            'whitespaceBeforeLineComment' => '',
-            'whitespaceBefore' => '',
-            'whitespaceAfter' => ',',
-            'expectedMessage' => 'FlowSequenceItemFormat $whitespaceAfter must be whitespace only.',
-        ];
-    }
-
     public function testDefaultValues(): void
     {
         $format = new FlowSequenceItemFormat();
 
+        $this->assertSame(0, $format->lineBreaksBefore, 'A new entry should stand on the line of the opener or comma.');
+        $this->assertNull($format->spacesBefore, 'A new entry should have usual spacing.');
         $this->assertSame(
-            '',
-            $format->whitespaceBeforeLineComment,
-            'A new entry should have no whitespace in front of comment lines.',
+            0,
+            $format->lineBreaksBetweenProperties,
+            'The anchor and the tag of a new value should stand on one line.',
         );
-        $this->assertSame('', $format->whitespaceBefore, 'A new entry should have no whitespace in front of it.');
-        $this->assertFalse(
-            $format->isValueCommentBehindProperties,
+        $this->assertNull($format->spacesBetweenProperties, 'The anchor and the tag should have usual spacing.');
+        $this->assertSame(0, $format->lineBreaksBeforeValue, 'A new value should stand on the line of its properties.');
+        $this->assertNull($format->spacesBeforeValue, 'A new value should have usual spacing.');
+        $this->assertSame(0, $format->lineBreaksBeforeComma, 'The comma of a new entry should follow it directly.');
+        $this->assertNull($format->spacesBeforeComma, 'The comma of a new entry should have usual spacing.');
+        $this->assertSame(
+            LineCommentPlacement::IN_FRONT_OF_ENTRY,
+            $format->valueCommentPlacement,
             'The comment lines of a new value should stand in front of the entry.',
         );
-        $this->assertSame('', $format->whitespaceBeforeValue, 'A new value should follow its properties directly.');
-        $this->assertSame('', $format->whitespaceAfter, 'A new entry should have no whitespace behind it.');
     }
 
-    public function testWithWhitespaceBeforeLineComment(): void
-    {
-        $format = new FlowSequenceItemFormat()->withWhitespaceBefore(' ')->withWhitespaceAfter(' ');
-
-        $newFormat = $format->withWhitespaceBeforeLineComment("\n");
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeLineComment() should return a new format.');
-        $this->assertSame(
-            "\n",
-            $newFormat->whitespaceBeforeLineComment,
-            'The new format should carry the whitespace it was given.',
-        );
-        $this->assertSame(
-            ' ',
-            $newFormat->whitespaceBefore,
-            'withWhitespaceBeforeLineComment() should keep the whitespace in front of the entry.',
-        );
-        $this->assertSame('', $format->whitespaceBeforeLineComment, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceBeforeLineCommentGuardsAgainstSpacesAtTheEnd(): void
+    #[DataProvider('provideEveryCountSetterKeepsItsValueCases')]
+    public function testEveryCountSetterKeepsItsValue(string $setter, string $property, int $value): void
     {
         $format = new FlowSequenceItemFormat();
 
+        $newFormat = $format->{$setter}($value);
+
+        $this->assertNotSame($format, $newFormat, 'The setter should return a new format.');
+        $this->assertSame($value, $newFormat->{$property}, 'The new format should carry the count it was given.');
+        $this->assertSame(
+            new FlowSequenceItemFormat()->{$property},
+            $format->{$property},
+            'The original format should not change.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{setter: string, property: string, value: int}>
+     */
+    public static function provideEveryCountSetterKeepsItsValueCases(): iterable
+    {
+        $setters = [
+            'in front of the entry' => [
+                'setter' => 'withLineBreaksBefore',
+                'property' => 'lineBreaksBefore',
+            ],
+            'between the properties' => [
+                'setter' => 'withLineBreaksBetweenProperties',
+                'property' => 'lineBreaksBetweenProperties',
+            ],
+            'in front of the value' => [
+                'setter' => 'withLineBreaksBeforeValue',
+                'property' => 'lineBreaksBeforeValue',
+            ],
+            'in front of the comma' => [
+                'setter' => 'withLineBreaksBeforeComma',
+                'property' => 'lineBreaksBeforeComma',
+            ],
+        ];
+        foreach ($setters as $name => $count) {
+            foreach ([0, 1, 2] as $value) {
+                yield $name.' '.$value => [
+                    'setter' => $count['setter'],
+                    'property' => $count['property'],
+                    'value' => $value,
+                ];
+            }
+        }
+    }
+
+    #[DataProvider('provideEveryCountSetterGuardsAgainstANegativeNumberCases')]
+    public function testEveryCountSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
+    {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
-            'FlowSequenceItemFormat $whitespaceBeforeLineComment must end in a line break when it is not empty.',
-        );
+        $this->expectExceptionMessage(\sprintf('FlowSequenceItemFormat $%s must not be negative.', $property));
 
-        $format->withWhitespaceBeforeLineComment(' ');
+        new FlowSequenceItemFormat()->{$setter}(-1);
     }
 
-    public function testWithWhitespaceBefore(): void
+    /**
+     * @return iterable<string, array{setter: string, property: string}>
+     */
+    public static function provideEveryCountSetterGuardsAgainstANegativeNumberCases(): iterable
     {
-        $format = new FlowSequenceItemFormat()->withWhitespaceAfter(' ');
+        yield 'in front of the entry' => [
+            'setter' => 'withLineBreaksBefore',
+            'property' => 'lineBreaksBefore',
+        ];
 
-        $newFormat = $format->withWhitespaceBefore("\n  ");
+        yield 'between the properties' => [
+            'setter' => 'withLineBreaksBetweenProperties',
+            'property' => 'lineBreaksBetweenProperties',
+        ];
 
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceBefore() should return a new format.');
-        $this->assertSame(
-            "\n  ",
-            $newFormat->whitespaceBefore,
-            'The new format should carry the whitespace it was given.',
-        );
-        $this->assertSame(
-            ' ',
-            $newFormat->whitespaceAfter,
-            'withWhitespaceBefore() should keep the whitespace behind the entry.',
-        );
-        $this->assertSame('', $format->whitespaceBefore, 'The original format should not change.');
+        yield 'in front of the value' => [
+            'setter' => 'withLineBreaksBeforeValue',
+            'property' => 'lineBreaksBeforeValue',
+        ];
+
+        yield 'in front of the comma' => [
+            'setter' => 'withLineBreaksBeforeComma',
+            'property' => 'lineBreaksBeforeComma',
+        ];
     }
 
-    public function testWithWhitespaceBeforeGuardsAgainstContent(): void
+    #[DataProvider('provideEverySpacesSetterKeepsItsValueCases')]
+    public function testEverySpacesSetterKeepsItsValue(string $setter, string $property, ?int $value): void
+    {
+        $format = new FlowSequenceItemFormat()->{$setter}(5);
+
+        $newFormat = $format->{$setter}($value);
+
+        $this->assertNotSame($format, $newFormat, 'The setter should return a new format.');
+        $this->assertSame($value, $newFormat->{$property}, 'The new format should carry the spaces it was given.');
+        $this->assertSame(5, $format->{$property}, 'The original format should not change.');
+    }
+
+    /**
+     * @return iterable<string, array{setter: string, property: string, value: null|int}>
+     */
+    public static function provideEverySpacesSetterKeepsItsValueCases(): iterable
+    {
+        $setters = [
+            'in front of the entry' => [
+                'setter' => 'withSpacesBefore',
+                'property' => 'spacesBefore',
+            ],
+            'between the properties' => [
+                'setter' => 'withSpacesBetweenProperties',
+                'property' => 'spacesBetweenProperties',
+            ],
+            'in front of the value' => [
+                'setter' => 'withSpacesBeforeValue',
+                'property' => 'spacesBeforeValue',
+            ],
+            'in front of the comma' => [
+                'setter' => 'withSpacesBeforeComma',
+                'property' => 'spacesBeforeComma',
+            ],
+        ];
+        foreach ($setters as $name => $spaces) {
+            foreach (['usual' => null, 'negative' => -1, 'none' => 0, 'three' => 3] as $valueName => $value) {
+                yield $name.' '.$valueName => [
+                    'setter' => $spaces['setter'],
+                    'property' => $spaces['property'],
+                    'value' => $value,
+                ];
+            }
+        }
+    }
+
+    #[DataProvider('provideWithValueCommentPlacementCases')]
+    public function testWithValueCommentPlacement(LineCommentPlacement $placement): void
     {
         $format = new FlowSequenceItemFormat();
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('FlowSequenceItemFormat $whitespaceBefore must be whitespace only.');
+        $newFormat = $format->withValueCommentPlacement($placement);
 
-        $format->withWhitespaceBefore('1');
-    }
-
-    public function testWithIsValueCommentBehindProperties(): void
-    {
-        $format = new FlowSequenceItemFormat();
-
-        $newFormat = $format->withIsValueCommentBehindProperties(true);
-
-        $this->assertNotSame(
-            $format,
-            $newFormat,
-            'withIsValueCommentBehindProperties() should return a new format.',
-        );
-        $this->assertTrue(
-            $newFormat->isValueCommentBehindProperties,
+        $this->assertNotSame($format, $newFormat, 'withValueCommentPlacement() should return a new format.');
+        $this->assertSame(
+            $placement,
+            $newFormat->valueCommentPlacement,
             'The new format should carry the place of the comment lines it was given.',
         );
-        $this->assertFalse($format->isValueCommentBehindProperties, 'The original format should not change.');
-    }
-
-    public function testWithWhitespaceBeforeValue(): void
-    {
-        $format = new FlowSequenceItemFormat();
-
-        $newFormat = $format->withWhitespaceBeforeValue("\n  ");
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceBeforeValue() should return a new format.');
         $this->assertSame(
-            "\n  ",
-            $newFormat->whitespaceBeforeValue,
-            'The new format should carry the whitespace it was given.',
+            LineCommentPlacement::IN_FRONT_OF_ENTRY,
+            $format->valueCommentPlacement,
+            'The original format should not change.',
         );
-        $this->assertSame('', $format->whitespaceBeforeValue, 'The original format should not change.');
     }
 
-    public function testWithWhitespaceBeforeValueGuardsAgainstContent(): void
+    /**
+     * @return iterable<string, array{placement: LineCommentPlacement}>
+     */
+    public static function provideWithValueCommentPlacementCases(): iterable
     {
-        $format = new FlowSequenceItemFormat();
+        yield 'in front of entry' => ['placement' => LineCommentPlacement::IN_FRONT_OF_ENTRY];
 
+        yield 'behind properties' => ['placement' => LineCommentPlacement::BEHIND_PROPERTIES];
+    }
+
+    public function testWithValueCommentPlacementGuardsAgainstInFrontOfProperties(): void
+    {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('FlowSequenceItemFormat $whitespaceBeforeValue must be whitespace only.');
-
-        $format->withWhitespaceBeforeValue('1');
-    }
-
-    public function testWithWhitespaceAfter(): void
-    {
-        $format = new FlowSequenceItemFormat()->withWhitespaceBefore(' ');
-
-        $newFormat = $format->withWhitespaceAfter(' ');
-
-        $this->assertNotSame($format, $newFormat, 'withWhitespaceAfter() should return a new format.');
-        $this->assertSame(' ', $newFormat->whitespaceAfter, 'The new format should carry the whitespace it was given.');
-        $this->assertSame(
-            ' ',
-            $newFormat->whitespaceBefore,
-            'withWhitespaceAfter() should keep the whitespace in front of the entry.',
+        $this->expectExceptionMessage(
+            'FlowSequenceItemFormat $valueCommentPlacement must not be IN_FRONT_OF_PROPERTIES. A flow sequence entry '
+            .'starts with its properties.',
         );
-        $this->assertSame('', $format->whitespaceAfter, 'The original format should not change.');
-    }
 
-    public function testWithWhitespaceAfterGuardsAgainstContent(): void
-    {
-        $format = new FlowSequenceItemFormat();
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('FlowSequenceItemFormat $whitespaceAfter must be whitespace only.');
-
-        $format->withWhitespaceAfter('1');
-    }
-
-    public function testARejectedChangeLeavesTheOriginalFormatUntouched(): void
-    {
-        $format = new FlowSequenceItemFormat()->withWhitespaceBefore(' ')->withWhitespaceAfter("\n");
-
-        try {
-            $format->withWhitespaceBefore('junk');
-        } catch (\InvalidArgumentException) {
-            // The point of the test is what the original format looks like afterwards
-        }
-
-        $this->assertSame(
-            ' ',
-            $format->whitespaceBefore,
-            'A rejected change should not touch the whitespace in front of the entry.',
-        );
-        $this->assertSame(
-            "\n",
-            $format->whitespaceAfter,
-            'A rejected change should not touch the whitespace behind the entry.',
-        );
+        new FlowSequenceItemFormat()->withValueCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES);
     }
 }

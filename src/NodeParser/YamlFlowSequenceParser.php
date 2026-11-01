@@ -123,15 +123,40 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
             }
         }
 
-        [$paddingBeforeClosingComment, $commentRun, $paddingBeforeCloser] = $this->splitClosingPadding($padding);
+        [$whitespaceInFrontOfClosingComment, $commentRun, $whitespaceInFrontOfCloser] = $this->splitClosingPadding(
+            $padding,
+        );
 
-        // The first item that starts a line shows how far the items sit to the right of the key or "-"
+        // The gap in front of the closer starts behind the last comma, or behind the last entry without one. It
+        // counts from the holder of the collection. The line break that ends the closing comment counts toward it.
+        $parentIndent = $this->readParentIndentOption($options);
+        $lastEntryText = $hasTrailingComma || $lastIndex < 0 ? '' : (string) $entryYamls[$lastIndex];
+        if ($lastEntryText !== '') {
+            // The whitespace in front of the closer belongs to the collection, so a copy of the entry leaves it out
+            $entryYamls[$lastIndex] = $entryYamls[$lastIndex]->newFromSelf(
+                $entryYamls[$lastIndex]->start,
+                \strlen(rtrim($lastEntryText)),
+            );
+        }
+        $closerGap = $this->readGap(
+            whitespace: match (true) {
+                $commentRun !== null => "\n".$whitespaceInFrontOfCloser,
+                $lastEntryText === '' => $whitespaceInFrontOfCloser,
+                default => substr($lastEntryText, \strlen(rtrim($lastEntryText))),
+            },
+            sameLineSpaces: 0,
+            baseColumn: $parentIndent,
+            newLineSpaces: 0,
+        );
+        $closingCommentLineBreaks = substr_count($whitespaceInFrontOfClosingComment, "\n");
+
+        // The first entry that starts a line shows how far the entries sit to the right of the key or "-"
         $format = new FlowCollectionFormat()
             ->withHasTrailingComma($hasTrailingComma)
-            ->withPaddingBeforeClosingComment($paddingBeforeClosingComment)
-            ->withPaddingBeforeCloser($paddingBeforeCloser)
+            ->withLineBreaksBeforeClosingComment($closingCommentLineBreaks)
+            ->withLineBreaksBeforeCloser($closerGap[0])
+            ->withSpacesBeforeCloser($closerGap[1])
         ;
-        $parentIndent = $this->readParentIndentOption($options);
         foreach ($entryYamls as $entryYaml) {
             if (preg_match('/^\s*\n( *)\S/', (string) $entryYaml, $matches) === 1) {
                 $format = $format->withIndentation(max(0, \strlen($matches[1]) - $parentIndent));
@@ -155,6 +180,7 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
                     ),
                     self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
                     self::OPTION_COMMENT_BEHIND_COMMA => $commentsBehindCommas[$index] ?? null,
+                    self::OPTION_ENTRY_INDENTATION => $format->indentation,
                     YamlStringParser::OPTION_PARENT_INDENT => $parentIndent,
                 ],
             );
@@ -172,7 +198,7 @@ class YamlFlowSequenceParser extends AbstractNodeParser implements NodeParserInt
                 ? null
                 : $this->stripLineComments(
                     $commentRun,
-                    indentationBelow: \strlen(array_last(explode("\n", $paddingBeforeCloser))),
+                    indentationBelow: \strlen(array_last(explode("\n", $whitespaceInFrontOfCloser))),
                 )[1],
             parent: $parent,
             yaml: $yaml,

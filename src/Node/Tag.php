@@ -18,13 +18,6 @@ class Tag
     private const string FULL_HANDLE_NAMESPACE = 'tag:yaml.org,2002:';
 
     /**
-     * The whitespace between the tag and the node it decorates. It is a line break when the node starts on the line
-     * below, and empty when no node follows. When an anchor follows on the line below, the whitespace ends in the
-     * indentation of that line.
-     */
-    public private(set) string $whitespaceAfter = ' ';
-
-    /**
      * Tells whether the tag is written in front of the anchor of its node, as in `!Foo &a 1`. It is false for
      * `&a !Foo 1`, and for a node without an anchor.
      */
@@ -75,24 +68,13 @@ class Tag
         return $tag;
     }
 
-    /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
-     */
-    public function withWhitespaceAfter(string $whitespaceAfter): self
-    {
-        $tag = clone ($this, ['whitespaceAfter' => $whitespaceAfter]);
-        $tag->guard();
-
-        return $tag;
-    }
-
     public function withIsInFrontOfAnchor(bool $isInFrontOfAnchor): self
     {
         return clone ($this, ['isInFrontOfAnchor' => $isInFrontOfAnchor]);
     }
 
     /**
-     * @throws \InvalidArgumentException On an invalid value. See the withX() methods above.
+     * @throws \InvalidArgumentException On an invalid name.
      */
     private function guard(): void
     {
@@ -105,10 +87,6 @@ class Tag
             $this->guardVerbatim();
         } else {
             $this->guardShorthand();
-        }
-
-        if (trim($this->whitespaceAfter) !== '') {
-            throw new \InvalidArgumentException('Tag $whitespaceAfter must be whitespace only.');
         }
     }
 

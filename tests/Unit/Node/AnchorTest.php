@@ -15,72 +15,32 @@ use YamlSurgeon\Node\Anchor;
 #[CoversClass(Anchor::class)]
 final class AnchorTest extends TestCase
 {
-    #[DataProvider('provideValidCombinationCases')]
-    public function testValidCombination(string $name, string $whitespaceAfter): void
+    #[DataProvider('provideValidNameCases')]
+    public function testValidName(string $name): void
     {
-        $anchor = new Anchor($name)->withWhitespaceAfter($whitespaceAfter);
+        $anchor = new Anchor($name);
 
         $this->assertSame($name, $anchor->name, 'The anchor should keep the name it was given.');
-        $this->assertSame(
-            $whitespaceAfter,
-            $anchor->whitespaceAfter,
-            'The anchor should keep the whitespace behind it that it was given.',
-        );
     }
 
     /**
-     * @return iterable<string, array{name: string, whitespaceAfter: string}>
+     * @return iterable<string, array{name: string}>
      */
-    public static function provideValidCombinationCases(): iterable
+    public static function provideValidNameCases(): iterable
     {
-        yield 'the anchor of `a: &base 1`' => [
-            'name' => 'base',
-            'whitespaceAfter' => ' ',
-        ];
+        yield 'the anchor of `a: &base 1`' => ['name' => 'base'];
 
-        yield 'a name spelled with everything but the flow indicators' => [
-            'name' => 'base-1.2_x:*&!',
-            'whitespaceAfter' => ' ',
-        ];
-
-        yield 'the anchor of `a: &base` with a mapping below it' => [
-            'name' => 'base',
-            'whitespaceAfter' => "\n  ",
-        ];
-
-        yield 'the anchor of `a: &base` with nothing behind it' => [
-            'name' => 'base',
-            'whitespaceAfter' => '',
-        ];
+        yield 'a name spelled with everything but the flow indicators' => ['name' => 'base-1.2_x:*&!'];
     }
 
-    public function testDefaultValues(): void
-    {
-        $anchor = new Anchor('base');
-
-        $this->assertSame(' ', $anchor->whitespaceAfter, 'A new anchor should have one space behind it.');
-    }
-
-    public function testWithNameKeepsEverythingElse(): void
+    public function testWithNameReturnsARenamedCopy(): void
     {
         $anchor = new Anchor('base');
 
         $renamed = $anchor->withName('other');
 
         $this->assertSame('other', $renamed->name, 'The new anchor should carry the new name.');
-        $this->assertSame(' ', $renamed->whitespaceAfter, 'The whitespace behind the anchor should survive a rename.');
         $this->assertSame('base', $anchor->name, 'The anchor that was renamed should be left alone.');
-    }
-
-    public function testWithWhitespaceAfterKeepsEverythingElse(): void
-    {
-        $anchor = new Anchor('base');
-
-        $respaced = $anchor->withWhitespaceAfter("\n  ");
-
-        $this->assertSame("\n  ", $respaced->whitespaceAfter, 'The new anchor should carry the new whitespace.');
-        $this->assertSame('base', $respaced->name, 'The name should survive a respacing.');
-        $this->assertSame(' ', $anchor->whitespaceAfter, 'The anchor that was respaced should be left alone.');
     }
 
     #[DataProvider('provideInvalidNameCases')]
@@ -151,15 +111,5 @@ final class AnchorTest extends TestCase
         $this->expectExceptionMessage('Anchor $name must not contain whitespace or any of "[]{},".');
 
         $anchor->withName('base other');
-    }
-
-    public function testWithWhitespaceAfterGuardsTheNewWhitespace(): void
-    {
-        $anchor = new Anchor('base');
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Anchor $whitespaceAfter must be whitespace only.');
-
-        $anchor->withWhitespaceAfter(' 1');
     }
 }

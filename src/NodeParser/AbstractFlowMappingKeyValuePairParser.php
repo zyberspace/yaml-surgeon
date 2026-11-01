@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
@@ -62,13 +63,13 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         // The cut comment lines ended with their line break, so the rest starts on a new line
         $firstLineColumn = $entryYaml->start === $yaml->start ? $this->readFirstLineColumnOption($options) : 0;
 
-        $whitespaceBeforeLineComment = $lineComment === null ? '' : $this->readBlankLinesInFront($yaml);
+        $whitespaceInFrontOfComment = $lineComment === null ? '' : $this->readBlankLinesInFront($yaml);
 
         $text = (string) $entryYaml;
         $entryText = trim($text);
-        $whitespaceBefore = substr($text, 0, \strlen($text) - \strlen(ltrim($text)));
-        $whitespaceAfter = substr($text, \strlen($whitespaceBefore) + \strlen($entryText));
-        $pairYaml = $entryYaml->newFromSelf($entryYaml->start + \strlen($whitespaceBefore), \strlen($entryText));
+        $whitespaceInFront = substr($text, 0, \strlen($text) - \strlen(ltrim($text)));
+        $whitespaceBeforeComma = substr($text, \strlen($whitespaceInFront) + \strlen($entryText));
+        $pairYaml = $entryYaml->newFromSelf($entryYaml->start + \strlen($whitespaceInFront), \strlen($entryText));
 
         $colon = $this->findPairColon($pairYaml);
         if ($colon === null) {
@@ -82,9 +83,9 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         $keyText = substr($entryText, 0, $colon - $pairYaml->start);
         $key = rtrim($keyText);
 
-        $whitespaceBeforeColon = substr($keyText, \strlen($key));
+        $whitespaceInFrontOfColon = substr($keyText, \strlen($key));
         $keyYaml = $pairYaml->newFromSelf($pairYaml->start, \strlen($key));
-        [$keyYaml, $keyTag] = $this->stripTag($keyYaml);
+        [$keyYaml, $keyTag, $whitespaceBehindKeyTag] = $this->stripTag($keyYaml);
         $key = (string) $keyYaml;
         if ($key === '') {
             throw new ParserException(
@@ -102,16 +103,23 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         // whitespace behind the colon ends at its first line break
         $behindColon = (string) $behindColonYaml;
         $valueText = ltrim($behindColon);
-        $whitespaceAfterColon = substr($behindColon, 0, \strlen($behindColon) - \strlen($valueText));
+        $whitespaceBehindColon = substr($behindColon, 0, \strlen($behindColon) - \strlen($valueText));
         if (str_starts_with($valueText, '#')) {
-            $whitespaceAfterColon = substr($whitespaceAfterColon, 0, strcspn($whitespaceAfterColon, "\n") + 1);
+            $whitespaceBehindColon = substr($whitespaceBehindColon, 0, strcspn($whitespaceBehindColon, "\n") + 1);
         }
-        $valueStart = $behindColonYaml->start + \strlen($whitespaceAfterColon);
-        $valueYaml = $pairYaml->newFromSelf($valueStart, \strlen($behindColon) - \strlen($whitespaceAfterColon));
+        $valueStart = $behindColonYaml->start + \strlen($whitespaceBehindColon);
+        $valueYaml = $pairYaml->newFromSelf($valueStart, \strlen($behindColon) - \strlen($whitespaceBehindColon));
 
         // The comment lines in front of the pair belong to the value. The value can also have its own comment lines,
         // in front of its anchor or tag or behind them. In that case the pair keeps the comment lines in front of it.
-        [$nodeYaml, , , $propertiesComment] = $this->stripNodeProperties($valueYaml, true, true);
+        [
+            $nodeYaml,
+            $anchor,
+            $tag,
+            $propertiesComment,
+            $whitespaceBetweenProperties,
+            $whitespaceBehindProperties,
+        ] = $this->stripNodeProperties($valueYaml, true, true);
         [$valueContentYaml, $ownLineComment] = $this->stripLineComments($nodeYaml);
         $valueLineComment = $propertiesComment ?? ($ownLineComment === null ? $lineComment : null);
 
@@ -120,7 +128,7 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
             foreach ($valueYaml->lines() as $line) {
                 $indentation = strspn($line, ' ');
                 if (trim($line) !== '' && $line[$indentation] !== '#') {
-                    $whitespaceAfterColon .= substr($line, 0, $indentation);
+                    $whitespaceBehindColon .= str_repeat(' ', $indentation);
 
                     break;
                 }
@@ -128,14 +136,14 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         }
 
         // A value below its properties or its comment lines keeps the whitespace in front of it. The whitespace in
-        // front of any other value is part of $whitespaceAfterColon, so this whitespace is empty.
+        // front of any other value is part of $whitespaceBehindColon, so this whitespace is empty.
         $valueLine = $valueContentYaml->firstLine ?? '';
-        $whitespaceBeforeValue = substr($valueLine, 0, strspn($valueLine, ' '));
+        $whitespaceInFrontOfValue = str_repeat(' ', strspn($valueLine, ' '));
         if ($ownLineComment === null) {
-            $whitespaceBeforeValue = $nodeYaml->newFromSelf(
+            $whitespaceInFrontOfValue = $nodeYaml->newFromSelf(
                 $nodeYaml->start,
                 $valueContentYaml->start - $nodeYaml->start,
-            )->read().$whitespaceBeforeValue;
+            )->read().$whitespaceInFrontOfValue;
         }
 
         // The comment behind the comma describes this pair, but the YAML string of this pair ends at the comma
@@ -166,17 +174,103 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
             ],
         );
 
+        // The gaps in front of the pair and its comma count from the holder of the mapping, and the gaps inside the
+        // pair from the column of the pair. Comment lines hold the blank lines around them, so what follows them takes
+        // the indentation of its line.
+        $holderColumn = $this->readParentIndentOption($options);
+        $entryIndentation = $this->readEntryIndentationOption($options);
+        $entryColumn = $this->columnOf($entryYaml, $pairYaml->start, $firstLineColumn);
+        $isBehindOpener = $yaml->start === 0
+            || \in_array($yaml->newFromSelf($yaml->start - 1, 1)->read(), ['[', '{'], true);
+        $beforeGap = $this->readGap(
+            whitespace: $whitespaceInFront,
+            sameLineSpaces: $isBehindOpener ? 0 : 1,
+            baseColumn: $holderColumn,
+            newLineSpaces: $entryIndentation,
+        );
+        if ($lineComment !== null) {
+            $spaces = \strlen($whitespaceInFront) - $holderColumn;
+            $beforeGap = [
+                substr_count($whitespaceInFrontOfComment, "\n"),
+                $spaces === $entryIndentation ? null : $spaces,
+            ];
+        }
+        // A key on the line below its tag keeps the indentation of its line in its YAML string
+        $keyGap = $keyTag === null
+            ? [0, null]
+            : $this->readGap(
+                whitespace: $whitespaceBehindKeyTag.str_repeat(' ', strspn($key, ' ')),
+                sameLineSpaces: 1,
+                baseColumn: $entryColumn,
+                newLineSpaces: 2,
+            );
+        $colonGap = $this->readGap(
+            whitespace: $whitespaceInFrontOfColon,
+            sameLineSpaces: 0,
+            baseColumn: $entryColumn,
+            newLineSpaces: 2,
+        );
+        $hasProperties = $anchor !== null || $tag !== null;
+        $propertiesGap = !$hasProperties
+            ? [0, null]
+            : $this->readGap(
+                whitespace: $whitespaceBehindColon,
+                sameLineSpaces: 1,
+                baseColumn: $entryColumn,
+                newLineSpaces: 2,
+            );
+        $betweenGap = $anchor !== null && $tag !== null
+            ? $this->readGap(
+                whitespace: $whitespaceBetweenProperties,
+                sameLineSpaces: 1,
+                baseColumn: $entryColumn,
+                newLineSpaces: 2,
+            )
+            : [0, null];
+        $lastWhitespace = !$hasProperties ? $whitespaceBehindColon : $whitespaceBehindProperties;
+        $valueGap = $this->readGap(
+            whitespace: $lastWhitespace.$whitespaceInFrontOfValue,
+            sameLineSpaces: 1,
+            baseColumn: $entryColumn,
+            newLineSpaces: 2,
+        );
+        if ($ownLineComment !== null) {
+            $spaces = \strlen($whitespaceInFrontOfValue) - $entryColumn;
+            $valueGap = [str_contains($lastWhitespace, "\n") ? 1 : 0, $spaces === 2 ? null : $spaces];
+        }
+        $isFollowedByComma = $yaml->newFromSelf($yaml->start + $yaml->length, 1)->read() === ',';
+        $commaGap = $isFollowedByComma
+            ? $this->readGap(
+                whitespace: $whitespaceBeforeComma,
+                sameLineSpaces: 0,
+                baseColumn: $holderColumn,
+                newLineSpaces: 0,
+            )
+            : [0, null];
+
         $entry = $this->createEntry(
             new FlowMappingKeyValuePairFormat()
+                ->withLineBreaksBefore($beforeGap[0])
+                ->withSpacesBefore($beforeGap[1])
                 ->withKeyType($this->readKeyType($key))
-                ->withWhitespaceBeforeLineComment($whitespaceBeforeLineComment)
-                ->withWhitespaceBefore($whitespaceBefore)
-                ->withWhitespaceBeforeColon($whitespaceBeforeColon)
-                ->withWhitespaceAfterColon($whitespaceAfterColon)
-                ->withIsValueCommentBehindColon($propertiesComment !== null || $ownLineComment !== null)
-                ->withIsValueCommentInFrontOfProperties($propertiesComment !== null)
-                ->withWhitespaceBeforeValue($whitespaceBeforeValue)
-                ->withWhitespaceAfter($whitespaceAfter),
+                ->withLineBreaksBeforeKey($keyGap[0])
+                ->withSpacesBeforeKey($keyGap[1])
+                ->withLineBreaksBeforeColon($colonGap[0])
+                ->withSpacesBeforeColon($colonGap[1])
+                ->withLineBreaksBeforeProperties($propertiesGap[0])
+                ->withSpacesBeforeProperties($propertiesGap[1])
+                ->withLineBreaksBetweenProperties($betweenGap[0])
+                ->withSpacesBetweenProperties($betweenGap[1])
+                ->withLineBreaksBeforeValue($valueGap[0])
+                ->withSpacesBeforeValue($valueGap[1])
+                ->withLineBreaksBeforeComma($commaGap[0])
+                ->withSpacesBeforeComma($commaGap[1])
+                ->withValueCommentPlacement(match (true) {
+                    $propertiesComment !== null,
+                    $ownLineComment !== null && !$hasProperties => LineCommentPlacement::IN_FRONT_OF_PROPERTIES,
+                    $ownLineComment !== null => LineCommentPlacement::BEHIND_PROPERTIES,
+                    default => LineCommentPlacement::IN_FRONT_OF_ENTRY,
+                }),
             $this->readKey($keyYaml, $yaml, $keyTag),
             $value,
             $parent,
@@ -205,6 +299,27 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         ?TrailingComment $trailingComment,
         ?Tag $keyTag,
     ): YamlNode;
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @throws ParserException If the option is set but not an integer.
+     */
+    private function readParentIndentOption(array $options): int
+    {
+        // A root collection counts from the start of the line
+        $parentIndent = $options[YamlStringParser::OPTION_PARENT_INDENT] ?? 0;
+
+        if (!\is_int($parentIndent)) {
+            throw new ParserException(\sprintf(
+                'Option "%s" of the YamlFlowMappingKeyValuePairParser has to be an integer, %s given.',
+                YamlStringParser::OPTION_PARENT_INDENT,
+                get_debug_type($parentIndent),
+            ));
+        }
+
+        return $parentIndent;
+    }
 
     /**
      * Follows the rule {@see YamlStringParser} unquotes by, so only a scalar quoted from end to end is quoted.

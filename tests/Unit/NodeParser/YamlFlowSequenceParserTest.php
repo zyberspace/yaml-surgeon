@@ -168,9 +168,7 @@ final class YamlFlowSequenceParserTest extends TestCase
     #[DataProvider('provideParseReadsTheFormatCases')]
     public function testParseReadsTheFormat(
         string $yaml,
-        bool $expectedTrailingComma,
-        string $expectedPaddingBeforeClosingComment,
-        string $expectedPaddingBeforeCloser,
+        FlowCollectionFormat $expectedFormat,
         ?string $expectedClosingComment,
     ): void {
         $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection());
@@ -180,19 +178,9 @@ final class YamlFlowSequenceParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowSequence::class, $sequence);
         $this->assertTrue($sequence->format->hasBraces, 'A detected flow sequence writes its own brackets.');
         $this->assertSame(
-            $expectedTrailingComma,
-            $sequence->format->hasTrailingComma,
-            'The format should record whether a comma follows the last entry.',
-        );
-        $this->assertSame(
-            $expectedPaddingBeforeClosingComment,
-            $sequence->format->paddingBeforeClosingComment,
-            'The format should record the whitespace in front of the closing comment.',
-        );
-        $this->assertSame(
-            $expectedPaddingBeforeCloser,
-            $sequence->format->paddingBeforeCloser,
-            'The format should record the whitespace in front of the closer.',
+            get_object_vars($expectedFormat),
+            get_object_vars($sequence->format),
+            'The format should record the trailing comma and count the gap in front of the closer.',
         );
         $this->assertSame(
             $expectedClosingComment,
@@ -205,9 +193,7 @@ final class YamlFlowSequenceParserTest extends TestCase
     /**
      * @return iterable<string, array{
      *     yaml: string,
-     *     expectedTrailingComma: bool,
-     *     expectedPaddingBeforeClosingComment: string,
-     *     expectedPaddingBeforeCloser: string,
+     *     expectedFormat: FlowCollectionFormat,
      *     expectedClosingComment: null|string,
      * }>
      */
@@ -215,41 +201,69 @@ final class YamlFlowSequenceParserTest extends TestCase
     {
         yield 'the plainest spelling there is' => [
             'yaml' => '[1, 2]',
-            'expectedTrailingComma' => false,
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat(),
             'expectedClosingComment' => null,
         ];
 
         yield 'a trailing comma with a space behind it' => [
             'yaml' => '[1, 2, ]',
-            'expectedTrailingComma' => true,
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => ' ',
+            'expectedFormat' => new FlowCollectionFormat()->withHasTrailingComma(true)->withSpacesBeforeCloser(1),
             'expectedClosingComment' => null,
+        ];
+
+        yield 'a space inside either bracket' => [
+            'yaml' => '[ 1 , 2 ]',
+            'expectedFormat' => new FlowCollectionFormat()->withSpacesBeforeCloser(1),
+            'expectedClosingComment' => null,
+        ];
+
+        yield 'entries and closer on lines of their own' => [
+            'yaml' => <<<'YAML'
+                [
+                    1,
+
+                    2
+                  ]
+                YAML,
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withIndentation(4)
+                ->withLineBreaksBeforeCloser(1)
+                ->withSpacesBeforeCloser(2),
+            'expectedClosingComment' => null,
+        ];
+
+        yield 'a closing comment behind a trailing comma and a blank line' => [
+            'yaml' => <<<'YAML'
+                [1,
+
+                  # c
+                ]
+                YAML,
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withHasTrailingComma(true)
+                ->withLineBreaksBeforeClosingComment(2)
+                ->withLineBreaksBeforeCloser(1),
+            'expectedClosingComment' => 'c',
         ];
 
         yield 'the whole inside of an empty collection' => [
             'yaml' => '[   ]',
-            'expectedTrailingComma' => false,
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => '   ',
+            'expectedFormat' => new FlowCollectionFormat()->withSpacesBeforeCloser(3),
             'expectedClosingComment' => null,
         ];
 
         yield 'a comment behind the trailing comma, which belongs to the last entry' => [
             'yaml' => "[1, # done\n]",
-            'expectedTrailingComma' => true,
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => "\n",
+            'expectedFormat' => new FlowCollectionFormat()->withHasTrailingComma(true)->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
 
         yield 'a closing comment on a line of its own' => [
             'yaml' => "[\n  1,\n  # done\n]",
-            'expectedTrailingComma' => true,
-            'expectedPaddingBeforeClosingComment' => "\n",
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withHasTrailingComma(true)
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'done',
         ];
     }
@@ -259,9 +273,8 @@ final class YamlFlowSequenceParserTest extends TestCase
         string $yaml,
         int $firstLineColumn,
         string $expectedLastEntry,
-        string $expectedPaddingBeforeClosingComment,
-        string $expectedPaddingBeforeCloser,
         ?string $expectedClosingComment,
+        FlowCollectionFormat $expectedFormat,
     ): void {
         $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection());
 
@@ -277,16 +290,10 @@ final class YamlFlowSequenceParserTest extends TestCase
             (string) array_last($sequence->data)?->yaml,
             'The last entry should end where its value and the comment trailing it end.',
         );
-        $this->assertFalse($sequence->format->hasTrailingComma, 'No comma follows the last entry.');
         $this->assertSame(
-            $expectedPaddingBeforeClosingComment,
-            $sequence->format->paddingBeforeClosingComment,
-            'The format should record the whitespace in front of the closing comment.',
-        );
-        $this->assertSame(
-            $expectedPaddingBeforeCloser,
-            $sequence->format->paddingBeforeCloser,
-            'The format should record the whitespace in front of the closer.',
+            get_object_vars($expectedFormat),
+            get_object_vars($sequence->format),
+            'The format should count the line breaks in front of the closing comment and the closer.',
         );
         $this->assertSame(
             $expectedClosingComment,
@@ -300,9 +307,8 @@ final class YamlFlowSequenceParserTest extends TestCase
      *     yaml: string,
      *     firstLineColumn: int,
      *     expectedLastEntry: string,
-     *     expectedPaddingBeforeClosingComment: string,
-     *     expectedPaddingBeforeCloser: string,
      *     expectedClosingComment: null|string,
+     *     expectedFormat: FlowCollectionFormat,
      * }>
      */
     public static function provideParseGivesTheCommentLinesBehindTheLastEntryToTheSequenceCases(): iterable
@@ -310,9 +316,8 @@ final class YamlFlowSequenceParserTest extends TestCase
         yield 'no comment line' => [
             'yaml' => "[1\n]",
             'firstLineColumn' => 0,
-            'expectedLastEntry' => "1\n",
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => '',
+            'expectedLastEntry' => '1',
+            'expectedFormat' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
 
@@ -320,8 +325,9 @@ final class YamlFlowSequenceParserTest extends TestCase
             'yaml' => "[\n  # c\n]",
             'firstLineColumn' => 0,
             'expectedLastEntry' => '',
-            'expectedPaddingBeforeClosingComment' => "\n",
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
@@ -334,17 +340,19 @@ final class YamlFlowSequenceParserTest extends TestCase
                 YAML,
             'firstLineColumn' => 0,
             'expectedLastEntry' => "\n  1",
-            'expectedPaddingBeforeClosingComment' => "\n",
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
         yield 'spaces behind the value' => [
             'yaml' => "[1  \n  # c\n]",
             'firstLineColumn' => 0,
-            'expectedLastEntry' => '1  ',
-            'expectedPaddingBeforeClosingComment' => "\n",
-            'expectedPaddingBeforeCloser' => '',
+            'expectedLastEntry' => '1',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
@@ -359,8 +367,10 @@ final class YamlFlowSequenceParserTest extends TestCase
                 YAML,
             'firstLineColumn' => 0,
             'expectedLastEntry' => ' 2',
-            'expectedPaddingBeforeClosingComment' => "\n\n",
-            'expectedPaddingBeforeCloser' => '  ',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(2)
+                ->withLineBreaksBeforeCloser(1)
+                ->withSpacesBeforeCloser(2),
             'expectedClosingComment' => "c\nd",
         ];
 
@@ -371,9 +381,8 @@ final class YamlFlowSequenceParserTest extends TestCase
                 ]
                 YAML,
             'firstLineColumn' => 0,
-            'expectedLastEntry' => " 2 # t\n      # u\n",
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => '',
+            'expectedLastEntry' => " 2 # t\n      # u",
+            'expectedFormat' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
 
@@ -385,8 +394,9 @@ final class YamlFlowSequenceParserTest extends TestCase
                 YAML,
             'firstLineColumn' => 0,
             'expectedLastEntry' => ' 2 # t',
-            'expectedPaddingBeforeClosingComment' => "\n",
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'u',
         ];
 
@@ -398,8 +408,9 @@ final class YamlFlowSequenceParserTest extends TestCase
                 YAML,
             'firstLineColumn' => 0,
             'expectedLastEntry' => ' 2 # t',
-            'expectedPaddingBeforeClosingComment' => "\n",
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'u',
         ];
 
@@ -410,9 +421,8 @@ final class YamlFlowSequenceParserTest extends TestCase
                 ]
                 YAML,
             'firstLineColumn' => 4,
-            'expectedLastEntry' => "1 # t\n       # u\n",
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => '',
+            'expectedLastEntry' => "1 # t\n       # u",
+            'expectedFormat' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
 
@@ -425,8 +435,9 @@ final class YamlFlowSequenceParserTest extends TestCase
                 YAML,
             'firstLineColumn' => 0,
             'expectedLastEntry' => "'a\n  # b'",
-            'expectedPaddingBeforeClosingComment' => "\n",
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
@@ -439,8 +450,9 @@ final class YamlFlowSequenceParserTest extends TestCase
                 YAML,
             'firstLineColumn' => 0,
             'expectedLastEntry' => "foo\n  bar",
-            'expectedPaddingBeforeClosingComment' => "\n",
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
@@ -452,8 +464,9 @@ final class YamlFlowSequenceParserTest extends TestCase
                 YAML,
             'firstLineColumn' => 0,
             'expectedLastEntry' => '[1]',
-            'expectedPaddingBeforeClosingComment' => "\n",
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
@@ -465,8 +478,9 @@ final class YamlFlowSequenceParserTest extends TestCase
                 YAML,
             'firstLineColumn' => 0,
             'expectedLastEntry' => '&y 1',
-            'expectedPaddingBeforeClosingComment' => "\n",
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
@@ -477,9 +491,8 @@ final class YamlFlowSequenceParserTest extends TestCase
                 ]
                 YAML,
             'firstLineColumn' => 0,
-            'expectedLastEntry' => "&y\n  # c\n",
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => '',
+            'expectedLastEntry' => "&y\n  # c",
+            'expectedFormat' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
 
@@ -490,9 +503,8 @@ final class YamlFlowSequenceParserTest extends TestCase
                 ]
                 YAML,
             'firstLineColumn' => 0,
-            'expectedLastEntry' => "!t\n  # c\n",
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => '',
+            'expectedLastEntry' => "!t\n  # c",
+            'expectedFormat' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
     }
@@ -600,6 +612,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlFlowSequenceParser::OPTION_ENTRY_INDENTATION => 2,
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
@@ -629,6 +642,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlFlowSequenceParser::OPTION_ENTRY_INDENTATION => 2,
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
@@ -657,6 +671,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlFlowSequenceParser::OPTION_ENTRY_INDENTATION => 2,
                     YamlStringParser::OPTION_PARENT_INDENT => 4,
                 ],
             )
@@ -813,6 +828,7 @@ final class YamlFlowSequenceParserTest extends TestCase
                     YamlFlowSequenceParser::OPTION_FIRST_LINE_COLUMN => 5,
                     YamlFlowSequenceParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowSequenceParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlFlowSequenceParser::OPTION_ENTRY_INDENTATION => 2,
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )

@@ -12,43 +12,96 @@ use YamlSurgeon\Node\YamlFlowSequence;
  * {@see YamlFlowMapping} dumps back in its original style. `[ 1 , 2 , ]` stays `[ 1 , 2 , ]` and does not become
  * `[1, 2]`, and `[   ]` does not become `[]`.
  *
- * The whitespace around the entries belongs to the entries. This DTO records the rest, which is the brackets, the
- * comma behind the last entry, the padding in front of the closer and the indentation of a line the dumper adds.
+ * The gaps in front of each entry and its comma belong to the entries. This DTO records the rest, which is the
+ * brackets, the comma behind the last entry, the gap in front of the closer and the indentation of the entries. A gap
+ * on a new line counts its spaces from the column of the key, the "-" or the flow entry that holds the collection, and
+ * `null` writes the usual spacing, so no space on the same line, and that column on a new line.
  */
 class FlowCollectionFormat
 {
+    // ------------------------------------------------------- //
+    // Brackets, trailing comma and indentation of the entries //
+    // ------------------------------------------------------- //
+
     /**
-     * The number of columns the first entry that starts a line sits to the right of the key or "-" that holds the
-     * collection, such as the 4 of `a: [` over `    1,` over `]`. A collection without such an entry keeps the default.
-     * The dumper indents a line by it when it has to start one, such as the line behind a new comment.
+     * The number of columns the entries sit to the right of the key, the "-" or the flow entry that holds the
+     * collection. It is the column an entry on a new line takes when its spaces are `null`. This is 4:
+     *
+     * ```
+     * a: [
+     *     1,
+     * ]
+     * ```
      */
     public private(set) int $indentation = 2;
 
     /**
      * Whether the collection has brackets of its own. It is false only for a mapping written right inside a flow
-     * sequence, such as `[a: b]`.
+     * sequence, such as the `a: b` of:
+     *
+     * ```
+     * [a: b]
+     * ```
      */
     public private(set) bool $hasBraces = true;
 
     /**
-     * Whether a comma follows the last entry, as in `[1, 2, ]`.
+     * Whether a comma follows the last entry. This is true:
+     *
+     * ```
+     * [1, 2, ]
+     * ```
      */
     public private(set) bool $hasTrailingComma = false;
 
-    /**
-     * The whitespace in front of the closing comment, up to and including the line break in front of it. It starts
-     * behind the last comma, or behind the last entry when no comma follows it, as the "\n" of `[1` over `# c` over
-     * `]`. It is empty when the comment starts on the line of the opener or of the last comma, and when there is no
-     * comment. The spaces between that line break and the '#' sign belong to the comment, so no byte has two owners.
-     */
-    public private(set) string $paddingBeforeClosingComment = '';
+    // -------------------------- //
+    // Closing comment and closer //
+    // -------------------------- //
 
     /**
-     * The whitespace in front of the closer, counted from the closing comment's last line break, or from the last comma
-     * when there is no such comment. Without either, the whitespace belongs to the last entry, so `[1 ]` has none. It
-     * holds the whole inside of an empty collection, which is how `[]` and `[   ]` differ.
+     * The number of line breaks in front of the closing comment, counted from the last comma, or from the last entry
+     * without a comma behind it. 0 puts the comment on the line of the opener or the last comma. This is 2:
+     *
+     * ```
+     * a: [1,
+     *
+     *   # c
+     * ]
+     * ```
      */
-    public private(set) string $paddingBeforeCloser = '';
+    public private(set) int $lineBreaksBeforeClosingComment = 0;
+
+    /**
+     * The number of line breaks in front of the closer, counted from the end of the closing comment, or from the last
+     * comma, or from the last entry without a comma behind it. The line break that ends the closing comment counts, so
+     * the closer always stands on a new line behind a closing comment. This is 1:
+     *
+     * ```
+     * a: [
+     *   1
+     * ]
+     * ```
+     */
+    public private(set) int $lineBreaksBeforeCloser = 0;
+
+    /**
+     * The spaces in front of the closer. On the same line they are the spaces behind the last comma or entry, and on a
+     * new line the columns right of the key, the "-" or the flow entry that holds the collection. `null` writes no
+     * space or that column. This is 3:
+     *
+     * ```
+     * [   ]
+     * ```
+     *
+     * This is 2:
+     *
+     * ```
+     * a: [
+     *   1
+     *   ]
+     * ```
+     */
+    public private(set) ?int $spacesBeforeCloser = null;
 
     /**
      * Gives a flow mapping inside a flow sequence its own braces, so `[a: b]` becomes `[{a: b}]`. A new format has
@@ -61,16 +114,18 @@ class FlowCollectionFormat
 
     /**
      * Takes the braces off a flow mapping inside a flow sequence, so `[{a: b}]` becomes `[a: b]`. YAML allows this
-     * only for a mapping with a single pair. Only braces can hold a trailing comma or padding, so this also sets
-     * {@see $hasTrailingComma} to false and both paddings to '', and `[{a: b, }]` becomes `[a: b]`.
+     * only for a mapping with a single pair. Only braces can hold a trailing comma and the gap in front of a closer, so
+     * this also sets {@see $hasTrailingComma} to false, both line break counts to 0 and {@see $spacesBeforeCloser} to
+     * `null`, and `[{a: b, }]` becomes `[a: b]`.
      */
     public function asBraceless(): self
     {
         return clone ($this, [
             'hasBraces' => false,
             'hasTrailingComma' => false,
-            'paddingBeforeClosingComment' => '',
-            'paddingBeforeCloser' => '',
+            'lineBreaksBeforeClosingComment' => 0,
+            'lineBreaksBeforeCloser' => 0,
+            'spacesBeforeCloser' => null,
         ]);
     }
 
@@ -98,25 +153,36 @@ class FlowCollectionFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the padding is not whitespace, does not end in a line break, or the
-     *                                   collection has no braces to hold it. Call {@see asBraced()} first, if
-     *                                   needed.
+     * @throws \InvalidArgumentException When the value is negative, or the collection has no braces to hold a closing
+     *                                   comment. Call {@see asBraced()} first, if needed.
      */
-    public function withPaddingBeforeClosingComment(string $paddingBeforeClosingComment): self
+    public function withLineBreaksBeforeClosingComment(int $lineBreaksBeforeClosingComment): self
     {
-        $format = clone ($this, ['paddingBeforeClosingComment' => $paddingBeforeClosingComment]);
+        $format = clone ($this, ['lineBreaksBeforeClosingComment' => $lineBreaksBeforeClosingComment]);
         $format->guard();
 
         return $format;
     }
 
     /**
-     * @throws \InvalidArgumentException When the padding is not whitespace, or the collection has no braces to hold
-     *                                   it. Call {@see asBraced()} first, if needed.
+     * @throws \InvalidArgumentException When the value is negative, or the collection has no braces to hold a closer.
+     *                                   Call {@see asBraced()} first, if needed.
      */
-    public function withPaddingBeforeCloser(string $paddingBeforeCloser): self
+    public function withLineBreaksBeforeCloser(int $lineBreaksBeforeCloser): self
     {
-        $format = clone ($this, ['paddingBeforeCloser' => $paddingBeforeCloser]);
+        $format = clone ($this, ['lineBreaksBeforeCloser' => $lineBreaksBeforeCloser]);
+        $format->guard();
+
+        return $format;
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the collection has no braces to hold a closer. Call {@see asBraced()}
+     *                                   first.
+     */
+    public function withSpacesBeforeCloser(?int $spacesBeforeCloser): self
+    {
+        $format = clone ($this, ['spacesBeforeCloser' => $spacesBeforeCloser]);
         $format->guard();
 
         return $format;
@@ -128,86 +194,46 @@ class FlowCollectionFormat
     private function guard(): void
     {
         match ($this->hasBraces) {
-            true => $this->guardBraced(),
+            true => $this->guardCounts(),
             false => $this->guardBraceless(),
         };
     }
 
     /**
-     * `[1, 2, ]` and `{   }` have brackets of their own, so they can carry a trailing comma and padding in front of
-     * the closer.
-     */
-    private function guardBraced(): void
-    {
-        $this->guardPaddingIsWhitespace();
-        $this->guardPaddingBeforeClosingCommentEndsALine();
-        $this->guardIndentationIsNotNegative();
-    }
-
-    /**
      * `a: b` as the single pair of `[a: b]` has no brackets of its own. They belong to the collection around it, so
-     * there is no comma and no padding to record.
+     * there is no comma and no gap in front of a closer to record.
      */
     private function guardBraceless(): void
     {
-        $this->guardIndentationIsNotNegative();
+        $this->guardCounts();
 
-        if ($this->hasTrailingComma) {
-            throw new \InvalidArgumentException(
-                'FlowCollectionFormat $hasTrailingComma must be false when the collection has no braces.',
-            );
-        }
-
-        if ($this->paddingBeforeClosingComment !== '') {
-            throw new \InvalidArgumentException(
-                'FlowCollectionFormat $paddingBeforeClosingComment must be empty when the collection has no braces.',
-            );
-        }
-
-        if ($this->paddingBeforeCloser !== '') {
-            throw new \InvalidArgumentException(
-                'FlowCollectionFormat $paddingBeforeCloser must be empty when the collection has no braces.',
-            );
+        $closerGap = [
+            'hasTrailingComma' => $this->hasTrailingComma,
+            'lineBreaksBeforeClosingComment' => $this->lineBreaksBeforeClosingComment !== 0,
+            'lineBreaksBeforeCloser' => $this->lineBreaksBeforeCloser !== 0,
+            'spacesBeforeCloser' => $this->spacesBeforeCloser !== null,
+        ];
+        foreach ($closerGap as $name => $isSet) {
+            if ($isSet) {
+                throw new \InvalidArgumentException(\sprintf(
+                    'FlowCollectionFormat $%s must keep its default when the collection has no braces.',
+                    $name,
+                ));
+            }
         }
     }
 
-    private function guardIndentationIsNotNegative(): void
+    private function guardCounts(): void
     {
-        if ($this->indentation < 0) {
-            throw new \InvalidArgumentException('FlowCollectionFormat $indentation must not be negative.');
-        }
-    }
-
-    private function guardPaddingIsWhitespace(): void
-    {
-        if (trim($this->paddingBeforeClosingComment) !== '') {
-            throw new \InvalidArgumentException(
-                'FlowCollectionFormat $paddingBeforeClosingComment must be whitespace only.',
-            );
-        }
-
-        if (trim($this->paddingBeforeCloser) !== '') {
-            throw new \InvalidArgumentException('FlowCollectionFormat $paddingBeforeCloser must be whitespace only.');
-        }
-    }
-
-    /**
-     * The spaces in front of the '#' sign belong to the comment, so the padding in front of them always ends where the
-     * comment's own line begins.
-     */
-    private function guardPaddingBeforeClosingCommentEndsALine(): void
-    {
-        if ($this->paddingBeforeClosingComment === '') {
-            return;
-        }
-
-        if (
-            !str_ends_with($this->paddingBeforeClosingComment, "\n")
-            && !str_ends_with($this->paddingBeforeClosingComment, "\r")
-        ) {
-            throw new \InvalidArgumentException(
-                'FlowCollectionFormat $paddingBeforeClosingComment must end in a line break when it is not empty.',
-            );
+        $counts = [
+            'indentation' => $this->indentation,
+            'lineBreaksBeforeClosingComment' => $this->lineBreaksBeforeClosingComment,
+            'lineBreaksBeforeCloser' => $this->lineBreaksBeforeCloser,
+        ];
+        foreach ($counts as $name => $value) {
+            if ($value < 0) {
+                throw new \InvalidArgumentException(\sprintf('FlowCollectionFormat $%s must not be negative.', $name));
+            }
         }
     }
 }

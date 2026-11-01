@@ -195,10 +195,6 @@ readonly class Dumper
             return;
         }
 
-        $shift = $node->yaml === null || $node->originalParent === null
-            ? 0
-            : -$this->readSourceIndent($node->originalParent);
-
         $isCopied = !$options->forceRecreate && !$node->wasChanged && $node->yaml !== null;
         $lineComment = $node->lineComment;
         if ($lineComment !== null && $isCopied && $this->isLineCommentInSource($node)) {
@@ -209,7 +205,7 @@ readonly class Dumper
         // root block collection starts on the line below its properties, so its trailing comment stands behind "---" or
         // behind the properties.
         $isBlockCollection = ($node instanceof YamlMapping || $node instanceof YamlSequence) && $node->data !== [];
-        [$properties, $whitespace] = $this->writeNodeProperties($node, $shift);
+        $properties = $this->writeNodeProperties($node, ' ');
         $markerComment = $isBlockCollection ? $node->trailingComment : null;
 
         $lastChunk = '';
@@ -239,26 +235,22 @@ readonly class Dumper
         if ($properties !== '') {
             // A block collection and a copied node from the line below stay on the next line. Any other node moves
             // onto the line of its properties, unless comment lines follow them.
-            $startsLine = $isBlockCollection || ($isCopied && str_contains($whitespace, "\n"));
+            $startsLine = $isBlockCollection
+                || ($isCopied && $node->yaml !== null && $this->isAtLineStart($node->yaml));
 
             $comment = $markerComment === null
                 ? ''
-                : $this->writeTrailingComment(
-                    $markerComment,
-                    \strlen(array_last(explode("\n", $line.$properties))),
-                );
-
-            $lastChunk = $properties.$comment.match (true) {
-                $comment !== '' => "\n",
-                $lineComment !== null => str_contains($whitespace, "\n") ? rtrim($whitespace, ' ') : $whitespace,
-                $startsLine => str_contains($whitespace, "\n") ? $whitespace : "\n",
-                default => str_contains($whitespace, "\n") ? ' ' : $whitespace,
-            };
+                : $this->writeTrailingComment($markerComment, $column + \strlen($properties));
+            $isLineEnded = $comment !== '' || $lineComment !== null || $startsLine;
+            $lastChunk = $properties.($isLineEnded ? $comment."\n" : ' ');
 
             yield $lastChunk;
 
-            $line = array_last(explode("\n", $line.$lastChunk));
-            $column = $startsLine ? 0 : \strlen($line);
+            $line .= $lastChunk;
+            if ($isLineEnded) {
+                $line = '';
+            }
+            $column = \strlen($line);
         }
 
         if ($lineComment !== null) {

@@ -199,39 +199,12 @@ class StringFormat
     private function guard(): void
     {
         match ($this->type) {
-            StringType::PLAIN => $this->guardPlain(),
-            StringType::SINGLE_QUOTED => $this->guardSingleQuoted(),
-            StringType::DOUBLE_QUOTED => $this->guardDoubleQuoted(),
+            StringType::PLAIN,
+            StringType::SINGLE_QUOTED,
+            StringType::DOUBLE_QUOTED => $this->guardHasNoBlockScalarHeader(),
             StringType::LITERAL => $this->guardLiteral(),
             StringType::FOLDED => $this->guardFolded(),
         };
-    }
-
-    /**
-     * `foo` has no header and no body, so the three block scalar properties stay null. Only a scalar spanning lines
-     * records something, the indentation of its continuation lines and the column its lines break at.
-     */
-    private function guardPlain(): void
-    {
-        $this->guardHasNoBlockScalarHeader();
-    }
-
-    /**
-     * `'foo'` has no header and no body, so the three block scalar properties stay null. Only a scalar spanning lines
-     * records something, the indentation of its continuation lines and the column its lines break at.
-     */
-    private function guardSingleQuoted(): void
-    {
-        $this->guardHasNoBlockScalarHeader();
-    }
-
-    /**
-     * `"foo"` has no header and no body, so the three block scalar properties stay null. Only a scalar spanning lines
-     * records something, the indentation of its continuation lines and the column its lines break at.
-     */
-    private function guardDoubleQuoted(): void
-    {
-        $this->guardHasNoBlockScalarHeader();
     }
 
     /**
@@ -260,6 +233,11 @@ class StringFormat
         $this->guardLineBreakColumnIsPositive();
     }
 
+    /**
+     * `foo`, `'foo'` and `"foo"` have no header and no body, so the three block scalar properties stay null. Only a
+     * scalar spanning lines records something, the indentation of its continuation lines and the column its lines break
+     * at.
+     */
     private function guardHasNoBlockScalarHeader(): void
     {
         if ($this->chomping !== null) {

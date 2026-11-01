@@ -75,26 +75,9 @@ class NullFormat
     private function guard(): void
     {
         match ($this->type) {
-            NullType::EMPTY => $this->guardEmpty(),
-            NullType::TILDE => $this->guardTilde(),
+            NullType::EMPTY, NullType::TILDE => $this->guardHasNoLetterCase(),
             NullType::WORD => $this->guardWord(),
         };
-    }
-
-    /**
-     * `a:` writes nothing, so it has no casing.
-     */
-    private function guardEmpty(): void
-    {
-        $this->guardHasNoLetterCase();
-    }
-
-    /**
-     * `~` has no letters, so it has no casing.
-     */
-    private function guardTilde(): void
-    {
-        $this->guardHasNoLetterCase();
     }
 
     /**
@@ -107,6 +90,9 @@ class NullFormat
         }
     }
 
+    /**
+     * `a:` writes nothing and `~` has no letters, so neither has a casing.
+     */
     private function guardHasNoLetterCase(): void
     {
         if ($this->letterCase !== null) {

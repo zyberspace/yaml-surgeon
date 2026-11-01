@@ -31,16 +31,20 @@
                 // mutants.
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::28",
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::41",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::42",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::43",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::44",
+                // A gap in a document counts its columns on a new line from column 0, and the usual column is 0 as
+                // well. A usual column of -1 is written as column 0, so no test can kill these mutants.
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::73",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::103",
                 // A comment behind the header of a block scalar can not continue on the next line, because that line
                 // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
                 "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::96",
                 // The YAML string behind "---" and behind "..." ends at the start of a line. One more byte adds at most
                 // the first column of the next line, but a comment line continues the comment behind a marker only with
                 // its '#' sign in column 4 or later. No test can kill these mutants.
-                "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::114",
-                "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::212"
+                "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::115",
+                "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::260"
             ],
         },
         "IncrementInteger": {
@@ -50,8 +54,8 @@
                 // mutants.
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::28",
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::41",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::42",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::43",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::44",
                 // A comment behind the header of a block scalar can not continue on the next line, because that line
                 // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
                 "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::96"
@@ -61,7 +65,7 @@
             ignore: [
                 // The branch is only reached at the last index, because it needs a segment that no comma follows. A
                 // continue therefore ends the loop just like the break, and no test can kill this mutant.
-                "YamlSurgeon\\NodeParser\\FlowCollectionParserTrait::splitEntries::143",
+                "YamlSurgeon\\NodeParser\\FlowCollectionParserTrait::splitEntries::171",
                 // The loop only ever sets $isCommentOnlyLine to false and never back to true. A continue merely walks
                 // the rest of the line and ends with the same result.
                 "YamlSurgeon\\BlockParser\\BlockParser::parseBlocks::186"
@@ -80,7 +84,7 @@
                 // The set of seen keys is only read with isset(), which is true for false as well. So the value
                 // stored for a key makes no difference and no test can kill this mutant.
                 "YamlSurgeon\\Node\\YamlMapping::guardUniqueKeys::331",
-                "YamlSurgeon\\Node\\YamlFlowMapping::guardUniqueKeys::385"
+                "YamlSurgeon\\Node\\YamlFlowMapping::guardUniqueKeys::383"
             ],
         },
         "FalseValue": {

@@ -10,13 +10,6 @@ namespace YamlSurgeon\Node;
 class Anchor
 {
     /**
-     * The whitespace between the anchor and the node it decorates. It is a line break when the node starts on the line
-     * below, and empty when no node follows. When a tag follows on the line below, the whitespace ends in the
-     * indentation of that line.
-     */
-    public private(set) string $whitespaceAfter = ' ';
-
-    /**
      * @param string $name The anchor name, without the '&'.
      *
      * @throws \InvalidArgumentException On a name that could not be written back as an anchor.
@@ -39,18 +32,7 @@ class Anchor
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
-     */
-    public function withWhitespaceAfter(string $whitespaceAfter): self
-    {
-        $anchor = clone ($this, ['whitespaceAfter' => $whitespaceAfter]);
-        $anchor->guard();
-
-        return $anchor;
-    }
-
-    /**
-     * @throws \InvalidArgumentException On an invalid value. See the withX() methods above.
+     * @throws \InvalidArgumentException On an invalid name.
      */
     private function guard(): void
     {
@@ -61,10 +43,6 @@ class Anchor
         // YAML 1.2.2 section 6.9.2 keeps the flow indicators out of a name, and a name ends at the first whitespace
         if (strpbrk($this->name, " \r\n[]{},") !== false) {
             throw new \InvalidArgumentException('Anchor $name must not contain whitespace or any of "[]{},".');
-        }
-
-        if (trim($this->whitespaceAfter) !== '') {
-            throw new \InvalidArgumentException('Anchor $whitespaceAfter must be whitespace only.');
         }
     }
 }

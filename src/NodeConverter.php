@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace YamlSurgeon;
 
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
-use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMapping;
@@ -49,10 +48,7 @@ class NodeConverter
                 default => $value,
             };
 
-            $format = new FlowMappingKeyValuePairFormat()
-                ->withKeyType($entry->format->keyType)
-                ->withWhitespaceBefore($entries === [] ? '' : ' ')
-            ;
+            $format = new FlowMappingKeyValuePairFormat()->withKeyType($entry->format->keyType);
 
             if ($entry instanceof YamlMappingMergeKey) {
                 $mergeKey = new YamlFlowMappingMergeKey(
@@ -111,7 +107,6 @@ class NodeConverter
 
             $flowItem = new YamlFlowSequenceItem(
                 $value,
-                format: new FlowSequenceItemFormat()->withWhitespaceBefore($items === [] ? '' : ' '),
                 lineComment: $item->lineComment,
                 trailingComment: $item->trailingComment,
                 parent: $flowSequence,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Format;
 
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 
@@ -13,65 +14,225 @@ use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
  *
  * The key's quoting has to be recorded here too, because a colon may be glued to its key only when that key is
  * quoted. Dumping `{"a":1}` without knowing about the quotes would write the invalid `{a:1}`.
+ *
+ * Each gap is a count of line breaks and a number of spaces. On a new line, the gap in front of the pair and the gap
+ * in front of its comma count their spaces from the key, the "-" or the flow entry that holds the mapping. Every other
+ * gap counts from the column of the pair. `null` writes the usual spacing, which the docblock of each gap names.
  */
 class FlowMappingKeyValuePairFormat
 {
+    // --------------------- //
+    // In front of the entry //
+    // --------------------- //
+
+    /**
+     * The number of line breaks between the opener or the comma in front of the pair and the pair. Comment lines in
+     * front of the pair hold the indentation of their own line, put the pair on the line below them, and this counts
+     * the line breaks in front of them. This is 1:
+     *
+     * ```
+     * {
+     *   a: 1}
+     * ```
+     */
+    public private(set) int $lineBreaksBefore = 0;
+
+    /**
+     * The spaces in front of the pair. On the same line they are the spaces behind the opener or the comma, and on a
+     * new line the columns right of the holder of the mapping. `null` writes no space behind the opener, one space
+     * behind a comma, and {@see FlowCollectionFormat::$indentation} on a new line. This is 1:
+     *
+     * ```
+     * { a: 1}
+     * ```
+     */
+    public private(set) ?int $spacesBefore = null;
+
+    // ------------- //
+    // Key and colon //
+    // ------------- //
+
     /**
      * Plain, or one of the two quoting styles. A key is never a block scalar.
      */
     public private(set) StringType $keyType = StringType::PLAIN;
 
     /**
-     * The whitespace between the opener or the comma in front of the pair and the comment lines in front of the pair,
-     * such as the "\n" of `{` over `  # c` over `  a: 1}`. It is empty without comment lines, and when they start on
-     * the line of the opener or the comma.
+     * The number of line breaks between the tag of the key and the key. The dumper reads it only when the key has a
+     * tag. This is 1:
+     *
+     * ```
+     * {!!str
+     *   12: a}
+     * ```
      */
-    public private(set) string $whitespaceBeforeLineComment = '';
+    public private(set) int $lineBreaksBeforeKey = 0;
 
     /**
-     * The whitespace between the opener, the comma or the comment lines in front of the pair and the key.
+     * The spaces between the tag of the key and the key, or the columns right of the pair on a new line. `null`
+     * writes one space or two columns. This is 2:
+     *
+     * ```
+     * {!!str  12: a}
+     * ```
      */
-    public private(set) string $whitespaceBefore = '';
+    public private(set) ?int $spacesBeforeKey = null;
 
     /**
-     * The whitespace between the key and the colon, as in `{b : c}`.
+     * The number of line breaks between the key and the colon. This is 1:
+     *
+     * ```
+     * {b
+     *   : 1}
+     * ```
      */
-    public private(set) string $whitespaceBeforeColon = '';
+    public private(set) int $lineBreaksBeforeColon = 0;
 
     /**
-     * The whitespace between the colon and the value, its properties or its comment lines. It is empty for the glued
-     * colon of `{"a":1}` and for a pair without a value. In front of comment lines it ends with the line break, because
-     * a comment line holds the blank lines in front of it and its own indentation. When properties follow the comment
-     * lines, the indentation of the properties' line follows that line break, as the "\n  " of `{a:` over `  # c` over
-     * `  !t b}`.
+     * The spaces between the key and the colon, or the columns right of the pair on a new line. `null` writes no space
+     * or two columns. This is 1:
+     *
+     * ```
+     * {b : 1}
+     * ```
      */
-    public private(set) string $whitespaceAfterColon = ' ';
+    public private(set) ?int $spacesBeforeColon = null;
+
+    // --------------------------- //
+    // Anchor and tag of the value //
+    // --------------------------- //
 
     /**
-     * Whether the comment lines of the value stand between the colon and the value, as the `# c` of `{a: !t` over `  #
-     * c` over `  b}`, or of `{a:` over `  # c` over `  b}`. Otherwise they stand in front of the pair, as in `{# c`
-     * over `  a: b}`.
+     * The number of line breaks between the colon and the first property of the value. A comment behind the colon
+     * ends the line, and the line break behind it counts. This is 1:
+     *
+     * ```
+     * {a: # c
+     *   !t b}
+     * ```
      */
-    public private(set) bool $isValueCommentBehindColon = false;
+    public private(set) int $lineBreaksBeforeProperties = 0;
 
     /**
-     * Whether the comment lines of the value stand between the colon and the properties, as the `# c` of `{a:` over `
-     * # c` over `  !t b}`. Otherwise they stand behind the properties, as in `{a: !t` over `  # c` over `  b}`.
+     * The spaces in front of the first property of the value, or the columns right of the pair on a new line. `null`
+     * writes one space or two columns. This is 3:
+     *
+     * ```
+     * {a:   !t b}
+     * ```
      */
-    public private(set) bool $isValueCommentInFrontOfProperties = false;
+    public private(set) ?int $spacesBeforeProperties = null;
 
     /**
-     * The whitespace in front of a value that starts on a new line below its properties or its comment lines, such
-     * as the "  " of `{a: !t` over `  b}`. Below the properties it holds the blank lines too, as the "\n  " of `{a: !t`
-     * over a blank line over `  b}`. Comment lines keep the blank lines behind them. It is empty when the value follows
-     * on the line of its properties.
+     * The number of line breaks between the anchor and the tag of the value. This is 1:
+     *
+     * ```
+     * {a: &x
+     *   !t b}
+     * ```
      */
-    public private(set) string $whitespaceBeforeValue = '';
+    public private(set) int $lineBreaksBetweenProperties = 0;
 
     /**
-     * The whitespace between the value and the comma or closer behind it.
+     * The spaces between the anchor and the tag of the value, or the columns right of the pair on a new line. `null`
+     * writes one space or two columns. This is 2:
+     *
+     * ```
+     * {a: &x  !t b}
+     * ```
      */
-    public private(set) string $whitespaceAfter = '';
+    public private(set) ?int $spacesBetweenProperties = null;
+
+    // ----- //
+    // Value //
+    // ----- //
+
+    /**
+     * The number of line breaks in front of the value, counted from the colon or from the last property. Comment
+     * lines in front of the value hold the blank lines around them and put the value on the line below them, and this
+     * counts the line breaks in front of them. This is 2:
+     *
+     * ```
+     * {a: !t
+     *
+     *   b}
+     * ```
+     */
+    public private(set) int $lineBreaksBeforeValue = 0;
+
+    /**
+     * The spaces in front of the value, or the columns right of the pair on a new line. `null` writes one space or two
+     * columns. Behind the colon of a plain key the dumper writes at least one space. This is 0:
+     *
+     * ```
+     * {"a":1}
+     * ```
+     */
+    public private(set) ?int $spacesBeforeValue = null;
+
+    // ----- //
+    // Comma //
+    // ----- //
+
+    /**
+     * The number of line breaks between the value and the comma behind it. A comment behind the value ends the line,
+     * and the line break behind it counts. This is 1:
+     *
+     * ```
+     * {a: 1
+     *   , b: 2}
+     * ```
+     */
+    public private(set) int $lineBreaksBeforeComma = 0;
+
+    /**
+     * The spaces in front of the comma. On the same line they are the spaces behind the value, and on a new line the
+     * columns right of the holder of the mapping. `null` writes no space or that column. This is 1:
+     *
+     * ```
+     * {a: 1 , b: 2}
+     * ```
+     */
+    public private(set) ?int $spacesBeforeComma = null;
+
+    // --------------------- //
+    // Comments of the value //
+    // --------------------- //
+
+    /**
+     * Where the comment lines of the value stand. This is {@see LineCommentPlacement::IN_FRONT_OF_PROPERTIES}:
+     *
+     * ```
+     * {a:
+     *   # c
+     *   !t b}
+     * ```
+     *
+     * This is {@see LineCommentPlacement::BEHIND_PROPERTIES}:
+     *
+     * ```
+     * {a: !t
+     *   # c
+     *   b}
+     * ```
+     */
+    public private(set) LineCommentPlacement $valueCommentPlacement = LineCommentPlacement::IN_FRONT_OF_ENTRY;
+
+    /**
+     * @throws \InvalidArgumentException When the value is negative.
+     */
+    public function withLineBreaksBefore(int $lineBreaksBefore): self
+    {
+        $format = clone ($this, ['lineBreaksBefore' => $lineBreaksBefore]);
+        $format->guard();
+
+        return $format;
+    }
+
+    public function withSpacesBefore(?int $spacesBefore): self
+    {
+        return clone ($this, ['spacesBefore' => $spacesBefore]);
+    }
 
     /**
      * @throws \InvalidArgumentException When a key can not have the type.
@@ -85,80 +246,104 @@ class FlowMappingKeyValuePairFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace, or is not empty and does
-     *                                   not end in a line break.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withWhitespaceBeforeLineComment(string $whitespaceBeforeLineComment): self
+    public function withLineBreaksBeforeKey(int $lineBreaksBeforeKey): self
     {
-        $format = clone ($this, ['whitespaceBeforeLineComment' => $whitespaceBeforeLineComment]);
+        $format = clone ($this, ['lineBreaksBeforeKey' => $lineBreaksBeforeKey]);
         $format->guard();
 
         return $format;
+    }
+
+    public function withSpacesBeforeKey(?int $spacesBeforeKey): self
+    {
+        return clone ($this, ['spacesBeforeKey' => $spacesBeforeKey]);
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withWhitespaceBefore(string $whitespaceBefore): self
+    public function withLineBreaksBeforeColon(int $lineBreaksBeforeColon): self
     {
-        $format = clone ($this, ['whitespaceBefore' => $whitespaceBefore]);
+        $format = clone ($this, ['lineBreaksBeforeColon' => $lineBreaksBeforeColon]);
         $format->guard();
 
         return $format;
+    }
+
+    public function withSpacesBeforeColon(?int $spacesBeforeColon): self
+    {
+        return clone ($this, ['spacesBeforeColon' => $spacesBeforeColon]);
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withWhitespaceBeforeColon(string $whitespaceBeforeColon): self
+    public function withLineBreaksBeforeProperties(int $lineBreaksBeforeProperties): self
     {
-        $format = clone ($this, ['whitespaceBeforeColon' => $whitespaceBeforeColon]);
+        $format = clone ($this, ['lineBreaksBeforeProperties' => $lineBreaksBeforeProperties]);
         $format->guard();
 
         return $format;
+    }
+
+    public function withSpacesBeforeProperties(?int $spacesBeforeProperties): self
+    {
+        return clone ($this, ['spacesBeforeProperties' => $spacesBeforeProperties]);
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withWhitespaceAfterColon(string $whitespaceAfterColon): self
+    public function withLineBreaksBetweenProperties(int $lineBreaksBetweenProperties): self
     {
-        $format = clone ($this, ['whitespaceAfterColon' => $whitespaceAfterColon]);
+        $format = clone ($this, ['lineBreaksBetweenProperties' => $lineBreaksBetweenProperties]);
         $format->guard();
 
         return $format;
     }
 
-    public function withIsValueCommentBehindColon(bool $isValueCommentBehindColon): self
+    public function withSpacesBetweenProperties(?int $spacesBetweenProperties): self
     {
-        return clone ($this, ['isValueCommentBehindColon' => $isValueCommentBehindColon]);
-    }
-
-    public function withIsValueCommentInFrontOfProperties(bool $isValueCommentInFrontOfProperties): self
-    {
-        return clone ($this, ['isValueCommentInFrontOfProperties' => $isValueCommentInFrontOfProperties]);
+        return clone ($this, ['spacesBetweenProperties' => $spacesBetweenProperties]);
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withWhitespaceBeforeValue(string $whitespaceBeforeValue): self
+    public function withLineBreaksBeforeValue(int $lineBreaksBeforeValue): self
     {
-        $format = clone ($this, ['whitespaceBeforeValue' => $whitespaceBeforeValue]);
+        $format = clone ($this, ['lineBreaksBeforeValue' => $lineBreaksBeforeValue]);
         $format->guard();
 
         return $format;
     }
 
-    /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
-     */
-    public function withWhitespaceAfter(string $whitespaceAfter): self
+    public function withSpacesBeforeValue(?int $spacesBeforeValue): self
     {
-        $format = clone ($this, ['whitespaceAfter' => $whitespaceAfter]);
+        return clone ($this, ['spacesBeforeValue' => $spacesBeforeValue]);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value is negative.
+     */
+    public function withLineBreaksBeforeComma(int $lineBreaksBeforeComma): self
+    {
+        $format = clone ($this, ['lineBreaksBeforeComma' => $lineBreaksBeforeComma]);
         $format->guard();
 
         return $format;
+    }
+
+    public function withSpacesBeforeComma(?int $spacesBeforeComma): self
+    {
+        return clone ($this, ['spacesBeforeComma' => $spacesBeforeComma]);
+    }
+
+    public function withValueCommentPlacement(LineCommentPlacement $valueCommentPlacement): self
+    {
+        return clone ($this, ['valueCommentPlacement' => $valueCommentPlacement]);
     }
 
     /**
@@ -167,38 +352,9 @@ class FlowMappingKeyValuePairFormat
     private function guard(): void
     {
         match ($this->keyType) {
-            StringType::PLAIN => $this->guardPlainKey(),
-            StringType::SINGLE_QUOTED => $this->guardSingleQuotedKey(),
-            StringType::DOUBLE_QUOTED => $this->guardDoubleQuotedKey(),
+            StringType::PLAIN, StringType::SINGLE_QUOTED, StringType::DOUBLE_QUOTED => $this->guardCounts(),
             StringType::LITERAL, StringType::FOLDED => $this->guardBlockScalarKey(),
         };
-    }
-
-    /**
-     * `{a: 1}` has an ordinary key, so only its spacing is recorded.
-     */
-    private function guardPlainKey(): void
-    {
-        $this->guardSpacingIsWhitespace();
-        $this->guardWhitespaceBeforeLineCommentEndsALine();
-    }
-
-    /**
-     * `{'a': 1}` is quoted, and the quotes allow `{'a':1}` to glue the colon on.
-     */
-    private function guardSingleQuotedKey(): void
-    {
-        $this->guardSpacingIsWhitespace();
-        $this->guardWhitespaceBeforeLineCommentEndsALine();
-    }
-
-    /**
-     * `{"a": 1}` is the JSON spelling, and the reason this DTO records the key type at all.
-     */
-    private function guardDoubleQuotedKey(): void
-    {
-        $this->guardSpacingIsWhitespace();
-        $this->guardWhitespaceBeforeLineCommentEndsALine();
     }
 
     private function guardBlockScalarKey(): void
@@ -209,38 +365,24 @@ class FlowMappingKeyValuePairFormat
         ));
     }
 
-    private function guardSpacingIsWhitespace(): void
+    private function guardCounts(): void
     {
-        $spacing = [
-            'whitespaceBeforeLineComment' => $this->whitespaceBeforeLineComment,
-            'whitespaceBefore' => $this->whitespaceBefore,
-            'whitespaceBeforeColon' => $this->whitespaceBeforeColon,
-            'whitespaceAfterColon' => $this->whitespaceAfterColon,
-            'whitespaceBeforeValue' => $this->whitespaceBeforeValue,
-            'whitespaceAfter' => $this->whitespaceAfter,
+        $counts = [
+            'lineBreaksBefore' => $this->lineBreaksBefore,
+            'lineBreaksBeforeKey' => $this->lineBreaksBeforeKey,
+            'lineBreaksBeforeColon' => $this->lineBreaksBeforeColon,
+            'lineBreaksBeforeProperties' => $this->lineBreaksBeforeProperties,
+            'lineBreaksBetweenProperties' => $this->lineBreaksBetweenProperties,
+            'lineBreaksBeforeValue' => $this->lineBreaksBeforeValue,
+            'lineBreaksBeforeComma' => $this->lineBreaksBeforeComma,
         ];
-
-        foreach ($spacing as $name => $value) {
-            if (trim($value) !== '') {
+        foreach ($counts as $name => $value) {
+            if ($value < 0) {
                 throw new \InvalidArgumentException(\sprintf(
-                    'FlowMappingKeyValuePairFormat $%s must be whitespace only.',
+                    'FlowMappingKeyValuePairFormat $%s must not be negative.',
                     $name,
                 ));
             }
-        }
-    }
-
-    /**
-     * The spaces in front of the '#' sign belong to the comment, so the whitespace in front of the comment lines ends
-     * in a line break.
-     */
-    private function guardWhitespaceBeforeLineCommentEndsALine(): void
-    {
-        if ($this->whitespaceBeforeLineComment !== '' && !str_ends_with($this->whitespaceBeforeLineComment, "\n")) {
-            throw new \InvalidArgumentException(
-                'FlowMappingKeyValuePairFormat $whitespaceBeforeLineComment must end in a line break when it is not '
-                .'empty.',
-            );
         }
     }
 }

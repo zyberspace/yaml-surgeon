@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace YamlSurgeon\Node;
 
 use YamlSurgeon\Format\FlowCollectionFormat;
-use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\YamlReference;
 
 /**
@@ -104,11 +103,7 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
             $data = $this->data;
 
             // An appended entry has no spelling of its own yet, so it gets the plainest one, as in `[1, 2]`
-            $item = new YamlFlowSequenceItem(
-                $value,
-                format: new FlowSequenceItemFormat()->withWhitespaceBefore($data === [] ? '' : ' '),
-                parent: $this,
-            );
+            $item = new YamlFlowSequenceItem($value, parent: $this);
             $item->adoptChild($value);
             $data[] = $item;
             $this->data = $data;

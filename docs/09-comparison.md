@@ -38,9 +38,10 @@ production:
 ```
 
 Like many configuration files that people edit by hand, the file holds comments, blank lines, an anchor with a merge
-key, a list in brackets, quotes, a hexadecimal number, a custom tag, a folded block scalar and an indentation of four
-spaces. Each row of the tables says whether a library writes that part back as it was. The edit touches only `version`,
-so a "No" means that the library changed a part of the file that nobody edited.
+key, a list in brackets, quotes, a hexadecimal number, a custom tag, a folded block scalar and an indentation of two
+spaces under `database` and four under `production`. Each row of the tables says whether a library writes that part
+back as it was. The edit touches only `version`, so a "No" means that the library changed a part of the file that
+nobody edited.
 
 Two smaller files test two more rows. The first one holds two documents separated by `---`. The second one holds
 `answer: yes`, which YAML 1.1 reads as the boolean `true` and YAML 1.2 as the string `'yes'`.
@@ -67,9 +68,9 @@ The tests used these versions:
 | Blank lines                            | Yes                                                            | Yes                                   | No                                           | No                                                        | No                                              |
 | Anchors and aliases                    | Yes                                                            | Yes                                   | Yes                                          | No, an alias becomes a copy                               | No, an alias becomes a copy                     |
 | Merge key `<<`                         | Yes                                                            | Yes                                   | Yes                                          | No, the merged values are copied                          | No, the merged values are copied                |
-| List in brackets `[5432, 5433]`        | Yes                                                            | Yes                                   | Yes                                          | No, one item per line                                     | No, one item per line                           |
+| List in brackets `[5432, 5433]`        | Yes                                                            | Yes                                   | Yes                                          | Yes, but `locales` gets brackets too                      | No, one item per line                           |
 | Quotes                                 | Yes                                                            | Yes                                   | Yes                                          | No                                                        | No                                              |
-| Indentation of four spaces             | Yes                                                            | Yes                                   | No, one space                                | No, two spaces                                            | No, two spaces                                  |
+| Indentation of four spaces             | Yes                                                            | Yes                                   | No, one space                                | Yes, but `database` gets four spaces too                  | No, two spaces                                  |
 | Line breaks of the folded `motd`       | Yes                                                            | Yes                                   | No, one line                                 | No, a quoted string on one line                           | No, a plain string on one line                  |
 | Spelling of `0x1F` and `True`          | Yes                                                            | Yes                                   | Yes                                          | No, `31` and `true`                                       | No, `31` and `true`                             |
 | Custom tag `!vault`                    | Yes                                                            | Yes                                   | No, it writes `!vaultc2VjcmV0`               | Yes, with `Yaml::PARSE_CUSTOM_TAGS`                       | No, the tag is gone                             |
@@ -86,9 +87,14 @@ gives you no PHP values, so a token `1` doesn't tell you whether it is an intege
 
 `purrphp/yaml` offers no way to change a node it has read, so its column shows what it writes for the unchanged file.
 
-`symfony/yaml` and `ext-yaml` read the file into a PHP array. `symfony/yaml` writes the array back with `Yaml::dump()`,
-`ext-yaml` with `yaml_emit()`. Both lose the comments, the blank lines and the anchors, and `production` ends up with
-its own copy of `host` and `ports`. `ext-yaml` also adds the document markers `---` and `...` around the file.
+`symfony/yaml` and `ext-yaml` read the file into a PHP array. `symfony/yaml` writes the array back with
+`Yaml::dump()` and its default arguments, `ext-yaml` with `yaml_emit()`. Both lose the comments, the blank lines and
+the anchors, and `production` ends up with its own copy of `host` and `ports`. `ext-yaml` also adds the document
+markers `---` and `...` around the file.
+
+`Yaml::dump()` indents every level by four spaces and writes every list below the second level in brackets. So
+`ports` keeps its brackets and `production` keeps its indentation, but `locales` gets brackets as well and `database`
+gets four spaces instead of two.
 
 ## Libraries in Other Languages
 

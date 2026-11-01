@@ -95,7 +95,7 @@ trailing comment, the closing comment becomes one, so the line reads `- 443 # 80
 
 ### Comments at the End of a File
 
-Comment lines at the end of a file describe no node. They are the **closing comment** of the document:
+Comment lines at the end of a file describe no node, so they are the **closing comment** of the document:
 
 ```yaml
 shop:
@@ -135,7 +135,24 @@ follows, the same way as comment lines at the top of a file.
 
 Each [directive](08-yaml-support.md#directives) above the `---` line, such as `%YAML 1.2`, is a
 `YamlSurgeon\Node\Directive` object in `$documents[0]->directives`. A directive has a `lineComment` and a
-`trailingComment` of its own.
+`trailingComment` of its own. You can't assign them on the directive. Call `withLineComment()` or
+`withTrailingComment()` instead, and assign a list with the copy to `directives`. This example starts from a document
+with `%YAML 1.2` above its `---` line:
+
+```php
+use YamlSurgeon\Node\TrailingComment;
+
+$directives = $documents[0]->directives;
+$directives[0] = $directives[0]->withTrailingComment(new TrailingComment('needs 1.2'));
+$documents[0]->directives = $directives;
+```
+
+```diff
+-%YAML 1.2
++%YAML 1.2 # needs 1.2
+ ---
+ host: example.com
+```
 
 ## Properties of a Comment
 
@@ -251,7 +268,7 @@ The first statement removes `# shown in the page title` and the spaces in front 
 `# Languages the shop is translated into`, but the blank line above it stays, because that blank line belongs to the
 entry of `locales` and not to the comment.
 
-Removing a node also removes its comments. Replacing a node removes them too, so move them to the new node first, as
+Removing a node also removes its comments. Replacing a node removes them too, so copy them to the new node first, as
 [Replacing a Value](02-editing.md#replacing-a-value) shows.
 
 ## Indentation of a Line Comment

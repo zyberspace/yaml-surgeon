@@ -15,72 +15,35 @@ use YamlSurgeon\Node\Tag;
 #[CoversClass(Tag::class)]
 final class TagTest extends TestCase
 {
-    #[DataProvider('provideValidCombinationCases')]
-    public function testValidCombination(string $name, string $whitespaceAfter): void
+    #[DataProvider('provideValidNameCases')]
+    public function testValidName(string $name): void
     {
-        $tag = new Tag($name)->withWhitespaceAfter($whitespaceAfter);
+        $tag = new Tag($name);
 
         $this->assertSame($name, $tag->name, 'The tag should keep the name it was given.');
-        $this->assertSame(
-            $whitespaceAfter,
-            $tag->whitespaceAfter,
-            'The tag should keep the whitespace behind it that it was given.',
-        );
     }
 
     /**
-     * @return iterable<string, array{name: string, whitespaceAfter: string}>
+     * @return iterable<string, array{name: string}>
      */
-    public static function provideValidCombinationCases(): iterable
+    public static function provideValidNameCases(): iterable
     {
-        yield 'the tag of `a: !!str 1`' => [
-            'name' => '!!str',
-            'whitespaceAfter' => ' ',
-        ];
+        yield 'the tag of `a: !!str 1`' => ['name' => '!!str'];
 
-        yield 'a custom tag' => [
-            'name' => '!Foo',
-            'whitespaceAfter' => ' ',
-        ];
+        yield 'a custom tag' => ['name' => '!Foo'];
 
-        yield 'a named handle' => [
-            'name' => '!e!Foo',
-            'whitespaceAfter' => ' ',
-        ];
+        yield 'a named handle' => ['name' => '!e!Foo'];
 
-        yield 'the non-specific tag' => [
-            'name' => '!',
-            'whitespaceAfter' => ' ',
-        ];
+        yield 'the non-specific tag' => ['name' => '!'];
 
-        yield 'a verbatim tag' => [
-            'name' => '!<tag:yaml.org,2002:str>',
-            'whitespaceAfter' => ' ',
-        ];
+        yield 'a verbatim tag' => ['name' => '!<tag:yaml.org,2002:str>'];
 
-        yield 'a verbatim tag holding a single character' => [
-            'name' => '!<x>',
-            'whitespaceAfter' => ' ',
-        ];
+        yield 'a verbatim tag holding a single character' => ['name' => '!<x>'];
 
-        yield 'a Symfony PHP tag' => [
-            'name' => '!php/const',
-            'whitespaceAfter' => ' ',
-        ];
+        yield 'a Symfony PHP tag' => ['name' => '!php/const'];
 
         yield 'the colon spelling of a Symfony PHP tag, which greedy lexing swallows whole' => [
             'name' => '!php/const:App\Foo::BAR',
-            'whitespaceAfter' => '',
-        ];
-
-        yield 'the tag of `a: !Foo` with a mapping below it' => [
-            'name' => '!Foo',
-            'whitespaceAfter' => "\n  ",
-        ];
-
-        yield 'the tag of `a: !Foo` with nothing behind it' => [
-            'name' => '!Foo',
-            'whitespaceAfter' => '',
         ];
     }
 
@@ -88,7 +51,6 @@ final class TagTest extends TestCase
     {
         $tag = new Tag('!!str');
 
-        $this->assertSame(' ', $tag->whitespaceAfter, 'A new tag should have one space behind it.');
         $this->assertFalse($tag->isInFrontOfAnchor, 'A new tag should stand behind an anchor.');
     }
 
@@ -99,35 +61,18 @@ final class TagTest extends TestCase
         $renamed = $tag->withName('!Foo');
 
         $this->assertSame('!Foo', $renamed->name, 'The new tag should carry the new name.');
-        $this->assertSame(' ', $renamed->whitespaceAfter, 'The whitespace behind the tag should survive a rename.');
         $this->assertTrue($renamed->isInFrontOfAnchor, 'The place in front of the anchor should survive a rename.');
         $this->assertSame('!!str', $tag->name, 'The tag that was renamed should be left alone.');
     }
 
-    public function testWithWhitespaceAfterKeepsEverythingElse(): void
-    {
-        $tag = new Tag('!!str')->withIsInFrontOfAnchor(true);
-
-        $respaced = $tag->withWhitespaceAfter("\n  ");
-
-        $this->assertSame("\n  ", $respaced->whitespaceAfter, 'The new tag should carry the new whitespace.');
-        $this->assertSame('!!str', $respaced->name, 'The name should survive a respacing.');
-        $this->assertTrue(
-            $respaced->isInFrontOfAnchor,
-            'The place in front of the anchor should survive a respacing.',
-        );
-        $this->assertSame(' ', $tag->whitespaceAfter, 'The tag that was respaced should be left alone.');
-    }
-
     public function testWithIsInFrontOfAnchorKeepsEverythingElse(): void
     {
-        $tag = new Tag('!!str')->withWhitespaceAfter("\n  ");
+        $tag = new Tag('!!str');
 
         $moved = $tag->withIsInFrontOfAnchor(true);
 
         $this->assertTrue($moved->isInFrontOfAnchor, 'The new tag should stand in front of the anchor.');
         $this->assertSame('!!str', $moved->name, 'The name should survive the move.');
-        $this->assertSame("\n  ", $moved->whitespaceAfter, 'The whitespace behind the tag should survive the move.');
         $this->assertFalse($tag->isInFrontOfAnchor, 'The tag that was moved should be left alone.');
     }
 
@@ -249,16 +194,6 @@ final class TagTest extends TestCase
         $this->expectExceptionMessage('Tag $name must not contain whitespace or any of "[]{},".');
 
         $tag->withName('!Foo bar');
-    }
-
-    public function testWithWhitespaceAfterGuardsTheNewWhitespace(): void
-    {
-        $tag = new Tag('!!str');
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Tag $whitespaceAfter must be whitespace only.');
-
-        $tag->withWhitespaceAfter(' 1');
     }
 
     #[DataProvider('provideResolvedNameCases')]

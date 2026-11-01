@@ -41,6 +41,10 @@ class YamlMappingKeyValuePairDumper extends AbstractMappingKeyValuePairDumper
             $key = implode('', [...$keyDumper->dump($keyNode, new DumpOptions(forceRecreate: true))]);
         }
 
-        return ($node->keyTag === null ? '' : $node->keyTag->name.$node->keyTag->whitespaceAfter).$key;
+        $keyTag = $node->keyTag === null
+            ? ''
+            : $node->keyTag->name.str_repeat(' ', $node->format->spacesBeforeKey);
+
+        return $keyTag.$key;
     }
 }

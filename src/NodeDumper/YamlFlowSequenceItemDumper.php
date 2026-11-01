@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeDumper;
 
 use YamlSurgeon\DumpOptions;
+use YamlSurgeon\Enum\LineCommentPlacement;
+use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlFlowMapping;
+use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlNull;
 
 /**
  * @template-implements NodeDumperInterface<YamlFlowSequenceItem>
@@ -18,6 +22,7 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
 {
     use CopyFromSourceTrait;
     use WriteCommentsTrait;
+    use WriteGapTrait;
     use WriteNodePropertiesTrait;
 
     public function willDump(): string
@@ -45,14 +50,12 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
         }
 
         $value = $node->value;
-        $shift = $node->yaml === null ? 0 : $indent - $this->readSourceIndent($node);
         $format = $node->format;
         $line = str_repeat(' ', $column);
 
-        [$properties, $whitespace] = $this->writeNodeProperties($value, $shift);
-
         // The comment lines of the value stand in front of the entry or behind its properties, unless the copy of the
         // value writes them
+        $hasProperties = $value->anchor !== null || $value->tag !== null;
         $valueLineComment = $value->lineComment;
         if (
             $valueLineComment !== null
@@ -63,57 +66,78 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
         ) {
             $valueLineComment = null;
         }
-        $valueCommentBehindProperties = $format->isValueCommentBehindProperties && $properties !== ''
+        $valueCommentBehindProperties = $format->valueCommentPlacement === LineCommentPlacement::BEHIND_PROPERTIES
+            && $hasProperties
             ? $valueLineComment
             : null;
         if ($valueCommentBehindProperties !== null) {
             $valueLineComment = null;
         }
 
-        // Comment lines end in a line break, so the whitespace behind them starts a line
-        $whitespaceBelowComment = substr($this->moveIndentation("\n".$format->whitespaceBefore, $shift), 1);
+        // The gap in front of the entry counts from the holder of the sequence. Comment lines put the entry on the
+        // line below them, where it takes the indentation of the sequence when no spaces are on record.
+        $sequence = $node->parent;
+        $step = $sequence->format->indentation ?? 2;
+        $isBehindOpener = $sequence === null || array_first($sequence->data) === $node;
         $lineComments = '';
         foreach ([$node->lineComment, $valueLineComment] as $lineComment) {
             if ($lineComment !== null) {
-                $lineComments .= $this->writeLineComment(
-                    $lineComment,
-                    \strlen(array_last(explode("\n", $whitespaceBelowComment))),
-                );
+                $lineComments .= $this->writeLineComment($lineComment, $indent + ($format->spacesBefore ?? $step));
             }
         }
+        $whitespaceInFront = $lineComments === ''
+            ? $this->writeGap(
+                lineBreaks: $format->lineBreaksBefore,
+                spaces: $format->spacesBefore,
+                sameLineSpaces: $isBehindOpener ? 0 : 1,
+                minimumSpaces: 0,
+                baseColumn: $indent,
+                newLineSpaces: $step,
+            )
+            : str_repeat("\n", $format->lineBreaksBefore).$lineComments
+                .str_repeat(' ', max(0, $indent + ($format->spacesBefore ?? $step)));
 
-        $whitespaceBefore = $this->moveIndentation($format->whitespaceBefore, $shift);
-        if ($lineComments !== '') {
-            $whitespaceBefore = $format->whitespaceBeforeLineComment.$lineComments.$whitespaceBelowComment;
-        }
+        yield $whitespaceInFront;
 
-        yield $whitespaceBefore;
+        $line = array_last(explode("\n", $line.$whitespaceInFront));
+        $entryColumn = \strlen($line);
+        $properties = $this->writeNodeProperties($value, $this->writeGap(
+            lineBreaks: $format->lineBreaksBetweenProperties,
+            spaces: $format->spacesBetweenProperties,
+            sameLineSpaces: 1,
+            minimumSpaces: 1,
+            baseColumn: $entryColumn,
+            newLineSpaces: 2,
+        ));
 
-        $line = array_last(explode("\n", $line.$whitespaceBefore));
-
-        // A copied value from the line below its properties stays there. A regenerated one takes the whitespace on
-        // record, or moves onto the line of its properties. Comment lines behind the properties continue the line of
-        // the properties or start below it, and the value below them takes the step of the sequence when no whitespace
-        // is on record. An item outside a sequence gets the default step.
-        $startsLine = str_contains($whitespace, "\n")
+        // A copied value from the line below its properties stays there and writes its own indentation. Comment lines
+        // behind the properties continue the line of the properties or start below it, and the value below them
+        // takes the indentation on record.
+        $startsLine = $hasProperties
+            && $format->lineBreaksBeforeValue > 0
             && !$options->forceRecreate
             && !$value->wasChanged
-            && $value->yaml !== null;
-        $whitespaceBeforeValue = $format->whitespaceBeforeValue === ''
-            ? str_repeat(' ', $indent + ($node->parent->format->indentation ?? 2))
-            : substr($this->moveIndentation("\n".$format->whitespaceBeforeValue, $shift), 1);
-        if ($valueCommentBehindProperties !== null) {
-            $inFront = match (true) {
-                str_contains($whitespace, "\n") => rtrim($whitespace, ' '),
-                default => $whitespace === '' ? ' ' : $whitespace,
-            };
-            $whitespace = $inFront.$this->writeLineComment(
-                $valueCommentBehindProperties,
-                \strlen(array_last(explode("\n", $whitespaceBeforeValue))),
-            ).$whitespaceBeforeValue;
-        } elseif (!$startsLine && str_contains($whitespace, "\n")) {
-            $whitespace = $format->whitespaceBeforeValue === '' ? ' ' : rtrim($whitespace, ' ').$whitespaceBeforeValue;
-        }
+            && $value->yaml !== null
+            && $this->isAtLineStart($value->yaml);
+        // An empty value writes nothing, so its comment lines end the entry in their line break. Nothing stands below
+        // them inside the entry, so their indentation counts from column 0.
+        $isEmpty = $value instanceof YamlNull && $value->format->type === NullType::EMPTY;
+        $valueIndentation = str_repeat(' ', $isEmpty ? 0 : max(0, $entryColumn + ($format->spacesBeforeValue ?? 2)));
+        $whitespace = match (true) {
+            $valueCommentBehindProperties !== null => ($format->lineBreaksBeforeValue > 0 ? "\n" : ' ')
+                .$this->writeLineComment($valueCommentBehindProperties, \strlen($valueIndentation))
+                .$valueIndentation,
+            $startsLine => "\n",
+            $isEmpty => '',
+            default => $this->writeGap(
+                lineBreaks: $format->lineBreaksBeforeValue,
+                spaces: $format->spacesBeforeValue,
+                sameLineSpaces: 1,
+                minimumSpaces: $value instanceof YamlFlowSequence || $value instanceof YamlFlowMapping ? 0 : 1,
+                baseColumn: $entryColumn,
+                newLineSpaces: 2,
+            ),
+        };
         if ($properties !== '') {
             yield $properties.$whitespace;
 
@@ -151,18 +175,30 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
             yield $this->writeTrailingComment($trailingComment, \strlen($line));
         }
 
-        $whitespaceAfter = $this->moveIndentation($format->whitespaceAfter, $shift);
-
-        // The single pair of `[a: b]` can end in a comment too, which its mapping writes
+        // The gap in front of the closer belongs to the sequence. The single pair of `[a: b]` can end in a comment
+        // too, which its mapping writes, and a comment ends the line in front of the comma.
+        $isFollowedByComma = $sequence === null
+            || array_last($sequence->data) !== $node
+            || $sequence->format->hasTrailingComma;
         $endsInComment = $endsInComment || (
             $value instanceof YamlFlowMapping
             && !$value->format->hasBraces
             && array_any($value->data, static fn ($entry): bool => $entry->value->trailingComment !== null)
         );
-        if ($endsInComment && !str_contains($whitespaceAfter, "\n")) {
-            $whitespaceAfter = "\n".str_repeat(' ', $indent);
+        if ($isFollowedByComma) {
+            yield match (true) {
+                $line === '' => str_repeat("\n", max(0, $format->lineBreaksBeforeComma - 1))
+                    .str_repeat(' ', max(0, $indent + ($format->spacesBeforeComma ?? 0))),
+                $endsInComment && $format->lineBreaksBeforeComma === 0 => "\n".str_repeat(' ', $indent),
+                default => $this->writeGap(
+                    lineBreaks: $format->lineBreaksBeforeComma,
+                    spaces: $format->spacesBeforeComma,
+                    sameLineSpaces: 0,
+                    minimumSpaces: 0,
+                    baseColumn: $indent,
+                    newLineSpaces: 0,
+                ),
+            };
         }
-
-        yield $whitespaceAfter;
     }
 }

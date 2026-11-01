@@ -9,9 +9,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\TrailingComment;
+use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeDumper\WriteCommentsTrait;
@@ -428,7 +430,7 @@ final class WriteCommentsTraitTest extends TestCase
     #[DataProvider('provideEndsInCommentCases')]
     public function testEndsInComment(
         bool $hasComment,
-        string $whitespaceAfter,
+        int $lineBreaksBeforeComma,
         bool $forceRecreate,
         string $source,
         bool $expectedEndsInComment,
@@ -450,8 +452,9 @@ final class WriteCommentsTraitTest extends TestCase
         $item = $this->createStub(YamlFlowSequenceItem::class);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
             $item,
-            new FlowSequenceItemFormat()->withWhitespaceAfter($whitespaceAfter),
+            new FlowSequenceItemFormat()->withLineBreaksBeforeComma($lineBreaksBeforeComma),
         );
+        new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($item, null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $writer = new class {
@@ -474,7 +477,7 @@ final class WriteCommentsTraitTest extends TestCase
     /**
      * @return iterable<string, array{
      *     hasComment: bool,
-     *     whitespaceAfter: string,
+     *     lineBreaksBeforeComma: int,
      *     forceRecreate: bool,
      *     source: string,
      *     expectedEndsInComment: bool,
@@ -484,7 +487,7 @@ final class WriteCommentsTraitTest extends TestCase
     {
         yield 'no comment' => [
             'hasComment' => false,
-            'whitespaceAfter' => "\n",
+            'lineBreaksBeforeComma' => 1,
             'forceRecreate' => false,
             'source' => '1 # c',
             'expectedEndsInComment' => false,
@@ -492,7 +495,7 @@ final class WriteCommentsTraitTest extends TestCase
 
         yield 'line break behind the entry' => [
             'hasComment' => true,
-            'whitespaceAfter' => "\n",
+            'lineBreaksBeforeComma' => 1,
             'forceRecreate' => true,
             'source' => '1',
             'expectedEndsInComment' => true,
@@ -500,7 +503,7 @@ final class WriteCommentsTraitTest extends TestCase
 
         yield 'copied value that ends in the comment' => [
             'hasComment' => true,
-            'whitespaceAfter' => '',
+            'lineBreaksBeforeComma' => 0,
             'forceRecreate' => false,
             'source' => '1 # c',
             'expectedEndsInComment' => true,
@@ -508,10 +511,100 @@ final class WriteCommentsTraitTest extends TestCase
 
         yield 'comment behind the comma' => [
             'hasComment' => true,
-            'whitespaceAfter' => ' ',
+            'lineBreaksBeforeComma' => 0,
             'forceRecreate' => false,
             'source' => '1',
             'expectedEndsInComment' => false,
+        ];
+    }
+
+    #[DataProvider('provideEndsInCommentReadsTheGapOfTheCollectionBehindTheLastEntryCases')]
+    public function testEndsInCommentReadsTheGapOfTheCollectionBehindTheLastEntry(
+        bool $hasClosingComment,
+        FlowCollectionFormat $format,
+        bool $expectedEndsInComment,
+    ): void {
+        $comment = $this->createStub(TrailingComment::class);
+        $reflection = new \ReflectionClass(TrailingComment::class);
+        $reflection->getProperty('text')->setRawValue($comment, 'c');
+        $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
+
+        $value = $this->createStub(YamlNode::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('yaml')->setValue($value, null);
+        $reflection->getProperty('trailingComment')->setRawValue($value, $comment);
+
+        $item = $this->createStub(YamlFlowSequenceItem::class);
+        new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
+            $item,
+            new FlowSequenceItemFormat()->withLineBreaksBeforeComma(1),
+        );
+        $item->method(PropertyHook::get('value'))->willReturn($value);
+
+        $sequence = $this->createStub(YamlFlowSequence::class);
+        $reflection = new \ReflectionObject($sequence);
+        $reflection->getProperty('data')->setRawValue($sequence, [$item]);
+        $reflection->getProperty('format')->setRawValue($sequence, $format);
+        $reflection->getProperty('closingComment')->setRawValue(
+            $sequence,
+            $hasClosingComment ? $this->createStub(LineComment::class) : null,
+        );
+        new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($item, $sequence);
+
+        $writer = new class {
+            use WriteCommentsTrait;
+
+            public function check(YamlFlowSequenceItem $item): bool
+            {
+                return $this->endsInComment($item, true);
+            }
+        };
+
+        $this->assertSame(
+            $expectedEndsInComment,
+            $writer->check($item),
+            'Behind the last entry without a comma, the gap of the collection should decide whether a line break '
+            .'follows the comment.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     hasClosingComment: bool,
+     *     format: FlowCollectionFormat,
+     *     expectedEndsInComment: bool,
+     * }>
+     */
+    public static function provideEndsInCommentReadsTheGapOfTheCollectionBehindTheLastEntryCases(): iterable
+    {
+        yield 'closer on the same line' => [
+            'hasClosingComment' => false,
+            'format' => new FlowCollectionFormat(),
+            'expectedEndsInComment' => false,
+        ];
+
+        yield 'closer on a new line' => [
+            'hasClosingComment' => false,
+            'format' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
+            'expectedEndsInComment' => true,
+        ];
+
+        yield 'closing comment on the same line' => [
+            'hasClosingComment' => true,
+            'format' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
+            'expectedEndsInComment' => false,
+        ];
+
+        yield 'closing comment on a new line' => [
+            'hasClosingComment' => true,
+            'format' => new FlowCollectionFormat()->withLineBreaksBeforeClosingComment(1),
+            'expectedEndsInComment' => true,
+        ];
+
+        yield 'trailing comma, whose gap the entry holds' => [
+            'hasClosingComment' => false,
+            'format' => new FlowCollectionFormat()->withHasTrailingComma(true),
+            'expectedEndsInComment' => true,
         ];
     }
 

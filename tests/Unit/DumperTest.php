@@ -584,7 +584,6 @@ final class DumperTest extends TestCase
 
     #[DataProvider('provideTheCommentLinesOfAnAnchoredNodeFollowItsAnchorCases')]
     public function testTheCommentLinesOfAnAnchoredNodeFollowItsAnchor(
-        string $whitespaceAfterAnchor,
         int $indentation,
         string $expectedYaml,
     ): void {
@@ -600,8 +599,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, null);
         $reflection->getProperty('lineComment')->setRawValue($node, $lineComment);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a')
-            ->withWhitespaceAfter($whitespaceAfterAnchor));
+        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a'));
         $reflection->getProperty('tag')->setRawValue($node, null);
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
@@ -622,22 +620,21 @@ final class DumperTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{whitespaceAfterAnchor: string, indentation: int, expectedYaml: string}>
+     * @return iterable<string, array{indentation: int, expectedYaml: string}>
      */
     public static function provideTheCommentLinesOfAnAnchoredNodeFollowItsAnchorCases(): iterable
     {
-        yield 'behind the anchor' => [
-            'whitespaceAfterAnchor' => ' ',
+        yield 'in the column of the node' => [
             'indentation' => 0,
             'expectedYaml' => <<<'YAML'
-                --- &a # c
+                --- &a
+                # c
                 x
 
                 YAML,
         ];
 
-        yield 'below the anchor' => [
-            'whitespaceAfterAnchor' => "\n  ",
+        yield 'right of the column of the node' => [
             'indentation' => 2,
             'expectedYaml' => <<<'YAML'
                 --- &a
@@ -739,22 +736,29 @@ final class DumperTest extends TestCase
     #[DataProvider('provideTheTagOfANodeIsWrittenInFrontOfItCases')]
     public function testTheTagOfANodeIsWrittenInFrontOfIt(
         string $nodeClass,
-        string $whitespace,
+        bool $isAtLineStart,
         bool $wasChanged,
         bool $forceRecreate,
         int $expectedColumn,
         string $expectedYaml,
     ): void {
+        $byteInFront = $this->createStub(YamlReference::class);
+        $byteInFront->method('read')->willReturn(' ');
+
+        $yaml = $this->createStub(YamlReference::class);
+        new \ReflectionProperty(YamlReference::class, 'start')->setValue($yaml, $isAtLineStart ? 0 : 5);
+        $yaml->method('newFromSelf')->willReturn($byteInFront);
+
         $node = $this->createStub($nodeClass);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
-        $reflection->getProperty('yaml')->setValue($node, $this->createStub(YamlReference::class));
+        $reflection->getProperty('yaml')->setValue($node, $yaml);
         $reflection->getProperty('originalParent')->setValue($node, null);
         $reflection->getProperty('wasChanged')->setValue($node, $wasChanged);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, null);
         $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, new Tag('!t')->withWhitespaceAfter($whitespace));
+        $reflection->getProperty('tag')->setRawValue($node, new Tag('!t'));
         $reflection->getProperty('data')->setRawValue(
             $node,
             $nodeClass === YamlMapping::class ? [$this->createStub(YamlNode::class)] : 'x',
@@ -780,7 +784,7 @@ final class DumperTest extends TestCase
     /**
      * @return iterable<string, array{
      *     nodeClass: class-string<YamlMapping|YamlString>,
-     *     whitespace: string,
+     *     isAtLineStart: bool,
      *     wasChanged: bool,
      *     forceRecreate: bool,
      *     expectedColumn: int,
@@ -789,18 +793,18 @@ final class DumperTest extends TestCase
      */
     public static function provideTheTagOfANodeIsWrittenInFrontOfItCases(): iterable
     {
-        yield 'scalar behind its tag' => [
+        yield 'changed scalar behind its tag' => [
             'nodeClass' => YamlString::class,
-            'whitespace' => '  ',
+            'isAtLineStart' => false,
             'wasChanged' => true,
             'forceRecreate' => false,
-            'expectedColumn' => 4,
-            'expectedYaml' => "!t  x\n",
+            'expectedColumn' => 3,
+            'expectedYaml' => "!t x\n",
         ];
 
         yield 'copied scalar behind its tag' => [
             'nodeClass' => YamlString::class,
-            'whitespace' => ' ',
+            'isAtLineStart' => false,
             'wasChanged' => false,
             'forceRecreate' => false,
             'expectedColumn' => 3,
@@ -809,7 +813,7 @@ final class DumperTest extends TestCase
 
         yield 'changed scalar from the line below its tag' => [
             'nodeClass' => YamlString::class,
-            'whitespace' => "\n",
+            'isAtLineStart' => true,
             'wasChanged' => true,
             'forceRecreate' => false,
             'expectedColumn' => 3,
@@ -818,7 +822,7 @@ final class DumperTest extends TestCase
 
         yield 'regenerated scalar from the line below its tag' => [
             'nodeClass' => YamlString::class,
-            'whitespace' => "\n",
+            'isAtLineStart' => true,
             'wasChanged' => false,
             'forceRecreate' => true,
             'expectedColumn' => 3,
@@ -827,7 +831,7 @@ final class DumperTest extends TestCase
 
         yield 'copied scalar from the line below its tag' => [
             'nodeClass' => YamlString::class,
-            'whitespace' => "\n",
+            'isAtLineStart' => true,
             'wasChanged' => false,
             'forceRecreate' => false,
             'expectedColumn' => 0,
@@ -836,16 +840,7 @@ final class DumperTest extends TestCase
 
         yield 'block collection below its tag' => [
             'nodeClass' => YamlMapping::class,
-            'whitespace' => "\n",
-            'wasChanged' => true,
-            'forceRecreate' => false,
-            'expectedColumn' => 0,
-            'expectedYaml' => "!t\nx\n",
-        ];
-
-        yield 'block collection behind a tag that ends in a space' => [
-            'nodeClass' => YamlMapping::class,
-            'whitespace' => ' ',
+            'isAtLineStart' => true,
             'wasChanged' => true,
             'forceRecreate' => false,
             'expectedColumn' => 0,
@@ -944,12 +939,6 @@ final class DumperTest extends TestCase
             'anchor' => new Anchor('a'),
             'chunk' => 'x',
             'expectedYaml' => "--- &a !t x # c\n            # d\n",
-        ];
-
-        yield 'tag on the line below the anchor' => [
-            'anchor' => new Anchor('a')->withWhitespaceAfter("\n  "),
-            'chunk' => 'x',
-            'expectedYaml' => "--- &a\n  !t x # c\n       # d\n",
         ];
 
         yield 'node spanning lines' => [
@@ -1124,8 +1113,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, null);
         $reflection->getProperty('lineComment')->setRawValue($node, null);
         $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a')
-            ->withWhitespaceAfter($tag === null ? "  \n" : "\n  "));
+        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a'));
         $reflection->getProperty('tag')->setRawValue($node, $tag);
         $reflection->getProperty('data')->setRawValue($node, [$this->createStub(YamlNode::class)]);
 
@@ -1153,9 +1141,9 @@ final class DumperTest extends TestCase
     {
         yield 'anchor' => ['tag' => null, 'expectedYaml' => "--- &a # c\n       # d\na: 1\n"];
 
-        yield 'tag on the line below the anchor' => [
-            'tag' => new Tag('!tag')->withWhitespaceAfter("  \n"),
-            'expectedYaml' => "--- &a\n  !tag # c\n       # d\na: 1\n",
+        yield 'anchor and tag' => [
+            'tag' => new Tag('!tag'),
+            'expectedYaml' => "--- &a !tag # c\n            # d\na: 1\n",
         ];
     }
 
@@ -1194,39 +1182,6 @@ final class DumperTest extends TestCase
             "# c\nx\n",
             new Dumper($nodeDumpers)->asString($node),
             'The comment lines should stand at the indentation of the node, wherever it sat in its file.',
-        );
-    }
-
-    public function testThePropertiesOfANodeFromDeepInsideAFileMoveWithIt(): void
-    {
-        $mapping = $this->createStub(YamlMapping::class);
-        new \ReflectionProperty(YamlNode::class, 'yaml')->setValue(
-            $mapping,
-            new YamlReference(new YamlDataHolder("  k: 1\n"), 0, 7),
-        );
-
-        $node = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('parent')->setValue($node, null);
-        $reflection->getProperty('yaml')->setValue($node, $this->createStub(YamlReference::class));
-        $reflection->getProperty('originalParent')->setValue($node, $mapping);
-        $reflection->getProperty('wasChanged')->setValue($node, true);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a')
-            ->withWhitespaceAfter("\n    "));
-        $reflection->getProperty('tag')->setRawValue($node, new Tag('!t'));
-
-        $nodeDumper = $this->createStub(NodeDumperInterface::class);
-        $nodeDumper->method('dump')->willReturn(['x']);
-
-        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
-        $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
-
-        $this->assertSame(
-            "--- &a\n  !t x\n",
-            new Dumper($nodeDumpers)->asString($node),
-            'A property on the line below the first one should move by as many columns as the node moved.',
         );
     }
 

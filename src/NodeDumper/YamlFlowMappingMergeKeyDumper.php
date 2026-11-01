@@ -17,7 +17,7 @@ class YamlFlowMappingMergeKeyDumper extends AbstractFlowMappingKeyValuePairDumpe
         return YamlFlowMappingMergeKey::class;
     }
 
-    protected function writeKey(YamlNode $node, NodeDumperCollection $nodeDumpers): array
+    protected function writeKey(YamlNode $node, NodeDumperCollection $nodeDumpers, int $column): array
     {
         return ['<<', true];
     }

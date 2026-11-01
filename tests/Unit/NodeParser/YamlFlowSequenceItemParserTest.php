@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowCollectionFormat;
 use YamlSurgeon\Format\FlowSequenceItemFormat;
@@ -96,6 +97,37 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         );
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('provideParseThrowsOnAnOptionOfTheWrongTypeCases')]
+    public function testParseThrowsOnAnOptionOfTheWrongType(array $options, string $expectedMessage): void
+    {
+        $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $parser->parse($this->createYaml('1', setLength: true), $this->createStub(YamlFlowSequence::class), $options);
+    }
+
+    /**
+     * @return iterable<string, array{options: array<string, mixed>, expectedMessage: string}>
+     */
+    public static function provideParseThrowsOnAnOptionOfTheWrongTypeCases(): iterable
+    {
+        yield 'column of the holder' => [
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => '2'],
+            'expectedMessage' => 'Option "parentIndent" of the YamlFlowSequenceItemParser has to be an integer, '
+                .'string given.',
+        ];
+
+        yield 'indentation of the entries' => [
+            'options' => [YamlFlowSequenceItemParser::OPTION_ENTRY_INDENTATION => '2'],
+            'expectedMessage' => 'Option "entryIndentation" has to be an integer, string given.',
+        ];
+    }
+
     public function testParseThrowsErrorWithoutTheNodeParserCollection(): void
     {
         $this->expectException(ParserException::class);
@@ -109,25 +141,24 @@ final class YamlFlowSequenceItemParserTest extends TestCase
 
     #[DataProvider('provideParseCutsTheWhitespaceOffCases')]
     public function testParseCutsTheWhitespaceOff(
+        string $before,
         string $yaml,
-        string $expectedWhitespaceBefore,
+        string $after,
+        FlowSequenceItemFormat $expectedFormat,
         string $expectedValue,
-        string $expectedWhitespaceAfter,
     ): void {
         $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
 
-        $item = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowSequence::class));
+        $item = $parser->parse(
+            new YamlReference(new YamlDataHolder($before.$yaml.$after), \strlen($before), \strlen($yaml)),
+            $this->createStub(YamlFlowSequence::class),
+        );
 
         $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
         $this->assertSame(
-            $expectedWhitespaceBefore,
-            $item->format->whitespaceBefore,
-            'The whitespace in front of the value should be recorded, not thrown away.',
-        );
-        $this->assertSame(
-            $expectedWhitespaceAfter,
-            $item->format->whitespaceAfter,
-            'The whitespace behind the value should be recorded as well.',
+            get_object_vars($expectedFormat),
+            get_object_vars($item->format),
+            'The gaps in front of the value and in front of its comma should be counted, not thrown away.',
         );
         $this->assertSame(
             $expectedValue,
@@ -139,61 +170,117 @@ final class YamlFlowSequenceItemParserTest extends TestCase
 
     /**
      * @return iterable<string, array{
+     *     before: string,
      *     yaml: string,
-     *     expectedWhitespaceBefore: string,
+     *     after: string,
+     *     expectedFormat: FlowSequenceItemFormat,
      *     expectedValue: string,
-     *     expectedWhitespaceAfter: string,
      * }>
      */
     public static function provideParseCutsTheWhitespaceOffCases(): iterable
     {
         yield 'no whitespace at all' => [
+            'before' => '[',
             'yaml' => '1',
-            'expectedWhitespaceBefore' => '',
+            'after' => ']',
+            'expectedFormat' => new FlowSequenceItemFormat(),
             'expectedValue' => '1',
-            'expectedWhitespaceAfter' => '',
         ];
 
-        yield 'a space in front' => [
+        yield 'a space behind the opener' => [
+            'before' => '[',
             'yaml' => ' 1',
-            'expectedWhitespaceBefore' => ' ',
+            'after' => ']',
+            'expectedFormat' => new FlowSequenceItemFormat()->withSpacesBefore(1),
             'expectedValue' => '1',
-            'expectedWhitespaceAfter' => '',
         ];
 
-        yield 'a space on either side' => [
+        yield 'a space behind a comma, which is the usual spacing there' => [
+            'before' => '[0,',
+            'yaml' => ' 1',
+            'after' => ']',
+            'expectedFormat' => new FlowSequenceItemFormat(),
+            'expectedValue' => '1',
+        ];
+
+        yield 'no space behind a comma' => [
+            'before' => '[0,',
+            'yaml' => '1',
+            'after' => ']',
+            'expectedFormat' => new FlowSequenceItemFormat()->withSpacesBefore(0),
+            'expectedValue' => '1',
+        ];
+
+        yield 'a space on either side, in front of a comma' => [
+            'before' => '[',
             'yaml' => ' 1 ',
-            'expectedWhitespaceBefore' => ' ',
+            'after' => ', 2]',
+            'expectedFormat' => new FlowSequenceItemFormat()->withSpacesBefore(1)->withSpacesBeforeComma(1),
             'expectedValue' => '1',
-            'expectedWhitespaceAfter' => ' ',
         ];
 
-        yield 'a line break in front' => [
-            'yaml' => "\n  1",
-            'expectedWhitespaceBefore' => "\n  ",
+        yield 'a space behind the last entry, which belongs to the sequence' => [
+            'before' => '[',
+            'yaml' => '1 ',
+            'after' => ']',
+            'expectedFormat' => new FlowSequenceItemFormat(),
             'expectedValue' => '1',
-            'expectedWhitespaceAfter' => '',
+        ];
+
+        yield 'a line break in front at the indentation of the sequence' => [
+            'before' => '[',
+            'yaml' => "\n  1",
+            'after' => ']',
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBefore(1),
+            'expectedValue' => '1',
+        ];
+
+        yield 'a blank line in front' => [
+            'before' => '[0,',
+            'yaml' => "\n\n  1",
+            'after' => ']',
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBefore(2),
+            'expectedValue' => '1',
+        ];
+
+        yield 'a line break in front of a comma' => [
+            'before' => '[',
+            'yaml' => "1\n  ",
+            'after' => ', 2]',
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBeforeComma(1)->withSpacesBeforeComma(2),
+            'expectedValue' => '1',
+        ];
+
+        yield 'a comma on a new line at the column of the holder' => [
+            'before' => '[',
+            'yaml' => "1\n",
+            'after' => ', 2]',
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBeforeComma(1),
+            'expectedValue' => '1',
         ];
 
         yield 'the empty entry of `[,]`' => [
+            'before' => '[',
             'yaml' => '',
-            'expectedWhitespaceBefore' => '',
+            'after' => ',]',
+            'expectedFormat' => new FlowSequenceItemFormat(),
             'expectedValue' => '',
-            'expectedWhitespaceAfter' => '',
         ];
 
         yield 'an entry that is nothing but whitespace' => [
+            'before' => '[',
             'yaml' => ' ',
-            'expectedWhitespaceBefore' => ' ',
+            'after' => ',]',
+            'expectedFormat' => new FlowSequenceItemFormat()->withSpacesBefore(1),
             'expectedValue' => '',
-            'expectedWhitespaceAfter' => '',
         ];
 
         yield 'a scalar holding spaces of its own' => [
+            'before' => '[',
             'yaml' => ' foo bar ',
-            'expectedWhitespaceBefore' => ' ',
+            'after' => ',]',
+            'expectedFormat' => new FlowSequenceItemFormat()->withSpacesBefore(1)->withSpacesBeforeComma(1),
             'expectedValue' => 'foo bar',
-            'expectedWhitespaceAfter' => ' ',
         ];
     }
 
@@ -214,72 +301,80 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         );
         $this->assertNull($item->lineComment, 'The item should give the comment run in front of it to its value.');
         $this->assertSame(
-            '  ',
-            $item->format->whitespaceBefore,
-            'Only the whitespace behind the comment is the entry\'s own.',
+            get_object_vars(new FlowSequenceItemFormat()->withLineBreaksBefore(1)),
+            get_object_vars($item->format),
+            'The entry should count the line break in front of the comment and stand at the usual indentation.',
         );
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[DataProvider('provideParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfTheItemCases')]
     public function testParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfTheItem(
         string $yaml,
-        string $expectedWhitespaceBeforeLineComment,
-        string $expectedWhitespaceBefore,
+        array $options,
+        FlowSequenceItemFormat $expectedFormat,
     ): void {
         $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
 
-        $item = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowSequence::class));
+        $item = $parser->parse(
+            $this->createYaml($yaml, setLength: true),
+            $this->createStub(YamlFlowSequence::class),
+            $options,
+        );
 
         $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
         $this->assertSame(
-            $expectedWhitespaceBeforeLineComment,
-            $item->format->whitespaceBeforeLineComment,
-            'The whitespace in front of the comment lines should be recorded, so a dump writes it back.',
-        );
-        $this->assertSame(
-            $expectedWhitespaceBefore,
-            $item->format->whitespaceBefore,
-            'The indentation in front of the item should be recorded.',
+            get_object_vars($expectedFormat),
+            get_object_vars($item->format),
+            'The line breaks in front of the comment lines and the indentation of the item should be recorded.',
         );
     }
 
     /**
      * @return iterable<string, array{
      *     yaml: string,
-     *     expectedWhitespaceBeforeLineComment: string,
-     *     expectedWhitespaceBefore: string,
+     *     options: array<string, mixed>,
+     *     expectedFormat: FlowSequenceItemFormat,
      * }>
      */
     public static function provideParseRecordsTheWhitespaceAroundTheCommentLinesInFrontOfTheItemCases(): iterable
     {
         yield 'comment lines on a line of their own' => [
             'yaml' => "\n  # c\n  1",
-            'expectedWhitespaceBeforeLineComment' => "\n",
-            'expectedWhitespaceBefore' => '  ',
+            'options' => [],
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBefore(1),
         ];
 
         yield 'blank lines around the comment lines' => [
             'yaml' => "\n \n  # c\n  # d\n\n  1",
-            'expectedWhitespaceBeforeLineComment' => "\n \n",
-            'expectedWhitespaceBefore' => '  ',
+            'options' => [],
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBefore(2),
         ];
 
         yield 'comment lines behind the opener' => [
             'yaml' => " # c\n  1",
-            'expectedWhitespaceBeforeLineComment' => '',
-            'expectedWhitespaceBefore' => '  ',
+            'options' => [],
+            'expectedFormat' => new FlowSequenceItemFormat(),
         ];
 
         yield 'comment lines in a CRLF file' => [
             'yaml' => "\r\n  # c\r\n\r\n  1",
-            'expectedWhitespaceBeforeLineComment' => "\r\n",
-            'expectedWhitespaceBefore' => '  ',
+            'options' => [],
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBefore(1),
         ];
 
         yield 'blank lines without comment lines' => [
             'yaml' => "\n\n  1",
-            'expectedWhitespaceBeforeLineComment' => '',
-            'expectedWhitespaceBefore' => "\n\n  ",
+            'options' => [],
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBefore(2),
+        ];
+
+        yield 'comment lines below a holder that is indented' => [
+            'yaml' => "\n    # c\n    1",
+            'options' => [YamlStringParser::OPTION_PARENT_INDENT => 2],
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBefore(1),
         ];
     }
 
@@ -293,9 +388,9 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         $item = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowSequence::class));
 
         $this->assertInstanceOf(YamlFlowSequenceItem::class, $item);
-        $this->assertEquals(
-            $expectedFormat,
-            $item->format,
+        $this->assertSame(
+            get_object_vars($expectedFormat),
+            get_object_vars($item->format),
             'The comment lines and the whitespace between the properties and the value should be recorded.',
         );
     }
@@ -314,9 +409,10 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                   1
                 YAML,
             'expectedFormat' => new FlowSequenceItemFormat()
-                ->withWhitespaceBefore("\n  ")
-                ->withIsValueCommentBehindProperties(true)
-                ->withWhitespaceBeforeValue('  '),
+                ->withLineBreaksBefore(1)
+                ->withLineBreaksBeforeValue(1)
+                ->withSpacesBeforeValue(0)
+                ->withValueCommentPlacement(LineCommentPlacement::BEHIND_PROPERTIES),
         ];
 
         yield 'value below its tag and a blank line' => [
@@ -327,8 +423,9 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                   1
                 YAML,
             'expectedFormat' => new FlowSequenceItemFormat()
-                ->withWhitespaceBefore("\n  ")
-                ->withWhitespaceBeforeValue("\n  "),
+                ->withLineBreaksBefore(1)
+                ->withLineBreaksBeforeValue(2)
+                ->withSpacesBeforeValue(0),
         ];
 
         yield 'value on the line of its anchor below its tag' => [
@@ -337,7 +434,10 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                   !!str
                   &x 1
                 YAML,
-            'expectedFormat' => new FlowSequenceItemFormat()->withWhitespaceBefore("\n  "),
+            'expectedFormat' => new FlowSequenceItemFormat()
+                ->withLineBreaksBefore(1)
+                ->withLineBreaksBetweenProperties(1)
+                ->withSpacesBetweenProperties(0),
         ];
 
         yield 'comment lines in front of the entry' => [
@@ -346,9 +446,48 @@ final class YamlFlowSequenceItemParserTest extends TestCase
                   # c
                   &x 1
                 YAML,
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBefore(1),
+        ];
+
+        yield 'anchor and tag on the line of the value' => [
+            'yaml' => '&x !!str 1',
+            'expectedFormat' => new FlowSequenceItemFormat(),
+        ];
+
+        yield 'tag below its anchor at the usual indentation' => [
+            'yaml' => <<<'YAML'
+                &x
+                  !!str 1
+                YAML,
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBetweenProperties(1),
+        ];
+
+        yield 'value below its tag at the usual indentation' => [
+            'yaml' => <<<'YAML'
+                !!str
+                  1
+                YAML,
+            'expectedFormat' => new FlowSequenceItemFormat()->withLineBreaksBeforeValue(1),
+        ];
+
+        yield 'comment behind the tag' => [
+            'yaml' => <<<'YAML'
+                !!str # c
+                  1
+                YAML,
             'expectedFormat' => new FlowSequenceItemFormat()
-                ->withWhitespaceBeforeLineComment("\n")
-                ->withWhitespaceBefore('  '),
+                ->withValueCommentPlacement(LineCommentPlacement::BEHIND_PROPERTIES),
+        ];
+
+        yield 'comment lines below the tag and a value at the usual indentation' => [
+            'yaml' => <<<'YAML'
+                !!str
+                  # c
+                  1
+                YAML,
+            'expectedFormat' => new FlowSequenceItemFormat()
+                ->withLineBreaksBeforeValue(1)
+                ->withValueCommentPlacement(LineCommentPlacement::BEHIND_PROPERTIES),
         ];
     }
 

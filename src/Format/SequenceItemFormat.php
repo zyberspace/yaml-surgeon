@@ -4,57 +4,159 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\Format;
 
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Node\YamlSequenceItem;
 
 /**
  * Records how one entry of a block sequence was spaced, so that an edited {@see YamlSequenceItem} dumps back the way it
  * was written. `-   a` stays `-   a` and does not become `- a`.
+ *
+ * Each gap behind the "-" is a count of line breaks and a number of spaces. The spaces of a gap on a new line count
+ * from the column of the "-", and `null` writes the usual spacing, so one space on the same line, and two columns
+ * right of the "-" on a new line.
  */
 class SequenceItemFormat
 {
+    // --------------- //
+    // Above the entry //
+    // --------------- //
+
     /**
-     * The number of blank lines in front of the entry, ahead of its comment lines, such as 1 for `- a` over a blank
-     * line over `- b`. It is 0 when the entry follows the line above directly.
+     * The number of blank lines in front of the entry, ahead of its comment lines. This is 1:
+     *
+     * ```
+     * - a
+     *
+     * - b
+     * ```
      */
     public private(set) int $blankLinesBefore = 0;
 
-    /**
-     * The whitespace between the "-" and the value, its properties or its comment lines, such as the "   " of `-   a`.
-     * When they start on a line below the "-", it holds the line breaks and the indentation of that line, as in `-`
-     * over `  [1, 2]`. A comment behind the "-" ends its line, so the whitespace then starts behind that comment, as
-     * the "\n  " of `- # c` over `  !t b`. In front of comment lines it ends with the line break, because a comment
-     * line holds its own indentation. When properties follow the comment lines, the indentation of the properties' line
-     * follows that line break, as the "\n  " of `-` over `  # c` over `  !t b`. It is empty for a block collection on a
-     * line below without properties and when there is no value.
-     */
-    public private(set) string $whitespaceAfterIndicator = ' ';
+    // --------------------------- //
+    // Anchor and tag of the value //
+    // --------------------------- //
 
     /**
-     * Whether the comment lines of the value stand between the "-" and the value, as the `# c` of `- !t # c` over `
-     * b`, or of `-` over `  # c` over `  b`. Otherwise they stand in front of the "-", as in `# c` over `- b`.
+     * The number of line breaks between the "-" and the first property of the value. 0 puts the property on the line
+     * of the "-", and 1 on the line below. A comment behind the "-" ends the line, and the line break behind it counts.
+     * This is 1:
+     *
+     * ```
+     * - # c
+     *   !t b
+     * ```
      */
-    public private(set) bool $isValueCommentBehindIndicator = false;
+    public private(set) int $lineBreaksBeforeProperties = 0;
 
     /**
-     * Whether the comment lines of the value stand between the "-" and the properties, as the `# c` of `-` over `  # c`
-     * over `  !t b`. Otherwise they stand behind the properties, as in `- !t # c` over `  b`.
+     * The spaces in front of the first property of the value. On the line of the "-" they are the spaces behind it, and
+     * on a new line the columns right of the "-". `null` writes one space or two columns. This is 3:
+     *
+     * ```
+     * -   !t b
+     * ```
      */
-    public private(set) bool $isValueCommentInFrontOfProperties = false;
+    public private(set) ?int $spacesBeforeProperties = null;
 
     /**
-     * Whether the trailing comment of a block collection or an empty value stands behind the "-", as the `# c` of `- #
-     * c` over `  !t` over `  a: 1`. Otherwise it stands behind the properties, as in `-` over `  !t # c` over `  a: 1`.
-     * When the properties stand on the line of the "-", the comment always stands behind them.
+     * The number of line breaks between the anchor and the tag of the value. This is 1:
+     *
+     * ```
+     * - &x
+     *   !t b
+     * ```
+     */
+    public private(set) int $lineBreaksBetweenProperties = 0;
+
+    /**
+     * The spaces between the anchor and the tag of the value, or the columns right of the "-" on a new line. `null`
+     * writes one space or two columns. This is 2:
+     *
+     * ```
+     * - &x  !t b
+     * ```
+     */
+    public private(set) ?int $spacesBetweenProperties = null;
+
+    // ----- //
+    // Value //
+    // ----- //
+
+    /**
+     * The number of line breaks in front of the value, counted from the "-" or from the last property. 0 puts the
+     * value on the line in front, 1 on the line below, and 2 leaves one blank line in between. This is 2:
+     *
+     * ```
+     * - !t
+     *
+     *   b
+     * ```
+     *
+     * Comment lines in front of the value hold the blank lines around them and put the value on the line below them.
+     * This counts the line breaks in front of the comment, so it is 1 here:
+     *
+     * ```
+     * -
+     *   # c
+     *   b
+     * ```
+     *
+     * A block collection takes its column from {@see BlockCollectionFormat::$indentation}, also behind the "-", so the
+     * parser records 0 for it, and the dumper writes the line break where the collection needs one.
+     */
+    public private(set) int $lineBreaksBeforeValue = 0;
+
+    /**
+     * The spaces in front of the value. On the line in front they are the spaces behind the "-" or the last property,
+     * and on a new line the columns right of the "-". `null` writes one space or two columns. This is 3:
+     *
+     * ```
+     * -   a
+     * ```
+     *
+     * This is 4:
+     *
+     * ```
+     * -
+     *     [1, 2]
+     * ```
+     */
+    public private(set) ?int $spacesBeforeValue = null;
+
+    // --------------------- //
+    // Comments of the value //
+    // --------------------- //
+
+    /**
+     * Where the comment lines of the value stand. This is {@see LineCommentPlacement::IN_FRONT_OF_PROPERTIES}:
+     *
+     * ```
+     * -
+     *   # c
+     *   !t b
+     * ```
+     *
+     * This is {@see LineCommentPlacement::BEHIND_PROPERTIES}:
+     *
+     * ```
+     * - !t # c
+     *   b
+     * ```
+     */
+    public private(set) LineCommentPlacement $valueCommentPlacement = LineCommentPlacement::IN_FRONT_OF_ENTRY;
+
+    /**
+     * Whether the trailing comment of a block collection or an empty value stands behind the "-". Otherwise it stands
+     * behind the properties. When the properties stand on the line of the "-", the comment always stands behind them.
+     * This is true:
+     *
+     * ```
+     * - # c
+     *   !t
+     *   a: 1
+     * ```
      */
     public private(set) bool $isValueTrailingCommentBehindIndicator = false;
-
-    /**
-     * The whitespace in front of a value that starts on a new line below its properties or its comment lines, such
-     * as the "  " of `- !t` over `  b`. Below the properties it holds the blank lines too, as the "\n  " of `- !t` over
-     * a blank line over `  b`. Comment lines keep the blank lines behind them. It is empty when the value follows on
-     * the line of its properties, and for a block collection, whose format holds its indentation.
-     */
-    public private(set) string $whitespaceBeforeValue = '';
 
     /**
      * @throws \InvalidArgumentException When the value is negative.
@@ -68,24 +170,56 @@ class SequenceItemFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
+     * @throws \InvalidArgumentException When the value is negative.
      */
-    public function withWhitespaceAfterIndicator(string $whitespaceAfterIndicator): self
+    public function withLineBreaksBeforeProperties(int $lineBreaksBeforeProperties): self
     {
-        $format = clone ($this, ['whitespaceAfterIndicator' => $whitespaceAfterIndicator]);
+        $format = clone ($this, ['lineBreaksBeforeProperties' => $lineBreaksBeforeProperties]);
         $format->guard();
 
         return $format;
     }
 
-    public function withIsValueCommentBehindIndicator(bool $isValueCommentBehindIndicator): self
+    public function withSpacesBeforeProperties(?int $spacesBeforeProperties): self
     {
-        return clone ($this, ['isValueCommentBehindIndicator' => $isValueCommentBehindIndicator]);
+        return clone ($this, ['spacesBeforeProperties' => $spacesBeforeProperties]);
     }
 
-    public function withIsValueCommentInFrontOfProperties(bool $isValueCommentInFrontOfProperties): self
+    /**
+     * @throws \InvalidArgumentException When the value is negative.
+     */
+    public function withLineBreaksBetweenProperties(int $lineBreaksBetweenProperties): self
     {
-        return clone ($this, ['isValueCommentInFrontOfProperties' => $isValueCommentInFrontOfProperties]);
+        $format = clone ($this, ['lineBreaksBetweenProperties' => $lineBreaksBetweenProperties]);
+        $format->guard();
+
+        return $format;
+    }
+
+    public function withSpacesBetweenProperties(?int $spacesBetweenProperties): self
+    {
+        return clone ($this, ['spacesBetweenProperties' => $spacesBetweenProperties]);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value is negative.
+     */
+    public function withLineBreaksBeforeValue(int $lineBreaksBeforeValue): self
+    {
+        $format = clone ($this, ['lineBreaksBeforeValue' => $lineBreaksBeforeValue]);
+        $format->guard();
+
+        return $format;
+    }
+
+    public function withSpacesBeforeValue(?int $spacesBeforeValue): self
+    {
+        return clone ($this, ['spacesBeforeValue' => $spacesBeforeValue]);
+    }
+
+    public function withValueCommentPlacement(LineCommentPlacement $valueCommentPlacement): self
+    {
+        return clone ($this, ['valueCommentPlacement' => $valueCommentPlacement]);
     }
 
     public function withIsValueTrailingCommentBehindIndicator(bool $isValueTrailingCommentBehindIndicator): self
@@ -94,33 +228,20 @@ class SequenceItemFormat
     }
 
     /**
-     * @throws \InvalidArgumentException When the value holds anything besides whitespace.
-     */
-    public function withWhitespaceBeforeValue(string $whitespaceBeforeValue): self
-    {
-        $format = clone ($this, ['whitespaceBeforeValue' => $whitespaceBeforeValue]);
-        $format->guard();
-
-        return $format;
-    }
-
-    /**
-     * @throws \InvalidArgumentException On an invalid combination. See the withX() methods above.
+     * @throws \InvalidArgumentException On an invalid value. See the withX() methods above.
      */
     private function guard(): void
     {
-        if ($this->blankLinesBefore < 0) {
-            throw new \InvalidArgumentException('SequenceItemFormat $blankLinesBefore must not be negative.');
-        }
-
-        if (trim($this->whitespaceAfterIndicator) !== '') {
-            throw new \InvalidArgumentException(
-                'SequenceItemFormat $whitespaceAfterIndicator must be whitespace only.',
-            );
-        }
-
-        if (trim($this->whitespaceBeforeValue) !== '') {
-            throw new \InvalidArgumentException('SequenceItemFormat $whitespaceBeforeValue must be whitespace only.');
+        $counts = [
+            'blankLinesBefore' => $this->blankLinesBefore,
+            'lineBreaksBeforeProperties' => $this->lineBreaksBeforeProperties,
+            'lineBreaksBetweenProperties' => $this->lineBreaksBetweenProperties,
+            'lineBreaksBeforeValue' => $this->lineBreaksBeforeValue,
+        ];
+        foreach ($counts as $name => $value) {
+            if ($value < 0) {
+                throw new \InvalidArgumentException(\sprintf('SequenceItemFormat $%s must not be negative.', $name));
+            }
         }
     }
 }

@@ -178,9 +178,7 @@ final class YamlFlowMappingParserTest extends TestCase
     #[DataProvider('provideParseReadsTheFormatCases')]
     public function testParseReadsTheFormat(
         string $yaml,
-        bool $expectedTrailingComma,
-        string $expectedPaddingBeforeClosingComment,
-        string $expectedPaddingBeforeCloser,
+        FlowCollectionFormat $expectedFormat,
         ?string $expectedClosingComment,
     ): void {
         $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
@@ -190,19 +188,9 @@ final class YamlFlowMappingParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
         $this->assertTrue($mapping->format->hasBraces, 'A detected flow mapping writes its own braces.');
         $this->assertSame(
-            $expectedTrailingComma,
-            $mapping->format->hasTrailingComma,
-            'The format should record whether a comma follows the last pair.',
-        );
-        $this->assertSame(
-            $expectedPaddingBeforeClosingComment,
-            $mapping->format->paddingBeforeClosingComment,
-            'The format should record the whitespace in front of the closing comment.',
-        );
-        $this->assertSame(
-            $expectedPaddingBeforeCloser,
-            $mapping->format->paddingBeforeCloser,
-            'The format should record the whitespace in front of the closer.',
+            get_object_vars($expectedFormat),
+            get_object_vars($mapping->format),
+            'The format should record the trailing comma and count the gap in front of the closer.',
         );
         $this->assertSame(
             $expectedClosingComment,
@@ -215,9 +203,7 @@ final class YamlFlowMappingParserTest extends TestCase
     /**
      * @return iterable<string, array{
      *     yaml: string,
-     *     expectedTrailingComma: bool,
-     *     expectedPaddingBeforeClosingComment: string,
-     *     expectedPaddingBeforeCloser: string,
+     *     expectedFormat: FlowCollectionFormat,
      *     expectedClosingComment: null|string,
      * }>
      */
@@ -225,33 +211,28 @@ final class YamlFlowMappingParserTest extends TestCase
     {
         yield 'the plainest spelling there is' => [
             'yaml' => '{a: 1}',
-            'expectedTrailingComma' => false,
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat(),
             'expectedClosingComment' => null,
         ];
 
         yield 'a trailing comma with a space behind it' => [
             'yaml' => '{a: 1, }',
-            'expectedTrailingComma' => true,
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => ' ',
+            'expectedFormat' => new FlowCollectionFormat()->withHasTrailingComma(true)->withSpacesBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
 
         yield 'the whole inside of an empty collection' => [
             'yaml' => '{   }',
-            'expectedTrailingComma' => false,
-            'expectedPaddingBeforeClosingComment' => '',
-            'expectedPaddingBeforeCloser' => '   ',
+            'expectedFormat' => new FlowCollectionFormat()->withSpacesBeforeCloser(3),
             'expectedClosingComment' => null,
         ];
 
         yield 'a closing comment on a line of its own' => [
             'yaml' => "{\n  a: 1,\n  # done\n}",
-            'expectedTrailingComma' => true,
-            'expectedPaddingBeforeClosingComment' => "\n",
-            'expectedPaddingBeforeCloser' => '',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withHasTrailingComma(true)
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'done',
         ];
     }
@@ -260,7 +241,7 @@ final class YamlFlowMappingParserTest extends TestCase
     public function testParseGivesTheCommentLinesBehindTheLastPairToTheMapping(
         string $yaml,
         string $expectedLastPair,
-        string $expectedPaddingBeforeClosingComment,
+        FlowCollectionFormat $expectedFormat,
         ?string $expectedClosingComment,
     ): void {
         $parser = new YamlFlowMappingParser()->setNodeParsers($this->createNodeParserCollection());
@@ -273,13 +254,11 @@ final class YamlFlowMappingParserTest extends TestCase
             (string) array_last($mapping->data)?->yaml,
             'The last pair should end where its value and the comment trailing it end.',
         );
-        $this->assertFalse($mapping->format->hasTrailingComma, 'No comma follows the last pair.');
         $this->assertSame(
-            $expectedPaddingBeforeClosingComment,
-            $mapping->format->paddingBeforeClosingComment,
-            'The format should record the whitespace in front of the closing comment.',
+            get_object_vars($expectedFormat),
+            get_object_vars($mapping->format),
+            'The format should count the line breaks in front of the closing comment and the closer.',
         );
-        $this->assertSame('', $mapping->format->paddingBeforeCloser, 'The closer opens its line.');
         $this->assertSame(
             $expectedClosingComment,
             $mapping->closingComment?->text,
@@ -291,7 +270,7 @@ final class YamlFlowMappingParserTest extends TestCase
      * @return iterable<string, array{
      *     yaml: string,
      *     expectedLastPair: string,
-     *     expectedPaddingBeforeClosingComment: string,
+     *     expectedFormat: FlowCollectionFormat,
      *     expectedClosingComment: null|string,
      * }>
      */
@@ -300,14 +279,16 @@ final class YamlFlowMappingParserTest extends TestCase
         yield 'no pair' => [
             'yaml' => "{\n  # c\n}",
             'expectedLastPair' => '',
-            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
         yield 'no comment line' => [
             'yaml' => "{a: b\n}",
-            'expectedLastPair' => "a: b\n",
-            'expectedPaddingBeforeClosingComment' => '',
+            'expectedLastPair' => 'a: b',
+            'expectedFormat' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
 
@@ -318,14 +299,45 @@ final class YamlFlowMappingParserTest extends TestCase
                 }
                 YAML,
             'expectedLastPair' => 'a: b',
-            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
+            'expectedClosingComment' => 'c',
+        ];
+
+        yield 'a comment line in column 0' => [
+            'yaml' => <<<'YAML'
+                {a: b
+                # c
+                }
+                YAML,
+            'expectedLastPair' => 'a: b',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
+            'expectedClosingComment' => 'c',
+        ];
+
+        yield 'a closer indented below the comment line' => [
+            'yaml' => <<<'YAML'
+                {a: b
+                  # c
+                  }
+                YAML,
+            'expectedLastPair' => 'a: b',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1)
+                ->withSpacesBeforeCloser(2),
             'expectedClosingComment' => 'c',
         ];
 
         yield 'spaces behind the value' => [
             'yaml' => "{a: b  \n  # c\n}",
-            'expectedLastPair' => 'a: b  ',
-            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedLastPair' => 'a: b',
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
@@ -336,7 +348,9 @@ final class YamlFlowMappingParserTest extends TestCase
                 }
                 YAML,
             'expectedLastPair' => 'a: [1]',
-            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
@@ -347,7 +361,9 @@ final class YamlFlowMappingParserTest extends TestCase
                 }
                 YAML,
             'expectedLastPair' => '"a":b',
-            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
@@ -360,7 +376,9 @@ final class YamlFlowMappingParserTest extends TestCase
                 }
                 YAML,
             'expectedLastPair' => "a:\n  # c\n  b",
-            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'd',
         ];
 
@@ -370,8 +388,8 @@ final class YamlFlowMappingParserTest extends TestCase
                       # u
                 }
                 YAML,
-            'expectedLastPair' => "a: b # t\n      # u\n",
-            'expectedPaddingBeforeClosingComment' => '',
+            'expectedLastPair' => "a: b # t\n      # u",
+            'expectedFormat' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
 
@@ -382,7 +400,9 @@ final class YamlFlowMappingParserTest extends TestCase
                 }
                 YAML,
             'expectedLastPair' => 'a',
-            'expectedPaddingBeforeClosingComment' => "\n",
+            'expectedFormat' => new FlowCollectionFormat()
+                ->withLineBreaksBeforeClosingComment(1)
+                ->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => 'c',
         ];
 
@@ -392,8 +412,8 @@ final class YamlFlowMappingParserTest extends TestCase
                   # c
                 }
                 YAML,
-            'expectedLastPair' => "a:\n  # c\n",
-            'expectedPaddingBeforeClosingComment' => '',
+            'expectedLastPair' => "a:\n  # c",
+            'expectedFormat' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
 
@@ -403,8 +423,8 @@ final class YamlFlowMappingParserTest extends TestCase
                   # c
                 }
                 YAML,
-            'expectedLastPair' => "a: &y\n  # c\n",
-            'expectedPaddingBeforeClosingComment' => '',
+            'expectedLastPair' => "a: &y\n  # c",
+            'expectedFormat' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
 
@@ -414,8 +434,8 @@ final class YamlFlowMappingParserTest extends TestCase
                   # c
                 }
                 YAML,
-            'expectedLastPair' => "a: !t\n  # c\n",
-            'expectedPaddingBeforeClosingComment' => '',
+            'expectedLastPair' => "a: !t\n  # c",
+            'expectedFormat' => new FlowCollectionFormat()->withLineBreaksBeforeCloser(1),
             'expectedClosingComment' => null,
         ];
     }
@@ -451,7 +471,10 @@ final class YamlFlowMappingParserTest extends TestCase
         $this->assertInstanceOf(YamlFlowMapping::class, $mapping);
         $this->assertFalse($mapping->format->hasBraces, 'A single pair inside a sequence writes no braces of its own.');
         $this->assertFalse($mapping->format->hasTrailingComma, 'It carries no comma either.');
-        $this->assertSame('', $mapping->format->paddingBeforeCloser, 'And no padding, because it has no closer.');
+        $this->assertNull(
+            $mapping->format->spacesBeforeCloser,
+            'And no gap in front of a closer, because it has none.',
+        );
         $this->assertCount(1, $mapping->data, 'The whole region is that one pair.');
         $this->assertSame(
             'a: 1',
@@ -555,6 +578,7 @@ final class YamlFlowMappingParserTest extends TestCase
                     YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlFlowMappingParser::OPTION_ENTRY_INDENTATION => 2,
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
@@ -588,6 +612,7 @@ final class YamlFlowMappingParserTest extends TestCase
                     YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => ['base'],
                     YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlFlowMappingParser::OPTION_ENTRY_INDENTATION => 2,
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )
@@ -620,6 +645,7 @@ final class YamlFlowMappingParserTest extends TestCase
                     YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 1,
                     YamlFlowMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlFlowMappingParser::OPTION_ENTRY_INDENTATION => 2,
                     YamlStringParser::OPTION_PARENT_INDENT => 4,
                 ],
             )
@@ -780,6 +806,7 @@ final class YamlFlowMappingParserTest extends TestCase
                     YamlFlowMappingParser::OPTION_FIRST_LINE_COLUMN => 5,
                     YamlFlowMappingParser::OPTION_RESOLVED_POSSIBLE_ANCHORS => [],
                     YamlFlowMappingParser::OPTION_COMMENT_BEHIND_COMMA => null,
+                    YamlFlowMappingParser::OPTION_ENTRY_INDENTATION => 2,
                     YamlStringParser::OPTION_PARENT_INDENT => 0,
                 ],
             )

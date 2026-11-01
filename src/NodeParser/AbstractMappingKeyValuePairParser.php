@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YamlSurgeon\NodeParser;
 
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
@@ -88,7 +89,7 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         //       Alternatively: $this->nodeParsers->withScalarParsersOnly() ?
         $keyYaml = $contentYaml->newFromSelf($contentYaml->start, $keyLength);
 
-        [$keyYaml, $keyTag] = $this->stripTag($keyYaml);
+        [$keyYaml, $keyTag, $whitespaceBehindKeyTag] = $this->stripTag($keyYaml);
         if ((string) $keyYaml === '') {
             throw new ParserException(
                 'Can not parse mapping key of "'.addslashes($firstLine).'". A mapping key can not be empty.',
@@ -172,7 +173,14 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
 
         // Strip the node properties (anchor only if we are still on the same line as the key)
         $isOnKeyLine = $i < $firstLineLength;
-        [$anchorlessYaml, $anchor, $tag, $propertiesComment] = $this->stripNodeProperties(
+        [
+            $anchorlessYaml,
+            $anchor,
+            $tag,
+            $propertiesComment,
+            $whitespaceBetweenProperties,
+            $whitespaceBehindProperties,
+        ] = $this->stripNodeProperties(
             $valueYaml,
             $isOnKeyLine,
             true,
@@ -241,13 +249,10 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         // A value or properties on a line below the key keep the line breaks and the indentation in front of them. A
         // comment line of the value keeps its own indentation.
         $hasProperties = $anchor !== null || $tag !== null;
-        $whitespaceAfterColon = '';
         if ($isOnKeyLine) {
-            $whitespaceAfterColon = substr($firstLine, $keyLength + 1, $i - $keyLength - 1);
-        } elseif ((!$hasNoValue || $hasProperties) && (!$isBlockCollection || $hasProperties)) {
-            $whitespaceAfterColon = $keyLineComment === null
-                ? substr($firstLine, $keyLength + 1)
-                : substr($firstLine, \strlen(rtrim($firstLine, "\r\n")));
+            $whitespaceBehindColon = str_repeat(' ', $i - $keyLength - 1);
+        } else {
+            $whitespaceBehindColon = "\n";
             $blankLines = '';
             foreach ($valueYaml->lines() as $line) {
                 // The comment in front of the properties holds the blank lines around it
@@ -259,7 +264,7 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
                 }
 
                 if ($line[$indentation] !== '#') {
-                    $whitespaceAfterColon .= $blankLines.substr($line, 0, $indentation);
+                    $whitespaceBehindColon .= $blankLines.str_repeat(' ', $indentation);
                 }
 
                 break;
@@ -270,22 +275,56 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         // properties
         $isValueCommentBehindKey = (!$isBlockCollection && !$hasNoValue && $ownLineComment !== null)
             || $propertiesComment !== null;
-        $whitespaceBeforeValue = '';
-        $propertiesYaml = $valueYaml->newFromSelf($valueYaml->start, $anchorlessYaml->start - $valueYaml->start);
-        if (
-            !$isBlockCollection
-            && !$hasNoValue
-            && ($isValueCommentBehindKey || str_contains((string) $propertiesYaml, "\n"))
-        ) {
-            $valueLine = $valueContentYaml->firstLine ?? '';
-            $whitespaceBeforeValue = substr($valueLine, 0, strspn($valueLine, ' '));
-            if ($ownLineComment === null) {
-                $whitespaceBeforeValue = $anchorlessYaml->newFromSelf(
-                    $anchorlessYaml->start,
-                    $valueContentYaml->start - $anchorlessYaml->start,
-                )->read().$whitespaceBeforeValue;
-            }
+        $valueLine = $valueContentYaml->firstLine ?? '';
+        $whitespaceInFrontOfValue = str_repeat(' ', strspn($valueLine, ' '));
+        if ($ownLineComment === null) {
+            $whitespaceInFrontOfValue = $anchorlessYaml->newFromSelf(
+                $anchorlessYaml->start,
+                $valueContentYaml->start - $anchorlessYaml->start,
+            )->read().$whitespaceInFrontOfValue;
         }
+
+        // Each gap counts from the colon. On a new line, its spaces count from the key's column. Comment lines hold the
+        // blank lines around them, so the value below them takes the indentation of its line.
+        $keyColumn = $firstLineColumn + strspn($firstLine, ' ');
+        $propertiesGap = !$hasProperties
+            ? [0, null]
+            : $this->readGap(
+                whitespace: $whitespaceBehindColon,
+                sameLineSpaces: 1,
+                baseColumn: $keyColumn,
+                newLineSpaces: 2,
+            );
+        $betweenGap = $anchor !== null && $tag !== null
+            ? $this->readGap(
+                whitespace: $whitespaceBetweenProperties,
+                sameLineSpaces: 1,
+                baseColumn: $keyColumn,
+                newLineSpaces: 2,
+            )
+            : [0, null];
+        $lastWhitespace = !$hasProperties ? $whitespaceBehindColon : $whitespaceBehindProperties;
+        $spacesInFrontOfValue = \strlen($whitespaceInFrontOfValue) - $keyColumn;
+        $valueGap = match (true) {
+            $isBlockCollection => [0, null],
+            $hasNoValue => [0, null],
+            $ownLineComment !== null => [
+                !$hasProperties || str_contains($lastWhitespace, "\n") ? 1 : 0,
+                $spacesInFrontOfValue === 2 ? null : $spacesInFrontOfValue,
+            ],
+            !$hasProperties => $this->readGap(
+                whitespace: $whitespaceBehindColon,
+                sameLineSpaces: 1,
+                baseColumn: $keyColumn,
+                newLineSpaces: 2,
+            ),
+            default => $this->readGap(
+                whitespace: $lastWhitespace.$whitespaceInFrontOfValue,
+                sameLineSpaces: 1,
+                baseColumn: $keyColumn,
+                newLineSpaces: 2,
+            ),
+        };
 
         // A value on its key's line begins mid-line, and a trailing comment spanning lines needs that column
         [$value, $setValueParent] = $this->createLazyYamlNode($valueYaml, $valueParser, [
@@ -308,12 +347,21 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
                     default => StringType::SINGLE_QUOTED,
                 })
                 ->withBlankLinesBefore($blankLinesBefore)
-                ->withWhitespaceBeforeColon(substr($keyLine, \strlen(rtrim($keyLine, ' '))))
-                ->withWhitespaceAfterColon($whitespaceAfterColon)
-                ->withIsValueCommentBehindKey($isValueCommentBehindKey)
-                ->withIsValueCommentInFrontOfProperties($propertiesComment !== null)
-                ->withIsValueTrailingCommentBehindKey($valueTrailingComment !== null)
-                ->withWhitespaceBeforeValue($whitespaceBeforeValue),
+                ->withSpacesBeforeKey($keyTag === null ? 1 : \strlen($whitespaceBehindKeyTag))
+                ->withSpacesBeforeColon(\strlen($keyLine) - \strlen(rtrim($keyLine, ' ')))
+                ->withLineBreaksBeforeProperties($propertiesGap[0])
+                ->withSpacesBeforeProperties($propertiesGap[1])
+                ->withLineBreaksBetweenProperties($betweenGap[0])
+                ->withSpacesBetweenProperties($betweenGap[1])
+                ->withLineBreaksBeforeValue($valueGap[0])
+                ->withSpacesBeforeValue($valueGap[1])
+                ->withValueCommentPlacement(match (true) {
+                    $propertiesComment !== null,
+                    $isValueCommentBehindKey && !$hasProperties => LineCommentPlacement::IN_FRONT_OF_PROPERTIES,
+                    $isValueCommentBehindKey => LineCommentPlacement::BEHIND_PROPERTIES,
+                    default => LineCommentPlacement::IN_FRONT_OF_ENTRY,
+                })
+                ->withIsValueTrailingCommentBehindKey($valueTrailingComment !== null),
             $key,
             $value,
             $parent,

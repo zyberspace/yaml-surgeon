@@ -567,25 +567,21 @@ final class YamlFlowMappingTest extends TestCase
             $yamlFlowMapping->data[0]->format->keyType,
             'An added key is written without quotes, so its colon can not be glued on.',
         );
-        $this->assertSame(
-            '',
-            $yamlFlowMapping->data[0]->format->whitespaceBefore,
-            'The first pair of a collection follows no comma, so it needs no space.',
+        $this->assertNull(
+            $yamlFlowMapping->data[0]->format->spacesBefore,
+            'The first pair of a collection writes the usual spacing, which is no space behind the opener.',
         );
-        $this->assertSame(
-            ' ',
-            $yamlFlowMapping->data[1]->format->whitespaceBefore,
-            'Every pair behind it is separated by a single space.',
+        $this->assertNull(
+            $yamlFlowMapping->data[1]->format->spacesBefore,
+            'Every pair behind it writes the usual spacing, which is one space behind a comma.',
         );
-        $this->assertSame(
-            ' ',
-            $yamlFlowMapping->data[1]->format->whitespaceAfterColon,
-            'And its value is separated from the colon by one as well.',
+        $this->assertNull(
+            $yamlFlowMapping->data[1]->format->spacesBeforeValue,
+            'And its value writes the usual spacing behind the colon as well.',
         );
-        $this->assertSame(
-            '',
-            $yamlFlowMapping->data[1]->format->whitespaceBeforeColon,
-            'Nothing sits between the key and the colon.',
+        $this->assertNull(
+            $yamlFlowMapping->data[1]->format->spacesBeforeColon,
+            'The usual spacing puts nothing between the key and the colon.',
         );
     }
 

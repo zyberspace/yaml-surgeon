@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\BlockParser\BlockParserInterface;
+use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\DocumentFormat;
 use YamlSurgeon\Node\Directive;
@@ -76,7 +77,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         $bodyStart = $headerEnd;
         $firstLineColumn = 0;
         $startMarkerTrailingComment = null;
-        $whitespaceBehindStartMarker = '';
+        $whitespaceBehindMarker = '';
         if ($documentHeader !== '') {
             // Read the directives above "---", each with the blank lines and the comment lines above it. The header
             // ends with the "---" line, which ends the loop.
@@ -118,16 +119,17 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
                 $bodyStart = $behindComment->start + \strlen($behindComment->firstLine ?? '');
             } elseif (!str_ends_with($documentHeader, "\n") && $footerStart > $headerEnd) {
                 $firstLineColumn = $headerEnd - $markerStart;
-                $whitespaceBehindStartMarker = substr($documentHeader, $markerStart - $yaml->start + 3);
+                $whitespaceBehindMarker = str_repeat(' ', $firstLineColumn - 3);
             }
         }
 
         // Everything between the header and the footer is the body of the document
         $body = $yaml->newFromSelf(start: $bodyStart, length: $footerStart - $bodyStart);
+        // Like a key or a sequence indicator, the marker takes an anchor behind it on its own line
+        $canContainAnchor = $firstLineColumn > 0;
         $childOptions = [
             self::OPTION_CAN_CONTAIN_TAG => true,
-            // Like a key or a sequence indicator, the marker takes an anchor behind it on its own line
-            self::OPTION_CAN_CONTAIN_ANCHOR => $firstLineColumn > 0,
+            self::OPTION_CAN_CONTAIN_ANCHOR => $canContainAnchor,
             self::OPTION_FIRST_LINE_COLUMN => $firstLineColumn,
         ];
         [$childNode, $setChildNodeParent] = $this->createLazyYamlNode($body, parserOptions: $childOptions);
@@ -162,10 +164,17 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         // collection without properties, the blank lines and the comment lines belong to its first entry.
         $nodeYaml = $childNode->yaml ?? $body;
         [$nodeContent, $ownLineComment] = $this->stripLineComments($nodeYaml);
-        [, , , $propertiesComment] = $this->stripNodeProperties($body, $firstLineColumn > 0, true);
+        [
+            ,
+            $anchor,
+            $tag,
+            $propertiesComment,
+            $whitespaceBetweenProperties,
+            $whitespaceBehindProperties,
+        ] = $this->stripNodeProperties($body, $canContainAnchor, true);
         $isEmpty = trim($nodeContent->firstLine ?? '') === '';
         $isFirstEntryInFront = $isBlockCollection && $nodeYaml->start === $body->start;
-        $whitespaceAfterHeader = '';
+        $whitespaceBehindHeader = '';
         if ($firstLineColumn === 0) {
             // A comment in front of the properties holds the blank lines around it
             $isCommentSkipped = $isFirstEntryInFront || $propertiesComment !== null;
@@ -179,7 +188,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
                 }
 
                 if ($line[$indentation] !== '#') {
-                    $whitespaceAfterHeader = $blankLines.substr($line, 0, $indentation);
+                    $whitespaceBehindHeader = $blankLines.str_repeat(' ', $indentation);
                 }
 
                 break;
@@ -190,16 +199,55 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         $propertiesYaml = $body->newFromSelf($body->start, $nodeYaml->start - $body->start);
         $isBelowProperties = str_contains($propertiesYaml->read(), "\n");
         $isBelowComment = !$isBlockCollection && $ownLineComment !== null;
-        $whitespaceBeforeRootNode = '';
+        $whitespaceInFrontOfRootNode = '';
         if (!$isEmpty && ($isBelowProperties || $isBelowComment)) {
             $rootLine = $nodeContent->firstLine ?? '';
-            $whitespaceBeforeRootNode = substr($rootLine, 0, strspn($rootLine, ' '));
+            $whitespaceInFrontOfRootNode = str_repeat(' ', strspn($rootLine, ' '));
             if (!$isBlockCollection && !$isBelowComment) {
-                $whitespaceBeforeRootNode = $nodeYaml->newFromSelf(
+                $whitespaceInFrontOfRootNode = $nodeYaml->newFromSelf(
                     $nodeYaml->start,
                     $nodeContent->start - $nodeYaml->start,
-                )->read().$whitespaceBeforeRootNode;
+                )->read().$whitespaceInFrontOfRootNode;
             }
+        }
+
+        // Each gap counts from the "---" line, or from the line a "---" line would stand on. Comment lines hold the
+        // blank lines around them, so a gap in front of them ends at their first line, and the node below them takes
+        // the indentation of its line.
+        $lead = $firstLineColumn > 0 ? $whitespaceBehindMarker : "\n".$whitespaceBehindHeader;
+        $hasProperties = $anchor !== null || $tag !== null;
+        $propertiesGap = [0, null];
+        $betweenGap = $anchor !== null && $tag !== null
+            ? $this->readGap(
+                whitespace: $whitespaceBetweenProperties,
+                sameLineSpaces: 1,
+                baseColumn: 0,
+                newLineSpaces: 0,
+            )
+            : [0, null];
+        $lastWhitespace = !$hasProperties ? $lead : $whitespaceBehindProperties;
+        if ($hasProperties) {
+            $propertiesGap = $this->readGap(
+                whitespace: $lead,
+                sameLineSpaces: 1,
+                baseColumn: 0,
+                newLineSpaces: 0,
+            );
+        }
+        [$lineBreaksBeforeRootNode, $spacesBeforeRootNode] = $this->readGap(
+            whitespace: $lastWhitespace.$whitespaceInFrontOfRootNode,
+            sameLineSpaces: 1,
+            baseColumn: 0,
+            newLineSpaces: 0,
+        );
+        if ($isBlockCollection || $isBelowComment) {
+            $lineBreaksBeforeRootNode = $isBlockCollection || str_contains($lastWhitespace, "\n") ? 1 : 0;
+            $rootIndentation = \strlen(
+                $isBlockCollection && !$hasProperties ? $whitespaceBehindHeader : $whitespaceInFrontOfRootNode,
+            );
+            $spacesBeforeRootNode = $rootIndentation === 0 ? null : $rootIndentation;
+        } elseif ($isEmpty) {
+            $spacesBeforeRootNode = null;
         }
 
         // The "..." line may carry a comment. Behind the last document, the blank lines and the comment lines below it
@@ -220,10 +268,17 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
 
         $format = new DocumentFormat()
             ->withBlankLinesBeforeStartMarker($blankLinesAbove)
-            ->withWhitespaceBehindStartMarker($whitespaceBehindStartMarker)
-            ->withWhitespaceAfterHeader($whitespaceAfterHeader)
-            ->withWhitespaceBeforeRootNode($whitespaceBeforeRootNode)
-            ->withIsRootNodeCommentInFrontOfProperties($propertiesComment !== null)
+            ->withLineBreaksBeforeProperties($propertiesGap[0])
+            ->withSpacesBeforeProperties($propertiesGap[1])
+            ->withLineBreaksBetweenProperties($betweenGap[0])
+            ->withSpacesBetweenProperties($betweenGap[1])
+            ->withLineBreaksBeforeRootNode($lineBreaksBeforeRootNode)
+            ->withSpacesBeforeRootNode($spacesBeforeRootNode)
+            ->withRootNodeCommentPlacement(
+                $propertiesComment !== null || ($isBelowComment && $anchor === null && $tag === null)
+                    ? LineCommentPlacement::IN_FRONT_OF_PROPERTIES
+                    : LineCommentPlacement::BEHIND_PROPERTIES,
+            )
             ->withBlankLinesBehindRootNode($blankLinesBehindRootNode)
             ->withBlankLinesBehindEndMarker($blankLinesBehindEndMarker)
         ;

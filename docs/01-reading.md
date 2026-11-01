@@ -32,8 +32,8 @@ $documents = $parser->parseString("shop:\n  name: Acme Shop\n");
 Both methods return a `YamlDocumentCollection`. `parseFile()` throws a `\RuntimeException` with the message
 `File "config/shop.yaml" does not exist.` when the file does not exist.
 
-The parser parses a node the first time you read it, and not before. So the parts of a file you never read are never
-parsed and cost no time.
+`parseFile()` and `parseString()` only split the YAML into individual documents. The parser parses a node the first
+time you read it, so it never parses the parts of a file that you don't read.
 
 ## Files with Several Documents
 
@@ -162,7 +162,9 @@ Each kind of YAML value has its own node class in the `YamlSurgeon\Node` namespa
 
 A **block** collection (`YamlMapping`, `YamlSequence`) starts each entry on a new line. A **flow** collection
 (`YamlFlowMapping`, `YamlFlowSequence`) writes its entries in brackets. You read both the same way.
-[Anchors, Aliases and Tags](05-anchors-and-tags.md) explains aliases.
+
+The `data` of a `YamlAlias` is the node that its anchor marks, such as the `YamlString` of `x` in `a: &name x`.
+[Anchors, Aliases and Tags](05-anchors-and-tags.md) explains anchors and aliases.
 
 Check the class of a node with `instanceof` when a value can have more than one type:
 
@@ -231,9 +233,15 @@ Can not parse flow collection. "[en, de" is never closed.
 """
 ```
 
-A broken document marker such as `... foo` is the one exception. The parser splits the file into documents right
-away, so `parseFile()` and `parseString()` throw the `ParserException` themselves, with the message
-`Invalid YAML document marker "... foo".`
+The parser splits the YAML into documents right away, so `parseFile()` and `parseString()` throw the
+`ParserException` themselves for these errors:
+
+- Content behind a `...` document end marker, as in `... foo`, throws `Invalid YAML document marker "... foo".`
+- A file in UTF-16 or UTF-32 throws a message such as
+  `The YAML is encoded in UTF-16LE, but YAML Surgeon reads UTF-8 only.`
+- Bytes that are not valid UTF-8 throw a message such as `The YAML is not valid UTF-8 on line 3.`
+
+[Supported YAML](08-yaml-support.md#file-encoding) explains which encodings the parser reads.
 
 To check a whole file for errors, read `dataOnly` on the document collection, because it parses every node.
 
