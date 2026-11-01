@@ -34,6 +34,11 @@ class YamlFlowSequenceItemParser extends AbstractNodeParser implements NodeParse
         return false;
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return false;
+    }
+
     public function willReturn(): string
     {
         return YamlFlowSequenceItem::class;

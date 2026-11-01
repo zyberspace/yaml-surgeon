@@ -670,6 +670,34 @@ final class YamlNodeTest extends TestCase
         $this->assertTrue($node->wasChanged, 'Dropping a tag marks the node as changed.');
     }
 
+    public function testChangingTheTagCallsTheHook(): void
+    {
+        $node = new class('data', new \stdClass()) extends YamlNode {
+            public int $tagChanges = 0;
+
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+            }
+
+            protected function guardFormat(object $format): void
+            {
+            }
+
+            protected function onTagChanged(): void
+            {
+                $this->tagChanges++;
+            }
+        };
+
+        $node->tag = null;
+
+        $this->assertSame(1, $node->tagChanges, 'Every change of the tag should call the hook once.');
+    }
+
     public function testTheOriginalParentIsTheParentTheNodeWasCreatedBelow(): void
     {
         $parent = $this->createStub(YamlNode::class);

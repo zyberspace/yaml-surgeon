@@ -24,6 +24,10 @@ class YamlFlowMappingKeyValuePair extends YamlNode
         set {
             $this->keyTag = $value;
 
+            // Without its tag, the key `!!str 404` would read as an integer
+            $format = $this->format->withKeyType($this->findFittingKeyType($this->key));
+            new \ReflectionProperty($this, 'format')->setRawValue($this, $format);
+
             $this->markAsChanged();
         }
     }
@@ -128,7 +132,7 @@ class YamlFlowMappingKeyValuePair extends YamlNode
      */
     protected function fitFormatToData(mixed $oldData, mixed $newData): void
     {
-        // Only a new key gets a new key type, because the tag of a key like `!!str 12` is not part of the fit
+        // Only a new key gets a new key type. The setter of the key tag fits it for a new tag.
         if ($oldData === null || $oldData[0] !== $newData[0]) {
             $format = $this->format->withKeyType($this->findFittingKeyType($newData[0]));
             new \ReflectionProperty($this, 'format')->setRawValue($this, $format);

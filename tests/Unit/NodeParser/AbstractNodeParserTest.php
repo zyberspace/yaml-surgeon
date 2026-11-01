@@ -1945,16 +1945,20 @@ final class AbstractNodeParserTest extends TestCase
         );
     }
 
-    public function testFindParserForYamlDetectsThroughATag(): void
+    public function testFindParserForYamlSkipsTheParsersThatTakeNoUnclaimedTag(): void
     {
-        $nodeParser = $this->createMock(NodeParserInterface::class);
-        $nodeParser->expects($this->once())->method('supports')
+        $scalarParser = $this->createMock(NodeParserInterface::class);
+        $scalarParser->expects($this->once())->method('parsesUnclaimedTags')->willReturn(false);
+        $scalarParser->expects($this->never())->method('supports');
+        $collectionParser = $this->createMock(NodeParserInterface::class);
+        $collectionParser->expects($this->once())->method('parsesUnclaimedTags')->willReturn(true);
+        $collectionParser->expects($this->once())->method('supports')
             ->with($this->callback(static fn (YamlReference $yaml): bool => (string) $yaml === '[1, 2]'))
             ->willReturn(true)
         ;
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getParsersForTag')->willReturn([]);
-        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$nodeParser]));
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$scalarParser, $collectionParser]));
 
         $incompleteParser = new class extends AbstractNodeParser {
         };
@@ -1965,10 +1969,32 @@ final class AbstractNodeParserTest extends TestCase
         ;
 
         $this->assertSame(
-            $nodeParser,
+            $collectionParser,
             $found,
-            'An unclaimed tag leaves detection alone, but detection still has to see through it.',
+            'Behind an unclaimed tag, only a parser that takes unclaimed tags should see the YAML.',
         );
+    }
+
+    public function testFindParserForYamlAsksEveryParserWithoutATag(): void
+    {
+        $scalarParser = $this->createMock(NodeParserInterface::class);
+        $scalarParser->expects($this->never())->method('parsesUnclaimedTags');
+        $scalarParser->expects($this->once())->method('supports')->willReturn(false);
+        $collectionParser = $this->createMock(NodeParserInterface::class);
+        $collectionParser->expects($this->never())->method('parsesUnclaimedTags');
+        $collectionParser->expects($this->once())->method('supports')->willReturn(true);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$scalarParser, $collectionParser]));
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($nodeParsers);
+
+        $found = new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
+            ->invoke($incompleteParser, $this->createYaml('[1, 2]', setLength: true), false, true)
+        ;
+
+        $this->assertSame($collectionParser, $found, 'Without a tag, every parser should be asked in turn.');
     }
 
     public function testFindParserForYamlPicksTheClaimantThatSupportsTheYaml(): void

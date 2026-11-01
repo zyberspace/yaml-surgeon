@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlNode;
@@ -873,6 +874,37 @@ final class YamlStringTest extends TestCase
 
         $this->assertSame($format, $yamlString->format, 'A string that fits its new parent should keep its format.');
         $this->assertFalse($yamlString->wasChanged, 'A string that keeps its format is not changed.');
+    }
+
+    #[DataProvider('provideRemovingTheTagQuotesAStringThatWouldReadAsAnotherTypeCases')]
+    public function testRemovingTheTagQuotesAStringThatWouldReadAsAnotherType(
+        string $data,
+        StringType $expectedType,
+    ): void {
+        $yamlString = new YamlString($data, format: new StringFormat(), yaml: $this->createStub(YamlReference::class));
+        new \ReflectionObject($yamlString)->getProperty('tag')->setRawValue($yamlString, $this->createStub(Tag::class));
+
+        $yamlString->tag = null;
+
+        $this->assertSame(
+            $expectedType,
+            $yamlString->format->type,
+            'Without its tag, a string should be quoted where a plain spelling would read as another type.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{data: string, expectedType: StringType}>
+     */
+    public static function provideRemovingTheTagQuotesAStringThatWouldReadAsAnotherTypeCases(): iterable
+    {
+        yield 'a float' => ['data' => '2.0', 'expectedType' => StringType::SINGLE_QUOTED];
+
+        yield 'a boolean' => ['data' => 'true', 'expectedType' => StringType::SINGLE_QUOTED];
+
+        yield 'the empty string' => ['data' => '', 'expectedType' => StringType::SINGLE_QUOTED];
+
+        yield 'a word' => ['data' => 'abc', 'expectedType' => StringType::PLAIN];
     }
 
     public function testAFormatOfAnotherClassThrows(): void

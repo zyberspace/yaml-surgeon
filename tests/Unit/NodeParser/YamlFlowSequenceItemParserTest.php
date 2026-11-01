@@ -76,6 +76,14 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         $this->assertSame(YamlFlowSequenceItem::class, new YamlFlowSequenceItemParser()->willReturn());
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertFalse(
+            new YamlFlowSequenceItemParser()->parsesUnclaimedTags(),
+            'The parser is reached through getParser() alone, so it should take no unclaimed tag.',
+        );
+    }
+
     public function testParseThrowsErrorWithoutAYamlLength(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -833,6 +841,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
 
         $detected = $this->createStub(NodeParserInterface::class);
         $detected->method('supports')->willReturn(true);
+        $detected->method('parsesUnclaimedTags')->willReturn(true);
         $detected->method('willReturn')->willReturn(YamlString::class);
 
         $nodeParsers = $this->createStub(NodeParserCollection::class);

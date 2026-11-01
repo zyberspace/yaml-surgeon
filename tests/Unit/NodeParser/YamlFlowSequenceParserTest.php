@@ -60,6 +60,14 @@ final class YamlFlowSequenceParserTest extends TestCase
         $this->assertSame(YamlFlowSequence::class, new YamlFlowSequenceParser()->willReturn());
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertTrue(
+            new YamlFlowSequenceParser()->parsesUnclaimedTags(),
+            'A flow sequence behind an unclaimed tag should stay a flow sequence.',
+        );
+    }
+
     #[DataProvider('provideSupportsCases')]
     public function testSupports(string $yaml, bool $expectedSupport): void
     {

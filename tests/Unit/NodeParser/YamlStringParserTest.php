@@ -129,9 +129,9 @@ final class YamlStringParserTest extends TestCase
             'A question mark inside a string does not open a complex mapping.',
         );
 
-        $this->assertFalse(
+        $this->assertTrue(
             $parser->supports($this->createYaml('')),
-            'An empty value should not be interpreted as a string.',
+            'An empty value the null parser leaves, as behind an unclaimed tag, should be a string.',
         );
 
         $this->assertFalse(
@@ -223,11 +223,6 @@ final class YamlStringParserTest extends TestCase
             $parser->supports($this->createYaml(':a')),
             'A colon that is followed by content is an ordinary character.',
         );
-
-        $this->assertFalse(
-            $parser->supports($this->createYaml('')),
-            'The empty region belongs to the YamlNullParser alone.',
-        );
     }
 
     public function testSupportsDoesNotExhaustTheBacktrackLimit(): void
@@ -276,6 +271,14 @@ final class YamlStringParserTest extends TestCase
     public function testWillReturn(): void
     {
         $this->assertSame(YamlString::class, new YamlStringParser()->willReturn());
+    }
+
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertTrue(
+            new YamlStringParser()->parsesUnclaimedTags(),
+            'A scalar behind an unclaimed tag should be read as a string.',
+        );
     }
 
     #[DataProvider('provideParseCases')]

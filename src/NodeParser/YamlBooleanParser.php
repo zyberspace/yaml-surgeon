@@ -46,6 +46,11 @@ class YamlBooleanParser implements NodeParserInterface
         return ['!!bool'];
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return false;
+    }
+
     public function willReturn(): string
     {
         return YamlBoolean::class;

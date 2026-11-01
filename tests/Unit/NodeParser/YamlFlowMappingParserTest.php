@@ -62,6 +62,14 @@ final class YamlFlowMappingParserTest extends TestCase
         $this->assertSame(YamlFlowMapping::class, new YamlFlowMappingParser()->willReturn());
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertTrue(
+            new YamlFlowMappingParser()->parsesUnclaimedTags(),
+            'A flow mapping behind an unclaimed tag should stay a flow mapping.',
+        );
+    }
+
     #[DataProvider('provideSupportsCases')]
     public function testSupports(string $yaml, bool $expectedSupport): void
     {

@@ -90,6 +90,14 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         );
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertFalse(
+            new YamlFlowMappingKeyValuePairParser()->parsesUnclaimedTags(),
+            'The parser is reached through getParser() alone, so it should take no unclaimed tag.',
+        );
+    }
+
     public function testParseThrowsErrorWithoutAYamlLength(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -1210,6 +1218,71 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $this->assertFalse($pair->wasChanged, 'A freshly parsed pair is not changed.');
     }
 
+    public function testParseHandsAClaimedKeyTagToItsClaimant(): void
+    {
+        $numberParser = $this->createStub(YamlNumberParser::class);
+        $numberParser->method('supports')->willReturnCallback(
+            static fn (YamlReference $yaml): bool => ctype_digit(trim((string) $yaml)),
+        );
+        $numberParser->method('parse')->willReturnCallback(
+            static fn (YamlReference $yaml): YamlNumber => new YamlNumber((int) trim((string) $yaml)),
+        );
+        $stringParser = new YamlStringParser();
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturnMap([
+            [YamlNull::class, $this->createStub(YamlNullParser::class)],
+            [YamlBoolean::class, $this->createStub(YamlBooleanParser::class)],
+            [YamlNumber::class, $numberParser],
+            [YamlString::class, $stringParser],
+        ]);
+        $nodeParsers->method('getParsersForTag')->willReturn([$numberParser]);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$stringParser]),
+        );
+
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $pair = $parser->parse(
+            $this->createYaml('!!int 1: v', setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame(1, $pair->key, 'A claimed tag on a key should hand the key to the parser that claims it.');
+    }
+
+    public function testParseReadsAKeyBehindAnUnclaimedTagAsAString(): void
+    {
+        $numberParser = $this->createStub(YamlNumberParser::class);
+        $numberParser->method('supports')->willReturnCallback(
+            static fn (YamlReference $yaml): bool => ctype_digit(trim((string) $yaml)),
+        );
+        $numberParser->method('parse')->willReturnCallback(
+            static fn (YamlReference $yaml): YamlNumber => new YamlNumber((int) trim((string) $yaml)),
+        );
+        $stringParser = new YamlStringParser();
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturnMap([
+            [YamlNull::class, $this->createStub(YamlNullParser::class)],
+            [YamlBoolean::class, $this->createStub(YamlBooleanParser::class)],
+            [YamlNumber::class, $numberParser],
+            [YamlString::class, $stringParser],
+        ]);
+        $nodeParsers->method('getParsersForTag')->willReturn([]);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$stringParser]),
+        );
+
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $pair = $parser->parse(
+            $this->createYaml('!Foo 1: v', setLength: true),
+            $this->createStub(YamlFlowMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame('1', $pair->key, 'An unclaimed tag on a key should make the key a string.');
+        $this->assertSame('!Foo', $pair->keyTag?->name, 'The pair should hold the tag that was cut off its key.');
+    }
+
     public function testParseRulesOutABlockScalarForAKeyBehindATagAsWell(): void
     {
         $stringParser = new YamlStringParser();
@@ -1310,6 +1383,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         if ($detectedParser === null) {
             $detectedParser = $this->createStub(NodeParserInterface::class);
             $detectedParser->method('supports')->willReturn(true);
+            $detectedParser->method('parsesUnclaimedTags')->willReturn(true);
             $detectedParser->method('willReturn')->willReturn(YamlString::class);
         }
 

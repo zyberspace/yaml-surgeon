@@ -562,6 +562,43 @@ final class DumperTest extends TestCase
                 YAML,
         ];
 
+        yield 'tags removed from values that read as another type without them' => [
+            'yaml' => <<<'YAML'
+                version: !!str 2.0
+                empty: !!str
+                custom: !Foo 1
+                port: !!float 80
+                kept: !!str abc
+                errors:
+                  !!str 404: Not Found
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                $documents[0]['version']->tag = null;
+                $documents[0]['empty']->tag = null;
+                $documents[0]['custom']->tag = null;
+                $documents[0]['port']->tag = null;
+                $documents[0]['kept']->tag = null;
+
+                /** @var YamlMapping $errors */
+                $errors = $documents[0]['errors'];
+
+                /** @var YamlMappingKeyValuePair $pair */
+                $pair = $errors->data[0];
+                $pair->keyTag = null;
+            },
+            'expectedYaml' => <<<'YAML'
+                version: '2.0'
+                empty: ''
+                custom: '1'
+                port: 80.0
+                kept: abc
+                errors:
+                  '404': Not Found
+
+                YAML,
+        ];
+
         yield 'values below comment lines and their tag regenerated' => [
             'yaml' => <<<'YAML'
                 services:

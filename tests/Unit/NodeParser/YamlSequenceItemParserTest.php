@@ -75,6 +75,14 @@ final class YamlSequenceItemParserTest extends TestCase
         $this->assertSame(YamlSequenceItem::class, new YamlSequenceItemParser()->willReturn());
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertFalse(
+            new YamlSequenceItemParser()->parsesUnclaimedTags(),
+            'The parser is reached through getParser() alone, so it should take no unclaimed tag.',
+        );
+    }
+
     public function testParseThrowsErrorWithoutAYamlLength(): void
     {
         $parser = new YamlSequenceItemParser();
@@ -142,6 +150,7 @@ final class YamlSequenceItemParserTest extends TestCase
 
         $valueParser = $this->createMock(NodeParserInterface::class);
         $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('parsesUnclaimedTags')->willReturn(true);
         $valueParser->method('willReturn')->willReturn($value::class);
         $valueParser->expects($this->once())->method('parse')
             ->with(
@@ -649,6 +658,7 @@ final class YamlSequenceItemParserTest extends TestCase
     {
         $valueParser = $this->createStub(NodeParserInterface::class);
         $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('parsesUnclaimedTags')->willReturn(true);
         $valueParser->method('willReturn')->willReturn($valueNodeClass);
 
         $nodeParsers = $this->createStub(NodeParserCollection::class);
@@ -906,11 +916,13 @@ final class YamlSequenceItemParserTest extends TestCase
         $flowParser->method('supports')->willReturnCallback(
             static fn (YamlReference $yaml): bool => str_starts_with(trim((string) $yaml), '['),
         );
+        $flowParser->method('parsesUnclaimedTags')->willReturn(true);
         $flowParser->method('willReturn')->willReturn($value::class);
         $flowParser->expects($this->once())->method('parse')->willReturn($value);
 
         $catchAllParser = $this->createMock(NodeParserInterface::class);
         $catchAllParser->method('supports')->willReturn(true);
+        $catchAllParser->method('parsesUnclaimedTags')->willReturn(true);
         $catchAllParser->method('willReturn')->willReturn($value::class);
         $catchAllParser->expects($this->never())->method('parse');
 
@@ -946,6 +958,7 @@ final class YamlSequenceItemParserTest extends TestCase
     ): void {
         $valueParser = $this->createStub(NodeParserInterface::class);
         $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('parsesUnclaimedTags')->willReturn(true);
         $valueParser->method('willReturn')->willReturn($valueNodeClass);
 
         $nodeParsers = $this->createStub(NodeParserCollection::class);
@@ -1308,6 +1321,7 @@ final class YamlSequenceItemParserTest extends TestCase
     ): void {
         $valueParser = $this->createStub(NodeParserInterface::class);
         $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('parsesUnclaimedTags')->willReturn(true);
         $valueParser->method('willReturn')->willReturn(YamlString::class);
 
         $nodeParsers = $this->createStub(NodeParserCollection::class);

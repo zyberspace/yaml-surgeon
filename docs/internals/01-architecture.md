@@ -40,7 +40,9 @@ The parser reads the YAML in three steps:
 3. For each value and for the root node of a document, the parser of the parent node picks a node parser. It asks the
    parsers in `NodeParserCollection` in a fixed order of priority, from `YamlNullParser` down to `YamlStringParser`.
    The first parser whose `supports()` accepts the first line of the value wins. `YamlStringParser` comes last and
-   accepts almost every line. A value with a tag goes first to the parsers that name this tag in `getTags()`.
+   accepts almost every line. A value with a tag goes first to the parsers that name this tag in `getTags()`. When
+   no parser names the tag, only the parsers whose `parsesUnclaimedTags()` returns `true` are asked. So `!env 8080`
+   is the string `'8080'`, while `!env {port: 8080}` is still a mapping.
 
 A node parser receives a **YAML string**, the part of the YAML that holds its node. It cuts the parts of its own node
 out of this YAML string, such as a key, a `- ` indicator or a comment, and hands the rest to the parser of the child.

@@ -217,6 +217,14 @@ final class YamlBooleanParserTest extends TestCase
         $this->assertSame(YamlBoolean::class, new YamlBooleanParser()->willReturn());
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertFalse(
+            new YamlBooleanParser()->parsesUnclaimedTags(),
+            'A boolean behind an unclaimed tag should be read as a string instead.',
+        );
+    }
+
     #[DataProvider('provideParseCases')]
     public function testParse(string $yaml, bool $expectedData): void
     {

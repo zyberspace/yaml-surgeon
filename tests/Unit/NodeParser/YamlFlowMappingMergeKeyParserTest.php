@@ -55,6 +55,14 @@ final class YamlFlowMappingMergeKeyParserTest extends TestCase
         $this->assertSame(YamlFlowMappingMergeKey::class, new YamlFlowMappingMergeKeyParser()->willReturn());
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertFalse(
+            new YamlFlowMappingMergeKeyParser()->parsesUnclaimedTags(),
+            'The parser is reached through getParser() alone, so it should take no unclaimed tag.',
+        );
+    }
+
     public function testReadKeyThrowsErrorWithoutTheNodeParserCollection(): void
     {
         $this->expectException(ParserException::class);

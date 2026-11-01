@@ -23,6 +23,11 @@ class YamlMappingKeyValuePairParser extends AbstractMappingKeyValuePairParser
         return DefaultPriority::MAPPING_KEY_VALUE_PAIR_PARSER;
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return false;
+    }
+
     public function willReturn(): string
     {
         return YamlMappingKeyValuePair::class;

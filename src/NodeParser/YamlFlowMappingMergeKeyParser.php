@@ -27,6 +27,11 @@ class YamlFlowMappingMergeKeyParser extends AbstractFlowMappingKeyValuePairParse
         return DefaultPriority::FLOW_MAPPING_MERGE_KEY_PARSER;
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return false;
+    }
+
     public function willReturn(): string
     {
         return YamlFlowMappingMergeKey::class;

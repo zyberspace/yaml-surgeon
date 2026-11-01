@@ -61,6 +61,14 @@ final class YamlDocumentCollectionParserTest extends TestCase
         $this->assertSame(YamlDocumentCollection::class, new YamlDocumentCollectionParser()->willReturn());
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertFalse(
+            new YamlDocumentCollectionParser()->parsesUnclaimedTags(),
+            'The parser is reached through getParser() alone, so it should take no unclaimed tag.',
+        );
+    }
+
     public function testParseThrowsErrorWhenGivenAParent(): void
     {
         $this->expectException(ParserException::class);

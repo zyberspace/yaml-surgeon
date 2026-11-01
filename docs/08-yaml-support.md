@@ -78,23 +78,24 @@ bytes that are not valid UTF-8, the message names the line of the first invalid 
 YAML Surgeon follows the YAML 1.2 specification in places where `symfony/yaml` doesn't. When you read a file with
 YAML Surgeon instead of `symfony/yaml`, these values change:
 
-| YAML                                                                 | YAML Surgeon                                                             | `symfony/yaml`                                            |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------- |
-| `date: 2026-03-14`                                                   | the string `'2026-03-14'`                                                | the timestamp `1773446400`                                |
-| `offset: -0`                                                         | the integer `0`                                                          | the string `'-0'`                                         |
-| `limit: .iNf`                                                        | the string `'.iNf'`, because only `.inf`, `.Inf` and `.INF` are infinite | `INF`                                                     |
-| `id: 100000000000000000000`                                          | the float `1.0E+20`                                                      | the string `'100000000000000000000'`                      |
-| <pre>ids: [1<br>2]</pre>                                             | `['1 2']`                                                                | `[12]`                                                    |
-| <pre>note: first<br><br>  second</pre>                               | `"first\nsecond"`                                                        | an exception                                              |
-| <pre>notes: &#124;<br>name: app</pre>                                | `notes` is `''`                                                          | `notes` is `"\n"`                                         |
-| `'<<': {x: 1}`                                                       | the key `'<<'`, because only `<<` without quotes or a tag is a merge key | the merged key `x`                                        |
-| <pre>app:<br>  <<: &defaults {debug: false}<br>test: *defaults</pre> | `test` is `['debug' => false]`                                           | an exception, because the anchor is lost                  |
-| `--- production`                                                     | the string `'production'`                                                | `null`                                                    |
-| `emoji: "\ud83d\ude00"`                                              | the emoji 😀                                                             | invalid UTF-8                                             |
-| `region: !aws eu-west-1`                                             | `'eu-west-1'` tagged `!aws`                                              | an exception, or a `TaggedValue` with `PARSE_CUSTOM_TAGS` |
-| `tags: !!seq`                                                        | an empty sequence                                                        | an exception                                              |
-| a byte order mark in front of `name: app`                            | the key `'name'`                                                         | the key `"\u{FEFF}name"`                                  |
-| `%TAG !acme! tag:example.com,2026:` above `---`                      | the directive, written back                                              | an exception                                              |
+| YAML                                                                 | YAML Surgeon                                                             | `symfony/yaml`                                                                   |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `date: 2026-03-14`                                                   | the string `'2026-03-14'`                                                | the timestamp `1773446400`                                                       |
+| `offset: -0`                                                         | the integer `0`                                                          | the string `'-0'`                                                                |
+| `limit: .iNf`                                                        | the string `'.iNf'`, because only `.inf`, `.Inf` and `.INF` are infinite | `INF`                                                                            |
+| `id: 100000000000000000000`                                          | the float `1.0E+20`                                                      | the string `'100000000000000000000'`                                             |
+| <pre>ids: [1<br>2]</pre>                                             | `['1 2']`                                                                | `[12]`                                                                           |
+| <pre>note: first<br><br>  second</pre>                               | `"first\nsecond"`                                                        | an exception                                                                     |
+| <pre>notes: &#124;<br>name: app</pre>                                | `notes` is `''`                                                          | `notes` is `"\n"`                                                                |
+| `'<<': {x: 1}`                                                       | the key `'<<'`, because only `<<` without quotes or a tag is a merge key | the merged key `x`                                                               |
+| <pre>app:<br>  <<: &defaults {debug: false}<br>test: *defaults</pre> | `test` is `['debug' => false]`                                           | an exception, because the anchor is lost                                         |
+| `--- production`                                                     | the string `'production'`                                                | `null`                                                                           |
+| `emoji: "\ud83d\ude00"`                                              | the emoji 😀                                                             | invalid UTF-8                                                                    |
+| `region: !aws eu-west-1`                                             | `'eu-west-1'` tagged `!aws`                                              | an exception, or a `TaggedValue` with `PARSE_CUSTOM_TAGS`                        |
+| `port: !env 8080`                                                    | the string `'8080'` tagged `!env`                                        | an exception, or a `TaggedValue` holding the int `8080` with `PARSE_CUSTOM_TAGS` |
+| `tags: !!seq`                                                        | an empty sequence                                                        | an exception                                                                     |
+| a byte order mark in front of `name: app`                            | the key `'name'`                                                         | the key `"\u{FEFF}name"`                                                         |
+| `%TAG !acme! tag:example.com,2026:` above `---`                      | the directive, written back                                              | an exception                                                                     |
 
 `symfony/yaml` reads some mistakes without a warning and returns a changed value. YAML Surgeon throws a
 `ParserException` for them instead:

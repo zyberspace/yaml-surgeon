@@ -438,6 +438,14 @@ final class YamlNumberParserTest extends TestCase
         $this->assertSame(YamlNumber::class, new YamlNumberParser()->willReturn());
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertFalse(
+            new YamlNumberParser()->parsesUnclaimedTags(),
+            'A number behind an unclaimed tag should be read as a string instead.',
+        );
+    }
+
     #[DataProvider('provideParseCases')]
     public function testParse(string $yaml, float|int $expectedData): void
     {

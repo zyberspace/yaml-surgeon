@@ -84,6 +84,14 @@ final class YamlDocumentParserTest extends TestCase
         );
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertFalse(
+            new YamlDocumentParser($this->createStub(BlockParserInterface::class))->parsesUnclaimedTags(),
+            'The parser is reached through getParser() alone, so it should take no unclaimed tag.',
+        );
+    }
+
     public function testParseThrowsErrorIfProvidedYamlReferenceHasNoLength(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -386,6 +394,7 @@ final class YamlDocumentParserTest extends TestCase
     {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('parsesUnclaimedTags')->willReturn(true);
         $bodyParser->method('willReturn')->willReturn($this->createStub(YamlNode::class)::class);
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturnCallback(
@@ -967,6 +976,7 @@ final class YamlDocumentParserTest extends TestCase
     ): void {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('parsesUnclaimedTags')->willReturn(true);
         $bodyParser->method('willReturn')->willReturn($nodeClass);
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
@@ -1630,6 +1640,7 @@ final class YamlDocumentParserTest extends TestCase
     ): void {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('parsesUnclaimedTags')->willReturn(true);
         $bodyParser->method('willReturn')->willReturn($nodeClass);
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
@@ -1931,6 +1942,7 @@ final class YamlDocumentParserTest extends TestCase
     ): void {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('parsesUnclaimedTags')->willReturn(true);
         $bodyParser->method('willReturn')->willReturn($nodeClass);
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));

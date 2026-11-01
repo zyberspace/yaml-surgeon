@@ -42,6 +42,11 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         return false;
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return false;
+    }
+
     public function willReturn(): string
     {
         return YamlDocument::class;

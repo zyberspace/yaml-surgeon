@@ -388,6 +388,40 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $this->assertTrue($pair->wasChanged, 'Dropping a key tag marks the pair as changed.');
     }
 
+    public function testRemovingTheKeyTagQuotesAKeyThatWouldReadAsAnInteger(): void
+    {
+        $pair = new YamlMappingKeyValuePair(
+            '404',
+            $this->createStub(YamlString::class),
+            format: new MappingKeyValuePairFormat(),
+            keyTag: new Tag('!!str'),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->keyTag = null;
+
+        $this->assertSame(
+            StringType::SINGLE_QUOTED,
+            $pair->format->keyType,
+            'Without its tag, the key `404` would read as an integer, so it should be quoted.',
+        );
+    }
+
+    public function testRemovingTheKeyTagLeavesAnIntegerKeyPlain(): void
+    {
+        $pair = new YamlMappingKeyValuePair(
+            404,
+            $this->createStub(YamlString::class),
+            format: new MappingKeyValuePairFormat(),
+            keyTag: new Tag('!Foo'),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->keyTag = null;
+
+        $this->assertSame(StringType::PLAIN, $pair->format->keyType, 'An integer key needs no quotes.');
+    }
+
     public function testSettingTheValueMakesTheNodeItsParent(): void
     {
         $node = new YamlMappingKeyValuePair(

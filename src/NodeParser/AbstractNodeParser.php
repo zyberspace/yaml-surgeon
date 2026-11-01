@@ -261,7 +261,12 @@ abstract class AbstractNodeParser
             return $parserForTag;
         }
 
+        $isTagUnclaimed = $tag !== null;
         foreach ($this->nodeParsers ?? [] as $nodeParser) {
+            if ($isTagUnclaimed && !$nodeParser->parsesUnclaimedTags()) {
+                continue;
+            }
+
             if ($nodeParser->supports($detectionYaml)) {
                 return $nodeParser;
             }

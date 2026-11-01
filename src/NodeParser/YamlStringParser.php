@@ -96,6 +96,11 @@ class YamlStringParser implements NodeParserInterface
     {
         $firstLine = trim($yaml->firstLine ?? '');
 
+        // YamlNullParser takes the empty string first, so this parser only gets it behind an unclaimed tag (`!Foo`)
+        if ($firstLine === '') {
+            return true;
+        }
+
         // This parser is the catch-all and is asked last, so every parser above it has already declined the line.
         // YamlNumberParser is one of them, which is why there is no number check here.
 
@@ -113,8 +118,7 @@ class YamlStringParser implements NodeParserInterface
         // opens the line is the exception, because no key stands in front of it, so `:` and `: v` are the scalars
         // Symfony reads. YamlMappingParser routes mapping lines itself. A line that carries a mapping colon anywhere
         // else and that nobody claims is a structure we don't support yet (`{a: b}`, `[a: b]`). Reading it as a plain
-        // string would lose it silently, so this parser declines it and the parse fails loudly. The pattern also
-        // declines the empty string, which leaves that to YamlNullParser alone.
+        // string would lose it silently, so this parser declines it and the parse fails loudly.
         return preg_match('/^(?!-\s|\? )[\s\S][^:]*+(?::(?!\s|$)[^:]*+)*+$/', $firstLine) === 1;
     }
 
@@ -124,6 +128,11 @@ class YamlStringParser implements NodeParserInterface
     public function getTags(): array
     {
         return ['!!str', '!!binary'];
+    }
+
+    public function parsesUnclaimedTags(): bool
+    {
+        return true;
     }
 
     public function willReturn(): string

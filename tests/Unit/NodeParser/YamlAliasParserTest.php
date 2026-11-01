@@ -41,6 +41,14 @@ final class YamlAliasParserTest extends TestCase
         $this->assertSame(YamlAlias::class, new YamlAliasParser()->willReturn());
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertTrue(
+            new YamlAliasParser()->parsesUnclaimedTags(),
+            'An alias behind an unclaimed tag should stay an alias.',
+        );
+    }
+
     #[DataProvider('provideSupportsCases')]
     public function testSupports(string $yaml, bool $expectedSupport): void
     {

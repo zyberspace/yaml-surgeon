@@ -52,6 +52,11 @@ class YamlNullParser implements NodeParserInterface
         return ['!!null'];
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return false;
+    }
+
     public function willReturn(): string
     {
         return YamlNull::class;

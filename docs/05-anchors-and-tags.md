@@ -302,11 +302,6 @@ $config['password']->tag = null;
 +password: prod/db_password
 ```
 
-> [!WARNING]
-> Removing a tag doesn't change how YAML Surgeon writes the value. `version: !!str 2.0` without its tag becomes
-> `version: 2.0`, which reads back as the float `2.0`. To keep the string, replace the node with
-> `new YamlString('2.0')`, which YAML Surgeon writes as `'2.0'`.
-
 ### Writing a Tag in Front of an Anchor
 
 A value can carry both an anchor and a tag, in either order. The `isInFrontOfAnchor` property of the tag records which
@@ -346,7 +341,7 @@ way. `isInFrontOfAnchor` is `false` for a new tag, and it changes nothing on a n
 
 - [Editing YAML](02-editing.md): Replace and remove nodes, and insert entries into the `data` list of a mapping.
 - [Supported YAML](08-yaml-support.md): See where merge keys and tags behave differently from `symfony/yaml`.
-- [Formatting](06-formatting.md): Quote a value or a key, so it stays a string after you remove its `!!str` tag.
+- [Formatting](06-formatting.md): Move the anchor and the tag of a value to the line below its key.
 - [Anchor Discovery](internals/02-anchor-discovery.md): See how an alias finds its anchor and which errors it can throw.
 
 ---

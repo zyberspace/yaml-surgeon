@@ -1,4 +1,4 @@
-# Tags the Symfony component refuses outright, and the one it resolves further than we do.
+# Tags the Symfony component refuses outright, and the ones it resolves further than we do.
 
 An integer tag: !!int 7
 A boolean tag: !!bool true
@@ -12,6 +12,12 @@ A sequence tag over a block sequence: !!seq
 A mapping tag over a block mapping: !!map
   a: 1
 A custom tag decorates without changing anything: !Foo bar
+A custom tag keeps digits a string: !Foo 1
+A custom tag keeps a boolean a string: !Foo true
+A custom tag keeps a null a string: !Foo null
+A custom tag keeps a hexadecimal a string: !Foo 0x1F
+A custom tag with nothing behind it is the empty string: !Foo
+A custom tag in a flow sequence keeps the entry a string: [!Foo 1]
 A custom tag over the mapping below it: !Foo
   nested: 1
 A verbatim tag names its type outright: !<tag:yaml.org,2002:str> 1

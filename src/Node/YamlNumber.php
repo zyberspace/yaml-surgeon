@@ -44,6 +44,16 @@ class YamlNumber extends YamlNode
     }
 
     /**
+     * Switches the format when the number loses its float tag. Without its tag, `!!float 80` would read as an integer.
+     */
+    protected function onTagChanged(): void
+    {
+        if ($this->tag?->resolvedName() !== '!!float') {
+            $this->fitFormatToData($this->data, $this->data);
+        }
+    }
+
+    /**
      * Switches the format to one that can write the new number. A hexadecimal can not hold `-5`, and an integer can not
      * hold `3.5`.
      *

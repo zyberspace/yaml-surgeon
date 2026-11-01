@@ -43,7 +43,9 @@ final class ParserTest extends TestCase
         // Symfony throws `ParseException: The string "!!int 7" could not be parsed as it uses an unsupported
         // built-in tag`. It refuses `!!int`, `!!bool`, `!!null`, `!!seq` and `!!map` outright, needs
         // `Yaml::PARSE_CUSTOM_TAGS` for a `!Foo` and then hands back a TaggedValue instead of the value, and it
-        // decodes `!!binary` where we keep the source text. The PHP YAML extension resolves every row the way we do.
+        // decodes `!!binary` where we keep the source text. Inside a TaggedValue it detects the type of a scalar, so
+        // `!Foo 1` holds the int 1 where we read the string '1'. The PHP YAML extension resolves every row the way we
+        // do.
         '0041_tags_the_symfony_component_refuses.yaml',
         // Symfony throws `ParseException: Multiple documents are not supported`. On a single document it drops the
         // whole `---` line, so `--- plain` reads as null and `--- |+` loses its chomping. The PHP YAML extension and

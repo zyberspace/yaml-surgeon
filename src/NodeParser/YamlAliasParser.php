@@ -35,6 +35,11 @@ class YamlAliasParser extends AbstractNodeParser implements NodeParserInterface
         return preg_match(self::ALIAS_PATTERN, trim($yaml->firstLine ?? '')) === 1;
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return true;
+    }
+
     public function willReturn(): string
     {
         return YamlAlias::class;

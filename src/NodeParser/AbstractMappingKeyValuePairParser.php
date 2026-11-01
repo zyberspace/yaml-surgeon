@@ -100,11 +100,11 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         // A block scalar can never be a mapping key, so `|: v` keeps the plain key "|" and does not resolve to a
         // literal block scalar with an empty body
         $keyParserOptions = [YamlStringParser::OPTION_NO_BLOCK_SCALAR => true];
-        $taggedKeyParser = $keyTag === null ? null : $this->findParserForTag($keyTag, $keyYaml);
         $nullParser = $this->nodeParsers->getParser(YamlNull::class);
         $booleanParser = $this->nodeParsers->getParser(YamlBoolean::class);
         $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
         $stringParser = $this->nodeParsers->getParser(YamlString::class);
+        $taggedKeyParser = $keyTag === null ? null : $this->findParserForTag($keyTag, $keyYaml) ?? $stringParser;
         $key = match (true) {
             $taggedKeyParser !== null => $taggedKeyParser->parse($keyYaml, options: [
                 ...$keyParserOptions,

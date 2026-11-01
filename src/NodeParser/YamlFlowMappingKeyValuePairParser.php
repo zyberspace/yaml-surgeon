@@ -23,6 +23,11 @@ class YamlFlowMappingKeyValuePairParser extends AbstractFlowMappingKeyValuePairP
         return DefaultPriority::FLOW_MAPPING_KEY_VALUE_PAIR_PARSER;
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return false;
+    }
+
     public function willReturn(): string
     {
         return YamlFlowMappingKeyValuePair::class;

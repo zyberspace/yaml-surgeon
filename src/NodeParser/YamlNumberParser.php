@@ -105,6 +105,11 @@ class YamlNumberParser implements NodeParserInterface
         return ['!!int', '!!float'];
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return false;
+    }
+
     public function willReturn(): string
     {
         return YamlNumber::class;

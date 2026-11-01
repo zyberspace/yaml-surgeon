@@ -95,6 +95,18 @@ class YamlString extends YamlNode
         }
     }
 
+    /**
+     * Switches the quoting when the string loses the tag that kept it a string. Without its tag, `!!str 2.0` would
+     * read as a float.
+     */
+    protected function onTagChanged(): void
+    {
+        $format = $this->findFittingFormat($this->data);
+        if ($format->type !== $this->format->type) {
+            $this->format = $format;
+        }
+    }
+
     private function findFittingFormat(string $data): StringFormat
     {
         // Only double quotes can escape a control character or a line break

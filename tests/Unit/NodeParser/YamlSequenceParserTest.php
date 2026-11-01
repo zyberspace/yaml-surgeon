@@ -149,6 +149,14 @@ final class YamlSequenceParserTest extends TestCase
         );
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertTrue(
+            new YamlSequenceParser($this->createStub(BlockParserInterface::class))->parsesUnclaimedTags(),
+            'A sequence behind an unclaimed tag should stay a sequence.',
+        );
+    }
+
     public function testParseThrowsErrorIfNodeParsersAreNotSet(): void
     {
         $parser = new YamlSequenceParser($this->createStub(BlockParserInterface::class));

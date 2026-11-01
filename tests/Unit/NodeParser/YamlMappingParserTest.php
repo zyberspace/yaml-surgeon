@@ -300,6 +300,14 @@ final class YamlMappingParserTest extends TestCase
         );
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertTrue(
+            new YamlMappingParser($this->createStub(BlockParserInterface::class))->parsesUnclaimedTags(),
+            'A mapping behind an unclaimed tag should stay a mapping.',
+        );
+    }
+
     public function testParseThrowsErrorIfNodeParsersAreNotSet(): void
     {
         $parser = new YamlMappingParser($this->createStub(BlockParserInterface::class));

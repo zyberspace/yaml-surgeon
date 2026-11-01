@@ -83,6 +83,7 @@ abstract class YamlNode
             $this->tag = $value;
 
             $this->markAsChanged();
+            $this->onTagChanged();
         }
     }
 
@@ -162,6 +163,14 @@ abstract class YamlNode
      * Gets called when the node gets a new parent. Use it if the node is written differently below some parents.
      */
     protected function onParentChanged(): void
+    {
+    }
+
+    /**
+     * Gets called when the tag of the node changes. Use it if the format relies on the tag, as the quotes of
+     * `!!str 2.0` do.
+     */
+    protected function onTagChanged(): void
     {
     }
 

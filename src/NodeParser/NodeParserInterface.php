@@ -51,6 +51,15 @@ interface NodeParserInterface
     public function getTags(): array;
 
     /**
+     * Tells whether this parser may take a YAML string behind a tag that no parser claims in {@see self::getTags()}.
+     *
+     * Such a tag names a type that YAML Surgeon does not know, so the type of its scalar is not detected. A parser for
+     * a scalar that detection picks, like a number, returns `false`, so `!Foo 1` is the string `'1'`. A parser for a
+     * collection returns `true`, because the tag says nothing about the structure behind it.
+     */
+    public function parsesUnclaimedTags(): bool;
+
+    /**
      * @return class-string<T>
      */
     public function willReturn(): string;

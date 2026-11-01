@@ -206,6 +206,14 @@ final class YamlNullParserTest extends TestCase
         $this->assertSame(YamlNull::class, new YamlNullParser()->willReturn());
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertFalse(
+            new YamlNullParser()->parsesUnclaimedTags(),
+            'A null behind an unclaimed tag should be read as a string instead.',
+        );
+    }
+
     #[DataProvider('provideParseCases')]
     public function testParse(string $yaml): void
     {

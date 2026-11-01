@@ -32,6 +32,11 @@ class YamlMappingMergeKeyParser extends AbstractMappingKeyValuePairParser
         return DefaultPriority::MAPPING_MERGE_KEY_PARSER;
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return false;
+    }
+
     public function willReturn(): string
     {
         return YamlMappingMergeKey::class;

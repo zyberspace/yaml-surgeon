@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Format\NumberFormat;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\YamlReference;
@@ -359,5 +360,48 @@ final class YamlNumberTest extends TestCase
         $this->expectExceptionMessage('YamlNumber format must be a NumberFormat.');
 
         $node->format = new \stdClass();
+    }
+
+    public function testRemovingTheTagOfAFloatWrittenAsAnIntegerSwitchesToAFloatFormat(): void
+    {
+        $number = new YamlNumber(80.0, format: new NumberFormat(), yaml: $this->createStub(YamlReference::class));
+        $tag = $this->createStub(Tag::class);
+        $tag->method('resolvedName')->willReturn('!!float');
+        new \ReflectionObject($number)->getProperty('tag')->setRawValue($number, $tag);
+
+        $number->tag = null;
+
+        $this->assertSame(
+            NumberType::FLOAT,
+            $number->format->type,
+            'Without its float tag, `80` would read as an integer, so the float should get a float format.',
+        );
+    }
+
+    public function testReplacingTheFloatTagWithAnotherTagSwitchesToAFloatFormat(): void
+    {
+        $number = new YamlNumber(80.0, format: new NumberFormat(), yaml: $this->createStub(YamlReference::class));
+        $tag = $this->createStub(Tag::class);
+        $tag->method('resolvedName')->willReturn('!Foo');
+
+        $number->tag = $tag;
+
+        $this->assertSame(
+            NumberType::FLOAT,
+            $number->format->type,
+            'Another tag leaves detection alone, so the float should get a float format.',
+        );
+    }
+
+    public function testSettingTheFloatTagKeepsTheSpellingOfTheSource(): void
+    {
+        $format = new NumberFormat();
+        $number = new YamlNumber(80.0, format: $format, yaml: $this->createStub(YamlReference::class));
+        $tag = $this->createStub(Tag::class);
+        $tag->method('resolvedName')->willReturn('!!float');
+
+        $number->tag = $tag;
+
+        $this->assertSame($format, $number->format, 'A float tag keeps `80` a float, so the format should stay.');
     }
 }

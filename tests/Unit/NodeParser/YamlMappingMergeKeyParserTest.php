@@ -56,6 +56,14 @@ final class YamlMappingMergeKeyParserTest extends TestCase
         $this->assertSame(YamlMappingMergeKey::class, new YamlMappingMergeKeyParser()->willReturn());
     }
 
+    public function testParsesUnclaimedTags(): void
+    {
+        $this->assertFalse(
+            new YamlMappingMergeKeyParser()->parsesUnclaimedTags(),
+            'The parser is reached through getParser() alone, so it should take no unclaimed tag.',
+        );
+    }
+
     public function testParseCreatesAMergeKeyThatHandsItsCommentsToTheValue(): void
     {
         $keyNode = $this->createStub(YamlString::class);

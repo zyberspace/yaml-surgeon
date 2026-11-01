@@ -353,7 +353,7 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         $booleanParser = $this->nodeParsers->getParser(YamlBoolean::class);
         $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
         $stringParser = $this->nodeParsers->getParser(YamlString::class);
-        $taggedKeyParser = $keyTag === null ? null : $this->findParserForTag($keyTag, $keyYaml);
+        $taggedKeyParser = $keyTag === null ? null : $this->findParserForTag($keyTag, $keyYaml) ?? $stringParser;
 
         $key = match (true) {
             $taggedKeyParser !== null => $taggedKeyParser->parse($keyYaml, options: [

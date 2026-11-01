@@ -76,6 +76,11 @@ class YamlMappingParser extends AbstractNodeParser implements NodeParserInterfac
         return ['!!map'];
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return true;
+    }
+
     public function willReturn(): string
     {
         return YamlMapping::class;

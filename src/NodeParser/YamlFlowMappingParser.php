@@ -47,6 +47,11 @@ class YamlFlowMappingParser extends AbstractNodeParser implements NodeParserInte
         return ['!!map'];
     }
 
+    public function parsesUnclaimedTags(): bool
+    {
+        return true;
+    }
+
     public function willReturn(): string
     {
         return YamlFlowMapping::class;
