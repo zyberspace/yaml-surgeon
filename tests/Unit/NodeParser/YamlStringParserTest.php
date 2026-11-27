@@ -1250,11 +1250,39 @@ final class YamlStringParserTest extends TestCase
             'expectedContinuationIndent' => 2,
         ];
 
-        yield 'a quoted scalar keeps everything but the indentation of its continuation' => [
+        yield 'a quoted scalar loses the spaces around each line it folds' => [
             'yaml' => "\"foo   \n   bar\"\n",
             'options' => [],
-            'expectedData' => 'foo    bar',
+            'expectedData' => 'foo bar',
             'expectedContinuationIndent' => 3,
+        ];
+
+        yield 'an escaped space at the end of a line stays' => [
+            'yaml' => "\"foo\\ \n  bar\"\n",
+            'options' => [],
+            'expectedData' => 'foo  bar',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a backslash in a single-quoted scalar escapes no space' => [
+            'yaml' => "'a\\  \n  b'\n",
+            'options' => [],
+            'expectedData' => 'a\ b',
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a quoted scalar loses the spaces in front of a blank line' => [
+            'yaml' => "'a  \n\n  b'\n",
+            'options' => [],
+            'expectedData' => "a\nb",
+            'expectedContinuationIndent' => 2,
+        ];
+
+        yield 'a quoted scalar keeps the spaces at the end of its last line' => [
+            'yaml' => "\"foo\n  bar  \"\n",
+            'options' => [],
+            'expectedData' => 'foo bar  ',
+            'expectedContinuationIndent' => 2,
         ];
 
         yield 'a blank line becomes a line break of its own' => [

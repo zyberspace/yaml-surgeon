@@ -238,10 +238,8 @@ class YamlStringParser implements NodeParserInterface
      * nothing to record.
      *
      * A line break between two lines becomes a space. A blank line becomes a line break, so a run of `n`
-     * breaks yields `n - 1`. A line that ends in a backslash joins the next one with nothing in between. A plain
-     * scalar loses the whitespace around each of its lines. A quoted scalar keeps everything inside its quotes except
-     * the indentation of its continuation lines. All of this follows Symfony (see Parser::lexInlineQuotedString()
-     * and the multi-line branch of Parser::parse()).
+     * breaks yields `n - 1`. A line that ends in a backslash joins the next one with nothing in between. Each line
+     * loses the spaces around it, except an escaped space (YAML 1.2.2 section 7.3).
      *
      * @param int $firstLineColumn The column the scalar starts at in its line, which the end of its first line counts
      *                             from.
@@ -297,6 +295,13 @@ class YamlStringParser implements NodeParserInterface
                 $content = substr($content, 0, -1);
             } elseif ($isPlain) {
                 $content = rtrim($content);
+            } else {
+                $content = rtrim($content, ' ');
+
+                // A backslash in front of the spaces escapes the first of them
+                if ($this->endsWithLineContinuation($content, $type)) {
+                    $content .= ' ';
+                }
             }
 
             $folded .= match (true) {

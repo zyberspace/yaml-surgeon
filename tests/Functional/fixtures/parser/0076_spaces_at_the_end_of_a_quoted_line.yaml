@@ -1,0 +1,10 @@
+# Folding drops the spaces at the end of each line of a quoted scalar, but not an escaped one
+double: "Acme   
+  Shop"
+single: 'Acme   
+  Shop'
+escaped: "Acme\ 
+  Shop"
+paragraphs: "first  
+
+  second"
