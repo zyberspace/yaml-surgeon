@@ -486,13 +486,9 @@ final class YamlDocumentParserTest extends TestCase
         ];
     }
 
-    #[DataProvider('provideAnAnchorIsOnlyCutOnTheLineOfTheMarkerCases')]
-    public function testAnAnchorIsOnlyCutOnTheLineOfTheMarker(
-        string $yaml,
-        string $header,
-        ?string $expectedAnchor,
-        string $expectedBody,
-    ): void {
+    #[DataProvider('provideParseCutsTheAnchorOfTheRootNodeOnAnyLineCases')]
+    public function testParseCutsTheAnchorOfTheRootNodeOnAnyLine(string $yaml, string $header): void
+    {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
         $bodyParser->method('willReturn')->willReturn($this->createStub(YamlNode::class)::class);
@@ -506,34 +502,28 @@ final class YamlDocumentParserTest extends TestCase
         );
 
         $this->assertInstanceOf(YamlDocument::class, $document);
-        $this->assertSame($expectedAnchor, $document->data->anchor?->name, 'The body has the expected anchor.');
-        $this->assertSame($expectedBody, (string) $document->data->yaml, 'The body has to start behind its anchor.');
+        $this->assertSame('a', $document->data->anchor?->name, 'The root node should take the anchor on any line.');
+        $this->assertSame("x\n", (string) $document->data->yaml, 'The root node should start behind its anchor.');
     }
 
     /**
-     * @return iterable<string, array{yaml: string, header: string, expectedAnchor: null|string, expectedBody: string}>
+     * @return iterable<string, array{yaml: string, header: string}>
      */
-    public static function provideAnAnchorIsOnlyCutOnTheLineOfTheMarkerCases(): iterable
+    public static function provideParseCutsTheAnchorOfTheRootNodeOnAnyLineCases(): iterable
     {
         yield 'behind the marker' => [
             'yaml' => "--- &a x\n",
             'header' => '--- ',
-            'expectedAnchor' => 'a',
-            'expectedBody' => "x\n",
         ];
 
         yield 'below the marker' => [
             'yaml' => "---\n&a x\n",
             'header' => "---\n",
-            'expectedAnchor' => null,
-            'expectedBody' => "&a x\n",
         ];
 
         yield 'without a marker' => [
             'yaml' => "&a x\n",
             'header' => '',
-            'expectedAnchor' => null,
-            'expectedBody' => "&a x\n",
         ];
     }
 
@@ -2006,7 +1996,7 @@ final class YamlDocumentParserTest extends TestCase
         ];
     }
 
-    public function testACommentAboveAnAnchorBelowTheMarkerStaysWithTheRootNode(): void
+    public function testACommentAboveTheAnchorOfTheRootNodeStandsInFrontOfItsProperties(): void
     {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
@@ -2021,14 +2011,15 @@ final class YamlDocumentParserTest extends TestCase
         );
 
         $this->assertInstanceOf(YamlDocument::class, $document);
-        $this->assertNull(
-            $document->data->anchor,
-            'Below the marker, "&a" is no anchor, so the comment stands in front of the root node itself.',
+        $this->assertSame(
+            'a',
+            $document->data->anchor?->name,
+            'The anchor below the comment belongs to the root node.',
         );
         $this->assertSame(
             LineCommentPlacement::IN_FRONT_OF_PROPERTIES,
             $document->format->rootNodeCommentPlacement,
-            'Comment lines below the marker of a root node without properties stand in front of a tag added later.',
+            'The comment lines above the anchor should stand in front of the properties.',
         );
     }
 

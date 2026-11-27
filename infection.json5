@@ -44,7 +44,7 @@
                 // the first column of the next line, but a comment line continues the comment behind a marker only with
                 // its '#' sign in column 4 or later. No test can kill these mutants.
                 "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::120",
-                "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::268"
+                "YamlSurgeon\\NodeParser\\YamlDocumentParser::parse::266"
             ],
         },
         "IncrementInteger": {

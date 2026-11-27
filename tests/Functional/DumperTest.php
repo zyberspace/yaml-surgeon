@@ -2068,7 +2068,7 @@ final class DumperTest extends TestCase
 
                     YAML,
                 'forceRecreate' => $forceRecreate,
-                'expectedYaml' => "--- &m # c\nk: 1\n",
+                'expectedYaml' => "&m # c\nk: 1\n",
             ];
         }
     }

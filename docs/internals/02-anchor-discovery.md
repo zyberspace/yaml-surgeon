@@ -271,17 +271,17 @@ revision number after you move an alias from one to the other.
 `BlockParser` adds a possible name wherever an `&` could start an anchor. In the parser, only
 `AbstractNodeParser::stripAnchor()` creates a real `Anchor`. `createLazyYamlNode()` calls it through
 `stripNodeProperties()` for a YAML string when the parser that created the string set `OPTION_CAN_CONTAIN_ANCHOR` to
-`true`. Five classes set this option, each for a value that it cuts out of a line it is still reading:
+`true`. Five classes set this option:
 
 - `AbstractMappingKeyValuePairParser`, for `YamlMappingKeyValuePairParser` and `YamlMappingMergeKeyParser`;
 - `YamlSequenceItemParser`;
 - `AbstractFlowMappingKeyValuePairParser`, for `YamlFlowMappingKeyValuePairParser` and `YamlFlowMappingMergeKeyParser`;
 - `YamlFlowSequenceItemParser`;
-- `YamlDocumentParser`, for a root node that starts on the line of its `---` marker.
+- `YamlDocumentParser`, for every root node.
 
 The block key/value pair parsers and `YamlSequenceItemParser` set the option to `true` only for a value that starts
-on the line of its key or its `-` indicator. This follows the rule of `symfony/yaml` v8.1.6. The line that holds the
-`&` decides whether it starts an anchor:
+on the line of its key or its `-` indicator. This follows Symfony's rule, measured against `symfony/yaml` v8.1.13.
+Inside a block collection, the line that holds the `&` decides whether it starts an anchor:
 
 | Written                          | Read as                        | Why                                                                  |
 | -------------------------------- | ------------------------------ | -------------------------------------------------------------------- |
@@ -291,16 +291,13 @@ on the line of its key or its `-` indicator. This follows the rule of `symfony/y
 | <pre>k:<br>  &x 1</pre>          | the plain scalar `'&x 1'`      | The `&` is on the line below the key.                                |
 | <pre>-<br>  &x 1</pre>           | the plain scalar `'&x 1'`      | The `&` is on the line below the indicator.                          |
 | <pre>k:<br>  &x a: 1</pre>       | the key `'&x a'`               | The `&` starts a line and is part of the key.                        |
-| `&x a: 1` at the document root   | the key `'&x a'`               | The `&` starts a line and is part of the key.                        |
-| `&x [1, 2]` at the document root | the plain scalar `'&x [1, 2]'` | The `&` is on a line without a `---` marker.                         |
-| `--- &x [1, 2]`                  | anchor `x` on the sequence     | The `&` is on the marker's line.                                     |
+| `&x a: 1` at the document root   | anchor `x` on the mapping      | The root node takes an anchor on any line.                           |
+| `&x [1, 2]` at the document root | anchor `x` on the sequence     | The root node takes an anchor on any line.                           |
+| `--- &x [1, 2]`                  | anchor `x` on the sequence     | The root node takes an anchor on any line.                           |
 | <pre>a: [<br>&x 1,<br>*x]</pre>  | anchor `x` on `1`              | In flow style, brackets define the structure, not lines.             |
 
-Two rows at the document root differ from `symfony/yaml` v8.1.13. It reads `&x a: 1` as the key `'a'` with the anchor
-`x`, and `&x [1, 2]` as the anchored sequence, the way `ext-yaml` and the spec read them.
-
-So the root node has an anchor only when its `&` is on the line of the `---` marker. Every other anchor sits on a
-value that a collection returns. This is why the walk checks the root node and those values, and nothing else.
+So an anchor sits on the root node or on a value that a collection returns. This is why the walk checks the root
+node and those values, and nothing else.
 
 ## Nodes That Contain Themselves
 

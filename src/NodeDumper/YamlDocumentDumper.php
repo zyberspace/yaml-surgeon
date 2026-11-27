@@ -153,10 +153,9 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             $prefix .= $this->writeLineComment($node->startMarkerLineComment, 0);
         }
 
-        // A root node takes an anchor only behind "---" on the marker's line, and the comment behind the marker moves
-        // behind the anchor. A block collection without properties takes the comment behind "---".
+        // A block collection without properties takes the comment behind "---"
         $isMarkerLineOpen = $node->startMarkerTrailingComment === null && $whitespaceBehindMarker !== '';
-        $isMarkerAdded = !$isMarkerLineOpen && ($child->anchor !== null || $markerComment !== null);
+        $isMarkerAdded = !$isMarkerLineOpen && $markerComment !== null;
         $headerComment = $isMarkerAdded ? $node->startMarkerTrailingComment : null;
         $header = match (true) {
             $isMarkerLineOpen => $prefix.'---'.$whitespaceBehindMarker,
@@ -167,8 +166,6 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
             default => '',
         };
 
-        // Properties on a line below the marker stay there
-        $isPropertiesBelowMarker = !$isMarkerAdded;
         $isLineEnded = false;
         if ($markerComment !== null) {
             $header = rtrim($header, ' ');
@@ -187,11 +184,8 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         $line = array_last(explode("\n", $header));
 
         if ($properties !== '') {
-            $inFront = match (true) {
-                $isPropertiesBelowMarker => $whitespaceBehindHeader,
-                default => str_ends_with($header, ' ') ? '' : ' ',
-            };
-            if ($isCommentInFrontOfProperties && $isPropertiesBelowMarker && $lineComment !== null) {
+            $inFront = $whitespaceBehindHeader;
+            if ($isCommentInFrontOfProperties && $lineComment !== null) {
                 $lastLineBreak = strrpos($inFront, "\n");
                 $indentationStart = $lastLineBreak === false ? 0 : $lastLineBreak + 1;
                 $inFront = substr($inFront, 0, $indentationStart)
@@ -200,14 +194,8 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
                 $lineComment = null;
             }
             $written = $inFront.$properties;
-            if ($headerComment !== null) {
-                $written .= $this->writeTrailingComment(
-                    $headerComment,
-                    \strlen(array_last(explode("\n", $line.$written))),
-                );
-            }
             $line = array_last(explode("\n", $line.$written));
-            $isLineEnded = $headerComment !== null || $propertiesComment !== null;
+            $isLineEnded = $propertiesComment !== null;
             if ($propertiesComment !== null) {
                 $written .= $this->writeTrailingComment($propertiesComment, \strlen($line));
             }
@@ -239,8 +227,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         $isBelowProperties = str_contains($whitespace, "\n");
         $separator = match (true) {
             $isCommentWritten => $whitespaceInFrontOfRootNode,
-            $isLineEnded => "\n".($isChildCopied ? '' : $whitespaceInFrontOfRootNode),
-            $isBelowProperties => "\n".($isChildCopied ? '' : $whitespaceInFrontOfRootNode),
+            $isLineEnded, $isBelowProperties => "\n".($isChildCopied ? '' : $whitespaceInFrontOfRootNode),
             $properties !== '' => $whitespace,
             $isChildCopied => '',
             default => $whitespaceBehindHeader,

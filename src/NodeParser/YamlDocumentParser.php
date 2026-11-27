@@ -130,11 +130,9 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
 
         // Everything between the header and the footer is the body of the document
         $body = $yaml->newFromSelf(start: $bodyStart, length: $footerStart - $bodyStart);
-        // Like a key or a sequence indicator, the marker takes an anchor behind it on its own line
-        $canContainAnchor = $firstLineColumn > 0;
         $childOptions = [
             self::OPTION_CAN_CONTAIN_TAG => true,
-            self::OPTION_CAN_CONTAIN_ANCHOR => $canContainAnchor,
+            self::OPTION_CAN_CONTAIN_ANCHOR => true,
             self::OPTION_FIRST_LINE_COLUMN => $firstLineColumn,
         ];
         [$childNode, $setChildNodeParent] = $this->createLazyYamlNode($body, parserOptions: $childOptions);
@@ -178,7 +176,7 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
             $propertiesComment,
             $whitespaceBetweenProperties,
             $whitespaceBehindProperties,
-        ] = $this->stripNodeProperties($body, $canContainAnchor, true);
+        ] = $this->stripNodeProperties($body, true, true);
         $isEmpty = trim($nodeContent->firstLine ?? '') === '';
         $isFirstEntryInFront = $isBlockCollection && $nodeYaml->start === $body->start;
         $whitespaceBehindHeader = '';

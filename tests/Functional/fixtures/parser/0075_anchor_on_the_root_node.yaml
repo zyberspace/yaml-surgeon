@@ -1,0 +1,4 @@
+# Settings shared by every environment
+&defaults
+name: app
+debug: false

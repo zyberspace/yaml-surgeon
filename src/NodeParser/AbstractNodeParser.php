@@ -33,8 +33,8 @@ abstract class AbstractNodeParser
      * Tells {@see NodeParserInterface::parse()} that an '&' in front of the selected YAML is an anchor indicator and
      * not the start of a plain scalar. The YAML alone can not tell the two apart, so {@see self::stripAnchor()} makes
      * the cut only where this option is true. The two key/value pair parsers and the two item parsers pass it,
-     * because those four cut a value out of a line they are still reading. {@see YamlDocumentParser} passes it for a
-     * body that starts on the line of its "---" marker.
+     * because those four cut a value out of a line they are still reading. {@see YamlDocumentParser} passes it for
+     * every document body.
      */
     public const string OPTION_CAN_CONTAIN_ANCHOR = 'canContainAnchor';
 

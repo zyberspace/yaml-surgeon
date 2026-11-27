@@ -339,13 +339,6 @@ final class DumperTest extends TestCase
             'expectedYaml' => "%YAML 1.2\n%TAG !e! tag:e.com,2026:\n---\nx\n",
         ];
 
-        yield 'an anchored scalar' => [
-            'anchor' => new Anchor('a'),
-            'isBlockCollection' => false,
-            'expectedColumn' => 7,
-            'expectedYaml' => "%YAML 1.2\n%TAG !e! tag:e.com,2026:\n--- &a x\n",
-        ];
-
         yield 'a block collection with a trailing comment' => [
             'anchor' => null,
             'isBlockCollection' => true,
@@ -554,7 +547,7 @@ final class DumperTest extends TestCase
         yield 'node that writes nothing' => ['chunks' => [], 'expectedYaml' => ''];
     }
 
-    public function testAnAnchoredNodeIsDumpedBehindADocumentMarker(): void
+    public function testAnAnchoredNodeIsDumpedWithoutADocumentMarker(): void
     {
         $node = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($node);
@@ -568,7 +561,7 @@ final class DumperTest extends TestCase
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($node, new DumpOptions(), 0, 7)
+            ->with($node, new DumpOptions(), 0, 3)
             ->willReturn(['x'])
         ;
 
@@ -576,21 +569,18 @@ final class DumperTest extends TestCase
         $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
 
         $this->assertSame(
-            "--- &a x\n",
+            "&a x\n",
             new Dumper($nodeDumpers)->asString($node),
-            'A root node takes an anchor only behind "---" on the marker\'s line, so the marker should be written.',
+            'A root node takes an anchor on any line, so no "---" marker should be written.',
         );
     }
 
-    #[DataProvider('provideTheCommentLinesOfAnAnchoredNodeFollowItsAnchorCases')]
-    public function testTheCommentLinesOfAnAnchoredNodeFollowItsAnchor(
-        int $indentation,
-        string $expectedYaml,
-    ): void {
+    public function testTheCommentLinesOfAnAnchoredNodeStandAboveItsAnchor(): void
+    {
         $lineComment = $this->createStub(LineComment::class);
         $reflection = new \ReflectionClass(LineComment::class);
         $reflection->getProperty('text')->setRawValue($lineComment, 'c');
-        $reflection->getProperty('indentation')->setRawValue($lineComment, $indentation);
+        $reflection->getProperty('indentation')->setRawValue($lineComment, 0);
         $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
 
         $node = $this->createStub(YamlNull::class);
@@ -605,7 +595,7 @@ final class DumperTest extends TestCase
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
             ->method('dump')
-            ->with($node, new DumpOptions(), 0, 0)
+            ->with($node, new DumpOptions(), 0, 3)
             ->willReturn(['x'])
         ;
 
@@ -613,36 +603,10 @@ final class DumperTest extends TestCase
         $nodeDumpers->method('getDumper')->willReturn($nodeDumper);
 
         $this->assertSame(
-            $expectedYaml,
+            "# c\n&a x\n",
             new Dumper($nodeDumpers)->asString($node),
-            'A root node takes an anchor only behind "---", so its comment lines should follow the anchor.',
+            'The comment lines of a node should stand above its anchor.',
         );
-    }
-
-    /**
-     * @return iterable<string, array{indentation: int, expectedYaml: string}>
-     */
-    public static function provideTheCommentLinesOfAnAnchoredNodeFollowItsAnchorCases(): iterable
-    {
-        yield 'in the column of the node' => [
-            'indentation' => 0,
-            'expectedYaml' => <<<'YAML'
-                --- &a
-                # c
-                x
-
-                YAML,
-        ];
-
-        yield 'right of the column of the node' => [
-            'indentation' => 2,
-            'expectedYaml' => <<<'YAML'
-                --- &a
-                  # c
-                x
-
-                YAML,
-        ];
     }
 
     /**
@@ -938,7 +902,7 @@ final class DumperTest extends TestCase
         yield 'anchor and tag' => [
             'anchor' => new Anchor('a'),
             'chunk' => 'x',
-            'expectedYaml' => "--- &a !t x # c\n            # d\n",
+            'expectedYaml' => "&a !t x # c\n        # d\n",
         ];
 
         yield 'node spanning lines' => [
@@ -1139,11 +1103,14 @@ final class DumperTest extends TestCase
      */
     public static function provideTheTrailingCommentOfABlockCollectionStandsBehindItsPropertiesCases(): iterable
     {
-        yield 'anchor' => ['tag' => null, 'expectedYaml' => "--- &a # c\n       # d\na: 1\n"];
+        yield 'anchor' => [
+            'tag' => null,
+            'expectedYaml' => "&a # c\n   # d\na: 1\n",
+        ];
 
         yield 'anchor and tag' => [
             'tag' => new Tag('!tag'),
-            'expectedYaml' => "--- &a !tag # c\n            # d\na: 1\n",
+            'expectedYaml' => "&a !tag # c\n        # d\na: 1\n",
         ];
     }
 

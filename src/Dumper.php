@@ -201,9 +201,8 @@ readonly class Dumper
             $lineComment = null;
         }
 
-        // A root node takes an anchor only behind "---" on the marker's line, so its comment lines follow the anchor. A
-        // root block collection starts on the line below its properties, so its trailing comment stands behind "---" or
-        // behind the properties.
+        // A root block collection starts on the line below its properties, so its trailing comment stands behind "---"
+        // or behind the properties.
         $isBlockCollection = ($node instanceof YamlMapping || $node instanceof YamlSequence) && $node->data !== [];
         $properties = $this->writeNodeProperties($node, ' ');
         $markerComment = $isBlockCollection ? $node->trailingComment : null;
@@ -212,8 +211,6 @@ readonly class Dumper
         if ($markerComment !== null && $properties === '') {
             $lastChunk = $directives.'---'.$this->writeTrailingComment($markerComment, 3)."\n";
             $markerComment = null;
-        } elseif ($node->anchor !== null || $markerComment !== null) {
-            $lastChunk = $directives.'--- ';
         } elseif ($directives !== '') {
             $lastChunk = $directives.'---'."\n";
         }
@@ -222,44 +219,33 @@ readonly class Dumper
             yield $lastChunk;
         }
 
-        if ($lineComment !== null && $node->anchor === null) {
-            $lastChunk = $this->writeLineComment($lineComment, 0);
-            $lineComment = null;
-
-            yield $lastChunk;
-        }
-
-        $line = array_last(explode("\n", $lastChunk));
-
-        $column = \strlen($line);
-        if ($properties !== '') {
-            // A block collection and a copied node from the line below stay on the next line. Any other node moves
-            // onto the line of its properties, unless comment lines follow them.
-            $startsLine = $isBlockCollection || ($isCopied && $this->isAtLineStart($node->yaml));
-
-            $comment = '';
-            if ($markerComment !== null) {
-                $comment = $this->writeTrailingComment($markerComment, $column + \strlen($properties));
-            }
-            $isLineEnded = $comment !== '' || $lineComment !== null || $startsLine;
-            $lastChunk = $properties.($isLineEnded ? $comment."\n" : ' ');
-
-            yield $lastChunk;
-
-            $line .= $lastChunk;
-            if ($isLineEnded) {
-                $line = '';
-            }
-            $column = \strlen($line);
-        }
-
         if ($lineComment !== null) {
             $lastChunk = $this->writeLineComment($lineComment, 0);
 
             yield $lastChunk;
+        }
 
-            $line = '';
-            $column = 0;
+        // Every chunk above ends its line, so the properties start in column 0
+        $line = '';
+        $column = 0;
+        if ($properties !== '') {
+            // A block collection and a copied node from the line below stay on the next line. Any other node moves
+            // onto the line of its properties.
+            $startsLine = $isBlockCollection || ($isCopied && $this->isAtLineStart($node->yaml));
+
+            $comment = '';
+            if ($markerComment !== null) {
+                $comment = $this->writeTrailingComment($markerComment, \strlen($properties));
+            }
+            $isLineEnded = $comment !== '' || $startsLine;
+            $lastChunk = $properties.($isLineEnded ? $comment."\n" : ' ');
+
+            yield $lastChunk;
+
+            if (!$isLineEnded) {
+                $line = $lastChunk;
+                $column = \strlen($line);
+            }
         }
 
         foreach ($dumper->dump($node, $options, 0, $column) as $chunk) {

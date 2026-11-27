@@ -895,10 +895,9 @@ final class YamlDocumentDumperTest extends TestCase
         ];
     }
 
-    #[DataProvider('provideDumpPutsAnAnchoredRootNodeBehindTheMarkerCases')]
-    public function testDumpPutsAnAnchoredRootNodeBehindTheMarker(
+    #[DataProvider('provideDumpKeepsTheAnchorOfTheRootNodeOnItsLineCases')]
+    public function testDumpKeepsTheAnchorOfTheRootNodeOnItsLine(
         bool $hasStartMarker,
-        DocumentFormat $format,
         ?string $directive,
         string $expectedHeader,
     ): void {
@@ -926,13 +925,16 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
         $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
         $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, $format);
+        $reflection->getProperty('format')->setRawValue(
+            $document,
+            new DocumentFormat()->withLineBreaksBeforeProperties(1)->withLineBreaksBeforeRootNode(0),
+        );
         $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
             ->method('dump')
-            ->with($child, new DumpOptions(), 0, 7)
+            ->with($child, new DumpOptions(), 0, 3)
             ->willReturn(['x'])
         ;
 
@@ -947,95 +949,71 @@ final class YamlDocumentDumperTest extends TestCase
                     ->dump($document, new DumpOptions()),
                 false,
             ),
-            'A root node takes an anchor only behind "---" on the marker\'s line, so it should move there.',
+            'A root node takes an anchor on any line, so the anchor should stay on the line the document records.',
         );
     }
 
     /**
-     * @return iterable<string, array{
-     *     hasStartMarker: bool,
-     *     format: DocumentFormat,
-     *     directive: null|string,
-     *     expectedHeader: string,
-     * }>
+     * @return iterable<string, array{hasStartMarker: bool, directive: null|string, expectedHeader: string}>
      */
-    public static function provideDumpPutsAnAnchoredRootNodeBehindTheMarkerCases(): iterable
+    public static function provideDumpKeepsTheAnchorOfTheRootNodeOnItsLineCases(): iterable
     {
-        yield 'behind the marker' => [
-            'hasStartMarker' => true,
-            'format' => new DocumentFormat()->withLineBreaksBeforeRootNode(0),
-            'directive' => null,
-            'expectedHeader' => '--- ',
-        ];
-
         yield 'below the marker' => [
             'hasStartMarker' => true,
-            'format' => new DocumentFormat()->withLineBreaksBeforeProperties(1)->withLineBreaksBeforeRootNode(0),
             'directive' => null,
-            'expectedHeader' => '--- ',
+            'expectedHeader' => "---\n",
         ];
 
         yield 'below a marker below a directive' => [
             'hasStartMarker' => true,
-            'format' => new DocumentFormat()->withLineBreaksBeforeProperties(1)->withLineBreaksBeforeRootNode(0),
             'directive' => '%YAML 1.2',
-            'expectedHeader' => "%YAML 1.2\n--- ",
+            'expectedHeader' => "%YAML 1.2\n---\n",
         ];
 
         yield 'without a marker' => [
             'hasStartMarker' => false,
-            'format' => new DocumentFormat()->withLineBreaksBeforeProperties(1)->withLineBreaksBeforeRootNode(0),
             'directive' => null,
-            'expectedHeader' => '--- ',
+            'expectedHeader' => '',
         ];
     }
 
-    #[DataProvider('provideDumpMovesTheCommentOfTheMarkerBehindAnAddedAnchorCases')]
-    public function testDumpMovesTheCommentOfTheMarkerBehindAnAddedAnchor(
-        ?string $directive,
-        Anchor $anchor,
-        ?Tag $tag,
-        DocumentFormat $format,
-        string $expectedHeader,
-        string $expectedProperties,
-    ): void {
+    public function testDumpKeepsTheCommentOfTheMarkerAboveAnAnchoredRootNode(): void
+    {
         $comment = $this->createStub(TrailingComment::class);
         $reflection = new \ReflectionClass(TrailingComment::class);
         $reflection->getProperty('text')->setRawValue($comment, "c\nd");
         $reflection->getProperty('spacesBefore')->setRawValue($comment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
-        $directives = $directive === null ? [] : [$this->createStub(Directive::class)];
-
-        $directiveDumper = $this->createStub(DirectiveDumperInterface::class);
-        $directiveDumper->method('dump')->willReturn($directive."\n");
-
         $child = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($child);
         $reflection->getProperty('yaml')->setValue($child, null);
         $reflection->getProperty('lineComment')->setRawValue($child, null);
         $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, $anchor);
-        $reflection->getProperty('tag')->setRawValue($child, $tag);
+        $reflection->getProperty('anchor')->setRawValue($child, new Anchor('a'));
+        $reflection->getProperty('tag')->setRawValue($child, null);
 
         $document = $this->createStub(YamlDocument::class);
         $reflection = new \ReflectionObject($document);
         $reflection->getProperty('yaml')->setValue($document, null);
         $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, $directives);
+        $reflection->getProperty('directives')->setRawValue($document, []);
         $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
         $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
         $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, $comment);
         $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
         $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
         $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, $format);
+        $reflection->getProperty('format')->setRawValue(
+            $document,
+            new DocumentFormat()->withLineBreaksBeforeRootNode(0),
+        );
         $reflection->getProperty('closingComment')->setRawValue($document, null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
             ->method('dump')
-            ->with($child, new DumpOptions(), 0, 0)
+            ->with($child, new DumpOptions(), 0, 3)
             ->willReturn(['x'])
         ;
 
@@ -1043,55 +1021,13 @@ final class YamlDocumentDumperTest extends TestCase
         $nodeDumpers->expects($this->once())->method('getDumper')->with($child::class)->willReturn($childDumper);
 
         $this->assertSame(
-            [$expectedHeader, $expectedProperties, 'x', "\n"],
+            ["--- # c\n    # d\n", '&a ', 'x', "\n"],
             iterator_to_array(
-                new YamlDocumentDumper($directiveDumper)
-                    ->setNodeDumpers($nodeDumpers)
-                    ->dump($document, new DumpOptions()),
+                new YamlDocumentDumper()->setNodeDumpers($nodeDumpers)->dump($document, new DumpOptions()),
                 false,
             ),
-            'The anchor should stand behind "---", and the comment of the marker behind the anchor.',
+            'The comment of the marker should stay behind "---", so the anchor should start the line below it.',
         );
-    }
-
-    /**
-     * @return iterable<string, array{
-     *     directive: null|string,
-     *     anchor: Anchor,
-     *     tag: null|Tag,
-     *     format: DocumentFormat,
-     *     expectedHeader: string,
-     *     expectedProperties: string,
-     * }>
-     */
-    public static function provideDumpMovesTheCommentOfTheMarkerBehindAnAddedAnchorCases(): iterable
-    {
-        yield 'marker on the first line' => [
-            'directive' => null,
-            'anchor' => new Anchor('a'),
-            'tag' => null,
-            'format' => new DocumentFormat(),
-            'expectedHeader' => '--- ',
-            'expectedProperties' => "&a # c\n       # d\n",
-        ];
-
-        yield 'marker below a directive' => [
-            'directive' => '%YAML 1.2',
-            'anchor' => new Anchor('a'),
-            'tag' => null,
-            'format' => new DocumentFormat(),
-            'expectedHeader' => "%YAML 1.2\n--- ",
-            'expectedProperties' => "&a # c\n       # d\n",
-        ];
-
-        yield 'tag on the line below the anchor' => [
-            'directive' => null,
-            'anchor' => new Anchor('a'),
-            'tag' => new Tag('!t'),
-            'format' => new DocumentFormat()->withLineBreaksBetweenProperties(1)->withSpacesBetweenProperties(2),
-            'expectedHeader' => '--- ',
-            'expectedProperties' => "&a\n  !t # c\n     # d\n",
-        ];
     }
 
     public function testDumpKeepsTheTagOfTheRootNodeOnTheLineBelowItsAnchor(): void
@@ -1629,14 +1565,14 @@ final class YamlDocumentDumperTest extends TestCase
             'hasStartMarker' => true,
             'anchor' => new Anchor('a'),
             'format' => new DocumentFormat()->withLineBreaksBeforeProperties(1)->withLineBreaksBeforeRootNode(0),
-            'expectedChunks' => ['--- ', '&a', " # c\n", 'x', "\n"],
+            'expectedChunks' => ["---\n", '&a', " # c\n", 'x', "\n"],
         ];
 
         yield 'anchored root node without a header' => [
             'hasStartMarker' => false,
             'anchor' => new Anchor('a'),
             'format' => new DocumentFormat()->withLineBreaksBeforeProperties(1)->withLineBreaksBeforeRootNode(0),
-            'expectedChunks' => ['--- ', '&a', " # c\n", 'x', "\n"],
+            'expectedChunks' => ['', '&a', " # c\n", 'x', "\n"],
         ];
 
         yield 'root node below its anchor' => [
@@ -2117,6 +2053,22 @@ final class YamlDocumentDumperTest extends TestCase
             'expectedYaml' => "!t # c\na: 1\n",
         ];
 
+        yield 'comment lines below the comment of a block collection behind a marker below a blank line' => [
+            'childClass' => YamlMapping::class,
+            'isCopied' => false,
+            'hasStartMarker' => true,
+            'startMarkerComment' => null,
+            'anchor' => null,
+            'tag' => null,
+            'lineComment' => 'c',
+            'trailingComment' => 't',
+            'format' => new DocumentFormat()->withBlankLinesBeforeStartMarker(1),
+            'childChunks' => ["a: 1\n"],
+            'expectedIndent' => 0,
+            'expectedColumn' => 0,
+            'expectedYaml' => "\n--- # t\n# c\na: 1\n",
+        ];
+
         yield 'anchor on the marker line' => [
             'childClass' => YamlNull::class,
             'isCopied' => false,
@@ -2200,22 +2152,6 @@ final class YamlDocumentDumperTest extends TestCase
             'expectedYaml' => "--- # c\n!t\na: 1\n",
         ];
 
-        yield 'comment lines below the comment of the marker behind an added anchor' => [
-            'childClass' => YamlNull::class,
-            'isCopied' => false,
-            'hasStartMarker' => true,
-            'startMarkerComment' => 'h',
-            'anchor' => new Anchor('a'),
-            'tag' => null,
-            'lineComment' => 'c',
-            'trailingComment' => null,
-            'format' => new DocumentFormat()->withLineBreaksBeforeProperties(1)->withLineBreaksBeforeRootNode(0),
-            'childChunks' => ['x'],
-            'expectedIndent' => 0,
-            'expectedColumn' => 0,
-            'expectedYaml' => "--- &a # h\n# c\nx\n",
-        ];
-
         yield 'comment lines behind an anchor without whitespace' => [
             'childClass' => YamlNull::class,
             'isCopied' => false,
@@ -2278,38 +2214,6 @@ final class YamlDocumentDumperTest extends TestCase
             'expectedIndent' => 0,
             'expectedColumn' => 0,
             'expectedYaml' => "---\n  x\n",
-        ];
-
-        yield 'indented scalar below the comment of the marker behind an added anchor' => [
-            'childClass' => YamlNull::class,
-            'isCopied' => false,
-            'hasStartMarker' => true,
-            'startMarkerComment' => 'h',
-            'anchor' => new Anchor('a'),
-            'tag' => null,
-            'lineComment' => null,
-            'trailingComment' => null,
-            'format' => new DocumentFormat()->withSpacesBeforeRootNode(2),
-            'childChunks' => ['x'],
-            'expectedIndent' => 0,
-            'expectedColumn' => 2,
-            'expectedYaml' => "--- &a # h\n  x\n",
-        ];
-
-        yield 'copied scalar below the comment of the marker behind an added anchor' => [
-            'childClass' => YamlNull::class,
-            'isCopied' => true,
-            'hasStartMarker' => true,
-            'startMarkerComment' => 'h',
-            'anchor' => new Anchor('a'),
-            'tag' => null,
-            'lineComment' => null,
-            'trailingComment' => null,
-            'format' => new DocumentFormat()->withSpacesBeforeRootNode(2),
-            'childChunks' => ['x'],
-            'expectedIndent' => 0,
-            'expectedColumn' => 0,
-            'expectedYaml' => "--- &a # h\nx\n",
         ];
 
         yield 'scalar indented below its tag' => [
@@ -2477,17 +2381,6 @@ final class YamlDocumentDumperTest extends TestCase
             'format' => new DocumentFormat()->withLineBreaksBeforeRootNode(0)->withSpacesBeforeRootNode(0),
             'expectedColumn' => 4,
             'expectedYaml' => "--- x\n",
-        ];
-
-        yield 'anchor moved onto the marker line from below it' => [
-            ...$case,
-            'anchor' => new Anchor('a'),
-            'format' => new DocumentFormat()
-                ->withLineBreaksBeforeProperties(1)
-                ->withSpacesBeforeProperties(2)
-                ->withLineBreaksBeforeRootNode(0),
-            'expectedColumn' => 7,
-            'expectedYaml' => "--- &a x\n",
         ];
 
         yield 'root node behind its tag with fewer spaces than YAML needs' => [
