@@ -338,14 +338,23 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
     }
 
     /**
-     * Refuses a null, boolean or float key, as block style does. A PHP array key is a string or an integer, and
-     * refusing the key keeps {@see YamlFlowMappingKeyValuePair::$key} from widening.
+     * Refuses a null, boolean or float key, as block style does, and a flow collection as in Symfony. A PHP array key
+     * is a string or an integer, and refusing the key keeps {@see YamlFlowMappingKeyValuePair::$key} from widening.
      */
     private function readKey(YamlReference $keyYaml, YamlReference $yaml, ?Tag $keyTag): int|string
     {
         if ($this->nodeParsers === null) {
             throw new ParserException(
                 'YamlFlowMappingKeyValuePairParser requires the node parser collection to be set.',
+            );
+        }
+
+        // The string parser would read a flow collection as its source text
+        if (\in_array(substr($keyYaml->firstLine ?? '', 0, 1), ['[', '{'], true)) {
+            throw new ParserException(
+                'Can not parse mapping key "'.addslashes($keyYaml->read()).'". A key has to be a string or an integer. '
+                .'Quote the key instead.',
+                $yaml,
             );
         }
 

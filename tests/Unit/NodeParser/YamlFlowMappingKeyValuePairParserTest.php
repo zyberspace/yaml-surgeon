@@ -903,6 +903,24 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                 .'instead.',
         ];
 
+        yield 'a flow sequence as the key' => [
+            'yaml' => '[a]: 1',
+            'expectedMessage' => 'Can not parse mapping key "[a]". A key has to be a string or an integer. Quote the key '
+                .'instead.',
+        ];
+
+        yield 'a flow mapping as the key' => [
+            'yaml' => '{a: b}: 1',
+            'expectedMessage' => 'Can not parse mapping key "{a: b}". A key has to be a string or an integer. Quote the '
+                .'key instead.',
+        ];
+
+        yield 'a tagged flow sequence as the key' => [
+            'yaml' => '!!str [a]: 1',
+            'expectedMessage' => 'Can not parse mapping key "[a]". A key has to be a string or an integer. Quote the key '
+                .'instead.',
+        ];
+
         $onlyPlain = 'Only a plain value may carry a colon.';
 
         yield 'an empty key' => [

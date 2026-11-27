@@ -35,8 +35,8 @@ both `null`.
 ## Mapping Keys
 
 A mapping key is a `string` or an `int`, like the key of a PHP array. YAML Surgeon throws a `ParserException` for a
-key that YAML reads as another type, such as `true: 1`, `null: 1` or `1.5: 1`. Quote the key to make it a string, as
-in `'true': 1`.
+key that YAML reads as another type, such as `true: 1`, `null: 1`, `1.5: 1` or the sequence in `{[a]: 1}`. Quote the
+key to make it a string, as in `'true': 1` or `{'[a]': 1}`.
 
 A mapping must not hold the same key twice. When a second `host` key follows the first, YAML Surgeon throws
 `Duplicate key "host" detected.`
