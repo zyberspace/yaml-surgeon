@@ -83,29 +83,65 @@ final class YamlFlowSequenceParserTest extends TestCase
      */
     public static function provideSupportsCases(): iterable
     {
-        yield 'a flow sequence' => ['yaml' => '[1, 2]', 'expectedSupport' => true];
+        yield 'a flow sequence' => [
+            'yaml' => '[1, 2]',
+            'expectedSupport' => true,
+        ];
 
-        yield 'the empty one' => ['yaml' => '[]', 'expectedSupport' => true];
+        yield 'the empty one' => [
+            'yaml' => '[]',
+            'expectedSupport' => true,
+        ];
 
-        yield 'a single pair inside one' => ['yaml' => '[a: b]', 'expectedSupport' => true];
+        yield 'a single pair inside one' => [
+            'yaml' => '[a: b]',
+            'expectedSupport' => true,
+        ];
 
-        yield 'an unclosed one, which parse() rejects' => ['yaml' => '[1, 2', 'expectedSupport' => true];
+        yield 'an unclosed one, which parse() rejects' => [
+            'yaml' => '[1, 2',
+            'expectedSupport' => true,
+        ];
 
-        yield 'the lone opener of one spanning lines' => ['yaml' => '[', 'expectedSupport' => true];
+        yield 'the lone opener of one spanning lines' => [
+            'yaml' => '[',
+            'expectedSupport' => true,
+        ];
 
-        yield 'indentation makes no difference' => ['yaml' => '  [1, 2]', 'expectedSupport' => true];
+        yield 'indentation makes no difference' => [
+            'yaml' => '  [1, 2]',
+            'expectedSupport' => true,
+        ];
 
-        yield 'a flow mapping' => ['yaml' => '{a: b}', 'expectedSupport' => false];
+        yield 'a flow mapping' => [
+            'yaml' => '{a: b}',
+            'expectedSupport' => false,
+        ];
 
-        yield 'a bracket that does not open the line' => ['yaml' => 'a[1]', 'expectedSupport' => false];
+        yield 'a bracket that does not open the line' => [
+            'yaml' => 'a[1]',
+            'expectedSupport' => false,
+        ];
 
-        yield 'a block sequence entry holding one' => ['yaml' => '- [1, 2]', 'expectedSupport' => false];
+        yield 'a block sequence entry holding one' => [
+            'yaml' => '- [1, 2]',
+            'expectedSupport' => false,
+        ];
 
-        yield 'a mapping line holding one' => ['yaml' => 'x: [1]', 'expectedSupport' => false];
+        yield 'a mapping line holding one' => [
+            'yaml' => 'x: [1]',
+            'expectedSupport' => false,
+        ];
 
-        yield 'a quoted scalar that looks like one' => ['yaml' => "'[1]'", 'expectedSupport' => false];
+        yield 'a quoted scalar that looks like one' => [
+            'yaml' => "'[1]'",
+            'expectedSupport' => false,
+        ];
 
-        yield 'the empty region' => ['yaml' => '', 'expectedSupport' => false];
+        yield 'the empty region' => [
+            'yaml' => '',
+            'expectedSupport' => false,
+        ];
     }
 
     public function testParseThrowsErrorWithoutAYamlLength(): void
@@ -150,17 +186,35 @@ final class YamlFlowSequenceParserTest extends TestCase
      */
     public static function provideParseCutsTheEntriesCases(): iterable
     {
-        yield 'two entries' => ['yaml' => '[1, 2]', 'expectedEntries' => ['1', ' 2']];
+        yield 'two entries' => [
+            'yaml' => '[1, 2]',
+            'expectedEntries' => ['1', ' 2'],
+        ];
 
-        yield 'the empty collection' => ['yaml' => '[]', 'expectedEntries' => []];
+        yield 'the empty collection' => [
+            'yaml' => '[]',
+            'expectedEntries' => [],
+        ];
 
-        yield 'an empty collection with padding' => ['yaml' => '[   ]', 'expectedEntries' => []];
+        yield 'an empty collection with padding' => [
+            'yaml' => '[   ]',
+            'expectedEntries' => [],
+        ];
 
-        yield 'a trailing comma' => ['yaml' => '[1, 2, ]', 'expectedEntries' => ['1', ' 2']];
+        yield 'a trailing comma' => [
+            'yaml' => '[1, 2, ]',
+            'expectedEntries' => ['1', ' 2'],
+        ];
 
-        yield 'a lone comma is one empty entry' => ['yaml' => '[,]', 'expectedEntries' => ['']];
+        yield 'a lone comma is one empty entry' => [
+            'yaml' => '[,]',
+            'expectedEntries' => [''],
+        ];
 
-        yield 'a nested collection is one entry' => ['yaml' => '[[1, 2], 3]', 'expectedEntries' => ['[1, 2]', ' 3']];
+        yield 'a nested collection is one entry' => [
+            'yaml' => '[[1, 2], 3]',
+            'expectedEntries' => ['[1, 2]', ' 3'],
+        ];
 
         yield 'a collection spanning lines' => [
             'yaml' => <<<'YAML'

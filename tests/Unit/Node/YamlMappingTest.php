@@ -65,30 +65,35 @@ final class YamlMappingTest extends TestCase
     }
 
     /**
-     * @return iterable<array{0: mixed}>
+     * @return iterable<string, array{data: mixed}>
      */
     public static function provideInvalidDataThrowsErrorCases(): iterable
     {
-        // A string is no array
-        yield ['String'];
+        yield 'string instead of an array' => [
+            'data' => 'String',
+        ];
 
-        // An associative array is no list
-        yield [[
-            'foo' => 'bar',
-        ]];
+        yield 'associative array instead of a list' => [
+            'data' => [
+                'foo' => 'bar',
+            ],
+        ];
 
-        // Every element has to be a YamlMappingKeyValuePair
-        yield [[
-            'foo',
-            'bar',
-        ]];
+        yield 'list of strings' => [
+            'data' => [
+                'foo',
+                'bar',
+            ],
+        ];
 
-        yield [[
-            self::createStub(YamlMappingKeyValuePair::class),
-            self::createStub(YamlMappingKeyValuePair::class),
-            'foo',
-            self::createStub(YamlMappingKeyValuePair::class),
-        ]];
+        yield 'string between key/value pairs' => [
+            'data' => [
+                self::createStub(YamlMappingKeyValuePair::class),
+                self::createStub(YamlMappingKeyValuePair::class),
+                'foo',
+                self::createStub(YamlMappingKeyValuePair::class),
+            ],
+        ];
     }
 
     public function testDataWithInvalidNodeTypeThrowsError(): void
@@ -709,9 +714,13 @@ final class YamlMappingTest extends TestCase
      */
     public static function provideASequenceIsNotAskedForAStringKeyCases(): iterable
     {
-        yield 'block sequence' => ['class' => YamlSequence::class];
+        yield 'block sequence' => [
+            'class' => YamlSequence::class,
+        ];
 
-        yield 'flow sequence' => ['class' => YamlFlowSequence::class];
+        yield 'flow sequence' => [
+            'class' => YamlFlowSequence::class,
+        ];
     }
 
     public function testUnsettingAMergedKeyRemovesItFromTheCollectionItComesFrom(): void

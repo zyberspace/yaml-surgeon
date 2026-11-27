@@ -54,7 +54,9 @@ final class YamlSequenceTest extends TestCase
      */
     public static function provideInvalidDataThrowsErrorCases(): iterable
     {
-        yield 'no array' => ['data' => 'A string'];
+        yield 'no array' => [
+            'data' => 'A string',
+        ];
 
         yield 'no indexed array' => ['data' => [
             'foo' => self::createStub(YamlSequenceItem::class),
@@ -64,7 +66,9 @@ final class YamlSequenceTest extends TestCase
             2 => self::createStub(YamlSequenceItem::class),
         ]];
 
-        yield 'no sequence items at all' => ['data' => ['foo', 'bar']];
+        yield 'no sequence items at all' => [
+            'data' => ['foo', 'bar'],
+        ];
 
         yield 'one element that is not a sequence item' => ['data' => [
             self::createStub(YamlSequenceItem::class),
@@ -72,7 +76,9 @@ final class YamlSequenceTest extends TestCase
             self::createStub(YamlSequenceItem::class),
         ]];
 
-        yield 'the value instead of the sequence item' => ['data' => [self::createStub(YamlNode::class)]];
+        yield 'the value instead of the sequence item' => [
+            'data' => [self::createStub(YamlNode::class)],
+        ];
     }
 
     public function testUpdatingDataMarksNodeAsChanged(): void

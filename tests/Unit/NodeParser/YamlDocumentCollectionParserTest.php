@@ -770,9 +770,15 @@ final class YamlDocumentCollectionParserTest extends TestCase
      */
     public static function provideTheFirstLineBreakDecidesTheFormatCases(): iterable
     {
-        yield 'line feed' => ['yaml' => "a: 1\nb: 2\n", 'expectedLineBreak' => LineBreak::LF];
+        yield 'line feed' => [
+            'yaml' => "a: 1\nb: 2\n",
+            'expectedLineBreak' => LineBreak::LF,
+        ];
 
-        yield 'carriage return and line feed' => ['yaml' => "a: 1\r\nb: 2\r\n", 'expectedLineBreak' => LineBreak::CRLF];
+        yield 'carriage return and line feed' => [
+            'yaml' => "a: 1\r\nb: 2\r\n",
+            'expectedLineBreak' => LineBreak::CRLF,
+        ];
 
         yield 'line feed in front of a carriage return and line feed' => [
             'yaml' => "a: 1\nb: 2\r\n",
@@ -789,9 +795,15 @@ final class YamlDocumentCollectionParserTest extends TestCase
             'expectedLineBreak' => LineBreak::CRLF,
         ];
 
-        yield 'no line break' => ['yaml' => 'a: 1', 'expectedLineBreak' => LineBreak::LF];
+        yield 'no line break' => [
+            'yaml' => 'a: 1',
+            'expectedLineBreak' => LineBreak::LF,
+        ];
 
-        yield 'empty stream' => ['yaml' => '', 'expectedLineBreak' => LineBreak::LF];
+        yield 'empty stream' => [
+            'yaml' => '',
+            'expectedLineBreak' => LineBreak::LF,
+        ];
     }
 
     #[DataProvider('provideTheByteOrderMarkIsRecordedCases')]
@@ -820,9 +832,15 @@ final class YamlDocumentCollectionParserTest extends TestCase
      */
     public static function provideTheByteOrderMarkIsRecordedCases(): iterable
     {
-        yield 'a byte order mark' => ['yaml' => "\xEF\xBB\xBFa: 1\n", 'expectedHasByteOrderMark' => true];
+        yield 'a byte order mark' => [
+            'yaml' => "\xEF\xBB\xBFa: 1\n",
+            'expectedHasByteOrderMark' => true,
+        ];
 
-        yield 'no byte order mark' => ['yaml' => "a: 1\n", 'expectedHasByteOrderMark' => false];
+        yield 'no byte order mark' => [
+            'yaml' => "a: 1\n",
+            'expectedHasByteOrderMark' => false,
+        ];
 
         yield 'a character that starts like the byte order mark' => [
             'yaml' => "\xEF\xBB\xBEa: 1\n",
@@ -834,7 +852,10 @@ final class YamlDocumentCollectionParserTest extends TestCase
             'expectedHasByteOrderMark' => false,
         ];
 
-        yield 'an empty file' => ['yaml' => '', 'expectedHasByteOrderMark' => false];
+        yield 'an empty file' => [
+            'yaml' => '',
+            'expectedHasByteOrderMark' => false,
+        ];
     }
 
     #[DataProvider('provideAFileThatIsNoUtf8ThrowsCases')]
@@ -863,7 +884,10 @@ final class YamlDocumentCollectionParserTest extends TestCase
             'expectedMessage' => \sprintf($message, 'UTF-32BE'),
         ];
 
-        yield 'UTF-32BE' => ['yaml' => "\x00\x00\x00a", 'expectedMessage' => \sprintf($message, 'UTF-32BE')];
+        yield 'UTF-32BE' => [
+            'yaml' => "\x00\x00\x00a",
+            'expectedMessage' => \sprintf($message, 'UTF-32BE'),
+        ];
 
         yield 'UTF-32LE with a byte order mark' => [
             'yaml' => "\xFF\xFE\x00\x00a\x00\x00\x00",
@@ -880,14 +904,20 @@ final class YamlDocumentCollectionParserTest extends TestCase
             'expectedMessage' => \sprintf($message, 'UTF-16BE'),
         ];
 
-        yield 'UTF-16BE' => ['yaml' => "\x00a\x00:", 'expectedMessage' => \sprintf($message, 'UTF-16BE')];
+        yield 'UTF-16BE' => [
+            'yaml' => "\x00a\x00:",
+            'expectedMessage' => \sprintf($message, 'UTF-16BE'),
+        ];
 
         yield 'UTF-16LE with a byte order mark' => [
             'yaml' => "\xFF\xFEa\x00",
             'expectedMessage' => \sprintf($message, 'UTF-16LE'),
         ];
 
-        yield 'UTF-16LE' => ['yaml' => "a\x00:\x00", 'expectedMessage' => \sprintf($message, 'UTF-16LE')];
+        yield 'UTF-16LE' => [
+            'yaml' => "a\x00:\x00",
+            'expectedMessage' => \sprintf($message, 'UTF-16LE'),
+        ];
 
         yield 'UTF-16LE of a single character' => [
             'yaml' => "a\x00",

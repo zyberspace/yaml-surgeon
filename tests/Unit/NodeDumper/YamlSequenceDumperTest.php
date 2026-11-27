@@ -160,9 +160,15 @@ final class YamlSequenceDumperTest extends TestCase
      */
     public static function provideDumpWritesAnEmptySequenceInFlowStyleCases(): iterable
     {
-        yield 'at the start of a line' => ['column' => 0, 'expectedChunks' => ['  []']];
+        yield 'at the start of a line' => [
+            'column' => 0,
+            'expectedChunks' => ['  []'],
+        ];
 
-        yield 'behind an indicator' => ['column' => 2, 'expectedChunks' => ['[]']];
+        yield 'behind an indicator' => [
+            'column' => 2,
+            'expectedChunks' => ['[]'],
+        ];
     }
 
     public function testDumpRegeneratesAChangedSequence(): void

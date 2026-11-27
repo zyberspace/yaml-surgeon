@@ -49,11 +49,23 @@ final class FlowCollectionParserTraitTest extends TestCase
      */
     public static function provideFindBracketsCases(): iterable
     {
-        yield 'a flow sequence' => ['yaml' => '[1, 2]', 'expectedOpener' => 0, 'expectedCloser' => 5];
+        yield 'a flow sequence' => [
+            'yaml' => '[1, 2]',
+            'expectedOpener' => 0,
+            'expectedCloser' => 5,
+        ];
 
-        yield 'a flow mapping' => ['yaml' => '{a: b}', 'expectedOpener' => 0, 'expectedCloser' => 5];
+        yield 'a flow mapping' => [
+            'yaml' => '{a: b}',
+            'expectedOpener' => 0,
+            'expectedCloser' => 5,
+        ];
 
-        yield 'the empty collection' => ['yaml' => '[]', 'expectedOpener' => 0, 'expectedCloser' => 1];
+        yield 'the empty collection' => [
+            'yaml' => '[]',
+            'expectedOpener' => 0,
+            'expectedCloser' => 1,
+        ];
 
         yield 'a nested collection does not close the outer one' => [
             'yaml' => '[[1], 2]',
@@ -447,19 +459,40 @@ final class FlowCollectionParserTraitTest extends TestCase
      */
     public static function provideFindContentEndCases(): iterable
     {
-        yield 'no content' => ['yaml' => "\n# c\n", 'expectedContentEnd' => 0];
+        yield 'no content' => [
+            'yaml' => "\n# c\n",
+            'expectedContentEnd' => 0,
+        ];
 
-        yield 'a plain scalar in front of a comment' => ['yaml' => '1  # c', 'expectedContentEnd' => 1];
+        yield 'a plain scalar in front of a comment' => [
+            'yaml' => '1  # c',
+            'expectedContentEnd' => 1,
+        ];
 
-        yield 'a quoted scalar holding a comment' => ['yaml' => "'a # b'\n# c", 'expectedContentEnd' => 7];
+        yield 'a quoted scalar holding a comment' => [
+            'yaml' => "'a # b'\n# c",
+            'expectedContentEnd' => 7,
+        ];
 
-        yield 'a quoted scalar spanning lines' => ['yaml' => "'a\n# b'\n# c", 'expectedContentEnd' => 7];
+        yield 'a quoted scalar spanning lines' => [
+            'yaml' => "'a\n# b'\n# c",
+            'expectedContentEnd' => 7,
+        ];
 
-        yield 'an escaped quote' => ['yaml' => '"a\"" # c', 'expectedContentEnd' => 5];
+        yield 'an escaped quote' => [
+            'yaml' => '"a\"" # c',
+            'expectedContentEnd' => 5,
+        ];
 
-        yield 'an anchor on a line of its own' => ['yaml' => "\n  &x\n  # c", 'expectedContentEnd' => 5];
+        yield 'an anchor on a line of its own' => [
+            'yaml' => "\n  &x\n  # c",
+            'expectedContentEnd' => 5,
+        ];
 
-        yield 'a nested collection' => ['yaml' => '[1, 2] # c', 'expectedContentEnd' => 6];
+        yield 'a nested collection' => [
+            'yaml' => '[1, 2] # c',
+            'expectedContentEnd' => 6,
+        ];
     }
 
     #[DataProvider('provideFindPairColonCases')]
@@ -485,53 +518,110 @@ final class FlowCollectionParserTraitTest extends TestCase
      */
     public static function provideFindPairColonCases(): iterable
     {
-        yield 'a space behind the colon' => ['yaml' => 'a: b', 'expectedColon' => 1];
+        yield 'a space behind the colon' => [
+            'yaml' => 'a: b',
+            'expectedColon' => 1,
+        ];
 
-        yield 'the region ends behind the colon' => ['yaml' => 'a:', 'expectedColon' => 1];
+        yield 'the region ends behind the colon' => [
+            'yaml' => 'a:',
+            'expectedColon' => 1,
+        ];
 
-        yield 'a space in front of the colon as well' => ['yaml' => 'a : b', 'expectedColon' => 2];
+        yield 'a space in front of the colon as well' => [
+            'yaml' => 'a : b',
+            'expectedColon' => 2,
+        ];
 
-        yield 'a glued colon behind a double quoted key' => ['yaml' => '"a":1', 'expectedColon' => 3];
+        yield 'a glued colon behind a double quoted key' => [
+            'yaml' => '"a":1',
+            'expectedColon' => 3,
+        ];
 
-        yield 'a glued colon behind a single quoted key' => ['yaml' => "'a':1", 'expectedColon' => 3];
+        yield 'a glued colon behind a single quoted key' => [
+            'yaml' => "'a':1",
+            'expectedColon' => 3,
+        ];
 
-        yield 'a glued colon behind a quoted key and a space' => ['yaml' => '"a" :1', 'expectedColon' => 4];
+        yield 'a glued colon behind a quoted key and a space' => [
+            'yaml' => '"a" :1',
+            'expectedColon' => 4,
+        ];
 
-        yield 'a glued colon behind a quoted key and two spaces' => ['yaml' => '"a"  :1', 'expectedColon' => 5];
+        yield 'a glued colon behind a quoted key and two spaces' => [
+            'yaml' => '"a"  :1',
+            'expectedColon' => 5,
+        ];
 
-        yield 'a glued colon behind a quoted key and a line break' => ['yaml' => "\"a\"\n:1", 'expectedColon' => 4];
+        yield 'a glued colon behind a quoted key and a line break' => [
+            'yaml' => "\"a\"\n:1",
+            'expectedColon' => 4,
+        ];
 
-        yield 'a glued colon behind a quoted scalar and more text' => ['yaml' => '"a" x:1', 'expectedColon' => null];
+        yield 'a glued colon behind a quoted scalar and more text' => [
+            'yaml' => '"a" x:1',
+            'expectedColon' => null,
+        ];
 
-        yield 'a glued colon behind a plain key is part of the scalar' => ['yaml' => 'x:y', 'expectedColon' => null];
+        yield 'a glued colon behind a plain key is part of the scalar' => [
+            'yaml' => 'x:y',
+            'expectedColon' => null,
+        ];
 
-        yield 'a colon glued to a bracket' => ['yaml' => 'a:[1]', 'expectedColon' => 1];
+        yield 'a colon glued to a bracket' => [
+            'yaml' => 'a:[1]',
+            'expectedColon' => 1,
+        ];
 
-        yield 'a colon glued to a brace' => ['yaml' => 'a:{b: 1}', 'expectedColon' => 1];
+        yield 'a colon glued to a brace' => [
+            'yaml' => 'a:{b: 1}',
+            'expectedColon' => 1,
+        ];
 
-        yield 'no colon at all' => ['yaml' => 'x', 'expectedColon' => null];
+        yield 'no colon at all' => [
+            'yaml' => 'x',
+            'expectedColon' => null,
+        ];
 
-        yield 'the empty entry' => ['yaml' => '', 'expectedColon' => null];
+        yield 'the empty entry' => [
+            'yaml' => '',
+            'expectedColon' => null,
+        ];
 
         yield 'a colon nested inside a collection is not the pair colon' => [
             'yaml' => '[a: 1]',
             'expectedColon' => null,
         ];
 
-        yield 'a colon inside a quoted scalar is not either' => ['yaml' => '"a: b"', 'expectedColon' => null];
+        yield 'a colon inside a quoted scalar is not either' => [
+            'yaml' => '"a: b"',
+            'expectedColon' => null,
+        ];
 
-        yield 'the first qualifying colon wins' => ['yaml' => 'a: b: c', 'expectedColon' => 1];
+        yield 'the first qualifying colon wins' => [
+            'yaml' => 'a: b: c',
+            'expectedColon' => 1,
+        ];
 
-        yield 'a colon in front of a nested collection' => ['yaml' => 'a: [1]', 'expectedColon' => 1];
+        yield 'a colon in front of a nested collection' => [
+            'yaml' => 'a: [1]',
+            'expectedColon' => 1,
+        ];
 
         yield 'a colon nested inside a collection behind a tag is not the pair colon' => [
             'yaml' => '!t {a: b}',
             'expectedColon' => null,
         ];
 
-        yield 'a colon behind an anchored key' => ['yaml' => '&x a: b', 'expectedColon' => 4];
+        yield 'a colon behind an anchored key' => [
+            'yaml' => '&x a: b',
+            'expectedColon' => 4,
+        ];
 
-        yield 'a colon at the end of an anchor name separates' => ['yaml' => '&x: b', 'expectedColon' => 2];
+        yield 'a colon at the end of an anchor name separates' => [
+            'yaml' => '&x: b',
+            'expectedColon' => 2,
+        ];
 
         yield 'only the last of two colons at the end of an anchor name separates' => [
             'yaml' => '&x:: b',
@@ -662,15 +752,30 @@ final class FlowCollectionParserTraitTest extends TestCase
      */
     public static function provideHasContentCases(): iterable
     {
-        yield 'an entry' => ['yaml' => '1', 'expectedHasContent' => true];
+        yield 'an entry' => [
+            'yaml' => '1',
+            'expectedHasContent' => true,
+        ];
 
-        yield 'nothing at all' => ['yaml' => '', 'expectedHasContent' => false];
+        yield 'nothing at all' => [
+            'yaml' => '',
+            'expectedHasContent' => false,
+        ];
 
-        yield 'whitespace only' => ['yaml' => " \n  ", 'expectedHasContent' => false];
+        yield 'whitespace only' => [
+            'yaml' => " \n  ",
+            'expectedHasContent' => false,
+        ];
 
-        yield 'a comment only' => ['yaml' => " # c\n", 'expectedHasContent' => false];
+        yield 'a comment only' => [
+            'yaml' => " # c\n",
+            'expectedHasContent' => false,
+        ];
 
-        yield 'a comment behind an entry' => ['yaml' => '1 # c', 'expectedHasContent' => true];
+        yield 'a comment behind an entry' => [
+            'yaml' => '1 # c',
+            'expectedHasContent' => true,
+        ];
     }
 
     public function testGuardNothingFollowsCloserAcceptsWhitespaceAndComments(): void

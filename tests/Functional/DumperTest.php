@@ -1375,7 +1375,9 @@ final class DumperTest extends TestCase
      */
     public static function provideARegeneratedNodeKeepsItsGapsCases(): iterable
     {
-        yield 'root node behind the marker' => ['yaml' => "--- foo\n"];
+        yield 'root node behind the marker' => [
+            'yaml' => "--- foo\n",
+        ];
 
         yield 'root node indented below a blank line' => [
             'yaml' => <<<'YAML'
@@ -1422,9 +1424,13 @@ final class DumperTest extends TestCase
                 YAML,
         ];
 
-        yield 'root node below a blank line without a marker' => ['yaml' => "\nfoo\n"];
+        yield 'root node below a blank line without a marker' => [
+            'yaml' => "\nfoo\n",
+        ];
 
-        yield 'space in front of the colon and spaces behind it' => ['yaml' => "a :   1\n"];
+        yield 'space in front of the colon and spaces behind it' => [
+            'yaml' => "a :   1\n",
+        ];
 
         yield 'flow sequence indented below its key' => [
             'yaml' => <<<'YAML'
@@ -1468,7 +1474,9 @@ final class DumperTest extends TestCase
                 YAML,
         ];
 
-        yield 'spaces behind the indicator' => ['yaml' => "-   a\n"];
+        yield 'spaces behind the indicator' => [
+            'yaml' => "-   a\n",
+        ];
 
         yield 'value below its tag and a blank line behind the indicator' => [
             'yaml' => <<<'YAML'
@@ -1487,7 +1495,9 @@ final class DumperTest extends TestCase
                 YAML,
         ];
 
-        yield 'spaces inside the brackets and in front of a comma' => ['yaml' => "a: [ 1 , 2 ]\n"];
+        yield 'spaces inside the brackets and in front of a comma' => [
+            'yaml' => "a: [ 1 , 2 ]\n",
+        ];
 
         yield 'flow sequence entries indented below the opener and a blank line' => [
             'yaml' => <<<'YAML'

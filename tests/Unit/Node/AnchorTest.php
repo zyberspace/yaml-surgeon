@@ -28,9 +28,13 @@ final class AnchorTest extends TestCase
      */
     public static function provideValidNameCases(): iterable
     {
-        yield 'the anchor of `a: &base 1`' => ['name' => 'base'];
+        yield 'the anchor of `a: &base 1`' => [
+            'name' => 'base',
+        ];
 
-        yield 'a name spelled with everything but the flow indicators' => ['name' => 'base-1.2_x:*&!'];
+        yield 'a name spelled with everything but the flow indicators' => [
+            'name' => 'base-1.2_x:*&!',
+        ];
     }
 
     public function testWithNameReturnsARenamedCopy(): void

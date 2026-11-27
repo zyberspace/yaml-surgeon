@@ -104,9 +104,13 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
      */
     public static function provideWithKeyTypeGuardsAgainstABlockScalarCases(): iterable
     {
-        yield 'literal' => ['keyType' => StringType::LITERAL];
+        yield 'literal' => [
+            'keyType' => StringType::LITERAL,
+        ];
 
-        yield 'folded' => ['keyType' => StringType::FOLDED];
+        yield 'folded' => [
+            'keyType' => StringType::FOLDED,
+        ];
     }
 
     #[DataProvider('provideEveryKeyTypeGuardsTheCountsCases')]
@@ -125,11 +129,17 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
      */
     public static function provideEveryKeyTypeGuardsTheCountsCases(): iterable
     {
-        yield 'plain' => ['keyType' => StringType::PLAIN];
+        yield 'plain' => [
+            'keyType' => StringType::PLAIN,
+        ];
 
-        yield 'single-quoted' => ['keyType' => StringType::SINGLE_QUOTED];
+        yield 'single-quoted' => [
+            'keyType' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'double-quoted' => ['keyType' => StringType::DOUBLE_QUOTED];
+        yield 'double-quoted' => [
+            'keyType' => StringType::DOUBLE_QUOTED,
+        ];
     }
 
     #[DataProvider('provideEveryCountSetterKeepsItsValueCases')]
@@ -327,8 +337,12 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
      */
     public static function provideWithValueCommentPlacementCases(): iterable
     {
-        yield 'in front of properties' => ['placement' => LineCommentPlacement::IN_FRONT_OF_PROPERTIES];
+        yield 'in front of properties' => [
+            'placement' => LineCommentPlacement::IN_FRONT_OF_PROPERTIES,
+        ];
 
-        yield 'behind properties' => ['placement' => LineCommentPlacement::BEHIND_PROPERTIES];
+        yield 'behind properties' => [
+            'placement' => LineCommentPlacement::BEHIND_PROPERTIES,
+        ];
     }
 }

@@ -628,13 +628,25 @@ final class YamlFlowSequenceItemParserTest extends TestCase
             'expectedParserFor' => null,
         ];
 
-        yield 'an ordinary scalar is left to detection' => ['yaml' => '1', 'expectedParserFor' => null];
+        yield 'an ordinary scalar is left to detection' => [
+            'yaml' => '1',
+            'expectedParserFor' => null,
+        ];
 
-        yield 'a glued colon is part of the scalar' => ['yaml' => 'x:y', 'expectedParserFor' => null];
+        yield 'a glued colon is part of the scalar' => [
+            'yaml' => 'x:y',
+            'expectedParserFor' => null,
+        ];
 
-        yield 'a nested collection is left to detection too' => ['yaml' => '[1]', 'expectedParserFor' => null];
+        yield 'a nested collection is left to detection too' => [
+            'yaml' => '[1]',
+            'expectedParserFor' => null,
+        ];
 
-        yield 'the empty entry is left to detection' => ['yaml' => '', 'expectedParserFor' => null];
+        yield 'the empty entry is left to detection' => [
+            'yaml' => '',
+            'expectedParserFor' => null,
+        ];
     }
 
     public function testParseTellsABracelessMappingThatItHasNoBraces(): void
@@ -813,13 +825,21 @@ final class YamlFlowSequenceItemParserTest extends TestCase
      */
     public static function provideParseThrowsOnABlockScalarCases(): iterable
     {
-        yield 'a literal one' => ['yaml' => '|'];
+        yield 'a literal one' => [
+            'yaml' => '|',
+        ];
 
-        yield 'a folded one' => ['yaml' => '>'];
+        yield 'a folded one' => [
+            'yaml' => '>',
+        ];
 
-        yield 'one with a header' => ['yaml' => '|2-'];
+        yield 'one with a header' => [
+            'yaml' => '|2-',
+        ];
 
-        yield 'one behind an anchor' => ['yaml' => '&x |'];
+        yield 'one behind an anchor' => [
+            'yaml' => '&x |',
+        ];
     }
 
     /**

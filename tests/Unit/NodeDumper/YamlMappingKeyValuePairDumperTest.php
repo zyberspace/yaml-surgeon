@@ -145,9 +145,15 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
      */
     public static function provideDumpRegeneratesAChangedOrForcedPairCases(): iterable
     {
-        yield 'changed' => ['forceRecreate' => false, 'wasChanged' => true];
+        yield 'changed' => [
+            'forceRecreate' => false,
+            'wasChanged' => true,
+        ];
 
-        yield 'forced' => ['forceRecreate' => true, 'wasChanged' => false];
+        yield 'forced' => [
+            'forceRecreate' => true,
+            'wasChanged' => false,
+        ];
     }
 
     /**
@@ -479,9 +485,13 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
      */
     public static function provideDumpWritesANewBlockCollectionOnTheLineBelowCases(): iterable
     {
-        yield 'mapping' => ['valueClass' => YamlMapping::class];
+        yield 'mapping' => [
+            'valueClass' => YamlMapping::class,
+        ];
 
-        yield 'sequence' => ['valueClass' => YamlSequence::class];
+        yield 'sequence' => [
+            'valueClass' => YamlSequence::class,
+        ];
     }
 
     public function testDumpWritesAnEmptyBlockCollectionBehindTheKey(): void
@@ -643,11 +653,20 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
      */
     public static function provideDumpWritesAStringKeyInTheQuotingItsFormatRecordsCases(): iterable
     {
-        yield 'plain key' => ['key' => 'a', 'keyType' => StringType::PLAIN];
+        yield 'plain key' => [
+            'key' => 'a',
+            'keyType' => StringType::PLAIN,
+        ];
 
-        yield 'single-quoted key' => ['key' => 'a', 'keyType' => StringType::SINGLE_QUOTED];
+        yield 'single-quoted key' => [
+            'key' => 'a',
+            'keyType' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'double-quoted key' => ['key' => 'a', 'keyType' => StringType::DOUBLE_QUOTED];
+        yield 'double-quoted key' => [
+            'key' => 'a',
+            'keyType' => StringType::DOUBLE_QUOTED,
+        ];
 
         yield 'plain key behind a string tag that would read as a number without it' => [
             'key' => '12',
@@ -974,7 +993,9 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
      */
     public static function provideDumpWritesABlockCollectionOnTheLineBelowItsPropertiesCases(): iterable
     {
-        yield 'no line break on record, as the parser records it' => ['pairFormat' => new MappingKeyValuePairFormat()];
+        yield 'no line break on record, as the parser records it' => [
+            'pairFormat' => new MappingKeyValuePairFormat(),
+        ];
 
         yield 'line break on record' => [
             'pairFormat' => new MappingKeyValuePairFormat()->withLineBreaksBeforeValue(1),
@@ -1120,9 +1141,15 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
      */
     public static function provideDumpLeavesTheCommentLinesToTheCopyOfAValueThatHoldsThemCases(): iterable
     {
-        yield 'copied value' => ['wasChanged' => false, 'expectedChunks' => ['5:', "\n  # own\n  v\n"]];
+        yield 'copied value' => [
+            'wasChanged' => false,
+            'expectedChunks' => ['5:', "\n  # own\n  v\n"],
+        ];
 
-        yield 'regenerated value' => ['wasChanged' => true, 'expectedChunks' => ["  # own\n", '5:', "\n  v"]];
+        yield 'regenerated value' => [
+            'wasChanged' => true,
+            'expectedChunks' => ["  # own\n", '5:', "\n  v"],
+        ];
     }
 
     public function testDumpWritesTheCommentAboveTheTagOfACopiedCollectionThatOpensWithAComment(): void

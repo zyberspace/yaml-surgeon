@@ -371,13 +371,25 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
      */
     public static function provideParseReadsTheKeyTypeCases(): iterable
     {
-        yield 'a plain key' => ['yaml' => 'a: 1', 'expectedKeyType' => StringType::PLAIN];
+        yield 'a plain key' => [
+            'yaml' => 'a: 1',
+            'expectedKeyType' => StringType::PLAIN,
+        ];
 
-        yield 'a double quoted key' => ['yaml' => '"a": 1', 'expectedKeyType' => StringType::DOUBLE_QUOTED];
+        yield 'a double quoted key' => [
+            'yaml' => '"a": 1',
+            'expectedKeyType' => StringType::DOUBLE_QUOTED,
+        ];
 
-        yield 'a single quoted key' => ['yaml' => "'a': 1", 'expectedKeyType' => StringType::SINGLE_QUOTED];
+        yield 'a single quoted key' => [
+            'yaml' => "'a': 1",
+            'expectedKeyType' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'a key that only starts with a quote' => ['yaml' => '"a" b: 1', 'expectedKeyType' => StringType::PLAIN];
+        yield 'a key that only starts with a quote' => [
+            'yaml' => '"a" b: 1',
+            'expectedKeyType' => StringType::PLAIN,
+        ];
     }
 
     public function testParseHandsACommentInFrontOfThePairToTheValue(): void
@@ -1159,10 +1171,16 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             'expectedStringParser' => true,
         ];
 
-        yield 'neither does an explicit key indicator' => ['yaml' => 'a: ? x', 'expectedStringParser' => true];
+        yield 'neither does an explicit key indicator' => [
+            'yaml' => 'a: ? x',
+            'expectedStringParser' => true,
+        ];
 
         // Detection would read the colon as a mapping, but in flow style a plain scalar runs to the closer
-        yield 'a plain value carrying a colon' => ['yaml' => 'a: b: c', 'expectedStringParser' => true];
+        yield 'a plain value carrying a colon' => [
+            'yaml' => 'a: b: c',
+            'expectedStringParser' => true,
+        ];
 
         yield 'a sequence indicator behind an anchor starts nothing either' => [
             'yaml' => 'a: &x - y',
@@ -1174,9 +1192,15 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
             'expectedStringParser' => false,
         ];
 
-        yield 'an ordinary scalar is left to detection' => ['yaml' => 'a: 1', 'expectedStringParser' => false];
+        yield 'an ordinary scalar is left to detection' => [
+            'yaml' => 'a: 1',
+            'expectedStringParser' => false,
+        ];
 
-        yield 'so is a missing value' => ['yaml' => 'a:', 'expectedStringParser' => false];
+        yield 'so is a missing value' => [
+            'yaml' => 'a:',
+            'expectedStringParser' => false,
+        ];
     }
 
     public function testParseCutsATagOffTheKeyAndLetsItPickTheKeyParser(): void

@@ -66,7 +66,9 @@ final class YamlFlowSequenceTest extends TestCase
             2 => self::createStub(YamlFlowSequenceItem::class),
         ]];
 
-        yield 'no sequence items at all' => ['data' => ['foo', 'bar']];
+        yield 'no sequence items at all' => [
+            'data' => ['foo', 'bar'],
+        ];
 
         yield 'one element that is not a sequence item' => ['data' => [
             self::createStub(YamlFlowSequenceItem::class),
@@ -74,7 +76,9 @@ final class YamlFlowSequenceTest extends TestCase
             self::createStub(YamlFlowSequenceItem::class),
         ]];
 
-        yield 'the value instead of the sequence item' => ['data' => [self::createStub(YamlNode::class)]];
+        yield 'the value instead of the sequence item' => [
+            'data' => [self::createStub(YamlNode::class)],
+        ];
     }
 
     public function testReplacingTheDataWithSomethingThatIsNoArrayThrowsError(): void
@@ -421,9 +425,15 @@ final class YamlFlowSequenceTest extends TestCase
      */
     public static function provideTheTrailingCommaIsKeptWhereItFollowsAnItemCases(): iterable
     {
-        yield 'comma behind an item' => ['hasTrailingComma' => true, 'itemCount' => 1];
+        yield 'comma behind an item' => [
+            'hasTrailingComma' => true,
+            'itemCount' => 1,
+        ];
 
-        yield 'empty sequence without a comma' => ['hasTrailingComma' => false, 'itemCount' => 0];
+        yield 'empty sequence without a comma' => [
+            'hasTrailingComma' => false,
+            'itemCount' => 0,
+        ];
     }
 
     public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void

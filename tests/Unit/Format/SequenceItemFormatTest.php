@@ -198,9 +198,13 @@ final class SequenceItemFormatTest extends TestCase
      */
     public static function provideWithValueCommentPlacementCases(): iterable
     {
-        yield 'in front of properties' => ['placement' => LineCommentPlacement::IN_FRONT_OF_PROPERTIES];
+        yield 'in front of properties' => [
+            'placement' => LineCommentPlacement::IN_FRONT_OF_PROPERTIES,
+        ];
 
-        yield 'behind properties' => ['placement' => LineCommentPlacement::BEHIND_PROPERTIES];
+        yield 'behind properties' => [
+            'placement' => LineCommentPlacement::BEHIND_PROPERTIES,
+        ];
     }
 
     public function testWithIsValueTrailingCommentBehindIndicator(): void

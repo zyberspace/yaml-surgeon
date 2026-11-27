@@ -85,27 +85,60 @@ final class YamlFlowMappingParserTest extends TestCase
      */
     public static function provideSupportsCases(): iterable
     {
-        yield 'a flow mapping' => ['yaml' => '{a: b}', 'expectedSupport' => true];
+        yield 'a flow mapping' => [
+            'yaml' => '{a: b}',
+            'expectedSupport' => true,
+        ];
 
-        yield 'the empty one' => ['yaml' => '{}', 'expectedSupport' => true];
+        yield 'the empty one' => [
+            'yaml' => '{}',
+            'expectedSupport' => true,
+        ];
 
-        yield 'an unclosed one, which parse() rejects' => ['yaml' => '{a: b', 'expectedSupport' => true];
+        yield 'an unclosed one, which parse() rejects' => [
+            'yaml' => '{a: b',
+            'expectedSupport' => true,
+        ];
 
-        yield 'the lone opener of one spanning lines' => ['yaml' => '{', 'expectedSupport' => true];
+        yield 'the lone opener of one spanning lines' => [
+            'yaml' => '{',
+            'expectedSupport' => true,
+        ];
 
-        yield 'indentation makes no difference' => ['yaml' => '  {a: b}', 'expectedSupport' => true];
+        yield 'indentation makes no difference' => [
+            'yaml' => '  {a: b}',
+            'expectedSupport' => true,
+        ];
 
-        yield 'a flow sequence' => ['yaml' => '[1, 2]', 'expectedSupport' => false];
+        yield 'a flow sequence' => [
+            'yaml' => '[1, 2]',
+            'expectedSupport' => false,
+        ];
 
-        yield 'a single pair without braces' => ['yaml' => 'a: b', 'expectedSupport' => false];
+        yield 'a single pair without braces' => [
+            'yaml' => 'a: b',
+            'expectedSupport' => false,
+        ];
 
-        yield 'a brace that does not open the line' => ['yaml' => 'a{1}', 'expectedSupport' => false];
+        yield 'a brace that does not open the line' => [
+            'yaml' => 'a{1}',
+            'expectedSupport' => false,
+        ];
 
-        yield 'a mapping line holding one' => ['yaml' => 'x: {a: b}', 'expectedSupport' => false];
+        yield 'a mapping line holding one' => [
+            'yaml' => 'x: {a: b}',
+            'expectedSupport' => false,
+        ];
 
-        yield 'a quoted scalar that looks like one' => ['yaml' => "'{a: b}'", 'expectedSupport' => false];
+        yield 'a quoted scalar that looks like one' => [
+            'yaml' => "'{a: b}'",
+            'expectedSupport' => false,
+        ];
 
-        yield 'the empty region' => ['yaml' => '', 'expectedSupport' => false];
+        yield 'the empty region' => [
+            'yaml' => '',
+            'expectedSupport' => false,
+        ];
     }
 
     public function testParseThrowsErrorWithoutAYamlLength(): void
@@ -152,20 +185,35 @@ final class YamlFlowMappingParserTest extends TestCase
      */
     public static function provideParseCutsTheEntriesCases(): iterable
     {
-        yield 'two pairs' => ['yaml' => '{a: 1, b: 2}', 'expectedEntries' => ['a: 1', ' b: 2']];
+        yield 'two pairs' => [
+            'yaml' => '{a: 1, b: 2}',
+            'expectedEntries' => ['a: 1', ' b: 2'],
+        ];
 
-        yield 'the empty collection' => ['yaml' => '{}', 'expectedEntries' => []];
+        yield 'the empty collection' => [
+            'yaml' => '{}',
+            'expectedEntries' => [],
+        ];
 
-        yield 'an empty collection with padding' => ['yaml' => '{   }', 'expectedEntries' => []];
+        yield 'an empty collection with padding' => [
+            'yaml' => '{   }',
+            'expectedEntries' => [],
+        ];
 
-        yield 'a trailing comma' => ['yaml' => '{a: 1, }', 'expectedEntries' => ['a: 1']];
+        yield 'a trailing comma' => [
+            'yaml' => '{a: 1, }',
+            'expectedEntries' => ['a: 1'],
+        ];
 
         yield 'a comma too many is no pair at all' => [
             'yaml' => '{a: 1,,b: 2}',
             'expectedEntries' => ['a: 1', 'b: 2'],
         ];
 
-        yield 'a lone comma leaves nothing behind' => ['yaml' => '{,}', 'expectedEntries' => []];
+        yield 'a lone comma leaves nothing behind' => [
+            'yaml' => '{,}',
+            'expectedEntries' => [],
+        ];
 
         yield 'a nested collection stays inside its pair' => [
             'yaml' => '{a: [1, 2], b: 3}',
@@ -1018,9 +1066,15 @@ final class YamlFlowMappingParserTest extends TestCase
      */
     public static function provideParsePicksTheMergeKeyParserOnlyForAPlainMergeKeyCases(): iterable
     {
-        yield 'a merge key' => ['yaml' => '{<<: *a}', 'expectedClass' => YamlFlowMappingMergeKey::class];
+        yield 'a merge key' => [
+            'yaml' => '{<<: *a}',
+            'expectedClass' => YamlFlowMappingMergeKey::class,
+        ];
 
-        yield 'a merge key without a value' => ['yaml' => '{<<:}', 'expectedClass' => YamlFlowMappingMergeKey::class];
+        yield 'a merge key without a value' => [
+            'yaml' => '{<<:}',
+            'expectedClass' => YamlFlowMappingMergeKey::class,
+        ];
 
         yield 'a space in front of the colon' => [
             'yaml' => '{ << : *a}',
@@ -1037,18 +1091,30 @@ final class YamlFlowMappingParserTest extends TestCase
             'expectedClass' => YamlFlowMappingMergeKey::class,
         ];
 
-        yield 'a third "<"' => ['yaml' => '{<<<: a}', 'expectedClass' => YamlFlowMappingKeyValuePair::class];
+        yield 'a third "<"' => [
+            'yaml' => '{<<<: a}',
+            'expectedClass' => YamlFlowMappingKeyValuePair::class,
+        ];
 
-        yield 'a character in front' => ['yaml' => '{a<<: b}', 'expectedClass' => YamlFlowMappingKeyValuePair::class];
+        yield 'a character in front' => [
+            'yaml' => '{a<<: b}',
+            'expectedClass' => YamlFlowMappingKeyValuePair::class,
+        ];
 
-        yield 'a single-quoted key' => ['yaml' => "{'<<': *a}", 'expectedClass' => YamlFlowMappingKeyValuePair::class];
+        yield 'a single-quoted key' => [
+            'yaml' => "{'<<': *a}",
+            'expectedClass' => YamlFlowMappingKeyValuePair::class,
+        ];
 
         yield 'a double-quoted key with a glued colon' => [
             'yaml' => '{"<<":*a}',
             'expectedClass' => YamlFlowMappingKeyValuePair::class,
         ];
 
-        yield 'a tagged key' => ['yaml' => '{!!str <<: *a}', 'expectedClass' => YamlFlowMappingKeyValuePair::class];
+        yield 'a tagged key' => [
+            'yaml' => '{!!str <<: *a}',
+            'expectedClass' => YamlFlowMappingKeyValuePair::class,
+        ];
     }
 
     /**

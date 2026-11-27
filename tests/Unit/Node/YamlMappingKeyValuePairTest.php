@@ -86,53 +86,53 @@ final class YamlMappingKeyValuePairTest extends TestCase
     }
 
     /**
-     * @return iterable<array{data: mixed, errorMessage: string}>
+     * @return iterable<string, array{data: mixed, errorMessage: string}>
      */
     public static function provideSettingDataWithInvalidDataThrowsErrorCases(): iterable
     {
-        yield [
+        yield 'string' => [
             'data' => 'A string',
             'errorMessage' => 'YamlMappingKeyValuePair data must be an array with the key at index 0 and the value at index 1.',
         ];
 
-        yield [
+        yield 'associative array' => [
             'data' => [
                 'foo' => 'bar',
             ],
             'errorMessage' => 'YamlMappingKeyValuePair data must be an array with the key at index 0 and the value at index 1.',
         ];
 
-        yield [
-            'data' => ['foo'], // No data
+        yield 'key without a value' => [
+            'data' => ['foo'],
             'errorMessage' => 'YamlMappingKeyValuePair data must be an array with the key at index 0 and the value at index 1.',
         ];
 
-        yield [
+        yield 'three values' => [
             'data' => ['foo', 'bar', 'too-many-values'],
             'errorMessage' => 'YamlMappingKeyValuePair data must be an array with the key at index 0 and the value at index 1.',
         ];
 
-        yield [
+        yield 'float key' => [
             'data' => [0.4, 'bar'],
             'errorMessage' => 'YamlMappingKeyValuePair key must be either an integer or a string.',
         ];
 
-        yield [
+        yield 'object key' => [
             'data' => [new \stdClass(), 'bar'],
             'errorMessage' => 'YamlMappingKeyValuePair key must be either an integer or a string.',
         ];
 
-        yield [
+        yield 'string value' => [
             'data' => ['foo', 'bar'],
             'errorMessage' => 'YamlMappingKeyValuePair value must be a YamlNode.',
         ];
 
-        yield [
+        yield 'integer value' => [
             'data' => ['foo', 57],
             'errorMessage' => 'YamlMappingKeyValuePair value must be a YamlNode.',
         ];
 
-        yield [
+        yield 'float value' => [
             'data' => ['foo', 57.2],
             'errorMessage' => 'YamlMappingKeyValuePair value must be a YamlNode.',
         ];
@@ -500,7 +500,11 @@ final class YamlMappingKeyValuePairTest extends TestCase
      */
     public static function provideANewPairGetsTheKeyTypeItsKeyNeedsCases(): iterable
     {
-        yield 'plain key' => ['key' => 'a', 'keyType' => StringType::PLAIN, 'expected' => StringType::PLAIN];
+        yield 'plain key' => [
+            'key' => 'a',
+            'keyType' => StringType::PLAIN,
+            'expected' => StringType::PLAIN,
+        ];
 
         yield 'key that reads as a boolean' => [
             'key' => 'true',
@@ -538,7 +542,11 @@ final class YamlMappingKeyValuePairTest extends TestCase
             'expected' => StringType::DOUBLE_QUOTED,
         ];
 
-        yield 'integer key' => ['key' => 12, 'keyType' => StringType::SINGLE_QUOTED, 'expected' => StringType::PLAIN];
+        yield 'integer key' => [
+            'key' => 12,
+            'keyType' => StringType::SINGLE_QUOTED,
+            'expected' => StringType::PLAIN,
+        ];
 
         yield 'key with a comma' => [
             'key' => 'a, b',
@@ -592,13 +600,25 @@ final class YamlMappingKeyValuePairTest extends TestCase
      */
     public static function provideARenamedKeyGetsTheKeyTypeItNeedsCases(): iterable
     {
-        yield 'plain key' => ['key' => 'b', 'expected' => StringType::PLAIN];
+        yield 'plain key' => [
+            'key' => 'b',
+            'expected' => StringType::PLAIN,
+        ];
 
-        yield 'key that reads as a number' => ['key' => '12', 'expected' => StringType::SINGLE_QUOTED];
+        yield 'key that reads as a number' => [
+            'key' => '12',
+            'expected' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'merge key spelling' => ['key' => '<<', 'expected' => StringType::SINGLE_QUOTED];
+        yield 'merge key spelling' => [
+            'key' => '<<',
+            'expected' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'integer key' => ['key' => 12, 'expected' => StringType::PLAIN];
+        yield 'integer key' => [
+            'key' => 12,
+            'expected' => StringType::PLAIN,
+        ];
     }
 
     public function testANewValueKeepsTheKeyType(): void

@@ -50,11 +50,23 @@ final class BlockTest extends TestCase
      */
     public static function provideConstructorCases(): iterable
     {
-        yield 'zero start' => [0, 10, 2];
+        yield 'zero start' => [
+            0,
+            10,
+            2,
+        ];
 
-        yield 'zero length' => [1, 0, 2];
+        yield 'zero length' => [
+            1,
+            0,
+            2,
+        ];
 
-        yield 'zero indent' => [1, 10, 0];
+        yield 'zero indent' => [
+            1,
+            10,
+            0,
+        ];
     }
 
     public function testConstructorRequiresYamlReferenceLengthToBeSet(): void

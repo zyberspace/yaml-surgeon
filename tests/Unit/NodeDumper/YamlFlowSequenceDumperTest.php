@@ -120,9 +120,15 @@ final class YamlFlowSequenceDumperTest extends TestCase
      */
     public static function provideDumpRegeneratesAChangedOrForcedSequenceCases(): iterable
     {
-        yield 'changed' => ['forceRecreate' => false, 'wasChanged' => true];
+        yield 'changed' => [
+            'forceRecreate' => false,
+            'wasChanged' => true,
+        ];
 
-        yield 'forced' => ['forceRecreate' => true, 'wasChanged' => false];
+        yield 'forced' => [
+            'forceRecreate' => true,
+            'wasChanged' => false,
+        ];
     }
 
     /**
@@ -718,9 +724,15 @@ final class YamlFlowSequenceDumperTest extends TestCase
      */
     public static function provideDumpWritesTheCommentOfTheLastItemCases(): iterable
     {
-        yield 'behind the comma' => ['hasTrailingComma' => true, 'expectedChunks' => ['[', '1', ',', ' # c', "\n  ]"]];
+        yield 'behind the comma' => [
+            'hasTrailingComma' => true,
+            'expectedChunks' => ['[', '1', ',', ' # c', "\n  ]"],
+        ];
 
-        yield 'behind the item' => ['hasTrailingComma' => false, 'expectedChunks' => ['[', '1', ' # c', "\n  ]"]];
+        yield 'behind the item' => [
+            'hasTrailingComma' => false,
+            'expectedChunks' => ['[', '1', ' # c', "\n  ]"],
+        ];
     }
 
     /**

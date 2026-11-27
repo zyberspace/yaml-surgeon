@@ -233,9 +233,13 @@ final class DocumentFormatTest extends TestCase
      */
     public static function provideWithRootNodeCommentPlacementCases(): iterable
     {
-        yield 'in front of properties' => ['placement' => LineCommentPlacement::IN_FRONT_OF_PROPERTIES];
+        yield 'in front of properties' => [
+            'placement' => LineCommentPlacement::IN_FRONT_OF_PROPERTIES,
+        ];
 
-        yield 'behind properties' => ['placement' => LineCommentPlacement::BEHIND_PROPERTIES];
+        yield 'behind properties' => [
+            'placement' => LineCommentPlacement::BEHIND_PROPERTIES,
+        ];
     }
 
     public function testWithRootNodeCommentPlacementGuardsAgainstInFrontOfEntry(): void

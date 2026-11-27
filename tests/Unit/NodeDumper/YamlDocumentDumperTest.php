@@ -645,9 +645,13 @@ final class YamlDocumentDumperTest extends TestCase
      */
     public static function provideDumpMovesABlockCollectionOffTheMarkerLineCases(): iterable
     {
-        yield 'mapping' => ['childClass' => YamlMapping::class];
+        yield 'mapping' => [
+            'childClass' => YamlMapping::class,
+        ];
 
-        yield 'sequence' => ['childClass' => YamlSequence::class];
+        yield 'sequence' => [
+            'childClass' => YamlSequence::class,
+        ];
     }
 
     public function testDumpRegeneratesAChangedDocument(): void
@@ -1290,7 +1294,10 @@ final class YamlDocumentDumperTest extends TestCase
      */
     public static function provideDumpLeavesTheCommentsToTheCopyOfARootNodeThatHoldsThemCases(): iterable
     {
-        yield 'copied root node' => ['wasChanged' => false, 'expectedChunks' => ['', "# c\nx # d\n"]];
+        yield 'copied root node' => [
+            'wasChanged' => false,
+            'expectedChunks' => ['', "# c\nx # d\n"],
+        ];
 
         yield 'regenerated root node' => [
             'wasChanged' => true,

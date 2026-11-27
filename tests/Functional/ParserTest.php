@@ -151,7 +151,7 @@ final class ParserTest extends TestCase
     }
 
     /**
-     * @return iterable<array{0: string}>
+     * @return iterable<string, array{yamlFile: string}>
      */
     public static function yamlFilesProvider(): iterable
     {
@@ -167,8 +167,8 @@ final class ParserTest extends TestCase
                 continue;
             }
 
-            yield [
-                $yamlFile,
+            yield basename($yamlFile) => [
+                'yamlFile' => $yamlFile,
             ];
         }
     }

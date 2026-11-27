@@ -742,11 +742,17 @@ final class YamlNumberParserTest extends TestCase
      */
     public static function provideParseNotANumberCases(): iterable
     {
-        yield 'lowercase' => ['yaml' => '.nan'];
+        yield 'lowercase' => [
+            'yaml' => '.nan',
+        ];
 
-        yield 'mixed case' => ['yaml' => '.NaN'];
+        yield 'mixed case' => [
+            'yaml' => '.NaN',
+        ];
 
-        yield 'uppercase' => ['yaml' => '.NAN'];
+        yield 'uppercase' => [
+            'yaml' => '.NAN',
+        ];
     }
 
     #[DataProvider('provideParseFillsTheFormatCases')]

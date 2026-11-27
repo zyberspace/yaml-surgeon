@@ -118,9 +118,15 @@ final class YamlFlowMappingDumperTest extends TestCase
      */
     public static function provideDumpRegeneratesAChangedOrForcedMappingCases(): iterable
     {
-        yield 'changed' => ['forceRecreate' => false, 'wasChanged' => true];
+        yield 'changed' => [
+            'forceRecreate' => false,
+            'wasChanged' => true,
+        ];
 
-        yield 'forced' => ['forceRecreate' => true, 'wasChanged' => false];
+        yield 'forced' => [
+            'forceRecreate' => true,
+            'wasChanged' => false,
+        ];
     }
 
     /**
@@ -716,7 +722,10 @@ final class YamlFlowMappingDumperTest extends TestCase
             'expectedChunks' => ['{', 'a: 1', ',', ' # c', "\n  }"],
         ];
 
-        yield 'behind the pair' => ['hasTrailingComma' => false, 'expectedChunks' => ['{', 'a: 1', ' # c', "\n  }"]];
+        yield 'behind the pair' => [
+            'hasTrailingComma' => false,
+            'expectedChunks' => ['{', 'a: 1', ' # c', "\n  }"],
+        ];
     }
 
     /**

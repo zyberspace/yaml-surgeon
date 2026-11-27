@@ -856,7 +856,10 @@ final class YamlMappingParserTest extends TestCase
      */
     public static function provideParsePicksTheMergeKeyParserOnlyForAPlainMergeKeyCases(): iterable
     {
-        yield 'a merge key' => ['yaml' => "<<: *a\n", 'expectedClass' => YamlMappingMergeKey::class];
+        yield 'a merge key' => [
+            'yaml' => "<<: *a\n",
+            'expectedClass' => YamlMappingMergeKey::class,
+        ];
 
         yield 'a merge key at the line end' => [
             'yaml' => <<<'YAML'
@@ -872,9 +875,15 @@ final class YamlMappingParserTest extends TestCase
             'expectedClass' => YamlMappingMergeKey::class,
         ];
 
-        yield 'a space in front of the colon' => ['yaml' => "<< : *a\n", 'expectedClass' => YamlMappingMergeKey::class];
+        yield 'a space in front of the colon' => [
+            'yaml' => "<< : *a\n",
+            'expectedClass' => YamlMappingMergeKey::class,
+        ];
 
-        yield 'an indented merge key' => ['yaml' => "  <<: *a\n", 'expectedClass' => YamlMappingMergeKey::class];
+        yield 'an indented merge key' => [
+            'yaml' => "  <<: *a\n",
+            'expectedClass' => YamlMappingMergeKey::class,
+        ];
 
         yield 'a merge key behind a comment line' => [
             'yaml' => <<<'YAML'
@@ -885,17 +894,35 @@ final class YamlMappingParserTest extends TestCase
             'expectedClass' => YamlMappingMergeKey::class,
         ];
 
-        yield 'a third "<"' => ['yaml' => "<<<: a\n", 'expectedClass' => YamlMappingKeyValuePair::class];
+        yield 'a third "<"' => [
+            'yaml' => "<<<: a\n",
+            'expectedClass' => YamlMappingKeyValuePair::class,
+        ];
 
-        yield 'a character in front' => ['yaml' => "a<<: b\n", 'expectedClass' => YamlMappingKeyValuePair::class];
+        yield 'a character in front' => [
+            'yaml' => "a<<: b\n",
+            'expectedClass' => YamlMappingKeyValuePair::class,
+        ];
 
-        yield 'a glued colon' => ['yaml' => "<<:x: y\n", 'expectedClass' => YamlMappingKeyValuePair::class];
+        yield 'a glued colon' => [
+            'yaml' => "<<:x: y\n",
+            'expectedClass' => YamlMappingKeyValuePair::class,
+        ];
 
-        yield 'a single-quoted key' => ['yaml' => "'<<': *a\n", 'expectedClass' => YamlMappingKeyValuePair::class];
+        yield 'a single-quoted key' => [
+            'yaml' => "'<<': *a\n",
+            'expectedClass' => YamlMappingKeyValuePair::class,
+        ];
 
-        yield 'a double-quoted key' => ['yaml' => "\"<<\": *a\n", 'expectedClass' => YamlMappingKeyValuePair::class];
+        yield 'a double-quoted key' => [
+            'yaml' => "\"<<\": *a\n",
+            'expectedClass' => YamlMappingKeyValuePair::class,
+        ];
 
-        yield 'a tagged key' => ['yaml' => "!!str <<: *a\n", 'expectedClass' => YamlMappingKeyValuePair::class];
+        yield 'a tagged key' => [
+            'yaml' => "!!str <<: *a\n",
+            'expectedClass' => YamlMappingKeyValuePair::class,
+        ];
     }
 
     /**
@@ -959,7 +986,11 @@ final class YamlMappingParserTest extends TestCase
             'expectedIndentation' => 4,
         ];
 
-        yield 'a root collection' => ['firstIndent' => 0, 'options' => [], 'expectedIndentation' => 2];
+        yield 'a root collection' => [
+            'firstIndent' => 0,
+            'options' => [],
+            'expectedIndentation' => 2,
+        ];
     }
 
     public function testParseGivesACollectionWithoutEntriesTheDefaultIndentation(): void

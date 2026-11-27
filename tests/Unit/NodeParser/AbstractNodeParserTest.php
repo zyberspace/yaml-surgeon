@@ -990,13 +990,25 @@ final class AbstractNodeParserTest extends TestCase
      */
     public static function provideCreateLazyYamlNodeReadsNoAnchorCases(): iterable
     {
-        yield 'a lone indicator names nothing' => ['yaml' => '&', 'expectedParseYaml' => '&'];
+        yield 'a lone indicator names nothing' => [
+            'yaml' => '&',
+            'expectedParseYaml' => '&',
+        ];
 
-        yield 'a flow indicator behind it names nothing' => ['yaml' => '&,base', 'expectedParseYaml' => '&,base'];
+        yield 'a flow indicator behind it names nothing' => [
+            'yaml' => '&,base',
+            'expectedParseYaml' => '&,base',
+        ];
 
-        yield 'the indicator has to open the region' => ['yaml' => 'x &base', 'expectedParseYaml' => 'x &base'];
+        yield 'the indicator has to open the region' => [
+            'yaml' => 'x &base',
+            'expectedParseYaml' => 'x &base',
+        ];
 
-        yield 'blank lines in front of no anchor' => ['yaml' => "\n\n  bar", 'expectedParseYaml' => "\n\n  bar"];
+        yield 'blank lines in front of no anchor' => [
+            'yaml' => "\n\n  bar",
+            'expectedParseYaml' => "\n\n  bar",
+        ];
     }
 
     public function testFindParserForYamlDetectsThroughAnAnchor(): void
@@ -1197,9 +1209,13 @@ final class AbstractNodeParserTest extends TestCase
      */
     public static function provideCreateLazyYamlNodeKeepsTheCommentAboveBothPropertiesCases(): iterable
     {
-        yield 'the anchor first' => ['yaml' => "# c\n&a !Foo bar"];
+        yield 'the anchor first' => [
+            'yaml' => "# c\n&a !Foo bar",
+        ];
 
-        yield 'the tag first' => ['yaml' => "# c\n!Foo &a bar"];
+        yield 'the tag first' => [
+            'yaml' => "# c\n!Foo &a bar",
+        ];
     }
 
     #[DataProvider('provideCreateLazyYamlNodeThrowsOnACommentLineBetweenTheTwoPropertiesCases')]
@@ -1313,9 +1329,13 @@ final class AbstractNodeParserTest extends TestCase
      */
     public static function provideCreateLazyYamlNodeGivesTheFirstEntryTheCommentLinesBelowATagCases(): iterable
     {
-        yield 'a mapping' => ['nodeClass' => YamlMapping::class];
+        yield 'a mapping' => [
+            'nodeClass' => YamlMapping::class,
+        ];
 
-        yield 'a sequence' => ['nodeClass' => YamlSequence::class];
+        yield 'a sequence' => [
+            'nodeClass' => YamlSequence::class,
+        ];
     }
 
     public function testCreateLazyYamlNodeHandsTheTagToTheParserItPicks(): void
@@ -1625,11 +1645,20 @@ final class AbstractNodeParserTest extends TestCase
             'expectedParseYaml' => "!<tag:yaml.org\n  bar",
         ];
 
-        yield 'the indicator has to open the region' => ['yaml' => 'x !Foo', 'expectedParseYaml' => 'x !Foo'];
+        yield 'the indicator has to open the region' => [
+            'yaml' => 'x !Foo',
+            'expectedParseYaml' => 'x !Foo',
+        ];
 
-        yield 'blank lines in front of no tag' => ['yaml' => "\n\n  bar", 'expectedParseYaml' => "\n\n  bar"];
+        yield 'blank lines in front of no tag' => [
+            'yaml' => "\n\n  bar",
+            'expectedParseYaml' => "\n\n  bar",
+        ];
 
-        yield 'comment lines in front of no tag' => ['yaml' => "# c\nbar", 'expectedParseYaml' => "# c\nbar"];
+        yield 'comment lines in front of no tag' => [
+            'yaml' => "# c\nbar",
+            'expectedParseYaml' => "# c\nbar",
+        ];
     }
 
     public function testCreateLazyYamlNodeCutsTheNonSpecificTag(): void

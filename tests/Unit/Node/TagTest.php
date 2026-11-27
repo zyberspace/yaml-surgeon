@@ -28,19 +28,33 @@ final class TagTest extends TestCase
      */
     public static function provideValidNameCases(): iterable
     {
-        yield 'the tag of `a: !!str 1`' => ['name' => '!!str'];
+        yield 'the tag of `a: !!str 1`' => [
+            'name' => '!!str',
+        ];
 
-        yield 'a custom tag' => ['name' => '!Foo'];
+        yield 'a custom tag' => [
+            'name' => '!Foo',
+        ];
 
-        yield 'a named handle' => ['name' => '!e!Foo'];
+        yield 'a named handle' => [
+            'name' => '!e!Foo',
+        ];
 
-        yield 'the non-specific tag' => ['name' => '!'];
+        yield 'the non-specific tag' => [
+            'name' => '!',
+        ];
 
-        yield 'a verbatim tag' => ['name' => '!<tag:yaml.org,2002:str>'];
+        yield 'a verbatim tag' => [
+            'name' => '!<tag:yaml.org,2002:str>',
+        ];
 
-        yield 'a verbatim tag holding a single character' => ['name' => '!<x>'];
+        yield 'a verbatim tag holding a single character' => [
+            'name' => '!<x>',
+        ];
 
-        yield 'a Symfony PHP tag' => ['name' => '!php/const'];
+        yield 'a Symfony PHP tag' => [
+            'name' => '!php/const',
+        ];
 
         yield 'the colon spelling of a Symfony PHP tag, which greedy lexing swallows whole' => [
             'name' => '!php/const:App\Foo::BAR',

@@ -160,9 +160,15 @@ final class YamlMappingDumperTest extends TestCase
      */
     public static function provideDumpWritesAnEmptyMappingInFlowStyleCases(): iterable
     {
-        yield 'at the start of a line' => ['column' => 0, 'expectedChunks' => ['  {}']];
+        yield 'at the start of a line' => [
+            'column' => 0,
+            'expectedChunks' => ['  {}'],
+        ];
 
-        yield 'behind an indicator' => ['column' => 2, 'expectedChunks' => ['{}']];
+        yield 'behind an indicator' => [
+            'column' => 2,
+            'expectedChunks' => ['{}'],
+        ];
     }
 
     public function testDumpRegeneratesAChangedMapping(): void

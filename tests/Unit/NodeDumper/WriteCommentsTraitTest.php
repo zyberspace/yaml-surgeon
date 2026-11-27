@@ -254,7 +254,11 @@ final class WriteCommentsTraitTest extends TestCase
      */
     public static function provideIsLineCommentInSourceCases(): iterable
     {
-        yield 'comment line first' => ['yaml' => "  # c\n  v\n", 'region' => [0, 10], 'expectedInSource' => true];
+        yield 'comment line first' => [
+            'yaml' => "  # c\n  v\n",
+            'region' => [0, 10],
+            'expectedInSource' => true,
+        ];
 
         yield 'blank line in front of the comment line' => [
             'yaml' => "\n  # c\n  v\n",
@@ -262,9 +266,17 @@ final class WriteCommentsTraitTest extends TestCase
             'expectedInSource' => true,
         ];
 
-        yield 'content first' => ['yaml' => "  v # c\n", 'region' => [0, 8], 'expectedInSource' => false];
+        yield 'content first' => [
+            'yaml' => "  v # c\n",
+            'region' => [0, 8],
+            'expectedInSource' => false,
+        ];
 
-        yield 'nothing but blank lines' => ['yaml' => "\n  \n", 'region' => [0, 4], 'expectedInSource' => false];
+        yield 'nothing but blank lines' => [
+            'yaml' => "\n  \n",
+            'region' => [0, 4],
+            'expectedInSource' => false,
+        ];
     }
 
     #[DataProvider('provideIsTrailingCommentInSourceCases')]
@@ -353,7 +365,12 @@ final class WriteCommentsTraitTest extends TestCase
             'expectedInSource' => false,
         ];
 
-        yield 'no comment at all' => ['yaml' => 'v', 'text' => 'v', 'leadingSpaces' => 0, 'expectedInSource' => false];
+        yield 'no comment at all' => [
+            'yaml' => 'v',
+            'text' => 'v',
+            'leadingSpaces' => 0,
+            'expectedInSource' => false,
+        ];
     }
 
     #[DataProvider('provideBreakLineInFrontCases')]

@@ -132,9 +132,15 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
      */
     public static function provideDumpRegeneratesAChangedOrForcedItemCases(): iterable
     {
-        yield 'changed' => ['forceRecreate' => false, 'wasChanged' => true];
+        yield 'changed' => [
+            'forceRecreate' => false,
+            'wasChanged' => true,
+        ];
 
-        yield 'forced' => ['forceRecreate' => true, 'wasChanged' => false];
+        yield 'forced' => [
+            'forceRecreate' => true,
+            'wasChanged' => false,
+        ];
     }
 
     public function testDumpMovesItsLinesByAsManyColumnsAsTheNearestBlockCollection(): void
@@ -969,7 +975,10 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
      */
     public static function provideDumpDropsTheLineBreakAtTheEndOfTheValueCases(): iterable
     {
-        yield 'line feed' => ['valueChunks' => ["plain\n"], 'expectedChunks' => [' ', 'plain', '']];
+        yield 'line feed' => [
+            'valueChunks' => ["plain\n"],
+            'expectedChunks' => [' ', 'plain', ''],
+        ];
 
         yield 'carriage return and line feed' => [
             'valueChunks' => ["plain\r\n"],
@@ -981,7 +990,10 @@ final class YamlFlowSequenceItemDumperTest extends TestCase
             'expectedChunks' => [' ', "foo\n", '  bar', ''],
         ];
 
-        yield 'no chunk at all' => ['valueChunks' => [], 'expectedChunks' => [' ', '', '']];
+        yield 'no chunk at all' => [
+            'valueChunks' => [],
+            'expectedChunks' => [' ', '', ''],
+        ];
     }
 
     /**

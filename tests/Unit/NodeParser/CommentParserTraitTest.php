@@ -512,18 +512,30 @@ final class CommentParserTraitTest extends TestCase
      */
     public static function provideReadBlankLinesInFrontCases(): iterable
     {
-        yield 'no blank line' => ['yaml' => "a: 1\n", 'expectedBlankLines' => ''];
+        yield 'no blank line' => [
+            'yaml' => "a: 1\n",
+            'expectedBlankLines' => '',
+        ];
 
         yield 'blank lines in front of a comment' => [
             'yaml' => "\n  \n# c\n\na: 1\n",
             'expectedBlankLines' => "\n  \n",
         ];
 
-        yield 'carriage returns' => ['yaml' => "\r\n\r\na: 1\r\n", 'expectedBlankLines' => "\r\n\r\n"];
+        yield 'carriage returns' => [
+            'yaml' => "\r\n\r\na: 1\r\n",
+            'expectedBlankLines' => "\r\n\r\n",
+        ];
 
-        yield 'spaces without a line break' => ['yaml' => "\n  ", 'expectedBlankLines' => "\n"];
+        yield 'spaces without a line break' => [
+            'yaml' => "\n  ",
+            'expectedBlankLines' => "\n",
+        ];
 
-        yield 'an empty YAML string' => ['yaml' => '', 'expectedBlankLines' => ''];
+        yield 'an empty YAML string' => [
+            'yaml' => '',
+            'expectedBlankLines' => '',
+        ];
     }
 
     public function testStripLineCommentKeepsAnUnboundedRegionUnbounded(): void

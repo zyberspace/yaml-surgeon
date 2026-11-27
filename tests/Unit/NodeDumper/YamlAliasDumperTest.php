@@ -93,9 +93,15 @@ final class YamlAliasDumperTest extends TestCase
      */
     public static function provideDumpRegeneratesTheAliasFromItsNameCases(): iterable
     {
-        yield 'changed' => ['forceRecreate' => false, 'wasChanged' => true];
+        yield 'changed' => [
+            'forceRecreate' => false,
+            'wasChanged' => true,
+        ];
 
-        yield 'forced' => ['forceRecreate' => true, 'wasChanged' => false];
+        yield 'forced' => [
+            'forceRecreate' => true,
+            'wasChanged' => false,
+        ];
     }
 
     public function testDumpLeavesTheCommentsToTheNodeAroundIt(): void

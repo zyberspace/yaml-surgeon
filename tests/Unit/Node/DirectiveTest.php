@@ -28,13 +28,21 @@ final class DirectiveTest extends TestCase
      */
     public static function provideValidTextCases(): iterable
     {
-        yield 'a version' => ['text' => '%YAML 1.2'];
+        yield 'a version' => [
+            'text' => '%YAML 1.2',
+        ];
 
-        yield 'a tag handle' => ['text' => '%TAG !app! tag:example.com,2026:'];
+        yield 'a tag handle' => [
+            'text' => '%TAG !app! tag:example.com,2026:',
+        ];
 
-        yield 'a reserved directive with several spaces' => ['text' => '%FOO  bar baz'];
+        yield 'a reserved directive with several spaces' => [
+            'text' => '%FOO  bar baz',
+        ];
 
-        yield 'a "#" sign without a space in front of it' => ['text' => '%TAG !a! tag:a.com,2026:#'];
+        yield 'a "#" sign without a space in front of it' => [
+            'text' => '%TAG !a! tag:a.com,2026:#',
+        ];
     }
 
     public function testDefaultValues(): void
@@ -103,11 +111,17 @@ final class DirectiveTest extends TestCase
      */
     public static function provideWithBlankLinesBeforeCases(): iterable
     {
-        yield 'no blank lines' => ['blankLines' => 0];
+        yield 'no blank lines' => [
+            'blankLines' => 0,
+        ];
 
-        yield 'one blank line' => ['blankLines' => 1];
+        yield 'one blank line' => [
+            'blankLines' => 1,
+        ];
 
-        yield 'two blank lines' => ['blankLines' => 2];
+        yield 'two blank lines' => [
+            'blankLines' => 2,
+        ];
     }
 
     #[DataProvider('provideInvalidTextCases')]

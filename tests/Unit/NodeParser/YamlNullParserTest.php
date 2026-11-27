@@ -282,11 +282,23 @@ final class YamlNullParserTest extends TestCase
      */
     public static function provideParseFillsTheFormatCases(): iterable
     {
-        yield 'empty value' => ['yaml' => '', 'expectedType' => NullType::EMPTY, 'expectedLetterCase' => null];
+        yield 'empty value' => [
+            'yaml' => '',
+            'expectedType' => NullType::EMPTY,
+            'expectedLetterCase' => null,
+        ];
 
-        yield 'only whitespace' => ['yaml' => '  ', 'expectedType' => NullType::EMPTY, 'expectedLetterCase' => null];
+        yield 'only whitespace' => [
+            'yaml' => '  ',
+            'expectedType' => NullType::EMPTY,
+            'expectedLetterCase' => null,
+        ];
 
-        yield 'tilde' => ['yaml' => '~', 'expectedType' => NullType::TILDE, 'expectedLetterCase' => null];
+        yield 'tilde' => [
+            'yaml' => '~',
+            'expectedType' => NullType::TILDE,
+            'expectedLetterCase' => null,
+        ];
 
         yield 'lowercase null' => [
             'yaml' => 'null',
@@ -409,12 +421,20 @@ final class YamlNullParserTest extends TestCase
      */
     public static function provideParseReadsEveryNullSpellingCases(): iterable
     {
-        yield 'an empty YAML string' => ['yaml' => ''];
+        yield 'an empty YAML string' => [
+            'yaml' => '',
+        ];
 
-        yield 'the tilde' => ['yaml' => '~'];
+        yield 'the tilde' => [
+            'yaml' => '~',
+        ];
 
-        yield 'the word' => ['yaml' => 'null'];
+        yield 'the word' => [
+            'yaml' => 'null',
+        ];
 
-        yield 'the word in a casing the core schema does not list' => ['yaml' => 'nUlL'];
+        yield 'the word in a casing the core schema does not list' => [
+            'yaml' => 'nUlL',
+        ];
     }
 }

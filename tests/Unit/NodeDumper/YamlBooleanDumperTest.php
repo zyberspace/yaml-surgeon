@@ -88,13 +88,29 @@ final class YamlBooleanDumperTest extends TestCase
      */
     public static function provideDumpRegeneratesTheBooleanCases(): iterable
     {
-        yield 'lowercase true' => ['data' => true, 'letterCase' => LetterCase::LOWERCASE, 'expectedYaml' => 'true'];
+        yield 'lowercase true' => [
+            'data' => true,
+            'letterCase' => LetterCase::LOWERCASE,
+            'expectedYaml' => 'true',
+        ];
 
-        yield 'capitalized true' => ['data' => true, 'letterCase' => LetterCase::CAPITALIZED, 'expectedYaml' => 'True'];
+        yield 'capitalized true' => [
+            'data' => true,
+            'letterCase' => LetterCase::CAPITALIZED,
+            'expectedYaml' => 'True',
+        ];
 
-        yield 'uppercase true' => ['data' => true, 'letterCase' => LetterCase::UPPERCASE, 'expectedYaml' => 'TRUE'];
+        yield 'uppercase true' => [
+            'data' => true,
+            'letterCase' => LetterCase::UPPERCASE,
+            'expectedYaml' => 'TRUE',
+        ];
 
-        yield 'lowercase false' => ['data' => false, 'letterCase' => LetterCase::LOWERCASE, 'expectedYaml' => 'false'];
+        yield 'lowercase false' => [
+            'data' => false,
+            'letterCase' => LetterCase::LOWERCASE,
+            'expectedYaml' => 'false',
+        ];
 
         yield 'capitalized false' => [
             'data' => false,
@@ -102,7 +118,11 @@ final class YamlBooleanDumperTest extends TestCase
             'expectedYaml' => 'False',
         ];
 
-        yield 'uppercase false' => ['data' => false, 'letterCase' => LetterCase::UPPERCASE, 'expectedYaml' => 'FALSE'];
+        yield 'uppercase false' => [
+            'data' => false,
+            'letterCase' => LetterCase::UPPERCASE,
+            'expectedYaml' => 'FALSE',
+        ];
     }
 
     public function testDumpRegeneratesAChangedBoolean(): void

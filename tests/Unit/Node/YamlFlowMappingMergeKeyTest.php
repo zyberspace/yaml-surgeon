@@ -59,11 +59,17 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
      */
     public static function provideSettingDataWithInvalidDataThrowsErrorCases(): iterable
     {
-        yield 'string' => ['data' => 'A string'];
+        yield 'string' => [
+            'data' => 'A string',
+        ];
 
-        yield 'null' => ['data' => null];
+        yield 'null' => [
+            'data' => null,
+        ];
 
-        yield 'array of nodes' => ['data' => [self::createStub(YamlNode::class)]];
+        yield 'array of nodes' => [
+            'data' => [self::createStub(YamlNode::class)],
+        ];
     }
 
     public function testChangingTheValueMarksTheNodeAsChanged(): void
@@ -123,9 +129,13 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
      */
     public static function provideAQuotedKeyTypeThrowsErrorCases(): iterable
     {
-        yield 'single-quoted' => ['keyType' => StringType::SINGLE_QUOTED];
+        yield 'single-quoted' => [
+            'keyType' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'double-quoted' => ['keyType' => StringType::DOUBLE_QUOTED];
+        yield 'double-quoted' => [
+            'keyType' => StringType::DOUBLE_QUOTED,
+        ];
     }
 
     public function testACollectionIsMergedItself(): void
@@ -161,13 +171,21 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
      */
     public static function provideAnAliasIsMergedAsTheNodeItPointsAtCases(): iterable
     {
-        yield 'block mapping' => ['class' => YamlMapping::class];
+        yield 'block mapping' => [
+            'class' => YamlMapping::class,
+        ];
 
-        yield 'flow mapping' => ['class' => YamlFlowMapping::class];
+        yield 'flow mapping' => [
+            'class' => YamlFlowMapping::class,
+        ];
 
-        yield 'block sequence' => ['class' => YamlSequence::class];
+        yield 'block sequence' => [
+            'class' => YamlSequence::class,
+        ];
 
-        yield 'flow sequence' => ['class' => YamlFlowSequence::class];
+        yield 'flow sequence' => [
+            'class' => YamlFlowSequence::class,
+        ];
     }
 
     public function testAWrittenSequenceListsTheCollectionsToMerge(): void
@@ -231,9 +249,13 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
      */
     public static function provideAnItemThatIsNoCollectionThrowsErrorCases(): iterable
     {
-        yield 'string' => ['class' => YamlString::class];
+        yield 'string' => [
+            'class' => YamlString::class,
+        ];
 
-        yield 'null' => ['class' => YamlNull::class];
+        yield 'null' => [
+            'class' => YamlNull::class,
+        ];
     }
 
     public function testAnItemThatPointsAtNoCollectionThrowsError(): void
@@ -274,9 +296,13 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
      */
     public static function provideAValueThatIsNoCollectionThrowsErrorCases(): iterable
     {
-        yield 'string' => ['class' => YamlString::class];
+        yield 'string' => [
+            'class' => YamlString::class,
+        ];
 
-        yield 'null, which an empty value is too' => ['class' => YamlNull::class];
+        yield 'null, which an empty value is too' => [
+            'class' => YamlNull::class,
+        ];
     }
 
     public function testAnAliasThatPointsAtNoCollectionThrowsError(): void
@@ -429,9 +455,13 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
      */
     public static function provideABlockCollectionWithAnEmptySourceIsAcceptedCases(): iterable
     {
-        yield 'block mapping' => ['class' => YamlMapping::class];
+        yield 'block mapping' => [
+            'class' => YamlMapping::class,
+        ];
 
-        yield 'block sequence' => ['class' => YamlSequence::class];
+        yield 'block sequence' => [
+            'class' => YamlSequence::class,
+        ];
     }
 
     public function testAFormatOfAnotherClassThrows(): void

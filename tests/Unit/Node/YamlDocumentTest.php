@@ -99,9 +99,15 @@ final class YamlDocumentTest extends TestCase
      */
     public static function provideChangingAMarkerPropertyMarksTheDocumentAsChangedCases(): iterable
     {
-        yield 'directives' => ['property' => 'directives', 'value' => [new Directive('%YAML 1.2')]];
+        yield 'directives' => [
+            'property' => 'directives',
+            'value' => [new Directive('%YAML 1.2')],
+        ];
 
-        yield 'start marker' => ['property' => 'hasStartMarker', 'value' => false];
+        yield 'start marker' => [
+            'property' => 'hasStartMarker',
+            'value' => false,
+        ];
 
         yield 'comment above the start marker' => [
             'property' => 'startMarkerLineComment',
@@ -113,7 +119,10 @@ final class YamlDocumentTest extends TestCase
             'value' => new TrailingComment('c'),
         ];
 
-        yield 'end marker' => ['property' => 'hasEndMarker', 'value' => false];
+        yield 'end marker' => [
+            'property' => 'hasEndMarker',
+            'value' => false,
+        ];
 
         yield 'comment behind the end marker' => [
             'property' => 'endMarkerTrailingComment',
@@ -408,19 +417,29 @@ final class YamlDocumentTest extends TestCase
      */
     public static function provideDirectivesThatCanShareADocumentCases(): iterable
     {
-        yield 'version 1.2' => ['directives' => ['%YAML 1.2']];
+        yield 'version 1.2' => [
+            'directives' => ['%YAML 1.2'],
+        ];
 
-        yield 'version 1.1, which YAML 1.2 reads too' => ['directives' => ['%YAML 1.1']];
+        yield 'version 1.1, which YAML 1.2 reads too' => [
+            'directives' => ['%YAML 1.1'],
+        ];
 
-        yield 'a later minor version' => ['directives' => ['%YAML 1.3']];
+        yield 'a later minor version' => [
+            'directives' => ['%YAML 1.3'],
+        ];
 
-        yield 'the directive OpenCV writes, which names no version' => ['directives' => ['%YAML:1.0', '%YAML:1.0']];
+        yield 'the directive OpenCV writes, which names no version' => [
+            'directives' => ['%YAML:1.0', '%YAML:1.0'],
+        ];
 
         yield 'a version and two handles' => [
             'directives' => ['%YAML 1.2', '%TAG !a! tag:a.com,2026:', '%TAG !b! tag:a.com,2026:'],
         ];
 
-        yield 'unknown directives' => ['directives' => ['%FOO  bar baz', '%FOO  bar baz']];
+        yield 'unknown directives' => [
+            'directives' => ['%FOO  bar baz', '%FOO  bar baz'],
+        ];
     }
 
     /**
@@ -774,13 +793,25 @@ final class YamlDocumentTest extends TestCase
      */
     public static function provideFindAnchoredNodeTakesTheLastAnchorInFrontOfThePathCases(): iterable
     {
-        yield 'a path behind both anchors' => ['path' => [0, 0, 2], 'expectedNode' => 'second'];
+        yield 'a path behind both anchors' => [
+            'path' => [0, 0, 2],
+            'expectedNode' => 'second',
+        ];
 
-        yield 'a path inside the node of the second anchor' => ['path' => [0, 0, 1, 0], 'expectedNode' => 'second'];
+        yield 'a path inside the node of the second anchor' => [
+            'path' => [0, 0, 1, 0],
+            'expectedNode' => 'second',
+        ];
 
-        yield 'a path inside the node of the first anchor' => ['path' => [0, 0, 0, 3], 'expectedNode' => 'first'];
+        yield 'a path inside the node of the first anchor' => [
+            'path' => [0, 0, 0, 3],
+            'expectedNode' => 'first',
+        ];
 
-        yield 'a path above both anchors' => ['path' => [0, 0], 'expectedNode' => null];
+        yield 'a path above both anchors' => [
+            'path' => [0, 0],
+            'expectedNode' => null,
+        ];
     }
 
     public function testFindAnchoredNodeFindsTheAnchorOfTheRootNode(): void

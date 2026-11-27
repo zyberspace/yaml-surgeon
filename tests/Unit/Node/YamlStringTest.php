@@ -44,15 +44,21 @@ final class YamlStringTest extends TestCase
     }
 
     /**
-     * @return iterable<array{0: mixed}>
+     * @return iterable<string, array{nonStringValue: mixed}>
      */
     public static function provideNonStringDataThrowsErrorCases(): iterable
     {
-        yield [23];
+        yield 'integer' => [
+            'nonStringValue' => 23,
+        ];
 
-        yield [24.0];
+        yield 'float' => [
+            'nonStringValue' => 24.0,
+        ];
 
-        yield [new \stdClass()];
+        yield 'object' => [
+            'nonStringValue' => new \stdClass(),
+        ];
     }
 
     #[DataProvider('provideAStringBuiltInCodeGetsTheQuotingItNeedsCases')]
@@ -68,11 +74,20 @@ final class YamlStringTest extends TestCase
      */
     public static function provideAStringBuiltInCodeGetsTheQuotingItNeedsCases(): iterable
     {
-        yield 'plain text' => ['data' => 'Acme Store', 'expectedType' => StringType::PLAIN];
+        yield 'plain text' => [
+            'data' => 'Acme Store',
+            'expectedType' => StringType::PLAIN,
+        ];
 
-        yield 'text that reads as a boolean' => ['data' => 'true', 'expectedType' => StringType::SINGLE_QUOTED];
+        yield 'text that reads as a boolean' => [
+            'data' => 'true',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'text with a line break' => ['data' => "Acme\nStore", 'expectedType' => StringType::DOUBLE_QUOTED];
+        yield 'text with a line break' => [
+            'data' => "Acme\nStore",
+            'expectedType' => StringType::DOUBLE_QUOTED,
+        ];
     }
 
     public function testAStringBuiltInCodeLeavesItsParentUnchanged(): void
@@ -898,13 +913,25 @@ final class YamlStringTest extends TestCase
      */
     public static function provideRemovingTheTagQuotesAStringThatWouldReadAsAnotherTypeCases(): iterable
     {
-        yield 'a float' => ['data' => '2.0', 'expectedType' => StringType::SINGLE_QUOTED];
+        yield 'a float' => [
+            'data' => '2.0',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'a boolean' => ['data' => 'true', 'expectedType' => StringType::SINGLE_QUOTED];
+        yield 'a boolean' => [
+            'data' => 'true',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'the empty string' => ['data' => '', 'expectedType' => StringType::SINGLE_QUOTED];
+        yield 'the empty string' => [
+            'data' => '',
+            'expectedType' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'a word' => ['data' => 'abc', 'expectedType' => StringType::PLAIN];
+        yield 'a word' => [
+            'data' => 'abc',
+            'expectedType' => StringType::PLAIN,
+        ];
     }
 
     public function testAFormatOfAnotherClassThrows(): void

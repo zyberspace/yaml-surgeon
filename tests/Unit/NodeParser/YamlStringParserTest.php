@@ -259,13 +259,21 @@ final class YamlStringParserTest extends TestCase
      */
     public static function provideSupportsALongLineCases(): iterable
     {
-        yield 'a plain scalar' => ['yaml' => str_repeat('a', 100_000)];
+        yield 'a plain scalar' => [
+            'yaml' => str_repeat('a', 100_000),
+        ];
 
-        yield 'a plain scalar with colons' => ['yaml' => str_repeat('a:b ', 25_000)];
+        yield 'a plain scalar with colons' => [
+            'yaml' => str_repeat('a:b ', 25_000),
+        ];
 
-        yield 'a double-quoted scalar with escapes' => ['yaml' => '"'.str_repeat('a\"', 50_000).'"'];
+        yield 'a double-quoted scalar with escapes' => [
+            'yaml' => '"'.str_repeat('a\"', 50_000).'"',
+        ];
 
-        yield 'a single-quoted scalar with escapes' => ['yaml' => "'".str_repeat("a''", 50_000)."'"];
+        yield 'a single-quoted scalar with escapes' => [
+            'yaml' => "'".str_repeat("a''", 50_000)."'",
+        ];
     }
 
     public function testWillReturn(): void
@@ -296,196 +304,196 @@ final class YamlStringParserTest extends TestCase
     }
 
     /**
-     * @return iterable<array{yaml: string, expectedData: string}>
+     * @return iterable<string, array{yaml: string, expectedData: string}>
      */
     public static function provideParseCases(): iterable
     {
-        yield [
+        yield 'plain scalar' => [
             'yaml' => 'foo',
             'expectedData' => 'foo',
         ];
 
-        yield [
+        yield 'plain scalar spanning lines' => [
             'yaml' => "This is a multiline string\nwith a newline\n",
             'expectedData' => 'This is a multiline string with a newline',
         ];
 
-        yield [
+        yield 'double-quoted scalar' => [
             'yaml' => '"foo"',
             'expectedData' => 'foo',
         ];
 
-        yield [
+        yield 'double-quoted scalar with a line break behind it' => [
             'yaml' => "\"foo\"\n",
             'expectedData' => 'foo',
         ];
 
-        yield [
+        yield 'double-quoted scalar with an escaped line feed between two words' => [
             'yaml' => '"This is a multiline string\nwith a newline"',
             'expectedData' => "This is a multiline string\nwith a newline",
         ];
 
-        yield [
+        yield 'single-quoted scalar' => [
             'yaml' => "'foo'",
             'expectedData' => 'foo',
         ];
 
-        yield [
+        yield 'single-quoted scalar with a line break behind it' => [
             'yaml' => "'foo'\n",
             'expectedData' => 'foo',
         ];
 
-        yield [
+        yield 'backslash and n in a single-quoted scalar' => [
             'yaml' => "'This is a multiline string\\nwith a newline'",
             'expectedData' => 'This is a multiline string\nwith a newline',
         ];
 
-        yield [
+        yield 'two single quotes inside a single-quoted scalar' => [
             'yaml' => "'it''s'",
             'expectedData' => "it's",
         ];
 
-        yield [
+        yield 'single-quoted scalar holding one single quote' => [
             'yaml' => "''''",
             'expectedData' => "'",
         ];
 
-        yield [
+        yield 'empty single-quoted scalar' => [
             'yaml' => "''",
             'expectedData' => '',
         ];
 
-        yield [
+        yield 'backslashes in a single-quoted scalar' => [
             'yaml' => "'C:\\path\\to'",
             'expectedData' => 'C:\path\to',
         ];
 
-        yield [
+        yield 'two backslashes in a row in a single-quoted scalar' => [
             'yaml' => "'a\\\\b'",
             'expectedData' => 'a\\\b',
         ];
 
-        yield [
+        yield 'escaped null' => [
             'yaml' => '"a\0b"',
             'expectedData' => "a\0b",
         ];
 
-        yield [
+        yield 'escaped bell' => [
             'yaml' => '"a\ab"',
             'expectedData' => "a\x07b",
         ];
 
-        yield [
+        yield 'escaped backspace' => [
             'yaml' => '"a\bb"',
             'expectedData' => "a\x08b",
         ];
 
-        yield [
+        yield 'escaped tab' => [
             'yaml' => '"a\tb"',
             'expectedData' => "a\tb",
         ];
 
-        yield [
+        yield 'backslash in front of a tab character' => [
             'yaml' => "\"a\\\tb\"",
             'expectedData' => "a\tb",
         ];
 
-        yield [
+        yield 'escaped line feed' => [
             'yaml' => '"a\nb"',
             'expectedData' => "a\nb",
         ];
 
-        yield [
+        yield 'escaped vertical tab' => [
             'yaml' => '"a\vb"',
             'expectedData' => "a\x0Bb",
         ];
 
-        yield [
+        yield 'escaped form feed' => [
             'yaml' => '"a\fb"',
             'expectedData' => "a\x0Cb",
         ];
 
-        yield [
+        yield 'escaped carriage return' => [
             'yaml' => '"a\rb"',
             'expectedData' => "a\rb",
         ];
 
-        yield [
+        yield 'escaped escape character' => [
             'yaml' => '"a\eb"',
             'expectedData' => "a\x1Bb",
         ];
 
-        yield [
+        yield 'escaped space' => [
             'yaml' => '"a\ b"',
             'expectedData' => 'a b',
         ];
 
-        yield [
+        yield 'escaped double quote' => [
             'yaml' => '"a\"b"',
             'expectedData' => 'a"b',
         ];
 
-        yield [
+        yield 'escaped slash' => [
             'yaml' => '"a\/b"',
             'expectedData' => 'a/b',
         ];
 
-        yield [
+        yield 'escaped backslash' => [
             'yaml' => '"a\\\b"',
             'expectedData' => 'a\b',
         ];
 
-        yield [
+        yield 'escaped next line' => [
             'yaml' => '"a\Nb"',
             'expectedData' => "a\u{0085}b",
         ];
 
-        yield [
+        yield 'escaped non-breaking space' => [
             'yaml' => '"a\_b"',
             'expectedData' => "a\u{00A0}b",
         ];
 
-        yield [
+        yield 'escaped line separator' => [
             'yaml' => '"a\Lb"',
             'expectedData' => "a\u{2028}b",
         ];
 
-        yield [
+        yield 'escaped paragraph separator' => [
             'yaml' => '"a\Pb"',
             'expectedData' => "a\u{2029}b",
         ];
 
-        yield [
+        yield 'escaped 8-bit character' => [
             'yaml' => '"a\x41b"',
             'expectedData' => 'aAb',
         ];
 
-        yield [
+        yield 'escaped 16-bit character' => [
             'yaml' => '"a\u00e4b"',
             'expectedData' => "a\u{00E4}b",
         ];
 
-        yield [
+        yield 'character outside ASCII without an escape' => [
             'yaml' => '"aäb"',
             'expectedData' => "a\u{00E4}b",
         ];
 
-        yield [
+        yield 'escaped 32-bit character' => [
             'yaml' => '"a\U0001F600b"',
             'expectedData' => "a\u{1F600}b",
         ];
 
-        yield [
+        yield 'last character in front of the surrogates' => [
             'yaml' => '"a\uD7FFb"',
             'expectedData' => "a\u{D7FF}b",
         ];
 
-        yield [
+        yield 'first character behind the surrogates' => [
             'yaml' => '"a\uE000b"',
             'expectedData' => "a\u{E000}b",
         ];
 
-        yield [
+        yield 'last character of unicode' => [
             'yaml' => '"a\U0010FFFFb"',
             'expectedData' => "a\u{10FFFF}b",
         ];
@@ -510,12 +518,12 @@ final class YamlStringParserTest extends TestCase
             'expectedData' => "a\u{1F600}b",
         ];
 
-        yield [
+        yield 'plain scalar ending in a block scalar indicator' => [
             'yaml' => 'b |',
             'expectedData' => 'b |',
         ];
 
-        yield [
+        yield 'plain scalar holding quotes' => [
             'yaml' => 'a\'b"',
             'expectedData' => 'a\'b"',
         ];

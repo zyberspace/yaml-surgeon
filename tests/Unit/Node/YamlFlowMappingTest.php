@@ -87,7 +87,9 @@ final class YamlFlowMappingTest extends TestCase
             2 => self::createStub(YamlFlowMappingKeyValuePair::class),
         ]];
 
-        yield 'no key value pairs at all' => ['data' => ['foo', 'bar']];
+        yield 'no key value pairs at all' => [
+            'data' => ['foo', 'bar'],
+        ];
 
         yield 'one element that is not a key value pair' => ['data' => [
             self::createStub(YamlFlowMappingKeyValuePair::class),
@@ -95,7 +97,9 @@ final class YamlFlowMappingTest extends TestCase
             self::createStub(YamlFlowMappingKeyValuePair::class),
         ]];
 
-        yield 'the value instead of the key value pair' => ['data' => [self::createStub(YamlNode::class)]];
+        yield 'the value instead of the key value pair' => [
+            'data' => [self::createStub(YamlNode::class)],
+        ];
     }
 
     public function testReplacingTheDataWithSomethingThatIsNoArrayThrowsError(): void
@@ -816,9 +820,13 @@ final class YamlFlowMappingTest extends TestCase
      */
     public static function provideASequenceIsNotAskedForAStringKeyCases(): iterable
     {
-        yield 'block sequence' => ['class' => YamlSequence::class];
+        yield 'block sequence' => [
+            'class' => YamlSequence::class,
+        ];
 
-        yield 'flow sequence' => ['class' => YamlFlowSequence::class];
+        yield 'flow sequence' => [
+            'class' => YamlFlowSequence::class,
+        ];
     }
 
     public function testUnsettingAMergedKeyRemovesItFromTheCollectionItComesFrom(): void
@@ -1040,7 +1048,9 @@ final class YamlFlowMappingTest extends TestCase
             self::createStub(YamlFlowMappingKeyValuePair::class),
         ]];
 
-        yield 'no pair' => ['pairs' => []];
+        yield 'no pair' => [
+            'pairs' => [],
+        ];
     }
 
     public function testAMappingBuiltInCodeLeavesItsParentUnchanged(): void
@@ -1072,9 +1082,15 @@ final class YamlFlowMappingTest extends TestCase
      */
     public static function provideTheBracesAreKeptAsTheyAreCases(): iterable
     {
-        yield 'single pair without braces' => ['hasBraces' => false, 'pairCount' => 1];
+        yield 'single pair without braces' => [
+            'hasBraces' => false,
+            'pairCount' => 1,
+        ];
 
-        yield 'two pairs with braces' => ['hasBraces' => true, 'pairCount' => 2];
+        yield 'two pairs with braces' => [
+            'hasBraces' => true,
+            'pairCount' => 2,
+        ];
     }
 
     public function testSettingTheDataMakesTheNodeTheParentOfEveryEntry(): void
@@ -1135,13 +1151,21 @@ final class YamlFlowMappingTest extends TestCase
      */
     public static function provideABracelessMappingMovedOutOfAFlowSequenceGetsBracesCases(): iterable
     {
-        yield 'block mapping' => ['parentClass' => YamlMappingKeyValuePair::class];
+        yield 'block mapping' => [
+            'parentClass' => YamlMappingKeyValuePair::class,
+        ];
 
-        yield 'block sequence' => ['parentClass' => YamlSequenceItem::class];
+        yield 'block sequence' => [
+            'parentClass' => YamlSequenceItem::class,
+        ];
 
-        yield 'flow mapping' => ['parentClass' => YamlFlowMappingKeyValuePair::class];
+        yield 'flow mapping' => [
+            'parentClass' => YamlFlowMappingKeyValuePair::class,
+        ];
 
-        yield 'document' => ['parentClass' => YamlDocument::class];
+        yield 'document' => [
+            'parentClass' => YamlDocument::class,
+        ];
     }
 
     public function testABracelessMappingMovedIntoAnotherFlowSequenceKeepsItsFormat(): void

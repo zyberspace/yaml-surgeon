@@ -489,7 +489,10 @@ final class YamlSequenceItemParserTest extends TestCase
      */
     public static function provideParseCountsTheValueColumnFromTheColumnOfTheItemCases(): iterable
     {
-        yield 'an item behind an indicator' => ['yaml' => "- foo\n", 'expectedColumn' => 4];
+        yield 'an item behind an indicator' => [
+            'yaml' => "- foo\n",
+            'expectedColumn' => 4,
+        ];
 
         yield 'an item behind comment lines starts its own line' => [
             'yaml' => <<<'YAML'
@@ -688,9 +691,15 @@ final class YamlSequenceItemParserTest extends TestCase
      */
     public static function provideParseHandsTheCommentAboveTheTagToTheValueCases(): iterable
     {
-        yield 'a scalar' => ['valueNodeClass' => YamlString::class, 'valueYaml' => 'foo'];
+        yield 'a scalar' => [
+            'valueNodeClass' => YamlString::class,
+            'valueYaml' => 'foo',
+        ];
 
-        yield 'a block mapping' => ['valueNodeClass' => YamlMapping::class, 'valueYaml' => 'a: 1'];
+        yield 'a block mapping' => [
+            'valueNodeClass' => YamlMapping::class,
+            'valueYaml' => 'a: 1',
+        ];
     }
 
     /**
@@ -732,9 +741,13 @@ final class YamlSequenceItemParserTest extends TestCase
      */
     public static function provideParseHandsTheLineCommentToABlockCollectionThatOpensWithCommentsCases(): iterable
     {
-        yield 'block mapping' => ['valueNodeClass' => YamlMapping::class];
+        yield 'block mapping' => [
+            'valueNodeClass' => YamlMapping::class,
+        ];
 
-        yield 'block sequence' => ['valueNodeClass' => YamlSequence::class];
+        yield 'block sequence' => [
+            'valueNodeClass' => YamlSequence::class,
+        ];
     }
 
     /**

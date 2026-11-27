@@ -131,9 +131,15 @@ final class YamlSequenceItemDumperTest extends TestCase
      */
     public static function provideDumpRegeneratesAChangedOrForcedItemCases(): iterable
     {
-        yield 'changed' => ['forceRecreate' => false, 'wasChanged' => true];
+        yield 'changed' => [
+            'forceRecreate' => false,
+            'wasChanged' => true,
+        ];
 
-        yield 'forced' => ['forceRecreate' => true, 'wasChanged' => false];
+        yield 'forced' => [
+            'forceRecreate' => true,
+            'wasChanged' => false,
+        ];
     }
 
     /**
@@ -446,9 +452,13 @@ final class YamlSequenceItemDumperTest extends TestCase
      */
     public static function provideDumpWritesANewBlockCollectionBehindTheIndicatorCases(): iterable
     {
-        yield 'mapping' => ['valueClass' => YamlMapping::class];
+        yield 'mapping' => [
+            'valueClass' => YamlMapping::class,
+        ];
 
-        yield 'sequence' => ['valueClass' => YamlSequence::class];
+        yield 'sequence' => [
+            'valueClass' => YamlSequence::class,
+        ];
     }
 
     public function testDumpWritesAnEmptyBlockCollectionBehindTheIndicator(): void
@@ -803,7 +813,11 @@ final class YamlSequenceItemDumperTest extends TestCase
      */
     public static function provideDumpWritesABlockCollectionBehindItsPropertiesCases(): iterable
     {
-        yield 'short tag' => ['tagName' => '!', 'expectedIndent' => 6, 'expectedChunks' => ['  -', ' !', " a: 1\n"]];
+        yield 'short tag' => [
+            'tagName' => '!',
+            'expectedIndent' => 6,
+            'expectedChunks' => ['  -', ' !', " a: 1\n"],
+        ];
 
         yield 'long tag' => [
             'tagName' => '!!map',

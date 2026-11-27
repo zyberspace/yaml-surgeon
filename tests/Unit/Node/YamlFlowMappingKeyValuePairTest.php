@@ -97,23 +97,50 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         $wrongKey = 'YamlFlowMappingKeyValuePair key must be either an integer or a string.';
         $wrongValue = 'YamlFlowMappingKeyValuePair value must be a YamlNode.';
 
-        yield 'no array' => ['data' => 'A string', 'errorMessage' => $wrongShape];
+        yield 'no array' => [
+            'data' => 'A string',
+            'errorMessage' => $wrongShape,
+        ];
 
-        yield 'no list' => ['data' => ['foo' => 'bar'], 'errorMessage' => $wrongShape];
+        yield 'no list' => [
+            'data' => ['foo' => 'bar'],
+            'errorMessage' => $wrongShape,
+        ];
 
-        yield 'the value missing' => ['data' => ['foo'], 'errorMessage' => $wrongShape];
+        yield 'the value missing' => [
+            'data' => ['foo'],
+            'errorMessage' => $wrongShape,
+        ];
 
-        yield 'one element too many' => ['data' => ['foo', 'bar', 'too-many-values'], 'errorMessage' => $wrongShape];
+        yield 'one element too many' => [
+            'data' => ['foo', 'bar', 'too-many-values'],
+            'errorMessage' => $wrongShape,
+        ];
 
-        yield 'a float as the key' => ['data' => [0.4, 'bar'], 'errorMessage' => $wrongKey];
+        yield 'a float as the key' => [
+            'data' => [0.4, 'bar'],
+            'errorMessage' => $wrongKey,
+        ];
 
-        yield 'an object as the key' => ['data' => [new \stdClass(), 'bar'], 'errorMessage' => $wrongKey];
+        yield 'an object as the key' => [
+            'data' => [new \stdClass(), 'bar'],
+            'errorMessage' => $wrongKey,
+        ];
 
-        yield 'a string as the value' => ['data' => ['foo', 'bar'], 'errorMessage' => $wrongValue];
+        yield 'a string as the value' => [
+            'data' => ['foo', 'bar'],
+            'errorMessage' => $wrongValue,
+        ];
 
-        yield 'an integer as the value' => ['data' => ['foo', 57], 'errorMessage' => $wrongValue];
+        yield 'an integer as the value' => [
+            'data' => ['foo', 57],
+            'errorMessage' => $wrongValue,
+        ];
 
-        yield 'a float as the value' => ['data' => ['foo', 57.2], 'errorMessage' => $wrongValue];
+        yield 'a float as the value' => [
+            'data' => ['foo', 57.2],
+            'errorMessage' => $wrongValue,
+        ];
     }
 
     /**
@@ -583,9 +610,13 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
      */
     public static function provideABlockCollectionWithAnEmptySourceIsAcceptedCases(): iterable
     {
-        yield 'block mapping' => ['class' => YamlMapping::class];
+        yield 'block mapping' => [
+            'class' => YamlMapping::class,
+        ];
 
-        yield 'block sequence' => ['class' => YamlSequence::class];
+        yield 'block sequence' => [
+            'class' => YamlSequence::class,
+        ];
     }
 
     #[DataProvider('provideANewPairGetsTheKeyTypeItsKeyNeedsCases')]
@@ -608,7 +639,11 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
      */
     public static function provideANewPairGetsTheKeyTypeItsKeyNeedsCases(): iterable
     {
-        yield 'plain key' => ['key' => 'a', 'keyType' => StringType::PLAIN, 'expected' => StringType::PLAIN];
+        yield 'plain key' => [
+            'key' => 'a',
+            'keyType' => StringType::PLAIN,
+            'expected' => StringType::PLAIN,
+        ];
 
         yield 'key that reads as a boolean' => [
             'key' => 'true',
@@ -646,7 +681,11 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
             'expected' => StringType::DOUBLE_QUOTED,
         ];
 
-        yield 'integer key' => ['key' => 12, 'keyType' => StringType::SINGLE_QUOTED, 'expected' => StringType::PLAIN];
+        yield 'integer key' => [
+            'key' => 12,
+            'keyType' => StringType::SINGLE_QUOTED,
+            'expected' => StringType::PLAIN,
+        ];
 
         yield 'key with a comma' => [
             'key' => 'a, b',
@@ -700,13 +739,25 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
      */
     public static function provideARenamedKeyGetsTheKeyTypeItNeedsCases(): iterable
     {
-        yield 'plain key' => ['key' => 'b', 'expected' => StringType::PLAIN];
+        yield 'plain key' => [
+            'key' => 'b',
+            'expected' => StringType::PLAIN,
+        ];
 
-        yield 'key that reads as a number' => ['key' => '12', 'expected' => StringType::SINGLE_QUOTED];
+        yield 'key that reads as a number' => [
+            'key' => '12',
+            'expected' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'merge key spelling' => ['key' => '<<', 'expected' => StringType::SINGLE_QUOTED];
+        yield 'merge key spelling' => [
+            'key' => '<<',
+            'expected' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'integer key' => ['key' => 12, 'expected' => StringType::PLAIN];
+        yield 'integer key' => [
+            'key' => 12,
+            'expected' => StringType::PLAIN,
+        ];
     }
 
     public function testANewValueKeepsTheKeyType(): void

@@ -49,13 +49,17 @@ final class YamlNumberTest extends TestCase
     }
 
     /**
-     * @return iterable<array{0: mixed}>
+     * @return iterable<string, array{nonNumberValue: mixed}>
      */
     public static function provideNonNumberDataThrowsErrorCases(): iterable
     {
-        yield ['This is a string'];
+        yield 'string' => [
+            'nonNumberValue' => 'This is a string',
+        ];
 
-        yield [new \stdClass()];
+        yield 'object' => [
+            'nonNumberValue' => new \stdClass(),
+        ];
     }
 
     public function testChangingTheFormatMarksTheNumberAsChanged(): void

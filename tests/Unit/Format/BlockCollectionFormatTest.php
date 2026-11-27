@@ -28,11 +28,17 @@ final class BlockCollectionFormatTest extends TestCase
      */
     public static function provideValidValueCases(): iterable
     {
-        yield 'a sequence in the column of its key' => ['indentation' => 0];
+        yield 'a sequence in the column of its key' => [
+            'indentation' => 0,
+        ];
 
-        yield 'the default indentation' => ['indentation' => 2];
+        yield 'the default indentation' => [
+            'indentation' => 2,
+        ];
 
-        yield 'a deeper indentation' => ['indentation' => 4];
+        yield 'a deeper indentation' => [
+            'indentation' => 4,
+        ];
     }
 
     public function testDefaultValues(): void

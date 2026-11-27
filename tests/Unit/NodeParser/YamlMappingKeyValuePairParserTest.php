@@ -135,19 +135,19 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     }
 
     /**
-     * @return iterable<array{parent: null|YamlNode<mixed>}>
+     * @return iterable<string, array{parent: null|YamlNode<mixed>}>
      */
     public static function provideParseThrowsErrorIfParentIsNotAYamlMappingCases(): iterable
     {
-        yield [
+        yield 'no parent' => [
             'parent' => null,
         ];
 
-        yield [
+        yield 'a document as the parent' => [
             'parent' => self::createStub(YamlDocument::class),
         ];
 
-        yield [
+        yield 'another node as the parent' => [
             'parent' => self::createStub(YamlNode::class),
         ];
     }
@@ -655,15 +655,25 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
      */
     public static function provideParseThrowsErrorOnAColonInAnUnquotedValueCases(): iterable
     {
-        yield 'a plain value carrying a mapping colon' => ['yaml' => 'foo: a: b'];
+        yield 'a plain value carrying a mapping colon' => [
+            'yaml' => 'foo: a: b',
+        ];
 
-        yield 'behind an explicit key indicator, which starts nothing here' => ['yaml' => 'foo: ? a: b'];
+        yield 'behind an explicit key indicator, which starts nothing here' => [
+            'yaml' => 'foo: ? a: b',
+        ];
 
-        yield 'behind a sequence entry indicator, which starts nothing here either' => ['yaml' => 'foo: - a: b'];
+        yield 'behind a sequence entry indicator, which starts nothing here either' => [
+            'yaml' => 'foo: - a: b',
+        ];
 
-        yield 'in front of a comment' => ['yaml' => 'foo: a: b # c'];
+        yield 'in front of a comment' => [
+            'yaml' => 'foo: a: b # c',
+        ];
 
-        yield 'behind a \'#\' sign without a space in front, which opens no comment' => ['yaml' => 'foo: a#b: c'];
+        yield 'behind a \'#\' sign without a space in front, which opens no comment' => [
+            'yaml' => 'foo: a#b: c',
+        ];
     }
 
     #[DataProvider('provideParseKeepsTheColonOfAFlowCollectionValueCases')]
@@ -703,9 +713,15 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
      */
     public static function provideParseKeepsTheColonOfAFlowCollectionValueCases(): iterable
     {
-        yield 'a flow mapping' => ['yaml' => 'foo: {a: b}', 'expectedValueYaml' => '{a: b}'];
+        yield 'a flow mapping' => [
+            'yaml' => 'foo: {a: b}',
+            'expectedValueYaml' => '{a: b}',
+        ];
 
-        yield 'a flow sequence' => ['yaml' => 'foo: [a: b]', 'expectedValueYaml' => '[a: b]'];
+        yield 'a flow sequence' => [
+            'yaml' => 'foo: [a: b]',
+            'expectedValueYaml' => '[a: b]',
+        ];
     }
 
     #[DataProvider('provideParseKeepsTheColonOfACommentOrAQuotedScalarSpanningLinesCases')]
@@ -1102,7 +1118,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     }
 
     /**
-     * @return iterable<array{
+     * @return iterable<string, array{
      *     yaml: string,
      *     expectedKeyStartIndex: int,
      *     expectedKeyLength: int,
@@ -1112,7 +1128,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
      */
     public static function provideParseCases(): iterable
     {
-        yield [
+        yield 'a key with a space and no value behind its colon' => [
             'yaml' => 'foo: ',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 3,
@@ -1120,7 +1136,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 0,
         ];
 
-        yield [
+        yield 'a key with a value' => [
             'yaml' => 'foo: bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 3,
@@ -1129,7 +1145,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         ];
 
         // The colon is the last character of the first line, so there is no following character to look at
-        yield [
+        yield 'a key with nothing behind its colon' => [
             'yaml' => 'foo:',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 3,
@@ -1138,7 +1154,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         ];
 
         // The first line ends on a quote, which must not be read as the start of a quoted key
-        yield [
+        yield 'a key with a quoted value' => [
             'yaml' => "foo: 'bar'",
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 3,
@@ -1146,7 +1162,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 5,
         ];
 
-        yield [
+        yield 'a key holding spaces' => [
             'yaml' => 'key with spaces: bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 15,
@@ -1154,7 +1170,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a key with spaces in front of its colon' => [
             'yaml' => 'key with spaces  : bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 17,
@@ -1162,7 +1178,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a key holding tabs' => [
             'yaml' => "key\twith\ttabs: bar",
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 13,
@@ -1170,7 +1186,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a plain key holding a single quote' => [
             'yaml' => 'it\'s: bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 4,
@@ -1178,7 +1194,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a plain key and value holding double quotes' => [
             'yaml' => 'a"b: c"d',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 3,
@@ -1186,7 +1202,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'an indented key' => [
             'yaml' => '  foo:',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 5,
@@ -1194,7 +1210,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 0,
         ];
 
-        yield [
+        yield 'an indented single-quoted key holding a colon' => [
             'yaml' => '  \'f:oo\': bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 8,
@@ -1202,7 +1218,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a single-quoted key holding a colon' => [
             'yaml' => '\'f:oo\': bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 6,
@@ -1210,7 +1226,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a single-quoted key holding two single quotes and a colon' => [
             'yaml' => '\'f\'\'oo: bar\': baz',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 12,
@@ -1218,7 +1234,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a double-quoted key holding a colon, with spaces behind its own colon' => [
             'yaml' => '"fo:o":    bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 6,
@@ -1226,7 +1242,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a plain key holding backslashes' => [
             'yaml' => 'fo\\\o:    bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 5,
@@ -1234,7 +1250,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a plain key ending in a backslash' => [
             'yaml' => 'fo\: bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 3,
@@ -1242,7 +1258,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a double-quoted key holding an escaped backslash in front of a colon' => [
             'yaml' => '"fo\\\:o":    bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 8,
@@ -1250,7 +1266,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a key holding a colon without a space behind it' => [
             'yaml' => 'http://example.com/path: bar',
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 23,
@@ -1258,7 +1274,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             'expectedValueLength' => 3,
         ];
 
-        yield [
+        yield 'a tab behind the colon' => [
             'yaml' => "foo:\tbar",
             'expectedKeyStartIndex' => 0,
             'expectedKeyLength' => 3,
@@ -1409,9 +1425,15 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
      */
     public static function provideParseHandsTheCommentAboveTheTagToTheValueCases(): iterable
     {
-        yield 'a scalar' => ['valueNodeClass' => YamlString::class, 'valueYaml' => 'bar'];
+        yield 'a scalar' => [
+            'valueNodeClass' => YamlString::class,
+            'valueYaml' => 'bar',
+        ];
 
-        yield 'a block mapping' => ['valueNodeClass' => YamlMapping::class, 'valueYaml' => 'a: 1'];
+        yield 'a block mapping' => [
+            'valueNodeClass' => YamlMapping::class,
+            'valueYaml' => 'a: 1',
+        ];
     }
 
     /**
@@ -1460,9 +1482,13 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
      */
     public static function provideParseHandsTheLineCommentToABlockCollectionThatOpensWithCommentsCases(): iterable
     {
-        yield 'block mapping' => ['valueNodeClass' => YamlMapping::class];
+        yield 'block mapping' => [
+            'valueNodeClass' => YamlMapping::class,
+        ];
 
-        yield 'block sequence' => ['valueNodeClass' => YamlSequence::class];
+        yield 'block sequence' => [
+            'valueNodeClass' => YamlSequence::class,
+        ];
     }
 
     /**

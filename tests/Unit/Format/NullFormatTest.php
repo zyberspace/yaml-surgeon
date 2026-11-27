@@ -45,15 +45,30 @@ final class NullFormatTest extends TestCase
      */
     public static function provideValidCombinationCases(): iterable
     {
-        yield 'empty' => ['method' => 'asEmpty', 'letterCase' => null];
+        yield 'empty' => [
+            'method' => 'asEmpty',
+            'letterCase' => null,
+        ];
 
-        yield 'tilde' => ['method' => 'asTilde', 'letterCase' => null];
+        yield 'tilde' => [
+            'method' => 'asTilde',
+            'letterCase' => null,
+        ];
 
-        yield 'lowercase word' => ['method' => 'asWord', 'letterCase' => LetterCase::LOWERCASE];
+        yield 'lowercase word' => [
+            'method' => 'asWord',
+            'letterCase' => LetterCase::LOWERCASE,
+        ];
 
-        yield 'capitalized word' => ['method' => 'asWord', 'letterCase' => LetterCase::CAPITALIZED];
+        yield 'capitalized word' => [
+            'method' => 'asWord',
+            'letterCase' => LetterCase::CAPITALIZED,
+        ];
 
-        yield 'uppercase word' => ['method' => 'asWord', 'letterCase' => LetterCase::UPPERCASE];
+        yield 'uppercase word' => [
+            'method' => 'asWord',
+            'letterCase' => LetterCase::UPPERCASE,
+        ];
     }
 
     /**

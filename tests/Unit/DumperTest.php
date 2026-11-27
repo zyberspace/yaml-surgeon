@@ -162,7 +162,10 @@ final class DumperTest extends TestCase
      */
     public static function provideEveryLineEndsWithTheLineBreakOfTheDocumentCollectionCases(): iterable
     {
-        yield 'line feeds' => ['lineBreak' => LineBreak::LF, 'expectedYaml' => "a: 1\nb:\n  - 2\n\n"];
+        yield 'line feeds' => [
+            'lineBreak' => LineBreak::LF,
+            'expectedYaml' => "a: 1\nb:\n  - 2\n\n",
+        ];
 
         yield 'carriage returns and line feeds' => [
             'lineBreak' => LineBreak::CRLF,
@@ -432,9 +435,13 @@ final class DumperTest extends TestCase
      */
     public static function provideTheDirectivesOfItsDocumentCanBeLeftOutCases(): iterable
     {
-        yield 'as a string' => ['writesFile' => false];
+        yield 'as a string' => [
+            'writesFile' => false,
+        ];
 
-        yield 'to a file' => ['writesFile' => true];
+        yield 'to a file' => [
+            'writesFile' => true,
+        ];
     }
 
     public function testADocumentIsLeftToItsDumperWithoutItsDirectives(): void
@@ -490,19 +497,33 @@ final class DumperTest extends TestCase
      */
     public static function provideADocumentOrAnEntryIsLeftToItsDumperCases(): iterable
     {
-        yield 'document' => ['nodeClass' => YamlDocument::class];
+        yield 'document' => [
+            'nodeClass' => YamlDocument::class,
+        ];
 
-        yield 'mapping key/value pair' => ['nodeClass' => YamlMappingKeyValuePair::class];
+        yield 'mapping key/value pair' => [
+            'nodeClass' => YamlMappingKeyValuePair::class,
+        ];
 
-        yield 'mapping merge key' => ['nodeClass' => YamlMappingMergeKey::class];
+        yield 'mapping merge key' => [
+            'nodeClass' => YamlMappingMergeKey::class,
+        ];
 
-        yield 'sequence item' => ['nodeClass' => YamlSequenceItem::class];
+        yield 'sequence item' => [
+            'nodeClass' => YamlSequenceItem::class,
+        ];
 
-        yield 'flow mapping key/value pair' => ['nodeClass' => YamlFlowMappingKeyValuePair::class];
+        yield 'flow mapping key/value pair' => [
+            'nodeClass' => YamlFlowMappingKeyValuePair::class,
+        ];
 
-        yield 'flow mapping merge key' => ['nodeClass' => YamlFlowMappingMergeKey::class];
+        yield 'flow mapping merge key' => [
+            'nodeClass' => YamlFlowMappingMergeKey::class,
+        ];
 
-        yield 'flow sequence item' => ['nodeClass' => YamlFlowSequenceItem::class];
+        yield 'flow sequence item' => [
+            'nodeClass' => YamlFlowSequenceItem::class,
+        ];
     }
 
     /**
@@ -538,13 +559,25 @@ final class DumperTest extends TestCase
      */
     public static function provideANodeEndsInALineBreakCases(): iterable
     {
-        yield 'node without a line break' => ['chunks' => ['a'], 'expectedYaml' => "a\n"];
+        yield 'node without a line break' => [
+            'chunks' => ['a'],
+            'expectedYaml' => "a\n",
+        ];
 
-        yield 'node ending in a line break' => ['chunks' => ["a # c\n"], 'expectedYaml' => "a # c\n"];
+        yield 'node ending in a line break' => [
+            'chunks' => ["a # c\n"],
+            'expectedYaml' => "a # c\n",
+        ];
 
-        yield 'node ending in an empty chunk' => ['chunks' => ['a', ''], 'expectedYaml' => "a\n"];
+        yield 'node ending in an empty chunk' => [
+            'chunks' => ['a', ''],
+            'expectedYaml' => "a\n",
+        ];
 
-        yield 'node that writes nothing' => ['chunks' => [], 'expectedYaml' => ''];
+        yield 'node that writes nothing' => [
+            'chunks' => [],
+            'expectedYaml' => '',
+        ];
     }
 
     public function testAnAnchoredNodeIsDumpedWithoutADocumentMarker(): void
@@ -658,9 +691,13 @@ final class DumperTest extends TestCase
      */
     public static function provideTheTrailingCommentOfABlockCollectionStandsBehindADocumentMarkerCases(): iterable
     {
-        yield 'mapping' => ['nodeClass' => YamlMapping::class];
+        yield 'mapping' => [
+            'nodeClass' => YamlMapping::class,
+        ];
 
-        yield 'sequence' => ['nodeClass' => YamlSequence::class];
+        yield 'sequence' => [
+            'nodeClass' => YamlSequence::class,
+        ];
     }
 
     public function testAnEmptyBlockCollectionIsFollowedByItsTrailingComment(): void

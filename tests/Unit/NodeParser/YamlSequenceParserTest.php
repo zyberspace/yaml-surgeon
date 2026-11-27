@@ -528,7 +528,11 @@ final class YamlSequenceParserTest extends TestCase
             'expectedIndentation' => 0,
         ];
 
-        yield 'a root collection' => ['firstIndent' => 0, 'options' => [], 'expectedIndentation' => 2];
+        yield 'a root collection' => [
+            'firstIndent' => 0,
+            'options' => [],
+            'expectedIndentation' => 2,
+        ];
     }
 
     public function testParseGivesACollectionWithoutEntriesTheDefaultIndentation(): void

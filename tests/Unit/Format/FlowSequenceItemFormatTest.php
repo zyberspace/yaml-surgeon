@@ -195,9 +195,13 @@ final class FlowSequenceItemFormatTest extends TestCase
      */
     public static function provideWithValueCommentPlacementCases(): iterable
     {
-        yield 'in front of entry' => ['placement' => LineCommentPlacement::IN_FRONT_OF_ENTRY];
+        yield 'in front of entry' => [
+            'placement' => LineCommentPlacement::IN_FRONT_OF_ENTRY,
+        ];
 
-        yield 'behind properties' => ['placement' => LineCommentPlacement::BEHIND_PROPERTIES];
+        yield 'behind properties' => [
+            'placement' => LineCommentPlacement::BEHIND_PROPERTIES,
+        ];
     }
 
     public function testWithValueCommentPlacementGuardsAgainstInFrontOfProperties(): void

@@ -67,15 +67,25 @@ final class YamlFlowSequenceItemTest extends TestCase
      */
     public static function provideSettingDataWithInvalidDataThrowsErrorCases(): iterable
     {
-        yield 'string' => ['data' => 'A string'];
+        yield 'string' => [
+            'data' => 'A string',
+        ];
 
-        yield 'integer' => ['data' => 57];
+        yield 'integer' => [
+            'data' => 57,
+        ];
 
-        yield 'null' => ['data' => null];
+        yield 'null' => [
+            'data' => null,
+        ];
 
-        yield 'array of nodes' => ['data' => [self::createStub(YamlNode::class)]];
+        yield 'array of nodes' => [
+            'data' => [self::createStub(YamlNode::class)],
+        ];
 
-        yield 'object that is no node' => ['data' => new \stdClass()];
+        yield 'object that is no node' => [
+            'data' => new \stdClass(),
+        ];
     }
 
     public function testChangingDataMarksNodeAsChanged(): void
@@ -269,9 +279,13 @@ final class YamlFlowSequenceItemTest extends TestCase
      */
     public static function provideABlockCollectionWithAnEmptySourceIsAcceptedCases(): iterable
     {
-        yield 'block mapping' => ['class' => YamlMapping::class];
+        yield 'block mapping' => [
+            'class' => YamlMapping::class,
+        ];
 
-        yield 'block sequence' => ['class' => YamlSequence::class];
+        yield 'block sequence' => [
+            'class' => YamlSequence::class,
+        ];
     }
 
     public function testAFormatOfAnotherClassThrows(): void

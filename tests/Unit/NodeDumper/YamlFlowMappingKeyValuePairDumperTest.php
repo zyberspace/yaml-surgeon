@@ -145,9 +145,15 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
      */
     public static function provideDumpRegeneratesAChangedOrForcedPairCases(): iterable
     {
-        yield 'changed' => ['forceRecreate' => false, 'wasChanged' => true];
+        yield 'changed' => [
+            'forceRecreate' => false,
+            'wasChanged' => true,
+        ];
 
-        yield 'forced' => ['forceRecreate' => true, 'wasChanged' => false];
+        yield 'forced' => [
+            'forceRecreate' => true,
+            'wasChanged' => false,
+        ];
     }
 
     #[DataProvider('provideDumpWritesAStringKeyInTheQuotingItsFormatRecordsCases')]
@@ -219,11 +225,20 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
      */
     public static function provideDumpWritesAStringKeyInTheQuotingItsFormatRecordsCases(): iterable
     {
-        yield 'plain key' => ['key' => 'a', 'keyType' => StringType::PLAIN];
+        yield 'plain key' => [
+            'key' => 'a',
+            'keyType' => StringType::PLAIN,
+        ];
 
-        yield 'single-quoted key' => ['key' => 'a', 'keyType' => StringType::SINGLE_QUOTED];
+        yield 'single-quoted key' => [
+            'key' => 'a',
+            'keyType' => StringType::SINGLE_QUOTED,
+        ];
 
-        yield 'double-quoted key' => ['key' => 'a', 'keyType' => StringType::DOUBLE_QUOTED];
+        yield 'double-quoted key' => [
+            'key' => 'a',
+            'keyType' => StringType::DOUBLE_QUOTED,
+        ];
 
         yield 'plain key behind a string tag that would read as a number without it' => [
             'key' => '12',
@@ -1397,7 +1412,10 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
      */
     public static function provideDumpDropsTheLineBreakAtTheEndOfTheValueCases(): iterable
     {
-        yield 'line feed' => ['valueChunks' => ["plain\n"], 'expectedChunks' => ['5: ', 'plain', '']];
+        yield 'line feed' => [
+            'valueChunks' => ["plain\n"],
+            'expectedChunks' => ['5: ', 'plain', ''],
+        ];
 
         yield 'carriage return and line feed' => [
             'valueChunks' => ["plain\r\n"],
@@ -1409,7 +1427,10 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
             'expectedChunks' => ['5: ', "foo\n", '  bar', ''],
         ];
 
-        yield 'no chunk at all' => ['valueChunks' => [], 'expectedChunks' => ['5: ', '', '']];
+        yield 'no chunk at all' => [
+            'valueChunks' => [],
+            'expectedChunks' => ['5: ', '', ''],
+        ];
     }
 
     /**

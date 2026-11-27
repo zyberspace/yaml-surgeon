@@ -303,19 +303,40 @@ final class YamlBooleanParserTest extends TestCase
      */
     public static function provideParseFillsTheFormatCases(): iterable
     {
-        yield 'lowercase true' => ['yaml' => 'true', 'expectedLetterCase' => LetterCase::LOWERCASE];
+        yield 'lowercase true' => [
+            'yaml' => 'true',
+            'expectedLetterCase' => LetterCase::LOWERCASE,
+        ];
 
-        yield 'capitalized true' => ['yaml' => 'True', 'expectedLetterCase' => LetterCase::CAPITALIZED];
+        yield 'capitalized true' => [
+            'yaml' => 'True',
+            'expectedLetterCase' => LetterCase::CAPITALIZED,
+        ];
 
-        yield 'uppercase true' => ['yaml' => 'TRUE', 'expectedLetterCase' => LetterCase::UPPERCASE];
+        yield 'uppercase true' => [
+            'yaml' => 'TRUE',
+            'expectedLetterCase' => LetterCase::UPPERCASE,
+        ];
 
-        yield 'lowercase false' => ['yaml' => 'false', 'expectedLetterCase' => LetterCase::LOWERCASE];
+        yield 'lowercase false' => [
+            'yaml' => 'false',
+            'expectedLetterCase' => LetterCase::LOWERCASE,
+        ];
 
-        yield 'capitalized false' => ['yaml' => 'False', 'expectedLetterCase' => LetterCase::CAPITALIZED];
+        yield 'capitalized false' => [
+            'yaml' => 'False',
+            'expectedLetterCase' => LetterCase::CAPITALIZED,
+        ];
 
-        yield 'uppercase false' => ['yaml' => 'FALSE', 'expectedLetterCase' => LetterCase::UPPERCASE];
+        yield 'uppercase false' => [
+            'yaml' => 'FALSE',
+            'expectedLetterCase' => LetterCase::UPPERCASE,
+        ];
 
-        yield 'mixed case true is lowercase' => ['yaml' => 'tRuE', 'expectedLetterCase' => LetterCase::LOWERCASE];
+        yield 'mixed case true is lowercase' => [
+            'yaml' => 'tRuE',
+            'expectedLetterCase' => LetterCase::LOWERCASE,
+        ];
 
         yield 'mixed case false with an uppercase first letter is capitalized' => [
             'yaml' => 'FaLsE',
