@@ -195,11 +195,14 @@ class YamlNumberDumper implements NodeDumperInterface
     private function readDecimalDigits(float $number): array
     {
         // var_export() writes the fewest digits that read back as the same float, as in "1.5", "1.0E+25" or "1.5E-7"
-        preg_match('/(\d+)\.(\d+)(?:E([-+]\d+))?/', var_export(abs($number), true), $matches);
+        $export = var_export(abs($number), true);
+        [$mantissa] = explode('E', $export);
+        [$whole, $fraction] = explode('.', $mantissa);
+        $exponent = (int) substr($export, \strlen($mantissa) + 1);
 
-        $digits = $matches[1].$matches[2];
+        $digits = $whole.$fraction;
         $significantDigits = ltrim($digits, '0');
-        $point = \strlen($matches[1]) + (int) ($matches[3] ?? 0) - (\strlen($digits) - \strlen($significantDigits));
+        $point = \strlen($whole) + $exponent - (\strlen($digits) - \strlen($significantDigits));
         $significantDigits = rtrim($significantDigits, '0');
 
         return $significantDigits === '' ? ['0', 1] : [$significantDigits, $point];

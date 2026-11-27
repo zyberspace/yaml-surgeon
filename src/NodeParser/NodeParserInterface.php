@@ -9,7 +9,7 @@ use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template T of YamlNode
+ * @template-covariant T of YamlNode
  */
 interface NodeParserInterface
 {

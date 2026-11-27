@@ -326,7 +326,6 @@ final class AbstractNodeParserTest extends TestCase
             $reflection->getMethod('findParserForYaml')->invoke($incompleteParser, $testYaml, false, false);
 
             // The expectException() call above checks the exception
-            // @phpstan-ignore catch.neverThrown
         } catch (ParserException $e) {
             $this->assertSame(
                 $testYaml,

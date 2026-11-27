@@ -235,8 +235,7 @@ readonly class Dumper
         if ($properties !== '') {
             // A block collection and a copied node from the line below stay on the next line. Any other node moves
             // onto the line of its properties, unless comment lines follow them.
-            $startsLine = $isBlockCollection
-                || ($isCopied && $node->yaml !== null && $this->isAtLineStart($node->yaml));
+            $startsLine = $isBlockCollection || ($isCopied && $this->isAtLineStart($node->yaml));
 
             $comment = '';
             if ($markerComment !== null) {

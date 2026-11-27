@@ -280,8 +280,8 @@ revision number after you move an alias from one to the other.
 - `YamlDocumentParser`, for a root node that starts on the line of its `---` marker.
 
 The block key/value pair parsers and `YamlSequenceItemParser` set the option to `true` only for a value that starts
-on the line of its key or its `-` indicator. This follows Symfony's rule, measured against `symfony/yaml` v8.1.6. The
-line that holds the `&` decides whether it starts an anchor:
+on the line of its key or its `-` indicator. This follows the rule of `symfony/yaml` v8.1.6. The line that holds the
+`&` decides whether it starts an anchor:
 
 | Written                          | Read as                        | Why                                                                  |
 | -------------------------------- | ------------------------------ | -------------------------------------------------------------------- |
@@ -296,8 +296,8 @@ line that holds the `&` decides whether it starts an anchor:
 | `--- &x [1, 2]`                  | anchor `x` on the sequence     | The `&` is on the marker's line.                                     |
 | <pre>a: [<br>&x 1,<br>*x]</pre>  | anchor `x` on `1`              | In flow style, brackets define the structure, not lines.             |
 
-The `---` row is the one place where the parser differs from Symfony. Symfony drops the whole marker line and reads
-`--- &x [1, 2]` as `null`. The parser follows the spec there.
+Two rows at the document root differ from `symfony/yaml` v8.1.13. It reads `&x a: 1` as the key `'a'` with the anchor
+`x`, and `&x [1, 2]` as the anchored sequence, the way `ext-yaml` and the spec read them.
 
 So the root node has an anchor only when its `&` is on the line of the `---` marker. Every other anchor sits on a
 value that a collection returns. This is why the walk checks the root node and those values, and nothing else.

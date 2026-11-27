@@ -28,18 +28,10 @@ final class ParserTest extends TestCase
         '0006_documents_with_directives.yaml',
         // Symfony throws `ParseException: Multiple documents are not supported`
         '0015_empty_documents.yaml',
-        // Symfony drops the trailing line break of a block scalar that ends a sequence entry another entry follows,
-        // so the very same `run: |` reads as "composer testall" here and "composer install\n" one entry above. The
-        // PHP YAML extension keeps the line break in both, as does the spec's clip chomping.
-        '0026_block_scalar_in_a_sequence_entry.yaml',
         // Symfony throws `ParseException: Unable to parse … near "  below a blank line"`. A blank line inside a plain
         // scalar spanning lines folds to a line break for us, the way the spec and the PHP YAML extension read it,
         // and the way Symfony itself reads the quoted equivalent this fixture holds next to it.
         '0037_plain_scalar_over_a_blank_line.yaml',
-        // Symfony hands a block scalar without a body a line break it was never written with, so `empty_folded`
-        // reads as "\n" there and as "" here. The PHP YAML extension and the spec both resolve an empty body to the
-        // empty string, in either style.
-        '0038_folded_block_scalar_without_a_body.yaml',
         // Symfony throws `ParseException: The string "!!int 7" could not be parsed as it uses an unsupported
         // built-in tag`. It refuses `!!int`, `!!bool`, `!!null`, `!!seq` and `!!map` outright, needs
         // `Yaml::PARSE_CUSTOM_TAGS` for a `!Foo` and then hands back a TaggedValue instead of the value, and it
@@ -51,19 +43,10 @@ final class ParserTest extends TestCase
         // whole `---` line, so `--- plain` reads as null and `--- |+` loses its chomping. The PHP YAML extension and
         // the spec read the content behind the marker as the root node, as we do.
         '0046_content_behind_the_document_marker.yaml',
-        // Symfony merges every spelling of `<<`, so a quoted or tagged `<<` merges there too. For the spec and the PHP
-        // YAML extension only a plain `<<` is a merge key, and the other spellings stay the ordinary key "<<", as
-        // here. Otherwise a file could not hold the key "<<" at all.
-        '0049_quoted_merge_keys_stay_plain_keys.yaml',
         // Symfony throws `ParseException: Multiple documents are not supported`
         '0058_documents_with_scalar_roots.yaml',
         // Symfony throws `ParseException: Multiple documents are not supported`
         '0059_documents_with_crlf_line_breaks.yaml',
-        // Symfony drops the spaces of a line of spaces in front of the first content line of a block scalar, puts a
-        // line break in front of a folded body that starts with a line indented deeper, and drops the line break
-        // behind a line indented deeper when a blank line follows it. The PHP YAML extension and the spec keep all
-        // three, as we do.
-        '0060_block_scalar_lines_indented_deeper.yaml',
         // Symfony throws `ParseException: Unable to parse … near "plain"`, because the file holds several documents
         '0064_lines_behind_a_root_node.yaml',
         // Symfony throws `ParseException: The built-in tag "!!str" is not implemented` for a `!!str` with no value
@@ -81,10 +64,6 @@ final class ParserTest extends TestCase
         // Symfony throws `ParseException: The built-in tag "!!map" is not implemented`. The PHP YAML extension reads
         // the tag in front of the comment, as we do.
         '0069_comments_behind_a_root_tag.yaml',
-        // Symfony keeps the byte order mark in the first line, so it reads `\u{FEFF}# Settings of the app` as content
-        // and throws `ParseException: Mapping values are not allowed in multi-line blocks`. The PHP YAML extension
-        // removes the mark, as we do.
-        '0072_byte_order_mark.yaml',
         // Symfony throws `ParseException: Mapping values are not allowed in multi-line blocks` on a comment behind
         // `%YAML`, and it refuses a `%TAG` directive outright. The PHP YAML extension reads both, as we do.
         '0073_directives_with_comments.yaml',

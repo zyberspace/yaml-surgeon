@@ -68,7 +68,7 @@ class YamlNumberParser implements NodeParserInterface
      * Tells whether a number that matches {@see self::FLOAT_PATTERN} above has the type "float" or "exponential". It
      * also reads the exponent sign.
      */
-    private const string EXPONENT_PATTERN = '/[eE]([-+]?)/';
+    private const string EXPONENT_PATTERN = '/[eE]/';
 
     public function getPriority(): int
     {
@@ -257,9 +257,7 @@ class YamlNumberParser implements NodeParserInterface
 
     private function readExponentSign(string $source): NumberSign
     {
-        preg_match(self::EXPONENT_PATTERN, $source, $matches);
-
-        return $this->readSign($matches[1]);
+        return $this->readSign($source[strcspn($source, 'eE') + 1]);
     }
 
     private function readData(string $source, NumberType $type, NumberSign $sign): float|int

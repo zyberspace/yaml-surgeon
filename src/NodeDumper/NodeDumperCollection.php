@@ -10,7 +10,7 @@ use YamlSurgeon\Node\YamlNode;
 class NodeDumperCollection
 {
     /**
-     * @var array<class-string<YamlNode<mixed>>, NodeDumperInterface<YamlNode<mixed>>>
+     * @var array<class-string<YamlNode<mixed>>, NodeDumperInterface<*>>
      */
     protected array $dumpers = [];
 
@@ -50,9 +50,11 @@ class NodeDumperCollection
     }
 
     /**
-     * @param class-string<YamlNode<mixed>> $nodeClass
+     * @template T of YamlNode<mixed>
      *
-     * @return NodeDumperInterface<YamlNode<mixed>>
+     * @param class-string<T> $nodeClass
+     *
+     * @return NodeDumperInterface<T>
      */
     public function getDumper(string $nodeClass): NodeDumperInterface
     {
@@ -60,6 +62,6 @@ class NodeDumperCollection
             throw new NodeDumperCollectionException(\sprintf('No dumper registered for %s.', $nodeClass));
         }
 
-        return $this->dumpers[$nodeClass];
+        return $this->dumpers[$nodeClass]; // @phpstan-ignore return.type (addDumper() keys each dumper by its class)
     }
 }

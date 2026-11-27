@@ -86,28 +86,24 @@ YAML Surgeon instead of `symfony/yaml`, these values change:
 | `id: 100000000000000000000`                                          | the float `1.0E+20`                                                      | the string `'100000000000000000000'`                                             |
 | <pre>ids: [1<br>2]</pre>                                             | `['1 2']`                                                                | `[12]`                                                                           |
 | <pre>note: first<br><br>  second</pre>                               | `"first\nsecond"`                                                        | an exception                                                                     |
-| <pre>notes: &#124;<br>name: app</pre>                                | `notes` is `''`                                                          | `notes` is `"\n"`                                                                |
-| `'<<': {x: 1}`                                                       | the key `'<<'`, because only `<<` without quotes or a tag is a merge key | the merged key `x`                                                               |
 | <pre>app:<br>  <<: &defaults {debug: false}<br>test: *defaults</pre> | `test` is `['debug' => false]`                                           | an exception, because the anchor is lost                                         |
-| `--- production`                                                     | the string `'production'`                                                | `null`                                                                           |
+| <pre>--- &#124;<br>  production</pre>                                | `"production\n"`                                                         | `'production'`                                                                   |
 | `emoji: "\ud83d\ude00"`                                              | the emoji 😀                                                             | invalid UTF-8                                                                    |
 | `region: !aws eu-west-1`                                             | `'eu-west-1'` tagged `!aws`                                              | an exception, or a `TaggedValue` with `PARSE_CUSTOM_TAGS`                        |
 | `port: !env 8080`                                                    | the string `'8080'` tagged `!env`                                        | an exception, or a `TaggedValue` holding the int `8080` with `PARSE_CUSTOM_TAGS` |
 | `tags: !!seq`                                                        | an empty sequence                                                        | an exception                                                                     |
-| a byte order mark in front of `name: app`                            | the key `'name'`                                                         | the key `"\u{FEFF}name"`                                                         |
 | `%TAG !acme! tag:example.com,2026:` above `---`                      | the directive, written back                                              | an exception                                                                     |
 
 `symfony/yaml` reads some mistakes without a warning and returns a changed value. YAML Surgeon throws a
 `ParserException` for them instead:
 
-| YAML                                               | YAML Surgeon                                                           | `symfony/yaml`           |
-| -------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------ |
-| `name: Acme:`                                      | throws, because a value without quotes must not end with a colon       | the string `'Acme:'`     |
-| <pre>name: Acme # note<br>  Shop</pre>             | throws, because a comment ends the value                               | `'Acme'`, without `Shop` |
-| `--- name: app`                                    | throws, because a mapping without braces can't start on the `---` line | `null`                   |
-| `emoji: "\ud83d"`                                  | throws, because half of a surrogate pair is not a character            | invalid UTF-8            |
-| <pre><<: *defaults<br><<: *limits</pre>            | throws, because the second `<<` is a duplicate key                     | merges both              |
-| <pre><<: *defaults<br>port: 80<br>port: 8080</pre> | throws `Duplicate key "port" detected.`                                | the last value           |
+| YAML                                               | YAML Surgeon                                                     | `symfony/yaml`           |
+| -------------------------------------------------- | ---------------------------------------------------------------- | ------------------------ |
+| `name: Acme:`                                      | throws, because a value without quotes must not end with a colon | the string `'Acme:'`     |
+| <pre>name: Acme # note<br>  Shop</pre>             | throws, because a comment ends the value                         | `'Acme'`, without `Shop` |
+| `emoji: "\ud83d"`                                  | throws, because half of a surrogate pair is not a character      | invalid UTF-8            |
+| <pre><<: *defaults<br><<: *limits</pre>            | throws, because the second `<<` is a duplicate key               | merges both              |
+| <pre><<: *defaults<br>port: 80<br>port: 8080</pre> | throws `Duplicate key "port" detected.`                          | the last value           |
 
 To merge more than one mapping, list their aliases in a sequence behind one merge key, as in
 `<<: [*defaults, *limits]`.

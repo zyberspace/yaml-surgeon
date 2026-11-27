@@ -25,13 +25,12 @@ final class DirectiveDumperTest extends TestCase
         ?string $trailingComment,
         string $expectedYaml,
     ): void {
-        $comments = [];
+        $comments = ['line' => null, 'trailing' => null];
         $commentTexts = [
             'line' => [LineComment::class, 'indentation', 2, $lineComment],
             'trailing' => [TrailingComment::class, 'spacesBefore', 1, $trailingComment],
         ];
         foreach ($commentTexts as $name => [$class, $spacesProperty, $spaces, $text]) {
-            $comments[$name] = null;
             if ($text !== null) {
                 $comments[$name] = $this->createStub($class);
                 $reflection = new \ReflectionClass($class);

@@ -107,7 +107,7 @@ class NodeParserCollection implements \IteratorAggregate
      *
      * @param class-string<T> $shouldReturn
      *
-     * @return NodeParserInterface<YamlNode<mixed>>
+     * @return NodeParserInterface<T>
      */
     public function getParser(string $shouldReturn): NodeParserInterface
     {
@@ -115,7 +115,7 @@ class NodeParserCollection implements \IteratorAggregate
             throw new NodeParserCollectionException(\sprintf('No parser registered for %s.', $shouldReturn));
         }
 
-        return $this->parsers[$shouldReturn];
+        return $this->parsers[$shouldReturn]; // @phpstan-ignore return.type (addParser() keys each parser by its class)
     }
 
     /**

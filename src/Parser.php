@@ -72,13 +72,16 @@ readonly class Parser
     {
         // A YAML file can hold several documents, so the YamlDocumentCollection is the root, even for a file with a
         // single document
-        $documents = $this->nodeParsers
-            ->getParser(YamlDocumentCollection::class)
-            ->parse(new YamlReference($yaml))
-        ;
+        $parser = $this->nodeParsers->getParser(YamlDocumentCollection::class);
+        $documents = $parser->parse(new YamlReference($yaml));
 
+        // @phpstan-ignore instanceof.alwaysTrue (only PHPStan reads the template, so a custom parser can break it)
         if (!$documents instanceof YamlDocumentCollection) {
-            throw new \RuntimeException('YamlDocumentCollection parser did not return a YamlDocumentCollection');
+            throw new \RuntimeException(\sprintf(
+                'The parser %s returned a %s instead of a YamlDocumentCollection.',
+                $parser::class,
+                $documents::class,
+            ));
         }
 
         return $documents;

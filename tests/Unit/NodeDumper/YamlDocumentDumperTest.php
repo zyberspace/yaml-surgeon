@@ -397,7 +397,7 @@ final class YamlDocumentDumperTest extends TestCase
 
     public function testDumpWritesTheDirectivesAndTheCommentsAroundTheMarkers(): void
     {
-        $comments = [];
+        $comments = ['production' => null, 'main' => null, 'end' => null, 'generated' => null];
         $commentTexts = [
             'production' => [LineComment::class, 'indentation', 2, 'Production'],
             'main' => [TrailingComment::class, 'spacesBefore', 2, "main\nmore"],
@@ -1987,14 +1987,13 @@ final class YamlDocumentDumperTest extends TestCase
         int $expectedColumn,
         string $expectedYaml,
     ): void {
-        $comments = [];
+        $comments = ['line' => null, 'trailing' => null, 'marker' => null];
         $commentTexts = [
             'line' => [LineComment::class, 'indentation', 0, $lineComment],
             'trailing' => [TrailingComment::class, 'spacesBefore', 1, $trailingComment],
             'marker' => [TrailingComment::class, 'spacesBefore', 1, $startMarkerComment],
         ];
         foreach ($commentTexts as $kind => [$class, $spacesProperty, $spaces, $text]) {
-            $comments[$kind] = null;
             if ($text !== null) {
                 $comments[$kind] = $this->createStub($class);
                 $reflection = new \ReflectionClass($class);

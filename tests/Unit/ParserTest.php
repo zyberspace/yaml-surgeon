@@ -83,7 +83,11 @@ final class ParserTest extends TestCase
         ;
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('YamlDocumentCollection parser did not return a YamlDocumentCollection');
+        $this->expectExceptionMessage(\sprintf(
+            'The parser %s returned a %s instead of a YamlDocumentCollection.',
+            $nodeParser::class,
+            $notACollection::class,
+        ));
 
         $parser = new Parser($nodeParsers);
         $parser->parseString("foo: bar\n");

@@ -108,17 +108,17 @@ final class NodeParserCollectionTest extends TestCase
     {
         $parser = $this->createStub(NodeParserInterface::class);
         $parser->method('getPriority')->willReturn(100);
-        $parser->method('willReturn')->willReturn('App\Parser\Parser1');
+        $parser->method('willReturn')->willReturn(YamlString::class);
         $replacement = $this->createStub(NodeParserInterface::class);
         $replacement->method('getPriority')->willReturn(210);
-        $replacement->method('willReturn')->willReturn('App\Parser\Parser1');
+        $replacement->method('willReturn')->willReturn(YamlString::class);
 
         $collection = new NodeParserCollection()->addParser($parser);
 
         $this->assertCount(1, $collection, 'The collection holds the first parser.');
         $this->assertSame(
             $parser,
-            $collection->getParser($parser->willReturn()),
+            $collection->getParser(YamlString::class),
             'The first parser is the one registered for the node class.',
         );
 
@@ -131,7 +131,7 @@ final class NodeParserCollectionTest extends TestCase
         );
         $this->assertSame(
             $replacement,
-            $collection->getParser($parser->willReturn()),
+            $collection->getParser(YamlString::class),
             'The parser added last is the one kept for a node class.',
         );
     }
@@ -155,11 +155,12 @@ final class NodeParserCollectionTest extends TestCase
     public function testGetParser(): void
     {
         $parser = $this->createStub(NodeParserInterface::class);
+        $parser->method('willReturn')->willReturn(YamlString::class);
 
         $collection = new NodeParserCollection();
         $collection->addParser($parser);
 
-        $this->assertSame($parser, $collection->getParser($parser->willReturn()));
+        $this->assertSame($parser, $collection->getParser(YamlString::class));
     }
 
     public function testGetParserThrowsError(): void
@@ -169,7 +170,7 @@ final class NodeParserCollectionTest extends TestCase
         $this->expectException(NodeParserCollectionException::class);
         $this->expectExceptionMessage('No parser registered for Not\Existing\Parser.');
 
-        // @phpstan-ignore argument.type
+        // @phpstan-ignore argument.type, argument.templateType
         $collection->getParser('Not\Existing\Parser');
     }
 

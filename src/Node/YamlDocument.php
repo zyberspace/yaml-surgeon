@@ -305,7 +305,8 @@ class YamlDocument extends YamlNode implements \ArrayAccess
         $tagHandles = [];
         foreach ($directives as $directive) {
             preg_match('/%(\S*) *(\S*)/', $directive->text, $matches);
-            [, $name, $parameter] = $matches;
+            $name = $matches[1] ?? '';
+            $parameter = $matches[2] ?? '';
 
             if ($name === 'YAML') {
                 if ($hasYamlDirective) {
