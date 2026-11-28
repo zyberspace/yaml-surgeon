@@ -87,11 +87,18 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
         $keyYaml = $pairYaml->newFromSelf($pairYaml->start, \strlen($key));
         [$keyYaml, $keyTag, $whitespaceBehindKeyTag] = $this->stripTag($keyYaml);
         $key = (string) $keyYaml;
-        if ($key === '') {
+        // A colon does not end a tag, so in `{!Foo: v}` the colon belongs to the tag `!Foo:` and no key is left
+        if ($key === '' && $whitespaceInFrontOfColon === '') {
             throw new ParserException(
                 'Can not parse flow mapping entry "'.addslashes($entryText).'". A mapping key can not be empty.',
                 $yaml,
             );
+        }
+
+        // The spaces between the tag and the colon of an empty key are the gap behind the tag
+        if ($key === '') {
+            $whitespaceBehindKeyTag = $whitespaceInFrontOfColon;
+            $whitespaceInFrontOfColon = '';
         }
 
         [$behindColonYaml, $keyLineComment] = $this->stripCommentBehindSeparator(

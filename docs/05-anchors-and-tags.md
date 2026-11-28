@@ -255,6 +255,13 @@ foreach ($config->data->data as $entry) {
 `$config->data` is the root mapping, and its `data` list holds the entries. Without the tag, the key would be the
 integer `404`. `keyTag` is `null` for a key without a tag.
 
+A tag can also stand in front of an empty key, as in `!!str : Unknown error`. The entry then has the empty string
+`''` as its key and `!!str` as its `keyTag`.
+
+Write a space between the tag and the colon. A colon doesn't end a tag, so in `!!str: Unknown error` the colon belongs
+to the tag `!!str:` and the line has no key. Below another key, YAML Surgeon then throws a `ParserException` that says
+`A mapping key can not be empty.`
+
 ### Adding, Changing and Removing a Tag
 
 Assign a `Tag` to add a tag. Its name includes the `!` signs, because `!!str` and `!str` are two different tags:

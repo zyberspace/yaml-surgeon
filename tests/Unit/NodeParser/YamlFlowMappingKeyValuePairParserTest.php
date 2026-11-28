@@ -1368,6 +1368,39 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $parser->parse($this->createYaml('!Foo: v', setLength: true), $this->createStub(YamlFlowMapping::class));
     }
 
+    #[DataProvider('provideParseReadsAnEmptyKeyBehindATagCases')]
+    public function testParseReadsAnEmptyKeyBehindATag(string $yaml, ?int $expectedSpacesBeforeKey): void
+    {
+        $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
+
+        $pair = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowMapping::class));
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame('', $pair->key, 'A tag on nothing in front of the colon should make the key empty.');
+        $this->assertSame(
+            $expectedSpacesBeforeKey,
+            $pair->format->spacesBeforeKey,
+            'The spaces between the tag and the colon should be the gap behind the tag.',
+        );
+        $this->assertNull($pair->format->spacesBeforeColon, 'The spaces should not count in front of the colon too.');
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedSpacesBeforeKey: ?int}>
+     */
+    public static function provideParseReadsAnEmptyKeyBehindATagCases(): iterable
+    {
+        yield 'the usual space' => [
+            'yaml' => '!!str : v',
+            'expectedSpacesBeforeKey' => null,
+        ];
+
+        yield 'several spaces' => [
+            'yaml' => '!!str   : v',
+            'expectedSpacesBeforeKey' => 3,
+        ];
+    }
+
     /**
      * @param string[]                                  $picked         Filled with "value" whenever the string
      *                                                                  parser was picked for a value

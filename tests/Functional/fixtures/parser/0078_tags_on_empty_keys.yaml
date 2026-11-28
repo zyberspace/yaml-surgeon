@@ -1,0 +1,6 @@
+# A tag on nothing in front of a colon makes the key the empty string
+!!str : first
+settings:
+  !!str   : second
+entries:
+  - !!str :

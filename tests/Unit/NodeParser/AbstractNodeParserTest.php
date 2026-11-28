@@ -1937,6 +1937,34 @@ final class AbstractNodeParserTest extends TestCase
             'expectedParseYaml' => '1',
             'expectedTagName' => '!Foo',
         ];
+
+        yield 'an empty key behind the tag keeps the tag on it' => [
+            'yaml' => '!!str : v',
+            'mappingSupportsTheRest' => false,
+            'expectedParseYaml' => '!!str : v',
+            'expectedTagName' => null,
+        ];
+
+        yield 'an empty key without a value keeps the tag on it' => [
+            'yaml' => '!!str :',
+            'mappingSupportsTheRest' => false,
+            'expectedParseYaml' => '!!str :',
+            'expectedTagName' => null,
+        ];
+
+        yield 'a mapping colon inside a quoted scalar behind the tag opens no key' => [
+            'yaml' => '!!str "a: b"',
+            'mappingSupportsTheRest' => false,
+            'expectedParseYaml' => '"a: b"',
+            'expectedTagName' => '!!str',
+        ];
+
+        yield 'a colon glued to the text behind the tag opens no key' => [
+            'yaml' => '!!str :x',
+            'mappingSupportsTheRest' => false,
+            'expectedParseYaml' => ':x',
+            'expectedTagName' => '!!str',
+        ];
     }
 
     public function testCreateLazyYamlNodeAsksTheMappingParserAboutTheTaggedYamlWithoutItsComment(): void

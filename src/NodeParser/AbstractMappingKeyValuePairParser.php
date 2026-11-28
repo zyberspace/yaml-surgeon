@@ -90,7 +90,8 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         $keyYaml = $contentYaml->newFromSelf($contentYaml->start, $keyLength);
 
         [$keyYaml, $keyTag, $whitespaceBehindKeyTag] = $this->stripTag($keyYaml);
-        if ((string) $keyYaml === '') {
+        // A colon does not end a tag, so in `!Foo: v` the colon belongs to the tag `!Foo:` and no key is left
+        if ((string) $keyYaml === '' && $whitespaceBehindKeyTag === '') {
             throw new ParserException(
                 'Can not parse mapping key of "'.addslashes($firstLine).'". A mapping key can not be empty.',
                 $yaml,
@@ -341,6 +342,11 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
 
         $keyText = trim((string) $keyYaml);
         $keyLine = substr($firstLine, 0, $keyLength);
+        $spacesBeforeColon = \strlen($keyLine) - \strlen(rtrim($keyLine, ' '));
+        // The spaces between the tag and the colon of an empty key are the gap behind the tag
+        if ($keyText === '') {
+            $spacesBeforeColon = 0;
+        }
         $entry = $this->createEntry(
             new MappingKeyValuePairFormat()
                 ->withKeyType(match (true) {
@@ -350,7 +356,7 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
                 })
                 ->withBlankLinesBefore($blankLinesBefore)
                 ->withSpacesBeforeKey($keyTag === null ? 1 : \strlen($whitespaceBehindKeyTag))
-                ->withSpacesBeforeColon(\strlen($keyLine) - \strlen(rtrim($keyLine, ' ')))
+                ->withSpacesBeforeColon($spacesBeforeColon)
                 ->withLineBreaksBeforeProperties($propertiesGap[0])
                 ->withSpacesBeforeProperties($propertiesGap[1])
                 ->withLineBreaksBetweenProperties($betweenGap[0])

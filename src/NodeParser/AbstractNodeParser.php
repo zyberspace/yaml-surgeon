@@ -576,6 +576,11 @@ abstract class AbstractNodeParser
 
         [$detectionYaml] = $this->stripTrailingComment($remainingYaml);
 
+        // A mapping colon right behind the tag opens a pair whose key is the empty string the tag applies to
+        if (preg_match('/^:(?: |$)/', $detectionYaml->firstLine ?? '') === 1) {
+            return true;
+        }
+
         return $this->nodeParsers?->getParser(YamlMapping::class)->supports($detectionYaml) === true;
     }
 }

@@ -2156,6 +2156,60 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $parser->parse($this->createYaml('!Foo: v', setLength: true), $this->createStub(YamlMapping::class));
     }
 
+    #[DataProvider('provideParseReadsAnEmptyKeyBehindATagCases')]
+    public function testParseReadsAnEmptyKeyBehindATag(string $yaml, int $expectedSpacesBeforeKey): void
+    {
+        $stringParser = $this->createStub(YamlStringParser::class);
+        $stringParser->method('supports')->willReturn(true);
+        $stringParser->method('willReturn')->willReturn(YamlString::class);
+        $stringParser->method('parse')->willReturnCallback(
+            static fn (YamlReference $yaml): YamlString => new YamlString(trim((string) $yaml)),
+        );
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturnMap([
+            [YamlNull::class, $this->createStub(YamlNullParser::class)],
+            [YamlBoolean::class, $this->createStub(YamlBooleanParser::class)],
+            [YamlNumber::class, $this->createStub(YamlNumberParser::class)],
+            [YamlString::class, $stringParser],
+        ]);
+        $nodeParsers->method('getParsersForTag')->willReturn([]);
+        $nodeParsers->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$stringParser]),
+        );
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $pair = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $pair);
+        $this->assertSame('', $pair->key, 'A tag on nothing in front of the colon should make the key empty.');
+        $this->assertSame(
+            $expectedSpacesBeforeKey,
+            $pair->format->spacesBeforeKey,
+            'The spaces between the tag and the colon should be the gap behind the tag.',
+        );
+        $this->assertSame(
+            0,
+            $pair->format->spacesBeforeColon,
+            'The spaces should not count in front of the colon too.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{yaml: string, expectedSpacesBeforeKey: int}>
+     */
+    public static function provideParseReadsAnEmptyKeyBehindATagCases(): iterable
+    {
+        yield 'one space' => [
+            'yaml' => '!!str : v',
+            'expectedSpacesBeforeKey' => 1,
+        ];
+
+        yield 'several spaces' => [
+            'yaml' => '!!str   : v',
+            'expectedSpacesBeforeKey' => 3,
+        ];
+    }
+
     /**
      * The provisional cut this parser makes to look at a value has to see through a tag, or neither indicator would
      * be recognized behind one.
