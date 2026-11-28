@@ -2032,6 +2032,121 @@ final class AbstractNodeParserTest extends TestCase
         );
     }
 
+    /**
+     * @param array<string, mixed> $parserOptions
+     */
+    #[DataProvider('provideCreateLazyYamlNodeChecksTheYamlBehindAnAnchorItCutsForAMappingKeyCases')]
+    public function testCreateLazyYamlNodeChecksTheYamlBehindAnAnchorItCutsForAMappingKey(
+        string $yaml,
+        array $parserOptions,
+        string $expectedSupportsYaml,
+        ?string $expectedAnchorName,
+    ): void {
+        $node = new YamlNull();
+
+        $mappingParser = $this->createMock(NodeParserInterface::class);
+        $mappingParser->expects($this->once())->method('supports')
+            ->with($this->callback(static fn (YamlReference $yaml): bool => (string) $yaml === $expectedSupportsYaml))
+            ->willReturn(false)
+        ;
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($mappingParser);
+
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($nodeParsers);
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml($yaml, setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            $parserOptions,
+        );
+
+        $this->assertSame('!Foo', $lazyNode->tag?->name, 'The tag belongs to the node, because no key follows it.');
+        $this->assertSame(
+            $expectedAnchorName,
+            $lazyNode->anchor?->name,
+            'Only an anchor the region can hold is cut behind the tag.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     yaml: string,
+     *     parserOptions: array<string, mixed>,
+     *     expectedSupportsYaml: string,
+     *     expectedAnchorName: null|string
+     * }>
+     */
+    public static function provideCreateLazyYamlNodeChecksTheYamlBehindAnAnchorItCutsForAMappingKeyCases(): iterable
+    {
+        yield 'an anchor behind the tag' => [
+            'yaml' => '!Foo &a {x: 1}',
+            'parserOptions' => [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+            ],
+            'expectedSupportsYaml' => '{x: 1}',
+            'expectedAnchorName' => 'a',
+        ];
+
+        yield 'an anchor the region can not hold' => [
+            'yaml' => '!Foo &a {x: 1}',
+            'parserOptions' => [AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true],
+            'expectedSupportsYaml' => '&a {x: 1}',
+            'expectedAnchorName' => null,
+        ];
+
+        yield 'a second anchor behind the tag' => [
+            'yaml' => '&a !Foo &b {x: 1}',
+            'parserOptions' => [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+            ],
+            'expectedSupportsYaml' => '&b {x: 1}',
+            'expectedAnchorName' => 'a',
+        ];
+    }
+
+    public function testCreateLazyYamlNodeGivesTheTagToTheNodeBelowAnAnchorThatEndsTheLine(): void
+    {
+        $node = new YamlNull();
+
+        $mappingParser = $this->createMock(NodeParserInterface::class);
+        $mappingParser->expects($this->never())->method('supports');
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($mappingParser);
+
+        $nodeParser = $this->createStub(NodeParserInterface::class);
+        $nodeParser->method('willReturn')->willReturn($node::class);
+
+        $incompleteParser = new class extends AbstractNodeParser {
+        };
+        $incompleteParser->setNodeParsers($nodeParsers);
+
+        $lazyNode = $this->createLazyYamlNode(
+            $incompleteParser,
+            $this->createYaml("!Foo &a\nb: 1", setLength: true),
+            $nodeParser,
+            $this->createStub(YamlNode::class),
+            [
+                AbstractNodeParser::OPTION_CAN_CONTAIN_ANCHOR => true,
+                AbstractNodeParser::OPTION_CAN_CONTAIN_TAG => true,
+            ],
+        );
+
+        $this->assertSame(
+            '!Foo',
+            $lazyNode->tag?->name,
+            'A key on the line below the anchor is not the key the tag stands in front of.',
+        );
+    }
+
     public function testFindParserForYamlSkipsTheParsersThatTakeNoUnclaimedTag(): void
     {
         $scalarParser = $this->createMock(NodeParserInterface::class);

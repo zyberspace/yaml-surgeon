@@ -349,7 +349,14 @@ abstract class AbstractNodeParser
                 [$propertyYaml, $whitespace, $linesComment] = $this->skipLinesInFront($yaml);
                 [$shortenedYaml, $tag, $whitespaceBehindTag] = $this->stripTag($propertyYaml);
 
-                if ($tag !== null && $this->belongsToMappingKey($whitespaceBehindTag, $shortenedYaml)) {
+                if (
+                    $tag !== null
+                    && $this->belongsToMappingKey(
+                        $whitespaceBehindTag,
+                        $shortenedYaml,
+                        $canContainAnchor && $anchor === null,
+                    )
+                ) {
                     $tag = null;
                     $whitespaceBehindTag = '';
                 } elseif ($tag !== null) {
@@ -564,10 +571,21 @@ abstract class AbstractNodeParser
         return [$contentYaml, $blankLines.substr($firstLine, 0, strspn($firstLine, ' ')), $comment];
     }
 
-    private function belongsToMappingKey(string $whitespaceBehindTag, YamlReference $remainingYaml): bool
-    {
+    private function belongsToMappingKey(
+        string $whitespaceBehindTag,
+        YamlReference $remainingYaml,
+        bool $isAnchorCutNext,
+    ): bool {
         if (str_contains($whitespaceBehindTag, "\n")) {
             return false;
+        }
+
+        // The anchor opens no key, so `!Foo &a {x: 1}` is a flow mapping and not the key "&a {x"
+        if ($isAnchorCutNext) {
+            [$remainingYaml, , $whitespaceBehindAnchor] = $this->stripAnchor($remainingYaml);
+            if (str_contains($whitespaceBehindAnchor, "\n")) {
+                return false;
+            }
         }
 
         // The mapping parser claims the explicit key indicator, but it opens no mapping here. `? x` starts a mapping

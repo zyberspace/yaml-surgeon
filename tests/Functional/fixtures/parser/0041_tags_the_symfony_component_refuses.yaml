@@ -27,3 +27,9 @@ The non-specific tag: ! plain
 A string tag with nothing behind it: !!str
 An anchor and a tag next to each other: &base !Foo anchored
 An alias to it: *base
+A tag in front of an anchor over a flow mapping: !Foo &limits {x: 1}
+A tag in front of an anchor over a quoted colon: !Foo &quoted "a: b"
+A tag in front of an anchor in a flow sequence: [!Foo &item {x: 1}]
+A tag in front of an anchor in a block sequence:
+- !Foo &entry {x: 1}
+Aliases to them: [*limits, *quoted, *item, *entry]
