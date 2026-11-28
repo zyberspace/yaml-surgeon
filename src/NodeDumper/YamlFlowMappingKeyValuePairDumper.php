@@ -26,6 +26,12 @@ class YamlFlowMappingKeyValuePairDumper extends AbstractFlowMappingKeyValuePairD
      */
     protected function writeKey(YamlNode $node, NodeDumperCollection $nodeDumpers, int $column): array
     {
+        // A colon glued to an alias would read as part of its name
+        $keyAlias = $node->keyAlias;
+        if ($keyAlias !== null) {
+            return ['*'.$keyAlias->name, true];
+        }
+
         $key = $node->key;
         $keyType = $node->format->keyType;
         if (\is_string($key)) {
@@ -42,9 +48,16 @@ class YamlFlowMappingKeyValuePairDumper extends AbstractFlowMappingKeyValuePairD
         }
 
         $format = $node->format;
-        $keyTag = '';
-        if ($node->keyTag !== null) {
-            $keyTag = $node->keyTag->name.$this->writeGap(
+        $properties = $this->writeNodeProperties($node->keyAnchor, $node->keyTag, $this->writeGap(
+            lineBreaks: $format->lineBreaksBetweenKeyProperties,
+            spaces: $format->spacesBetweenKeyProperties,
+            sameLineSpaces: 1,
+            minimumSpaces: 1,
+            baseColumn: $column,
+            newLineSpaces: 2,
+        ));
+        if ($properties !== '') {
+            $properties .= $this->writeGap(
                 lineBreaks: $format->lineBreaksBeforeKey,
                 spaces: $format->spacesBeforeKey,
                 sameLineSpaces: 1,
@@ -54,6 +67,6 @@ class YamlFlowMappingKeyValuePairDumper extends AbstractFlowMappingKeyValuePairD
             );
         }
 
-        return [$keyTag.$key, $keyType === StringType::PLAIN];
+        return [$properties.$key, $keyType === StringType::PLAIN];
     }
 }

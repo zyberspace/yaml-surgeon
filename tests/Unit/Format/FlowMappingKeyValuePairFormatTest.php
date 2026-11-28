@@ -23,6 +23,11 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
 
         $this->assertSame(StringType::PLAIN, $format->keyType, 'A new pair should have a plain key.');
         $this->assertSame(0, $format->lineBreaksBefore, 'A new pair should have no line break in front of it.');
+        $this->assertSame(
+            0,
+            $format->lineBreaksBetweenKeyProperties,
+            'A new pair should have no line break between the properties of its key.',
+        );
         $this->assertSame(0, $format->lineBreaksBeforeKey, 'A new pair should have no line break in front of its key.');
         $this->assertSame(
             0,
@@ -50,6 +55,10 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
             'A new pair should have no line break in front of the comma.',
         );
         $this->assertNull($format->spacesBefore, 'A new pair should have usual spacing in front of it.');
+        $this->assertNull(
+            $format->spacesBetweenKeyProperties,
+            'A new pair should have usual spacing between the properties of its key.',
+        );
         $this->assertNull($format->spacesBeforeKey, 'A new pair should have usual spacing in front of its key.');
         $this->assertNull($format->spacesBeforeColon, 'A new pair should have usual spacing in front of its colon.');
         $this->assertNull(
@@ -168,6 +177,10 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
                 'setter' => 'withLineBreaksBefore',
                 'property' => 'lineBreaksBefore',
             ],
+            'between the properties of the key' => [
+                'setter' => 'withLineBreaksBetweenKeyProperties',
+                'property' => 'lineBreaksBetweenKeyProperties',
+            ],
             'in front of the key' => [
                 'setter' => 'withLineBreaksBeforeKey',
                 'property' => 'lineBreaksBeforeKey',
@@ -223,6 +236,11 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
             'property' => 'lineBreaksBefore',
         ];
 
+        yield 'between the properties of the key' => [
+            'setter' => 'withLineBreaksBetweenKeyProperties',
+            'property' => 'lineBreaksBetweenKeyProperties',
+        ];
+
         yield 'in front of the key' => [
             'setter' => 'withLineBreaksBeforeKey',
             'property' => 'lineBreaksBeforeKey',
@@ -275,6 +293,10 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
             'in front of the entry' => [
                 'setter' => 'withSpacesBefore',
                 'property' => 'spacesBefore',
+            ],
+            'between the properties of the key' => [
+                'setter' => 'withSpacesBetweenKeyProperties',
+                'property' => 'spacesBetweenKeyProperties',
             ],
             'in front of the key' => [
                 'setter' => 'withSpacesBeforeKey',

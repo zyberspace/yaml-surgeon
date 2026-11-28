@@ -24,6 +24,7 @@ use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
+use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
@@ -712,6 +713,49 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
                 false,
             ),
             'The tag of the key should stand in front of the key, with the whitespace that followed it.',
+        );
+    }
+
+    public function testDumpWritesAnAliasAsKey(): void
+    {
+        $value = $this->createStub(YamlNull::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('yaml')->setValue($value, null);
+        $reflection->getProperty('lineComment')->setRawValue($value, null);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, null);
+
+        $keyAlias = $this->createStub(YamlAlias::class);
+        new \ReflectionObject($keyAlias)->getProperty('name')->setRawValue($keyAlias, 'base');
+
+        $pair = $this->createMock(YamlMappingKeyValuePair::class);
+        $reflection = new \ReflectionObject($pair);
+        $reflection->getProperty('format')->setRawValue(
+            $pair,
+            new MappingKeyValuePairFormat()->withSpacesBeforeColon(1),
+        );
+        $reflection->getProperty('yaml')->setValue($pair, null);
+        $reflection->getProperty('lineComment')->setRawValue($pair, null);
+        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->expects($this->never())->method(PropertyHook::get('key'));
+        $pair->method(PropertyHook::get('keyAlias'))->willReturn($keyAlias);
+        $pair->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createStub(NodeDumperInterface::class);
+        $valueDumper->method('dump')->willReturn(['x']);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            ['*base :', ' x'],
+            iterator_to_array(
+                new YamlMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
+                false,
+            ),
+            'An alias as key should be written as its name, without reading the key it references.',
         );
     }
 

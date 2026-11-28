@@ -26,6 +26,11 @@ class YamlMappingKeyValuePairDumper extends AbstractMappingKeyValuePairDumper
      */
     protected function writeKey(YamlNode $node, NodeDumperCollection $nodeDumpers): string
     {
+        $keyAlias = $node->keyAlias;
+        if ($keyAlias !== null) {
+            return '*'.$keyAlias->name;
+        }
+
         $key = $node->key;
         $keyType = $node->format->keyType;
         if (\is_string($key)) {

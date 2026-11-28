@@ -48,7 +48,7 @@ When you read `$alias->data`, the alias goes up the tree to its `YamlDocument` a
 The path lists the position of each entry, counted from `0`, from the **root node** of the document down to the alias.
 The root node holds the whole content of the document, here the mapping with the keys `x-defaults`, `services` and
 `use`. `use` is its third entry, so the path of the alias is `[2]`. The alias then calls
-`findAnchoredNode('shared-limits', [2])`.
+`findAnchoredNode('shared-limits', [2], false)`.
 
 The document returns the last node with the anchor `&shared-limits` whose path comes before `[2]`. In the example,
 this is the mapping under `api`, so `use` gets `cpu: 4`. Section 7.1 of YAML 1.2.2 defines this rule, which says
@@ -58,6 +58,12 @@ The document compares two paths position by position, and the first position tha
 comes before `[2]`, because `1` is smaller than `2`. When the path of the anchored node ends first and all its
 positions match the path of the alias, the anchored node contains the alias. Its anchor is written in front of its
 content, so it comes before the alias too. This is how `a: &x [*x]` finds its anchor.
+
+An alias can also stand as a key. When `&main` anchors the string `web`, the pair `*main : 80` reads as `web: 80`. An
+alias as a key has the path of its key/value pair, and the value of the pair has the same path. The value comes after
+the key, so the alias can't point to it. The alias passes `true` instead of `false` as the third argument of
+`findAnchoredNode()`, and the document then skips every anchor with the same path as the alias. So `*x : &x 4` throws
+`Reference "x" does not exist.`
 
 The alias builds its path from the tree as it is when you read `$alias->data`. So the path is also right for a node
 you built in code or moved to another place. A byte offset into the source would be missing for the first and point
@@ -129,9 +135,16 @@ The walk makes both checks on a lazy proxy without parsing it. `createLazyYamlNo
 a child, the walk reads the entries in its `data`, and that parses it. A child that fails the second check stays a
 proxy.
 
-The walk only checks values, never key/value pairs or sequence items. From each pair or item, it takes the value,
-because the anchor belongs to the value. In the example, `&shared-limits` belongs to the value of `limits`. Taking the
-value parses the pair or item, and its parser sets the anchor on the value.
+The walk reads the anchor of each value and never looks for one on a key/value pair or a sequence item. It takes the
+value from each pair or item, because the anchor belongs to the value. In the example, `&shared-limits` belongs to the
+value of `limits`. Taking the value parses the pair or item, and its parser sets the anchor on the value.
+
+In a flow mapping, a key can have an anchor too, as in `{&main web: 80}`. A key is a plain `string` or `int` and not a
+node, so the pair holds the anchor of its key in `keyAnchor`. The walk checks `keyAnchor` before the value of the pair,
+because the key comes first in the file. When the name matches, it adds a new `YamlString` or `YamlNumber` that holds
+the key, with the path of the pair. So when the key and the value of one pair have the same anchor, an alias behind
+the pair gets the value. An alias as the value of the pair has the same path as the key and gets the key, so
+`{&x a: *x}` reads as `{a: a}`.
 
 The root node has no possible names. It holds the whole document, so its list would contain every anchor in the
 file. The walk always goes into the root node, but first it reads the anchor of the root node itself. The root node
@@ -227,11 +240,11 @@ fourth entry of the root mapping with the path `[3]` and one in a sixth entry of
 Their lookups run like this:
 
 ```text
-findAnchoredNode('shared-limits', [3])
+findAnchoredNode('shared-limits', [3], false)
   isset(anchors['shared-limits'])            yes, no walk
   api.limits   [1, 1, 0] before [3]?         yes, return it
 
-findAnchoredNode('shared-limits', [1, 0, 5])
+findAnchoredNode('shared-limits', [1, 0, 5], false)
   api.limits   [1, 1, 0] before [1, 0, 5]?   no, continue
   web.limits   [1, 0, 0] before [1, 0, 5]?   yes, return it
 ```
@@ -298,9 +311,14 @@ This follows Symfony's rule, and `symfony/yaml` v8.1.13 returns the same data fo
 | `&x [1, 2]` at the document root | anchor `x` on the sequence | The root node takes an anchor on any line.                           |
 | `--- &x [1, 2]`                  | anchor `x` on the sequence | The root node takes an anchor on any line.                           |
 | <pre>a: [<br>&x 1,<br>*x]</pre>  | anchor `x` on `1`          | In flow style, brackets define the structure, not lines.             |
+| `{&x a: 1}`                      | anchor `x` on the key `a`  | In a flow mapping, an `&` in front of a key belongs to the key.      |
 
-So an anchor sits on the root node or on a value that a collection returns. This is why
-[the walk](#walking-the-document) checks the root node and those values, and nothing else.
+The anchor of a key in a flow mapping doesn't depend on `OPTION_CAN_CONTAIN_ANCHOR`.
+`AbstractFlowMappingKeyValuePairParser` calls `stripNodeProperties()` on the key itself, which cuts the anchor and the
+tag off the front of the key.
+
+So an anchor sits on the root node, on a value that a collection returns or on a key in a flow mapping. This is why
+[the walk](#walking-the-document) checks the root node, those values and those keys, and nothing else.
 
 ## Nodes That Contain Themselves
 

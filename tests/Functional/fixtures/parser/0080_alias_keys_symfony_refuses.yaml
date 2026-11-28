@@ -1,0 +1,5 @@
+# Symfony refuses an alias as the key of a pair in a flow sequence, and reads an anchored integer key as a string.
+
+name: &name host
+pairs: [*name : example.com]
+ports: {&http 80: web, default: *http}

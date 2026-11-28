@@ -8,9 +8,11 @@ use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
+use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
@@ -85,9 +87,17 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
 
         $whitespaceInFrontOfColon = substr($keyText, \strlen($key));
         $keyYaml = $pairYaml->newFromSelf($pairYaml->start, \strlen($key));
-        [$keyYaml, $keyTag, $whitespaceBehindKeyTag] = $this->stripTag($keyYaml);
+        [
+            $keyYaml,
+            $keyAnchor,
+            $keyTag,
+            ,
+            $whitespaceBetweenKeyProperties,
+            $whitespaceBehindKeyProperties,
+        ] = $this->stripNodeProperties($keyYaml, true, true);
         $key = (string) $keyYaml;
-        // A colon does not end a tag, so in `{!Foo: v}` the colon belongs to the tag `!Foo:` and no key is left
+        // A colon does not end an anchor or a tag, so in `{!Foo: v}` the colon belongs to the tag `!Foo:` and no key
+        // is left
         if ($key === '' && $whitespaceInFrontOfColon === '') {
             throw new ParserException(
                 'Can not parse flow mapping entry "'.addslashes($entryText).'". A mapping key can not be empty.',
@@ -95,10 +105,28 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
             );
         }
 
-        // The spaces between the tag and the colon of an empty key are the gap behind the tag
+        // The spaces between the properties and the colon of an empty key are the gap behind the properties
         if ($key === '') {
-            $whitespaceBehindKeyTag = $whitespaceInFrontOfColon;
+            $whitespaceBehindKeyProperties = $whitespaceInFrontOfColon;
             $whitespaceInFrontOfColon = '';
+        }
+
+        // An alias as key resolves through its anchor. Behind a tag, `*` is the first character of a string.
+        $setKeyParent = null;
+        if ($keyTag === null && str_starts_with(ltrim($key, ' '), '*')) {
+            if ($keyAnchor !== null) {
+                throw new ParserException(
+                    'Can not parse flow mapping entry "'.addslashes($entryText).'". An alias can not carry an anchor.',
+                    $yaml,
+                );
+            }
+
+            [$keyNode, $setKeyParent] = $this->createLazyYamlNode(
+                $keyYaml,
+                $this->nodeParsers->getParser(YamlAlias::class),
+            );
+        } else {
+            $keyNode = $this->readKey($keyYaml, $yaml, $keyTag);
         }
 
         [$behindColonYaml, $keyLineComment] = $this->stripCommentBehindSeparator(
@@ -202,11 +230,20 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
                 $spaces === $entryIndentation ? null : $spaces,
             ];
         }
-        // A key on the line below its tag keeps the indentation of its line in its YAML string
+        // A key on the line below its properties keeps the indentation of its line in its YAML string
         $keyGap = [0, null];
-        if ($keyTag !== null) {
+        if ($keyAnchor !== null || $keyTag !== null) {
             $keyGap = $this->readGap(
-                whitespace: $whitespaceBehindKeyTag.str_repeat(' ', strspn($key, ' ')),
+                whitespace: $whitespaceBehindKeyProperties.str_repeat(' ', strspn($key, ' ')),
+                sameLineSpaces: 1,
+                baseColumn: $entryColumn,
+                newLineSpaces: 2,
+            );
+        }
+        $keyBetweenGap = [0, null];
+        if ($keyAnchor !== null && $keyTag !== null) {
+            $keyBetweenGap = $this->readGap(
+                whitespace: $whitespaceBetweenKeyProperties,
                 sameLineSpaces: 1,
                 baseColumn: $entryColumn,
                 newLineSpaces: 2,
@@ -264,6 +301,8 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
                 ->withLineBreaksBefore($beforeGap[0])
                 ->withSpacesBefore($beforeGap[1])
                 ->withKeyType($this->readKeyType($key))
+                ->withLineBreaksBetweenKeyProperties($keyBetweenGap[0])
+                ->withSpacesBetweenKeyProperties($keyBetweenGap[1])
                 ->withLineBreaksBeforeKey($keyGap[0])
                 ->withSpacesBeforeKey($keyGap[1])
                 ->withLineBreaksBeforeColon($colonGap[0])
@@ -282,15 +321,19 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
                     $ownLineComment !== null => LineCommentPlacement::BEHIND_PROPERTIES,
                     default => LineCommentPlacement::IN_FRONT_OF_ENTRY,
                 }),
-            $this->readKey($keyYaml, $yaml, $keyTag),
+            $keyNode,
             $value,
             $parent,
             $yaml,
             $valueLineComment === $lineComment ? null : $lineComment,
             $valueTrailingComment === $keyLineComment ? null : $keyLineComment,
+            $keyAnchor,
             $keyTag,
         );
         $setValueParent($entry);
+        if ($setKeyParent !== null) {
+            $setKeyParent($entry);
+        }
 
         return $entry;
     }
@@ -302,12 +345,13 @@ abstract class AbstractFlowMappingKeyValuePairParser extends AbstractNodeParser 
      */
     abstract protected function createEntry(
         FlowMappingKeyValuePairFormat $format,
-        int|string $key,
+        int|string|YamlAlias $key,
         YamlNode $value,
         YamlFlowMapping $parent,
         YamlReference $yaml,
         ?LineComment $lineComment,
         ?TrailingComment $trailingComment,
+        ?Anchor $keyAnchor,
         ?Tag $keyTag,
     ): YamlNode;
 

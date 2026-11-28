@@ -56,6 +56,8 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
      */
     private ?bool $hasMergeKey = null;
 
+    private bool $hasAliasKey = false;
+
     private bool $isReadingEntries = false;
 
     /**
@@ -277,11 +279,10 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
      */
     private function getKeyToIndexMap(): array
     {
+        $this->guardUniqueKeys();
         if ($this->keyToIndexMap !== null) {
             return $this->keyToIndexMap;
         }
-
-        $this->guardUniqueKeys();
 
         $this->keyToIndexMap = [];
         foreach ($this->data as $index => $entry) {
@@ -301,13 +302,16 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
     private function guardUniqueKeys(): void
     {
         // This method is the only one filling the hasMergeKey flag. If it's not null, the current entry list was
-        // already checked. Reset by markKeyToIndexMapAsOutdated(), which gets called everytime the key map changes.
-        if ($this->hasMergeKey !== null) {
+        // already checked. Reset by markKeyToIndexMapAsOutdated(), which gets called everytime the key map changes. An
+        // alias as key reads the node of its anchor, which an edit anywhere in the document can change.
+        if ($this->hasMergeKey !== null && !$this->hasAliasKey) {
             return;
         }
 
+        $this->keyToIndexMap = null;
         $keys = [];
         $hasMergeKey = false;
+        $hasAliasKey = false;
         foreach ($this->data as $entry) {
             if ($entry instanceof YamlMappingMergeKey) {
                 if ($hasMergeKey) {
@@ -329,9 +333,13 @@ class YamlMapping extends YamlNode implements \ArrayAccess, \Countable, \Iterato
             }
 
             $keys[$key] = true;
+            if ($entry->keyAlias !== null) {
+                $hasAliasKey = true;
+            }
         }
 
         $this->hasMergeKey = $hasMergeKey;
+        $this->hasAliasKey = $hasAliasKey;
     }
 
     /**

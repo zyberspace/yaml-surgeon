@@ -5,39 +5,100 @@ declare(strict_types=1);
 namespace YamlSurgeon\Node;
 
 use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\YamlReference;
 
 /**
- * @template-extends YamlNode<array{0: int|string, 1: YamlNode<mixed>}, FlowMappingKeyValuePairFormat>
+ * @template-extends YamlNode<array{0: int|string|YamlAlias, 1: YamlNode<mixed>}, FlowMappingKeyValuePairFormat>
  *
  * @property ?YamlFlowMapping $parent
  */
 class YamlFlowMappingKeyValuePair extends YamlNode
 {
     /**
+     * Holds the anchor (`&base`) written in front of this pair's key, if any. An alias of it reads a {@see YamlString}
+     * or a {@see YamlNumber} built from the key, so an edit of the key goes through {@see self::$key}.
+     */
+    public ?Anchor $keyAnchor {
+        set {
+            if ($value !== null && $this->data[0] instanceof YamlAlias) {
+                throw new \InvalidArgumentException(
+                    'YamlFlowMappingKeyValuePair key can not carry an anchor when it is an alias.',
+                );
+            }
+
+            $this->keyAnchor = $value;
+
+            $this->markAsChanged();
+        }
+    }
+
+    /**
      * Holds the tag (`!!str`, `!Foo`) written in front of this pair's key, if any. A key is no node of its own, so it
      * can not carry a tag the way {@see YamlNode::$tag} does.
      */
     public ?Tag $keyTag {
         set {
+            if ($value !== null && $this->data[0] instanceof YamlAlias) {
+                throw new \InvalidArgumentException(
+                    'YamlFlowMappingKeyValuePair key can not carry a tag when it is an alias.',
+                );
+            }
+
             $this->keyTag = $value;
 
             // Without its tag, the key `!!str 404` would read as an integer
-            $format = $this->format->withKeyType($this->findFittingKeyType($this->key));
+            $format = $this->format->withKeyType($this->findFittingKeyType($this->data[0]));
             new \ReflectionProperty($this, 'format')->setRawValue($this, $format);
 
             $this->markAsChanged();
         }
     }
 
+    /**
+     * Holds the key, or the data of the node its alias references when {@see self::$keyAlias} is set. Setting it
+     * replaces the alias.
+     *
+     * @throws ParserException If the alias references anything but a string or an integer.
+     */
     public int|string $key {
         get {
-            return $this->data[0];
+            $key = $this->data[0];
+            if (!$key instanceof YamlAlias) {
+                return $key;
+            }
+
+            $keyData = $key->dataOnly;
+            if (\is_int($keyData) || \is_string($keyData)) {
+                return $keyData;
+            }
+
+            throw new ParserException(
+                \sprintf(
+                    'Can not use alias "*%s" as a mapping key. A key has to be a string or an integer.',
+                    $key->name,
+                ),
+                $key->yaml,
+            );
         }
         set(int|string $key) {
             $this->data = [$key, $this->value];
+        }
+    }
+
+    /**
+     * Holds the alias written as the key, as in `*base : v`, if any. Setting it to null keeps the key it references.
+     */
+    public ?YamlAlias $keyAlias {
+        get {
+            $key = $this->data[0];
+
+            return $key instanceof YamlAlias ? $key : null;
+        }
+        set(?YamlAlias $keyAlias) {
+            $this->data = [$keyAlias ?? $this->key, $this->value];
         }
     }
 
@@ -49,7 +110,7 @@ class YamlFlowMappingKeyValuePair extends YamlNode
             return $this->data[1];
         }
         set {
-            $this->data = [$this->key, $value];
+            $this->data = [$this->data[0], $value];
         }
     }
 
@@ -64,17 +125,19 @@ class YamlFlowMappingKeyValuePair extends YamlNode
      * @param YamlNode<int|mixed|string> $value
      */
     public function __construct(
-        int|string $key,
+        int|string|YamlAlias $key,
         YamlNode $value,
         FlowMappingKeyValuePairFormat $format = new FlowMappingKeyValuePairFormat(),
         ?LineComment $lineComment = null,
         ?TrailingComment $trailingComment = null,
+        ?Anchor $keyAnchor = null,
         ?Tag $keyTag = null,
         ?YamlFlowMapping $parent = null,
         ?YamlReference $yaml = null,
     ) {
-        // Set the initial key tag without marking the node as changed
+        // Set the initial key properties without marking the node as changed
         $reflection = new \ReflectionClass($this);
+        $reflection->getProperty('keyAnchor')->setRawValue($this, $keyAnchor);
         $reflection->getProperty('keyTag')->setRawValue($this, $keyTag);
 
         parent::__construct([$key, $value], $format, $lineComment, $trailingComment, $parent, $yaml);
@@ -89,9 +152,21 @@ class YamlFlowMappingKeyValuePair extends YamlNode
         }
 
         $newKey = $data[0];
-        if (!\is_int($newKey) && !\is_string($newKey)) {
+        if (!\is_int($newKey) && !\is_string($newKey) && !$newKey instanceof YamlAlias) {
             throw new \InvalidArgumentException(
-                'YamlFlowMappingKeyValuePair key must be either an integer or a string.',
+                'YamlFlowMappingKeyValuePair key must be an integer, a string or a YamlAlias.',
+            );
+        }
+
+        if ($newKey instanceof YamlAlias && $this->keyTag !== null) {
+            throw new \InvalidArgumentException(
+                'YamlFlowMappingKeyValuePair key can not carry a tag when it is an alias.',
+            );
+        }
+
+        if ($newKey instanceof YamlAlias && $this->keyAnchor !== null) {
+            throw new \InvalidArgumentException(
+                'YamlFlowMappingKeyValuePair key can not carry an anchor when it is an alias.',
             );
         }
 
@@ -127,8 +202,8 @@ class YamlFlowMappingKeyValuePair extends YamlNode
     }
 
     /**
-     * @param null|array{0: int|string, 1: YamlNode<mixed>} $oldData
-     * @param array{0: int|string, 1: YamlNode<mixed>}      $newData
+     * @param null|array{0: int|string|YamlAlias, 1: YamlNode<mixed>} $oldData
+     * @param array{0: int|string|YamlAlias, 1: YamlNode<mixed>}      $newData
      */
     protected function fitFormatToData(mixed $oldData, mixed $newData): void
     {
@@ -140,14 +215,18 @@ class YamlFlowMappingKeyValuePair extends YamlNode
     }
 
     /**
-     * @param array{0: int|string, 1: YamlNode<mixed>} $oldData
-     * @param array{0: int|string, 1: YamlNode<mixed>} $newData
+     * @param array{0: int|string|YamlAlias, 1: YamlNode<mixed>} $oldData
+     * @param array{0: int|string|YamlAlias, 1: YamlNode<mixed>} $newData
      */
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
         // If key changed, force a rebuild of the key to index map on the next access
         if ($oldData[0] !== $newData[0]) {
             $this->parent?->markKeyToIndexMapAsOutdated();
+
+            if ($newData[0] instanceof YamlAlias) {
+                $this->adoptChild($newData[0]);
+            }
         }
 
         // A new key alone leaves the value where it is, and reading a value that was not read yet would parse it
@@ -160,8 +239,13 @@ class YamlFlowMappingKeyValuePair extends YamlNode
      * Returns the quoting the key needs. A key is quoted the way a string value in a flow collection is, so `true` and
      * `a, b` stay strings, and the quoting is never lowered again.
      */
-    private function findFittingKeyType(int|string $key): StringType
+    private function findFittingKeyType(int|string|YamlAlias $key): StringType
     {
+        // An alias is written as its name
+        if ($key instanceof YamlAlias) {
+            return $this->format->keyType;
+        }
+
         if (\is_int($key)) {
             return StringType::PLAIN;
         }

@@ -8,6 +8,7 @@ use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
+use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
@@ -47,7 +48,7 @@ class YamlMappingMergeKeyParser extends AbstractMappingKeyValuePairParser
      */
     protected function createEntry(
         MappingKeyValuePairFormat $format,
-        int|string $key,
+        int|string|YamlAlias $key,
         YamlNode $value,
         YamlMapping $parent,
         YamlReference $yaml,

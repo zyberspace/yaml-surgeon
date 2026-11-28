@@ -65,7 +65,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
         $isBlockCollection = ($child instanceof YamlMapping || $child instanceof YamlSequence) && $child->data !== [];
 
         $hasProperties = $child->anchor !== null || $child->tag !== null;
-        $properties = $this->writeNodeProperties($child, $this->writeGap(
+        $properties = $this->writeNodeProperties($child->anchor, $child->tag, $this->writeGap(
             lineBreaks: $format->lineBreaksBetweenProperties,
             spaces: $format->spacesBetweenProperties,
             sameLineSpaces: 1,

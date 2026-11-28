@@ -10,7 +10,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Tag;
-use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\NodeDumper\WriteNodePropertiesTrait;
 
 /**
@@ -28,26 +27,18 @@ final class WriteNodePropertiesTraitTest extends TestCase
         string $gapBetween,
         string $expectedProperties,
     ): void {
-        $node = $this->createStub(YamlNode::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('anchor')->setRawValue($node, $anchor);
-        $reflection->getProperty('tag')->setRawValue($node, $tag);
-
         $writer = new class {
             use WriteNodePropertiesTrait;
 
-            /**
-             * @param YamlNode<mixed> $node
-             */
-            public function write(YamlNode $node, string $gapBetween): string
+            public function write(?Anchor $anchor, ?Tag $tag, string $gapBetween): string
             {
-                return $this->writeNodeProperties($node, $gapBetween);
+                return $this->writeNodeProperties($anchor, $tag, $gapBetween);
             }
         };
 
         $this->assertSame(
             $expectedProperties,
-            $writer->write($node, $gapBetween),
+            $writer->write($anchor, $tag, $gapBetween),
             'The properties should be written in the order they were written in, with the gap between them.',
         );
     }

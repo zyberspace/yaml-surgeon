@@ -38,6 +38,11 @@ A mapping key is a `string` or an `int`, like the key of a PHP array. YAML Surge
 key that YAML reads as another type, such as the boolean in `true: 1`, the null in `null: 1`, the float in `1.5: 1` or
 the sequence in `{[a]: 1}`. Quote the key to make it a string, as in `'true': 1` or `{'[a]': 1}`.
 
+An alias can stand as a key too, as in `*leader : 10`. The key is then the value that the alias points to, such as
+`'node-1'` for `leader: &leader node-1`. YAML Surgeon throws a `ParserException` when the alias points to a value of
+another type, such as a mapping. [Aliases and Anchors on Keys](05-anchors-and-tags.md#aliases-and-anchors-on-keys)
+shows how to read and change the alias of a key.
+
 A mapping must not hold the same key twice. When a second `host` key follows the first, YAML Surgeon throws
 `Duplicate key "host" detected.`
 
@@ -86,6 +91,8 @@ YAML differently:
 | `id: 100000000000000000000`                                          | the float `1.0E+20`                                                      | the string `'100000000000000000000'`                                             |
 | <pre>ids: [1<br>2]</pre>                                             | `['1 2']`                                                                | `[12]`                                                                           |
 | <pre>note: first<br><br>  second</pre>                               | `"first\nsecond"`                                                        | an exception                                                                     |
+| <pre>name: &name db1<br>hosts: [*name : 5432]</pre>                  | `hosts` is `[['db1' => 5432]]`                                           | an exception                                                                     |
+| `ports: {&http 80: web, default: *http}`                             | `default` is the integer `80`                                            | the string `'80'`                                                                |
 | <pre>app:<br>  <<: &defaults {debug: false}<br>test: *defaults</pre> | `test` is `['debug' => false]`                                           | an exception, because the anchor is lost                                         |
 | <pre>--- &#124;<br>  production</pre>                                | `"production\n"`                                                         | `'production'`                                                                   |
 | `emoji: "\ud83d\ude00"`                                              | the emoji 😀                                                             | invalid UTF-8                                                                    |
@@ -99,13 +106,14 @@ YAML Surgeon also reads a file with several documents. `symfony/yaml` refuses it
 
 `symfony/yaml` reads some mistakes without a warning. YAML Surgeon throws a `ParserException` for them instead:
 
-| YAML                                               | YAML Surgeon                                                     | `symfony/yaml`           |
-| -------------------------------------------------- | ---------------------------------------------------------------- | ------------------------ |
-| `name: Acme:`                                      | throws, because a value without quotes must not end with a colon | the string `'Acme:'`     |
-| <pre>name: Acme # note<br>  Shop</pre>             | throws, because a comment ends the value                         | `'Acme'`, without `Shop` |
-| `emoji: "\ud83d"`                                  | throws, because half of a surrogate pair is not a character      | invalid UTF-8            |
-| <pre><<: *defaults<br><<: *limits</pre>            | throws, because the second `<<` is a duplicate key               | merges both              |
-| <pre><<: *defaults<br>port: 80<br>port: 8080</pre> | throws `Duplicate key "port" detected.`                          | the last value           |
+| YAML                                                               | YAML Surgeon                                                     | `symfony/yaml`                                      |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------- | --------------------------------------------------- |
+| `name: Acme:`                                                      | throws, because a value without quotes must not end with a colon | the string `'Acme:'`                                |
+| <pre>name: Acme # note<br>  Shop</pre>                             | throws, because a comment ends the value                         | `'Acme'`, without `Shop`                            |
+| `emoji: "\ud83d"`                                                  | throws, because half of a surrogate pair is not a character      | invalid UTF-8                                       |
+| <pre>leader: &leader node-1<br>weights: {&main *leader : 10}</pre> | throws, because a key that is an alias can't have an anchor      | `weights` is `['node-1' => 10]`, without the anchor |
+| <pre><<: *defaults<br><<: *limits</pre>                            | throws, because the second `<<` is a duplicate key               | merges both                                         |
+| <pre><<: *defaults<br>port: 80<br>port: 8080</pre>                 | throws `Duplicate key "port" detected.`                          | the last value                                      |
 
 To merge more than one mapping, list their aliases in a sequence behind one merge key, as in
 `<<: [*defaults, *limits]`.

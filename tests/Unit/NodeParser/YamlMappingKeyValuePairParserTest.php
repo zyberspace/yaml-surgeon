@@ -20,6 +20,7 @@ use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
+use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlMapping;
@@ -33,6 +34,7 @@ use YamlSurgeon\NodeParser\AbstractMappingKeyValuePairParser;
 use YamlSurgeon\NodeParser\DefaultPriority;
 use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
+use YamlSurgeon\NodeParser\YamlAliasParser;
 use YamlSurgeon\NodeParser\YamlBooleanParser;
 use YamlSurgeon\NodeParser\YamlMappingKeyValuePairParser;
 use YamlSurgeon\NodeParser\YamlMappingParser;
@@ -575,56 +577,103 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $parser->parse($this->createYaml(': 2', setLength: true), $this->createStub(YamlMapping::class));
     }
 
-    #[DataProvider('provideParseThrowsErrorOnAKeyThatStartsWithTheAliasIndicatorCases')]
-    public function testParseThrowsErrorOnAKeyThatStartsWithTheAliasIndicator(string $yaml, string $expectedKey): void
-    {
+    #[DataProvider('provideParseReadsAKeyThatStartsWithTheAliasIndicatorAsAnAliasCases')]
+    public function testParseReadsAKeyThatStartsWithTheAliasIndicatorAsAnAlias(
+        string $yaml,
+        string $expectedAliasYaml,
+    ): void {
         $yamlNumberParser = $this->createMock(YamlNumberParser::class);
-        $yamlNumberParser->expects($this->once())->method('supports')->willReturn(false);
+        $yamlNumberParser->expects($this->never())->method('supports');
         $yamlStringParser = $this->createMock(YamlStringParser::class);
         $yamlStringParser->expects($this->never())->method('supports');
-
-        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers(
-            $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser),
+        $yamlAliasParser = $this->createMock(YamlAliasParser::class);
+        $yamlAliasParser->method('willReturn')->willReturn(YamlAlias::class);
+        $yamlAliasParser->expects($this->never())->method('parse');
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers = $this->createNodeParserCollection(
+            $yamlNumberParser,
+            $yamlStringParser,
+            yamlAliasParser: $yamlAliasParser,
         );
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
 
-        $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
-            'Can not parse mapping key "'.$expectedKey.'". A mapping key can not start with the alias indicator "*". '
-            .'Quote the key instead.',
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $pair = $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $pair);
+        $this->assertNotNull($pair->keyAlias, 'A key that starts with the alias indicator should be an alias.');
+        $this->assertSame(
+            $expectedAliasYaml,
+            (string) $pair->keyAlias->yaml,
+            'The alias should get the key without the whitespace around it.',
         );
-
-        $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
+        $this->assertSame($pair, $pair->keyAlias->parent, 'The pair should be the parent of its alias.');
     }
 
     /**
-     * @return iterable<string, array{yaml: string, expectedKey: string}>
+     * @return iterable<string, array{yaml: string, expectedAliasYaml: string}>
      */
-    public static function provideParseThrowsErrorOnAKeyThatStartsWithTheAliasIndicatorCases(): iterable
+    public static function provideParseReadsAKeyThatStartsWithTheAliasIndicatorAsAnAliasCases(): iterable
     {
         yield 'alias' => [
             'yaml' => "*k: v\n",
-            'expectedKey' => '*k',
+            'expectedAliasYaml' => '*k',
         ];
 
         yield 'alias with a space before the colon' => [
             'yaml' => "*k : v\n",
-            'expectedKey' => '*k',
+            'expectedAliasYaml' => '*k',
         ];
 
         yield 'indented alias' => [
             'yaml' => "  *k: v\n",
-            'expectedKey' => '*k',
+            'expectedAliasYaml' => '*k',
         ];
 
-        yield 'lone indicator' => [
+        yield 'lone indicator, which the alias parser refuses' => [
             'yaml' => "*: v\n",
-            'expectedKey' => '*',
+            'expectedAliasYaml' => '*',
         ];
 
-        yield 'indicator with a space behind it' => [
+        yield 'indicator with a space behind it, which the alias parser refuses' => [
             'yaml' => "* k: v\n",
-            'expectedKey' => '* k',
+            'expectedAliasYaml' => '* k',
         ];
+    }
+
+    public function testParseReadsAKeyBehindATagThatStartsWithTheAliasIndicatorAsAString(): void
+    {
+        $keyNode = $this->createStub(YamlString::class);
+        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, '*k');
+        $yamlStringParser = $this->createMock(YamlStringParser::class);
+        $yamlStringParser->expects($this->once())->method('parse')->willReturnCallback(
+            function (YamlReference $keyYaml) use ($keyNode): YamlString {
+                $this->assertSame(
+                    '*k',
+                    trim((string) $keyYaml),
+                    'The string parser should read the key behind its tag.',
+                );
+
+                return $keyNode;
+            },
+        );
+        $valueParser = $this->createStub(NodeParserInterface::class);
+        $valueParser->method('supports')->willReturn(true);
+        $valueParser->method('willReturn')->willReturn(YamlString::class);
+        $nodeParsers = $this->createNodeParserCollection($this->createStub(YamlNumberParser::class), $yamlStringParser);
+        $nodeParsers->expects($this->once())->method('getIterator')->willReturn(new \ArrayIterator([$valueParser]));
+
+        $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
+        $pair = $parser->parse(
+            $this->createYaml("!!str *k: v\n", setLength: true),
+            $this->createStub(YamlMapping::class),
+        );
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $pair);
+        $this->assertNull($pair->keyAlias, 'An alias can not carry a tag, so the tag makes the key a string.');
+        $this->assertSame('*k', $pair->key, 'The key should be the text behind the tag.');
     }
 
     #[DataProvider('provideParseThrowsErrorOnAColonInAnUnquotedValueCases')]
@@ -2760,12 +2809,14 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         YamlStringParser $yamlStringParser,
         ?YamlNullParser $yamlNullParser = null,
         ?YamlBooleanParser $yamlBooleanParser = null,
+        ?YamlAliasParser $yamlAliasParser = null,
     ): MockObject&NodeParserCollection {
         // Only the tests about null and boolean keys care about these two, so they decline by default
         $yamlNullParser ??= $this->createStub(YamlNullParser::class);
         $yamlBooleanParser ??= $this->createStub(YamlBooleanParser::class);
 
-        $getParserInvokedCount = $this->exactly(4);
+        // An alias as key asks for the alias parser behind the four scalar parsers
+        $getParserInvokedCount = $this->exactly($yamlAliasParser === null ? 4 : 5);
         $nodeParsers = $this->createMock(NodeParserCollection::class);
         $nodeParsers->expects($getParserInvokedCount)->method('getParser')->willReturnCallback(
             function (...$parameters) use (
@@ -2774,6 +2825,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                 $yamlBooleanParser,
                 $yamlNumberParser,
                 $yamlStringParser,
+                $yamlAliasParser,
             ) {
                 // The parsers are requested in their detection priority order
                 if ($getParserInvokedCount->numberOfInvocations() === 1) {
@@ -2802,6 +2854,13 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
                     $this->assertSame(YamlString::class, $parameters[0]);
 
                     return $yamlStringParser;
+                }
+
+                if ($getParserInvokedCount->numberOfInvocations() === 5 && $yamlAliasParser !== null) {
+                    $this->assertCount(1, $parameters);
+                    $this->assertSame(YamlAlias::class, $parameters[0]);
+
+                    return $yamlAliasParser;
                 }
 
                 throw new \RuntimeException('Wrong invocation count');

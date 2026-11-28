@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
+use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
@@ -42,12 +44,13 @@ class YamlFlowMappingMergeKeyParser extends AbstractFlowMappingKeyValuePairParse
      */
     protected function createEntry(
         FlowMappingKeyValuePairFormat $format,
-        int|string $key,
+        int|string|YamlAlias $key,
         YamlNode $value,
         YamlFlowMapping $parent,
         YamlReference $yaml,
         ?LineComment $lineComment,
         ?TrailingComment $trailingComment,
+        ?Anchor $keyAnchor,
         ?Tag $keyTag,
     ): YamlFlowMappingMergeKey {
         return new YamlFlowMappingMergeKey(

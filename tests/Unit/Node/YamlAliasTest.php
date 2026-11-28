@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\Node;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\AliasFormat;
@@ -124,7 +125,7 @@ final class YamlAliasTest extends TestCase
     {
         $document = $this->createMock(YamlDocument::class);
         $document->expects($this->once())->method('findAnchoredNode')
-            ->with('base', [])
+            ->with('base', [], false)
             ->willReturn($this->createStub(YamlString::class))
         ;
 
@@ -142,7 +143,7 @@ final class YamlAliasTest extends TestCase
     ): void {
         $document = $this->createMock(YamlDocument::class);
         $document->expects($this->once())->method('findAnchoredNode')
-            ->with('base', [2, 1])
+            ->with('base', [2, 1], false)
             ->willReturn($this->createStub(YamlString::class))
         ;
 
@@ -197,11 +198,58 @@ final class YamlAliasTest extends TestCase
         ];
     }
 
+    /**
+     * @param class-string<YamlFlowMappingKeyValuePair|YamlMappingKeyValuePair> $pairClass
+     */
+    #[DataProvider('provideDataLooksUpAnAliasAsKeyInFrontOfTheValueOfItsPairCases')]
+    public function testDataLooksUpAnAliasAsKeyInFrontOfTheValueOfItsPair(string $pairClass): void
+    {
+        $document = $this->createMock(YamlDocument::class);
+        $document->expects($this->once())->method('findAnchoredNode')
+            ->with('base', [], true)
+            ->willReturn($this->createStub(YamlString::class))
+        ;
+        $pair = $this->createStub($pairClass);
+        new \ReflectionObject($pair)->getProperty('parent')->setRawValue($pair, $document);
+        $alias = new YamlAlias('base', parent: $pair);
+        $pair->method(PropertyHook::get('keyAlias'))->willReturn($alias);
+
+        $alias->data; // @phpstan-ignore expr.resultUnused
+    }
+
+    /**
+     * @return iterable<string, array{pairClass: class-string<YamlFlowMappingKeyValuePair|YamlMappingKeyValuePair>}>
+     */
+    public static function provideDataLooksUpAnAliasAsKeyInFrontOfTheValueOfItsPairCases(): iterable
+    {
+        yield 'block mapping' => [
+            'pairClass' => YamlMappingKeyValuePair::class,
+        ];
+
+        yield 'flow mapping' => [
+            'pairClass' => YamlFlowMappingKeyValuePair::class,
+        ];
+    }
+
+    public function testDataLooksUpAnAliasAsValueBehindAnAliasAsKey(): void
+    {
+        $document = $this->createMock(YamlDocument::class);
+        $document->expects($this->once())->method('findAnchoredNode')
+            ->with('base', [], false)
+            ->willReturn($this->createStub(YamlString::class))
+        ;
+        $pair = $this->createStub(YamlMappingKeyValuePair::class);
+        new \ReflectionObject($pair)->getProperty('parent')->setRawValue($pair, $document);
+        $pair->method(PropertyHook::get('keyAlias'))->willReturn($this->createStub(YamlAlias::class));
+
+        new YamlAlias('base', parent: $pair)->data;
+    }
+
     public function testDataFindsTheParentOfTheAliasBehindALazyProxyWithoutParsingASibling(): void
     {
         $document = $this->createMock(YamlDocument::class);
         $document->expects($this->once())->method('findAnchoredNode')
-            ->with('base', [1])
+            ->with('base', [1], false)
             ->willReturn($this->createStub(YamlString::class))
         ;
 
@@ -231,7 +279,7 @@ final class YamlAliasTest extends TestCase
     {
         $document = $this->createMock(YamlDocument::class);
         $document->expects($this->once())->method('findAnchoredNode')
-            ->with('base', [1])
+            ->with('base', [1], false)
             ->willReturn($this->createStub(YamlString::class))
         ;
 

@@ -60,6 +60,11 @@ trait ReadScalarSourceTrait
 
         $blockScalar = $this->nodeParsers->getParser(YamlString::class)->parse($yaml, options: $options);
 
-        return [trim($blockScalar->data), $blockScalar->lineComment, $blockScalar->trailingComment, $blockScalar->format];
+        return [
+            trim($blockScalar->data),
+            $blockScalar->lineComment,
+            $blockScalar->trailingComment,
+            $blockScalar->format,
+        ];
     }
 }

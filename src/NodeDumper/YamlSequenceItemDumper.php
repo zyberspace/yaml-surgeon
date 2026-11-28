@@ -57,7 +57,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
         $isValueCopied = !$options->forceRecreate && !$value->wasChanged && $value->yaml !== null;
         $isBlockCollection = ($value instanceof YamlMapping || $value instanceof YamlSequence) && $value->data !== [];
         $hasProperties = $value->anchor !== null || $value->tag !== null;
-        $properties = $this->writeNodeProperties($value, $this->writeGap(
+        $properties = $this->writeNodeProperties($value->anchor, $value->tag, $this->writeGap(
             lineBreaks: $format->lineBreaksBetweenProperties,
             spaces: $format->spacesBetweenProperties,
             sameLineSpaces: 1,

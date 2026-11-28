@@ -10,9 +10,12 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\StringType;
+use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
 use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlMapping;
@@ -25,6 +28,8 @@ use YamlSurgeon\YamlReference;
  * @internal
  */
 #[CoversClass(YamlFlowMappingKeyValuePair::class)]
+#[UsesClass(ParserException::class)]
+#[UsesClass(Anchor::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(FlowMappingKeyValuePairFormat::class)]
 #[UsesClass(StringFormat::class)]
@@ -94,7 +99,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
     {
         $wrongShape = 'YamlFlowMappingKeyValuePair data must be an array with the key at index 0 and the value at '
             .'index 1.';
-        $wrongKey = 'YamlFlowMappingKeyValuePair key must be either an integer or a string.';
+        $wrongKey = 'YamlFlowMappingKeyValuePair key must be an integer, a string or a YamlAlias.';
         $wrongValue = 'YamlFlowMappingKeyValuePair value must be a YamlNode.';
 
         yield 'no array' => [
@@ -786,5 +791,288 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         $this->expectExceptionMessage('YamlFlowMappingKeyValuePair format must be a FlowMappingKeyValuePairFormat.');
 
         $node->format = new \stdClass();
+    }
+
+    #[DataProvider('provideTheKeyOfAnAliasIsTheKeyItReferencesCases')]
+    public function testTheKeyOfAnAliasIsTheKeyItReferences(int|string $referencedKey): void
+    {
+        $keyAlias = $this->createMock(YamlAlias::class);
+        $keyAlias->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn($referencedKey);
+
+        $pair = new YamlFlowMappingKeyValuePair(
+            $keyAlias,
+            $this->createStub(YamlNode::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->assertSame($referencedKey, $pair->key, 'The key of an alias should be the key it references.');
+        $this->assertSame($keyAlias, $pair->keyAlias, 'The pair should hold the alias.');
+    }
+
+    /**
+     * @return iterable<string, array{referencedKey: int|string}>
+     */
+    public static function provideTheKeyOfAnAliasIsTheKeyItReferencesCases(): iterable
+    {
+        yield 'a string' => [
+            'referencedKey' => 'base',
+        ];
+
+        yield 'an integer' => [
+            'referencedKey' => 80,
+        ];
+    }
+
+    #[DataProvider('provideAnAliasOfNeitherAStringNorAnIntegerThrowsWhenTheKeyIsReadCases')]
+    public function testAnAliasOfNeitherAStringNorAnIntegerThrowsWhenTheKeyIsRead(mixed $referencedData): void
+    {
+        $keyAlias = $this->createStub(YamlAlias::class);
+        $keyAlias->method(PropertyHook::get('dataOnly'))->willReturn($referencedData);
+        $reflection = new \ReflectionObject($keyAlias);
+        $reflection->getProperty('name')->setRawValue($keyAlias, 'base');
+        $reflection->getProperty('yaml')->setValue($keyAlias, null);
+        $pair = new YamlFlowMappingKeyValuePair(
+            $keyAlias,
+            $this->createStub(YamlNode::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage(
+            'Can not use alias "*base" as a mapping key. A key has to be a string or an integer.',
+        );
+
+        $pair->key; // @phpstan-ignore expr.resultUnused
+    }
+
+    /**
+     * @return iterable<string, array{referencedData: mixed}>
+     */
+    public static function provideAnAliasOfNeitherAStringNorAnIntegerThrowsWhenTheKeyIsReadCases(): iterable
+    {
+        yield 'null' => [
+            'referencedData' => null,
+        ];
+
+        yield 'a boolean' => [
+            'referencedData' => true,
+        ];
+
+        yield 'a float' => [
+            'referencedData' => 1.5,
+        ];
+
+        yield 'a collection' => [
+            'referencedData' => ['a' => 1],
+        ];
+    }
+
+    public function testTheKeyAliasIsNullForAKeyThatIsNoAlias(): void
+    {
+        $pair = new YamlFlowMappingKeyValuePair(
+            'base',
+            $this->createStub(YamlNode::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->assertNull($pair->keyAlias, 'A key written as text has no alias.');
+    }
+
+    public function testSettingTheKeyAliasReplacesTheKeyAndMakesThePairItsParent(): void
+    {
+        $mapping = $this->createMock(YamlFlowMapping::class);
+        $mapping->expects($this->once())->method('markKeyToIndexMapAsOutdated');
+        new \ReflectionClass(YamlFlowMapping::class)->getProperty('parent')->setValue($mapping, null);
+        $keyAlias = $this->createStub(YamlAlias::class);
+        $pair = new YamlFlowMappingKeyValuePair(
+            'base',
+            $this->createStub(YamlNode::class),
+            parent: $mapping,
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->keyAlias = $keyAlias;
+
+        $this->assertSame($keyAlias, $pair->data[0], 'The alias should take the place of the key.');
+        $this->assertSame($pair, $keyAlias->parent, 'The pair should become the parent of its alias.');
+        $this->assertTrue($pair->wasChanged, 'A new alias as key marks the pair as changed.');
+    }
+
+    public function testRemovingTheKeyAliasKeepsTheKeyItReferences(): void
+    {
+        $keyAlias = $this->createStub(YamlAlias::class);
+        $keyAlias->method(PropertyHook::get('dataOnly'))->willReturn('true');
+        $pair = new YamlFlowMappingKeyValuePair(
+            $keyAlias,
+            $this->createStub(YamlNode::class),
+            format: new FlowMappingKeyValuePairFormat(),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->keyAlias = null;
+
+        $this->assertSame('true', $pair->data[0], 'The key the alias references should take its place.');
+        $this->assertSame(
+            StringType::SINGLE_QUOTED,
+            $pair->format->keyType,
+            'The key `true` should be quoted, so it does not read as a boolean.',
+        );
+    }
+
+    public function testANewValueKeepsTheKeyAlias(): void
+    {
+        $keyAlias = $this->createMock(YamlAlias::class);
+        $keyAlias->expects($this->never())->method(PropertyHook::get('dataOnly'));
+        $pair = new YamlFlowMappingKeyValuePair(
+            $keyAlias,
+            $this->createStub(YamlNode::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->value = $this->createStub(YamlNode::class);
+
+        $this->assertSame($keyAlias, $pair->keyAlias, 'A new value should leave the alias in place of the key.');
+    }
+
+    public function testAPairBuiltInCodeWithAnAliasKeepsTheKeyTypeOfItsFormat(): void
+    {
+        $keyAlias = $this->createMock(YamlAlias::class);
+        $keyAlias->expects($this->never())->method(PropertyHook::get('dataOnly'));
+
+        $pair = new YamlFlowMappingKeyValuePair(
+            $keyAlias,
+            $this->createStub(YamlNode::class),
+            format: new FlowMappingKeyValuePairFormat()->withKeyType(StringType::DOUBLE_QUOTED),
+        );
+
+        $this->assertSame(
+            StringType::DOUBLE_QUOTED,
+            $pair->format->keyType,
+            'An alias is written as its name, so the key type does not depend on the key it references.',
+        );
+    }
+
+    public function testAnAliasKeyWithAKeyTagThrows(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowMappingKeyValuePair key can not carry a tag when it is an alias.');
+
+        new YamlFlowMappingKeyValuePair(
+            $this->createStub(YamlAlias::class),
+            $this->createStub(YamlNode::class),
+            keyTag: new Tag('!!str'),
+        );
+    }
+
+    public function testSettingAKeyTagOnAnAliasKeyThrows(): void
+    {
+        $pair = new YamlFlowMappingKeyValuePair(
+            $this->createStub(YamlAlias::class),
+            $this->createStub(YamlNode::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowMappingKeyValuePair key can not carry a tag when it is an alias.');
+
+        $pair->keyTag = new Tag('!!str');
+    }
+
+    public function testRemovingTheKeyTagOfAnAliasKeyLeavesTheAliasAlone(): void
+    {
+        $keyAlias = $this->createMock(YamlAlias::class);
+        $keyAlias->expects($this->never())->method(PropertyHook::get('dataOnly'));
+        $pair = new YamlFlowMappingKeyValuePair(
+            $keyAlias,
+            $this->createStub(YamlNode::class),
+            format: new FlowMappingKeyValuePairFormat(),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->keyTag = null;
+
+        $this->assertSame($keyAlias, $pair->keyAlias, 'The alias should stay in place of the key.');
+        $this->assertTrue($pair->wasChanged, 'Setting the key tag marks the pair as changed.');
+    }
+
+    public function testTheKeyAnchorDefaultsToNull(): void
+    {
+        $pair = new YamlFlowMappingKeyValuePair(
+            'base',
+            $this->createStub(YamlNode::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->assertNull($pair->keyAnchor, 'A pair should hold no key anchor unless it is given one.');
+    }
+
+    public function testTheKeyAnchorIsTakenFromTheConstructorWithoutMarkingThePairAsChanged(): void
+    {
+        $keyAnchor = new Anchor('a');
+
+        $pair = new YamlFlowMappingKeyValuePair(
+            'base',
+            $this->createStub(YamlNode::class),
+            keyAnchor: $keyAnchor,
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->assertSame($keyAnchor, $pair->keyAnchor, 'The pair should hold the key anchor it was given.');
+        $this->assertFalse($pair->wasChanged, 'The key anchor of a freshly built pair is no change.');
+    }
+
+    public function testSettingTheKeyAnchorMarksThePairAsChanged(): void
+    {
+        $keyAnchor = new Anchor('a');
+        $pair = new YamlFlowMappingKeyValuePair(
+            'base',
+            $this->createStub(YamlNode::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->keyAnchor = $keyAnchor;
+
+        $this->assertSame($keyAnchor, $pair->keyAnchor, 'The pair should hold the key anchor it was given.');
+        $this->assertTrue($pair->wasChanged, 'Setting a key anchor marks the pair as changed.');
+    }
+
+    public function testAnAliasKeyWithAKeyAnchorThrows(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowMappingKeyValuePair key can not carry an anchor when it is an alias.');
+
+        new YamlFlowMappingKeyValuePair(
+            $this->createStub(YamlAlias::class),
+            $this->createStub(YamlNode::class),
+            keyAnchor: new Anchor('a'),
+        );
+    }
+
+    public function testSettingAKeyAnchorOnAnAliasKeyThrows(): void
+    {
+        $pair = new YamlFlowMappingKeyValuePair(
+            $this->createStub(YamlAlias::class),
+            $this->createStub(YamlNode::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('YamlFlowMappingKeyValuePair key can not carry an anchor when it is an alias.');
+
+        $pair->keyAnchor = new Anchor('a');
+    }
+
+    public function testRemovingTheKeyAnchorOfAnAliasKeyMarksThePairAsChanged(): void
+    {
+        $pair = new YamlFlowMappingKeyValuePair(
+            $this->createStub(YamlAlias::class),
+            $this->createStub(YamlNode::class),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->keyAnchor = null;
+
+        $this->assertNull($pair->keyAnchor, 'The pair should hold no key anchor.');
+        $this->assertTrue($pair->wasChanged, 'Setting the key anchor marks the pair as changed.');
     }
 }

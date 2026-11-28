@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace YamlSurgeon\NodeParser;
 
 use YamlSurgeon\Format\FlowMappingKeyValuePairFormat;
+use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
+use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
@@ -38,12 +40,13 @@ class YamlFlowMappingKeyValuePairParser extends AbstractFlowMappingKeyValuePairP
      */
     protected function createEntry(
         FlowMappingKeyValuePairFormat $format,
-        int|string $key,
+        int|string|YamlAlias $key,
         YamlNode $value,
         YamlFlowMapping $parent,
         YamlReference $yaml,
         ?LineComment $lineComment,
         ?TrailingComment $trailingComment,
+        ?Anchor $keyAnchor,
         ?Tag $keyTag,
     ): YamlFlowMappingKeyValuePair {
         return new YamlFlowMappingKeyValuePair(
@@ -52,6 +55,7 @@ class YamlFlowMappingKeyValuePairParser extends AbstractFlowMappingKeyValuePairP
             format: $format,
             lineComment: $lineComment,
             trailingComment: $trailingComment,
+            keyAnchor: $keyAnchor,
             keyTag: $keyTag,
             parent: $parent,
             yaml: $yaml,

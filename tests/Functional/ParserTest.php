@@ -73,6 +73,10 @@ final class ParserTest extends TestCase
         // Symfony reads the body of a block scalar below `!!int`, `!!bool` or `!!null` as a TaggedValue holding the
         // text, and only `!!float` as its type. The PHP YAML extension reads all four types, as we do.
         '0077_scalar_tags_on_block_scalars.yaml',
+        // Symfony throws `ParseException: Reference "name : example.com" does not exist` on an alias as the key of a
+        // pair in a flow sequence, and reads the alias of the anchored key `80` as the string "80". The PHP YAML
+        // extension reads the alias as the key and the integer 80, as we do.
+        '0080_alias_keys_symfony_refuses.yaml',
     ];
 
     /**

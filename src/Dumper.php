@@ -205,7 +205,7 @@ readonly class Dumper
         // A root block collection starts on the line below its properties, so its trailing comment stands behind "---"
         // or behind the properties.
         $isBlockCollection = ($node instanceof YamlMapping || $node instanceof YamlSequence) && $node->data !== [];
-        $properties = $this->writeNodeProperties($node, ' ');
+        $properties = $this->writeNodeProperties($node->anchor, $node->tag, ' ');
         $markerComment = $isBlockCollection ? $node->trailingComment : null;
 
         $lastChunk = '';

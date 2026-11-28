@@ -58,8 +58,28 @@ class FlowMappingKeyValuePairFormat
     public private(set) StringType $keyType = StringType::PLAIN;
 
     /**
-     * The number of line breaks between the tag of the key and the key. The dumper reads it only when the key has a
-     * tag. This is 1:
+     * The number of line breaks between the anchor and the tag of the key. This is 1:
+     *
+     * ```
+     * {&x
+     *   !!str 12: a}
+     * ```
+     */
+    public private(set) int $lineBreaksBetweenKeyProperties = 0;
+
+    /**
+     * The spaces between the anchor and the tag of the key, or the columns right of the pair on a new line. `null`
+     * writes one space or two columns. This is 2:
+     *
+     * ```
+     * {&x  !!str 12: a}
+     * ```
+     */
+    public private(set) ?int $spacesBetweenKeyProperties = null;
+
+    /**
+     * The number of line breaks between the anchor or the tag of the key and the key. The dumper reads it only when
+     * the key has an anchor or a tag. This is 1:
      *
      * ```
      * {!!str
@@ -69,11 +89,11 @@ class FlowMappingKeyValuePairFormat
     public private(set) int $lineBreaksBeforeKey = 0;
 
     /**
-     * The spaces between the tag of the key and the key, or the columns right of the pair on a new line. `null`
-     * writes one space or two columns. This is 2:
+     * The spaces between the anchor or the tag of the key and the key, or the columns right of the pair on a new line.
+     * `null` writes one space or two columns. This is 2:
      *
      * ```
-     * {!!str  12: a}
+     * {&x  base: a}
      * ```
      */
     public private(set) ?int $spacesBeforeKey = null;
@@ -248,6 +268,22 @@ class FlowMappingKeyValuePairFormat
     /**
      * @throws \InvalidArgumentException When the value is negative.
      */
+    public function withLineBreaksBetweenKeyProperties(int $lineBreaksBetweenKeyProperties): self
+    {
+        $format = clone ($this, ['lineBreaksBetweenKeyProperties' => $lineBreaksBetweenKeyProperties]);
+        $format->guard();
+
+        return $format;
+    }
+
+    public function withSpacesBetweenKeyProperties(?int $spacesBetweenKeyProperties): self
+    {
+        return clone ($this, ['spacesBetweenKeyProperties' => $spacesBetweenKeyProperties]);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the value is negative.
+     */
     public function withLineBreaksBeforeKey(int $lineBreaksBeforeKey): self
     {
         $format = clone ($this, ['lineBreaksBeforeKey' => $lineBreaksBeforeKey]);
@@ -369,6 +405,7 @@ class FlowMappingKeyValuePairFormat
     {
         $counts = [
             'lineBreaksBefore' => $this->lineBreaksBefore,
+            'lineBreaksBetweenKeyProperties' => $this->lineBreaksBetweenKeyProperties,
             'lineBreaksBeforeKey' => $this->lineBreaksBeforeKey,
             'lineBreaksBeforeColon' => $this->lineBreaksBeforeColon,
             'lineBreaksBeforeProperties' => $this->lineBreaksBeforeProperties,

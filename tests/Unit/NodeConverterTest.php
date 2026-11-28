@@ -21,6 +21,7 @@ use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
+use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowMappingMergeKey;
@@ -725,5 +726,156 @@ final class NodeConverterTest extends TestCase
             $mapping->data[0]->format->keyType,
             'A quoted key should stay quoted in block style.',
         );
+    }
+
+    public function testAnAliasAsKeyStaysAnAliasInFlowStyle(): void
+    {
+        $keyAlias = $this->createMock(YamlAlias::class);
+        $keyAlias->expects($this->never())->method(PropertyHook::get('dataOnly'));
+        $mapping = new YamlMapping([
+            new YamlMappingKeyValuePair($keyAlias, $this->createStub(YamlNode::class)),
+        ], format: $this->createStub(BlockCollectionFormat::class));
+
+        $pair = new NodeConverter()->blockMappingToFlowMapping($mapping)->data[0];
+
+        $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $pair);
+        $this->assertSame($keyAlias, $pair->keyAlias, 'The alias should stay in place of the key.');
+        $this->assertSame($pair, $keyAlias->parent, 'The alias should move into the new pair.');
+    }
+
+    public function testAnAliasAsKeyStaysAnAliasInBlockStyle(): void
+    {
+        $keyAlias = $this->createMock(YamlAlias::class);
+        $keyAlias->expects($this->never())->method(PropertyHook::get('dataOnly'));
+        $flowMapping = new YamlFlowMapping([
+            new YamlFlowMappingKeyValuePair($keyAlias, $this->createStub(YamlNode::class)),
+        ]);
+
+        $pair = new NodeConverter()->flowMappingToBlockMapping($flowMapping)->data[0];
+
+        $this->assertInstanceOf(YamlMappingKeyValuePair::class, $pair);
+        $this->assertSame($keyAlias, $pair->keyAlias, 'The alias should stay in place of the key.');
+        $this->assertSame($pair, $keyAlias->parent, 'The alias should move into the new pair.');
+    }
+
+    public function testAKeyAnchorCanNotBeConvertedToBlockStyle(): void
+    {
+        $flowMapping = new YamlFlowMapping([
+            new YamlFlowMappingKeyValuePair('b', $this->createStub(YamlNode::class), keyAnchor: new Anchor('a')),
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'A block mapping key can not carry an anchor. Remove the anchor "&a" of the key "b" first.',
+        );
+
+        new NodeConverter()->flowMappingToBlockMapping($flowMapping);
+    }
+
+    public function testAKeyAnchorBelowAConvertedMappingCanNotBeConvertedToBlockStyle(): void
+    {
+        $nestedMapping = new YamlFlowMapping([
+            new YamlFlowMappingKeyValuePair('b', $this->createStub(YamlNode::class), keyAnchor: new Anchor('a')),
+        ]);
+        $flowMapping = new YamlFlowMapping([
+            new YamlFlowMappingKeyValuePair('m', $nestedMapping),
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'A block mapping key can not carry an anchor. Remove the anchor "&a" of the key "b" first.',
+        );
+
+        new NodeConverter()->flowMappingToBlockMapping($flowMapping);
+    }
+
+    public function testAKeyAnchorBelowAConvertedSequenceCanNotBeConvertedToBlockStyle(): void
+    {
+        $nestedMapping = new YamlFlowMapping([
+            new YamlFlowMappingKeyValuePair('b', $this->createStub(YamlNode::class), keyAnchor: new Anchor('a')),
+        ]);
+        $flowSequence = new YamlFlowSequence([new YamlFlowSequenceItem($nestedMapping)]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'A block mapping key can not carry an anchor. Remove the anchor "&a" of the key "b" first.',
+        );
+
+        new NodeConverter()->flowSequenceToBlockSequence($flowSequence);
+    }
+
+    public function testAKeyAnchorBelowStaysWithoutADeepConversion(): void
+    {
+        $nestedMapping = new YamlFlowMapping([
+            new YamlFlowMappingKeyValuePair('b', $this->createStub(YamlNode::class), keyAnchor: new Anchor('a')),
+        ]);
+        $flowMapping = new YamlFlowMapping([
+            new YamlFlowMappingKeyValuePair('m', $nestedMapping),
+            new YamlFlowMappingKeyValuePair('s', $this->createStub(YamlNode::class)),
+        ]);
+        $flowSequence = new YamlFlowSequence([
+            new YamlFlowSequenceItem($nestedMapping),
+            new YamlFlowSequenceItem($this->createStub(YamlNode::class)),
+        ]);
+
+        $this->assertSame(
+            $nestedMapping,
+            new NodeConverter()->flowMappingToBlockMapping($flowMapping, false)['m'],
+            'A flow mapping that stays in flow style keeps the anchor of its key.',
+        );
+        $this->assertSame(
+            $nestedMapping,
+            new NodeConverter()->flowSequenceToBlockSequence($flowSequence, false)[0],
+            'A flow mapping that stays in flow style keeps the anchor of its key, below a sequence as well.',
+        );
+    }
+
+    public function testARefusedConversionMovesNoValue(): void
+    {
+        $value = $this->createStub(YamlNode::class);
+        $pair = new YamlFlowMappingKeyValuePair('a', $value);
+        $pair->adoptChild($value);
+        $flowMapping = new YamlFlowMapping([
+            $pair,
+            new YamlFlowMappingKeyValuePair('b', $this->createStub(YamlNode::class), keyAnchor: new Anchor('a')),
+        ]);
+
+        try {
+            new NodeConverter()->flowMappingToBlockMapping($flowMapping);
+            $this->fail('A key anchor should refuse the conversion.');
+        } catch (\InvalidArgumentException) {
+        }
+
+        $this->assertSame($pair, $value->parent, 'A refused conversion should leave every value where it was.');
+    }
+
+    public function testARefusedConversionMovesNoValueInFrontOfACollectionBelow(): void
+    {
+        $nestedMapping = new YamlFlowMapping([
+            new YamlFlowMappingKeyValuePair('b', $this->createStub(YamlNode::class), keyAnchor: new Anchor('a')),
+        ]);
+        $mappingValue = $this->createStub(YamlNode::class);
+        $pair = new YamlFlowMappingKeyValuePair('a', $mappingValue);
+        $pair->adoptChild($mappingValue);
+        $flowMapping = new YamlFlowMapping([$pair, new YamlFlowMappingKeyValuePair('m', $nestedMapping)]);
+        $sequenceValue = $this->createStub(YamlNode::class);
+        $item = new YamlFlowSequenceItem($sequenceValue);
+        $item->adoptChild($sequenceValue);
+        $flowSequence = new YamlFlowSequence([$item, new YamlFlowSequenceItem($nestedMapping)]);
+
+        try {
+            new NodeConverter()->flowMappingToBlockMapping($flowMapping);
+            $this->fail('A key anchor below the mapping should refuse the conversion.');
+        } catch (\InvalidArgumentException) {
+        }
+
+        try {
+            new NodeConverter()->flowSequenceToBlockSequence($flowSequence);
+            $this->fail('A key anchor below the sequence should refuse the conversion.');
+        } catch (\InvalidArgumentException) {
+        }
+
+        $this->assertSame($pair, $mappingValue->parent, 'A refused conversion should leave every value of the mapping.');
+        $this->assertSame($item, $sequenceValue->parent, 'A refused conversion should leave every value of the sequence.');
     }
 }

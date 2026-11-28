@@ -4,6 +4,7 @@
    1. [Changing a Value Through an Alias](#changing-a-value-through-an-alias)
    2. [Adding an Anchor and an Alias](#adding-an-anchor-and-an-alias)
    3. [Renaming or Removing an Anchor](#renaming-or-removing-an-anchor)
+   4. [Aliases and Anchors on Keys](#aliases-and-anchors-on-keys)
 2. [Merge Keys](#merge-keys)
 3. [Tags](#tags)
    1. [Tags on Keys](#tags-on-keys)
@@ -126,6 +127,53 @@ $config['search_api']['limits']->name = 'api_defaults';
 
 To remove an anchor, set `anchor` to `null`. Its aliases then throw the same `ParserException` when you read them,
 and the file you write no longer parses. Replace or remove each of them as well.
+
+### Aliases and Anchors on Keys
+
+An alias can stand as a key, so the anchored value becomes the key. A key in braces can also have an anchor, so an
+alias can reuse the key as a value:
+
+```yaml
+# config/cluster.yaml
+leader: &leader node-1
+weights:
+  *leader : 10
+  node-2: 5
+regions: {&home eu-west-1: primary, us-east-1: backup}
+default_region: *home
+```
+
+```php
+$config = new Parser()->parseFile('config/cluster.yaml')[0];
+
+$entry = $config['weights']->data[0];
+$entry->keyAlias->name;                          // 'leader'
+$entry->key;                                     // 'node-1'
+$config['weights']['node-1']->data;              // 10
+
+$config['regions']->data[0]->keyAnchor->name;    // 'home'
+$config['default_region']->dataOnly;             // 'eu-west-1'
+```
+
+`$config['weights']->data[0]` is the first entry of `weights`. A key is a plain `string` or `int`, so the entry holds
+the alias in its `keyAlias` property. `key` returns the key the alias points to, and it follows the alias again each
+time you read it. After `$config['leader']->data = 'node-3'`, `$entry->key` returns `'node-3'`. `keyAlias` is `null`
+for a key that isn't an alias.
+
+To write an alias as a key, assign a `YamlAlias` to `keyAlias`. To replace the alias with a plain key, assign a new
+`key`, or set `keyAlias` to `null` to keep the key the alias points to. When the alias points to a value that isn't a
+string or an integer, such as a mapping, reading `key` throws a `ParserException` with a message such as
+`Can not use alias "*leader" as a mapping key. A key has to be a string or an integer.`
+
+The entry of a key holds its anchor in the `keyAnchor` property. The `data` of an alias of that anchor is a new
+`YamlString` or `YamlNumber` that holds the key. A change to that node changes neither the key nor the file you write.
+Change the `key` of the entry instead, and the alias returns the new key.
+
+Only a key in braces can have an anchor, as
+[Where the Parser Reads an Anchor](internals/02-anchor-discovery.md#where-the-parser-reads-an-anchor) shows. When
+`NodeConverter` converts a flow mapping with an anchor on a key to block style, it throws an `\InvalidArgumentException`
+with a message such as
+`A block mapping key can not carry an anchor. Remove the anchor "&home" of the key "eu-west-1" first.`
 
 ## Merge Keys
 

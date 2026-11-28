@@ -13,6 +13,7 @@ use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlMapping;
@@ -965,5 +966,48 @@ final class YamlMappingTest extends TestCase
         $this->expectExceptionMessage('YamlMapping format must be a BlockCollectionFormat.');
 
         $node->format = new \stdClass();
+    }
+
+    public function testAnAliasKeyIsLookedUpAgainOnEveryAccess(): void
+    {
+        $referencedKey = 'x';
+        $pair = $this->createStub(YamlMappingKeyValuePair::class);
+        $pair->method(PropertyHook::get('key'))->willReturnCallback(
+            static function () use (&$referencedKey): string {
+                return $referencedKey;
+            },
+        );
+        $pair->method(PropertyHook::get('keyAlias'))->willReturn($this->createStub(YamlAlias::class));
+        $mapping = new YamlMapping([$pair], format: $this->createStub(BlockCollectionFormat::class));
+
+        $this->assertTrue(isset($mapping['x']), 'The key should be the key the alias references.');
+
+        $referencedKey = 'y';
+
+        $this->assertTrue(isset($mapping['y']), 'An edit of the node behind the alias should change the key.');
+        $this->assertFalse($mapping->offsetExists('x'), 'The old key should be gone.');
+    }
+
+    public function testAnAliasKeyThatBecomesADuplicateThrowsError(): void
+    {
+        $referencedKey = 'x';
+        $plainPair = $this->createStub(YamlMappingKeyValuePair::class);
+        $plainPair->method(PropertyHook::get('key'))->willReturn('a');
+        $aliasPair = $this->createStub(YamlMappingKeyValuePair::class);
+        $aliasPair->method(PropertyHook::get('key'))->willReturnCallback(
+            static function () use (&$referencedKey): string {
+                return $referencedKey;
+            },
+        );
+        $aliasPair->method(PropertyHook::get('keyAlias'))->willReturn($this->createStub(YamlAlias::class));
+        $mapping = new YamlMapping([$plainPair, $aliasPair], format: $this->createStub(BlockCollectionFormat::class));
+        isset($mapping['x']); // @phpstan-ignore expr.resultUnused
+
+        $referencedKey = 'a';
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Duplicate key "a" detected.');
+
+        isset($mapping['a']); // @phpstan-ignore expr.resultUnused
     }
 }

@@ -219,12 +219,14 @@ class YamlDocument extends YamlNode implements \ArrayAccess
     /**
      * Returns the last node with the anchor that comes before the passed path.
      *
-     * @param list<int> $path The position of each entry on the way from the root node down to the alias, so `[1, 0]`
-     *                        is the first entry in the value of the second entry of the root node.
+     * @param list<int> $path  The position of each entry on the way from the root node down to the alias, so `[1, 0]`
+     *                         is the first entry in the value of the second entry of the root node.
+     * @param bool      $isKey Whether the alias is the key of the entry the path ends in. The value of that entry comes
+     *                         behind the key, so its anchor is skipped.
      *
      * @return null|YamlNode<mixed>
      */
-    public function findAnchoredNode(string $name, array $path): ?YamlNode
+    public function findAnchoredNode(string $name, array $path, bool $isKey): ?YamlNode
     {
         if (!isset($this->anchors[$name])) {
             $this->discoverAnchors($name);
@@ -239,6 +241,10 @@ class YamlDocument extends YamlNode implements \ArrayAccess
                 if ($position < $path[$level]) {
                     return $anchoredNode;
                 }
+            }
+
+            if ($isKey && \count($anchorPath) === \count($path)) {
+                continue;
             }
 
             // The anchored node holds the alias, and its anchor is written in front of it
@@ -423,6 +429,15 @@ class YamlDocument extends YamlNode implements \ArrayAccess
         // The walk reads the entries and does not iterate the node. Iterating a mapping reads the keys of its merge
         // keys, so it would read aliases, start a second walk and find the merged nodes a second time.
         foreach ($node->data as $position => $entry) {
+            // An alias of a key reads a copy of it, because a key is no node
+            if ($entry instanceof YamlFlowMappingKeyValuePair && $entry->keyAnchor?->name === $name) {
+                $key = $entry->key;
+                array_unshift(
+                    $this->anchors[$name],
+                    [[...$path, $position], \is_int($key) ? new YamlNumber($key) : new YamlString($key)],
+                );
+            }
+
             $child = $entry->value;
             if ($child->anchor?->name === $name) {
                 array_unshift($this->anchors[$name], [[...$path, $position], $child]);

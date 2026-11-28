@@ -100,7 +100,7 @@ class YamlFlowSequenceItemDumper extends AbstractNodeDumper implements NodeDumpe
 
         $line = array_last(explode("\n", $line.$whitespaceInFront));
         $entryColumn = \strlen($line);
-        $properties = $this->writeNodeProperties($value, $this->writeGap(
+        $properties = $this->writeNodeProperties($value->anchor, $value->tag, $this->writeGap(
             lineBreaks: $format->lineBreaksBetweenProperties,
             spaces: $format->spacesBetweenProperties,
             sameLineSpaces: 1,

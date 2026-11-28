@@ -92,11 +92,13 @@ abstract class AbstractNodeParser
      *     [$childNode, $setParent] = $this->createLazyYamlNode($yaml);
      *     $setParent($parent);
      *
-     * @param ?NodeParserInterface<YamlNode<mixed>> $parser        The parser to use. If null, a parser that supports
-     *                                                             the provided YAML will be chosen automatically.
-     * @param array<string, mixed>                  $parserOptions Passed on to {@see NodeParserInterface::parse()}.
+     * @template N of YamlNode<mixed> = YamlNode<mixed>
      *
-     * @return array{0: YamlNode<mixed>, 1: callable}
+     * @param ?NodeParserInterface<N> $parser        The parser to use. If null, a parser that supports the provided
+     *                                               YAML will be chosen automatically.
+     * @param array<string, mixed>    $parserOptions Passed on to {@see NodeParserInterface::parse()}.
+     *
+     * @return array{0: N, 1: callable}
      */
     protected function createLazyYamlNode(
         YamlReference $yaml,
@@ -190,7 +192,7 @@ abstract class AbstractNodeParser
         $reflection = new \ReflectionClass($parser->willReturn());
         $possibleAnchors = $this->readResolvedPossibleAnchorsOption($parserOptions);
 
-        /** @var YamlNode<mixed> $lazy */
+        /** @var N $lazy */
         $lazy = $reflection->newLazyProxy(static function (YamlNode $lazy) use (
             $parser,
             $yaml,

@@ -64,8 +64,9 @@ class NodeConverter
                 continue;
             }
 
+            $keyAlias = $entry->keyAlias;
             $pair = new YamlFlowMappingKeyValuePair(
-                $entry->key,
+                $keyAlias ?? $entry->key,
                 $value,
                 format: $format,
                 lineComment: $entry->lineComment,
@@ -74,6 +75,9 @@ class NodeConverter
                 parent: $flowMapping,
             );
             $pair->adoptChild($value);
+            if ($keyAlias !== null) {
+                $pair->adoptChild($keyAlias);
+            }
             $entries[] = $pair;
         }
         $flowMapping->data = $entries;
@@ -125,10 +129,13 @@ class NodeConverter
      * Every flow collection below the mapping is converted as well, unless $deepConvert is false. The closing comment
      * becomes the trailing comment of the last value, and joins the trailing comment that value already has.
      *
-     * @throws \InvalidArgumentException If the mapping has a closing comment but no entries.
+     * @throws \InvalidArgumentException If the mapping has a closing comment but no entries, or if a key that would
+     *                                   become a block mapping key carries an anchor.
      */
     public function flowMappingToBlockMapping(YamlFlowMapping $mapping, bool $deepConvert = true): YamlMapping
     {
+        $this->guardKeyAnchors($mapping, $deepConvert);
+
         $blockMapping = new YamlMapping(
             lineComment: $mapping->lineComment,
             trailingComment: $mapping->trailingComment,
@@ -164,8 +171,9 @@ class NodeConverter
                 continue;
             }
 
+            $keyAlias = $entry->keyAlias;
             $pair = new YamlMappingKeyValuePair(
-                $entry->key,
+                $keyAlias ?? $entry->key,
                 $value,
                 format: $format,
                 lineComment: $entry->lineComment,
@@ -174,6 +182,9 @@ class NodeConverter
                 parent: $blockMapping,
             );
             $pair->adoptChild($value);
+            if ($keyAlias !== null) {
+                $pair->adoptChild($keyAlias);
+            }
             $entries[] = $pair;
         }
         $blockMapping->data = $entries;
@@ -209,10 +220,13 @@ class NodeConverter
      * Every flow collection below the sequence is converted as well, unless $deepConvert is false. The closing comment
      * becomes the trailing comment of the last value, and joins the trailing comment that value already has.
      *
-     * @throws \InvalidArgumentException If the sequence has a closing comment but no entries.
+     * @throws \InvalidArgumentException If the sequence has a closing comment but no entries, or if a key that would
+     *                                   become a block mapping key carries an anchor.
      */
     public function flowSequenceToBlockSequence(YamlFlowSequence $sequence, bool $deepConvert = true): YamlSequence
     {
+        $this->guardKeyAnchors($sequence, $deepConvert);
+
         $blockSequence = new YamlSequence(
             lineComment: $sequence->lineComment,
             trailingComment: $sequence->trailingComment,
@@ -266,5 +280,29 @@ class NodeConverter
         }
 
         return $blockSequence;
+    }
+
+    /**
+     * Refuses a key anchor before the conversion moves any value, so a refused conversion leaves the collection as it
+     * was. Block style has no place for an anchor in front of a key.
+     *
+     * @throws \InvalidArgumentException If a key that would become a block mapping key carries an anchor.
+     */
+    private function guardKeyAnchors(YamlFlowMapping|YamlFlowSequence $collection, bool $deepConvert): void
+    {
+        foreach ($collection->data as $entry) {
+            if ($entry instanceof YamlFlowMappingKeyValuePair && $entry->keyAnchor !== null) {
+                throw new \InvalidArgumentException(\sprintf(
+                    'A block mapping key can not carry an anchor. Remove the anchor "&%s" of the key "%s" first.',
+                    $entry->keyAnchor->name,
+                    $entry->key,
+                ));
+            }
+
+            $value = $entry->value;
+            if ($deepConvert && ($value instanceof YamlFlowMapping || $value instanceof YamlFlowSequence)) {
+                $this->guardKeyAnchors($value, $deepConvert);
+            }
+        }
     }
 }

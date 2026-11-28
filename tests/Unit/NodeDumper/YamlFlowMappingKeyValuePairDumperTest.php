@@ -21,6 +21,7 @@ use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
+use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlFlowMapping;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowSequence;
@@ -106,6 +107,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($pair, $wasChanged);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -173,6 +175,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -281,6 +284,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -451,6 +455,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($pair, true);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -503,6 +508,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -549,6 +555,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, new Tag('!!str'));
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -571,6 +578,158 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
             ),
             'The tag of the key should stand in front of the key, one space apart.',
         );
+    }
+
+    #[DataProvider('provideDumpWritesTheAnchorAndTheTagOfTheKeyCases')]
+    public function testDumpWritesTheAnchorAndTheTagOfTheKey(
+        ?Tag $keyTag,
+        FlowMappingKeyValuePairFormat $format,
+        string $expectedChunk,
+    ): void {
+        $value = $this->createStub(YamlNull::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('format')->setRawValue($value, new NullFormat());
+        $reflection->getProperty('lineComment')->setRawValue($value, null);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, null);
+
+        $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $reflection = new \ReflectionObject($pair);
+        $reflection->getProperty('parent')->setValue($pair, null);
+        $reflection->getProperty('yaml')->setValue($pair, null);
+        $reflection->getProperty('lineComment')->setRawValue($pair, null);
+        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, new Anchor('a'));
+        $reflection->getProperty('keyTag')->setRawValue($pair, $keyTag);
+        $reflection->getProperty('format')->setRawValue($pair, $format->withSpacesBefore(1));
+        $pair->method(PropertyHook::get('key'))->willReturn(5);
+        $pair->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createStub(NodeDumperInterface::class);
+        $valueDumper->method('dump')->willReturn(['x']);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            [$expectedChunk, 'x', ''],
+            iterator_to_array(
+                new YamlFlowMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
+                false,
+            ),
+            'The anchor and the tag of the key should stand in front of it in their order, with the gaps on record.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{keyTag: ?Tag, format: FlowMappingKeyValuePairFormat, expectedChunk: string}>
+     */
+    public static function provideDumpWritesTheAnchorAndTheTagOfTheKeyCases(): iterable
+    {
+        yield 'anchor' => [
+            'keyTag' => null,
+            'format' => new FlowMappingKeyValuePairFormat(),
+            'expectedChunk' => ' &a 5: ',
+        ];
+
+        yield 'key two spaces behind the anchor' => [
+            'keyTag' => null,
+            'format' => new FlowMappingKeyValuePairFormat()->withSpacesBeforeKey(2),
+            'expectedChunk' => ' &a  5: ',
+        ];
+
+        yield 'anchor in front of the tag' => [
+            'keyTag' => new Tag('!!str'),
+            'format' => new FlowMappingKeyValuePairFormat(),
+            'expectedChunk' => ' &a !!str 5: ',
+        ];
+
+        yield 'tag in front of the anchor' => [
+            'keyTag' => new Tag('!!str')->withIsInFrontOfAnchor(true),
+            'format' => new FlowMappingKeyValuePairFormat(),
+            'expectedChunk' => ' !!str &a 5: ',
+        ];
+
+        yield 'tag glued to the anchor on record, which needs a space' => [
+            'keyTag' => new Tag('!!str'),
+            'format' => new FlowMappingKeyValuePairFormat()->withSpacesBetweenKeyProperties(0),
+            'expectedChunk' => ' &a !!str 5: ',
+        ];
+
+        yield 'tag two spaces behind the anchor' => [
+            'keyTag' => new Tag('!!str'),
+            'format' => new FlowMappingKeyValuePairFormat()->withSpacesBetweenKeyProperties(2),
+            'expectedChunk' => ' &a  !!str 5: ',
+        ];
+
+        yield 'tag below the anchor' => [
+            'keyTag' => new Tag('!!str'),
+            'format' => new FlowMappingKeyValuePairFormat()->withLineBreaksBetweenKeyProperties(1),
+            'expectedChunk' => " &a\n   !!str 5: ",
+        ];
+    }
+
+    #[DataProvider('provideDumpWritesAnAliasAsKeyCases')]
+    public function testDumpWritesAnAliasAsKey(?int $spacesBeforeColon, string $expectedChunk): void
+    {
+        $value = $this->createStub(YamlNull::class);
+        $reflection = new \ReflectionObject($value);
+        $reflection->getProperty('format')->setRawValue($value, new NullFormat());
+        $reflection->getProperty('lineComment')->setRawValue($value, null);
+        $reflection->getProperty('trailingComment')->setRawValue($value, null);
+        $reflection->getProperty('anchor')->setRawValue($value, null);
+        $reflection->getProperty('tag')->setRawValue($value, null);
+
+        $keyAlias = $this->createStub(YamlAlias::class);
+        new \ReflectionObject($keyAlias)->getProperty('name')->setRawValue($keyAlias, 'base');
+
+        $pair = $this->createMock(YamlFlowMappingKeyValuePair::class);
+        $reflection = new \ReflectionObject($pair);
+        $reflection->getProperty('parent')->setValue($pair, null);
+        $reflection->getProperty('yaml')->setValue($pair, null);
+        $reflection->getProperty('lineComment')->setRawValue($pair, null);
+        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
+        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $reflection->getProperty('format')->setRawValue(
+            $pair,
+            new FlowMappingKeyValuePairFormat()->withSpacesBeforeColon($spacesBeforeColon)->withSpacesBeforeValue(0),
+        );
+        $pair->expects($this->never())->method(PropertyHook::get('key'));
+        $pair->method(PropertyHook::get('keyAlias'))->willReturn($keyAlias);
+        $pair->method(PropertyHook::get('value'))->willReturn($value);
+
+        $valueDumper = $this->createStub(NodeDumperInterface::class);
+        $valueDumper->method('dump')->willReturn(['x']);
+
+        $nodeDumpers = $this->createStub(NodeDumperCollection::class);
+        $nodeDumpers->method('getDumper')->willReturn($valueDumper);
+
+        $this->assertSame(
+            [$expectedChunk, ' x', ''],
+            iterator_to_array(
+                new YamlFlowMappingKeyValuePairDumper()->setNodeDumpers($nodeDumpers)->dump($pair, new DumpOptions()),
+                false,
+            ),
+            'An alias as key should be written as its name, and a colon glued to the value would join its name.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{spacesBeforeColon: ?int, expectedChunk: string}>
+     */
+    public static function provideDumpWritesAnAliasAsKeyCases(): iterable
+    {
+        yield 'colon glued to the alias' => [
+            'spacesBeforeColon' => null,
+            'expectedChunk' => '*base:',
+        ];
+
+        yield 'space in front of the colon' => [
+            'spacesBeforeColon' => 1,
+            'expectedChunk' => '*base :',
+        ];
     }
 
     /**
@@ -612,6 +771,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -747,6 +907,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue($pair, $format);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
@@ -928,6 +1089,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, $onPair ? $pairComment : null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -1030,6 +1192,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('wasChanged')->setValue($pair, true);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -1082,6 +1245,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -1154,6 +1318,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, $comment);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('parent')->setValue($pair, $mapping);
         $reflection->getProperty('format')->setRawValue(
@@ -1263,6 +1428,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -1335,6 +1501,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -1383,6 +1550,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -1488,6 +1656,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, $hasPairComment ? $pairComment : null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, $hasKeyTag ? new Tag('!!str') : null);
         $reflection->getProperty('format')->setRawValue($pair, $format);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
@@ -1845,6 +2014,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,
@@ -1912,6 +2082,7 @@ final class YamlFlowMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('lineComment')->setRawValue($pair, null);
         $reflection->getProperty('trailingComment')->setRawValue($pair, null);
+        $reflection->getProperty('keyAnchor')->setRawValue($pair, null);
         $reflection->getProperty('keyTag')->setRawValue($pair, null);
         $reflection->getProperty('format')->setRawValue(
             $pair,

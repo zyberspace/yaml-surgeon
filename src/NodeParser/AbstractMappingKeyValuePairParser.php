@@ -11,6 +11,7 @@ use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
+use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
@@ -105,38 +106,45 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
         $booleanParser = $this->nodeParsers->getParser(YamlBoolean::class);
         $numberParser = $this->nodeParsers->getParser(YamlNumber::class);
         $stringParser = $this->nodeParsers->getParser(YamlString::class);
-        $taggedKeyParser = $keyTag === null ? null : $this->findParserForTag($keyTag, $keyYaml) ?? $stringParser;
-        $key = match (true) {
-            $taggedKeyParser !== null => $taggedKeyParser->parse($keyYaml, options: [
-                ...$keyParserOptions,
-                self::OPTION_TAG => $keyTag,
-            ])->data,
-            $nullParser->supports($keyYaml) => $nullParser->parse($keyYaml)->data,
-            $booleanParser->supports($keyYaml) => $booleanParser->parse($keyYaml)->data,
-            $numberParser->supports($keyYaml) => $numberParser->parse($keyYaml)->data,
-            // Symfony refuses an alias as a block mapping key, even when its anchor exists
-            str_starts_with(ltrim((string) $keyYaml, ' '), '*') => throw new ParserException(
-                'Can not parse mapping key "'.addslashes(trim((string) $keyYaml)).'". A mapping key can not start '
-                .'with the alias indicator "*". Quote the key instead.',
-                $yaml,
-            ),
-            $stringParser->supports($keyYaml) => $stringParser->parse($keyYaml, options: $keyParserOptions)->data,
-            // A key that matches the explicit key pattern (`? `) goes to the string parser directly. The mapping
-            // parser has already ruled out an explicit key, so `? a: b` holds the ordinary string key `? a`, as in
-            // Symfony. The supports() call above can not take it, because the string parser rejects that pattern.
-            preg_match(
-                YamlMappingParser::EXPLICIT_KEY_PATTERN,
-                $keyYaml->firstLine ?? '',
-            ) === 1 => $stringParser->parse($keyYaml, options: $keyParserOptions)->data,
-            default => throw new ParserException('Can not parse mapping key "'.addslashes($keyYaml->read()).'".'),
-        };
 
-        if (!\is_string($key) && !\is_int($key)) {
-            throw new ParserException(
-                'Can not parse mapping key "'.addslashes($keyYaml->read()).'". A key has to be a string or an integer. '
-                .'Quote the key instead.',
-                $yaml,
+        // An alias as key resolves through its anchor. Behind a tag, `*` is the first character of a string.
+        $keyText = trim((string) $keyYaml);
+        $setKeyParent = null;
+        if ($keyTag === null && str_starts_with($keyText, '*')) {
+            [$key, $setKeyParent] = $this->createLazyYamlNode(
+                $keyYaml->newFromSelf($keyYaml->start + strspn((string) $keyYaml, ' '), \strlen($keyText)),
+                $this->nodeParsers->getParser(YamlAlias::class),
             );
+        } else {
+            $taggedKeyParser = $keyTag === null ? null : $this->findParserForTag($keyTag, $keyYaml) ?? $stringParser;
+            $key = match (true) {
+                $taggedKeyParser !== null => $taggedKeyParser->parse($keyYaml, options: [
+                    ...$keyParserOptions,
+                    self::OPTION_TAG => $keyTag,
+                ])->data,
+                $nullParser->supports($keyYaml) => $nullParser->parse($keyYaml)->data,
+                $booleanParser->supports($keyYaml) => $booleanParser->parse($keyYaml)->data,
+                $numberParser->supports($keyYaml) => $numberParser->parse($keyYaml)->data,
+                $stringParser->supports($keyYaml) => $stringParser->parse($keyYaml, options: $keyParserOptions)->data,
+                // A key that matches the explicit key pattern (`? `) goes to the string parser directly. The mapping
+                // parser has already ruled out an explicit key, so `? a: b` holds the ordinary string key `? a`, as in
+                // Symfony. The supports() call above can not take it, because the string parser rejects that pattern.
+                preg_match(
+                    YamlMappingParser::EXPLICIT_KEY_PATTERN,
+                    $keyYaml->firstLine ?? '',
+                ) === 1 => $stringParser->parse($keyYaml, options: $keyParserOptions)->data,
+                default => throw new ParserException(
+                    'Can not parse mapping key "'.addslashes($keyYaml->read()).'".',
+                ),
+            };
+
+            if (!\is_string($key) && !\is_int($key)) {
+                throw new ParserException(
+                    'Can not parse mapping key "'.addslashes($keyYaml->read()).'". A key has to be a string or an '
+                    .'integer. Quote the key instead.',
+                    $yaml,
+                );
+            }
         }
 
         // Next skip all whitespace to find the position of the value
@@ -340,7 +348,6 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
             self::OPTION_RESOLVED_POSSIBLE_ANCHORS => $options[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] ?? [],
         ]);
 
-        $keyText = trim((string) $keyYaml);
         $keyLine = substr($firstLine, 0, $keyLength);
         $spacesBeforeColon = \strlen($keyLine) - \strlen(rtrim($keyLine, ' '));
         // The spaces between the tag and the colon of an empty key are the gap behind the tag
@@ -379,6 +386,9 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
             $keyTag,
         );
         $setValueParent($entry);
+        if ($setKeyParent !== null) {
+            $setKeyParent($entry);
+        }
 
         return $entry;
     }
@@ -390,7 +400,7 @@ abstract class AbstractMappingKeyValuePairParser extends AbstractNodeParser impl
      */
     abstract protected function createEntry(
         MappingKeyValuePairFormat $format,
-        int|string $key,
+        int|string|YamlAlias $key,
         YamlNode $value,
         YamlMapping $parent,
         YamlReference $yaml,

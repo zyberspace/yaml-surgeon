@@ -1,0 +1,16 @@
+# An alias as a key reads the key its anchor sits on, in block and in flow style.
+
+base: &name host
+port: &number 80
+*name : example.com
+*number: http
+flow: {*name : example.org, *number: https}
+nested:
+  - *name : example.net
+
+# In a flow mapping, an anchor in front of a key sits on the key, so an alias reads the key.
+
+servers: {&primary alpha: 10.0.0.1, &backup beta: 10.0.0.2}
+order: [*primary, *backup]
+own value: {&self gamma: *self}
+key and value: {&same delta: &same 10.0.0.3, last: *same}

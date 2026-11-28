@@ -218,11 +218,16 @@ class YamlAlias extends YamlNode implements \ArrayAccess
             $child = $ancestor;
         }
 
+        // An alias as key comes in front of the value of its pair
+        $pair = $this->parent;
+        $isKey = ($pair instanceof YamlMappingKeyValuePair || $pair instanceof YamlFlowMappingKeyValuePair)
+            && $pair->keyAlias === $this;
+
         // The lookup parses the branches that may hold the anchor, so a parse error from YAML the caller never asked
         // for can surface here. The wrapper names the alias, so the message does not look like a stray error about
         // unrelated YAML.
         try {
-            $anchoredNode = $document->findAnchoredNode($this->name, $path);
+            $anchoredNode = $document->findAnchoredNode($this->name, $path, $isKey);
         } catch (YamlSurgeonException $exception) {
             throw new ParserException(
                 \sprintf('Can not resolve alias "*%s": %s', $this->name, $exception->getMessage()),
