@@ -9,10 +9,9 @@
     "logs": {
         "text": "quality/infection/infection.log",
         "html": "quality/infection/index.html",
-        // TODO: Add mutation score badge to README - https://infection.github.io/guide/mutation-badge.html
-        // "stryker": {
-        //     "report": "main",
-        // },
+        "stryker": {
+            "report": "main",
+        },
     },
     "minCoveredMsi": 100,
     "mutators": {
