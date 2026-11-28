@@ -74,7 +74,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $yaml->expects($this->never())->method('lines');
 
         $value = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($value, null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
@@ -84,11 +84,11 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($mapping, $yaml);
         $reflection->getProperty('originalParent')->setValue($mapping, null);
         $reflection->getProperty('wasChanged')->setValue($mapping, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($mapping, null);
-        $reflection->getProperty('trailingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat());
-        $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
+        $mapping->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('format'))->willReturn(new FlowCollectionFormat());
+        $mapping->method(PropertyHook::get('data'))->willReturn([$pair]);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'parent')->setValue($pair, $mapping);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);
@@ -138,7 +138,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         $options = new DumpOptions();
 
         $value = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($value, null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $first = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $first->method(PropertyHook::get('value'))->willReturn($value);
@@ -146,13 +146,12 @@ final class YamlFlowMappingDumperTest extends TestCase
         $second->method(PropertyHook::get('value'))->willReturn($value);
 
         $mapping = $this->createStub(YamlFlowMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, null);
-        $reflection->getProperty('lineComment')->setRawValue($mapping, null);
-        $reflection->getProperty('trailingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, $format);
-        $reflection->getProperty('data')->setRawValue($mapping, [$first, $second]);
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, null);
+        $mapping->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('format'))->willReturn($format);
+        $mapping->method(PropertyHook::get('data'))->willReturn([$first, $second]);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'parent')->setValue($first, $mapping);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'parent')->setValue($second, $mapping);
 
@@ -204,19 +203,18 @@ final class YamlFlowMappingDumperTest extends TestCase
     public function testDumpWritesASinglePairWithoutBraces(): void
     {
         $value = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($value, null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
         $mapping = $this->createStub(YamlFlowMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, null);
-        $reflection->getProperty('lineComment')->setRawValue($mapping, null);
-        $reflection->getProperty('trailingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat()->asBraceless());
-        $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, null);
+        $mapping->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('format'))->willReturn(new FlowCollectionFormat()->asBraceless());
+        $mapping->method(PropertyHook::get('data'))->willReturn([$pair]);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'parent')->setValue($pair, $mapping);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);
@@ -238,16 +236,14 @@ final class YamlFlowMappingDumperTest extends TestCase
     public function testDumpWritesAnEmptyMappingWithItsPadding(): void
     {
         $mapping = $this->createStub(YamlFlowMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, null);
-        $reflection->getProperty('lineComment')->setRawValue($mapping, null);
-        $reflection->getProperty('trailingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue(
-            $mapping,
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, null);
+        $mapping->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()->withSpacesBeforeCloser(3),
         );
-        $reflection->getProperty('data')->setRawValue($mapping, []);
+        $mapping->method(PropertyHook::get('data'))->willReturn([]);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->never())->method('getDumper');
@@ -281,14 +277,13 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 8, 7));
         $reflection->getProperty('originalParent')->setValue($mapping, $blockMapping);
         $reflection->getProperty('wasChanged')->setValue($mapping, true);
-        $reflection->getProperty('lineComment')->setRawValue($mapping, null);
-        $reflection->getProperty('trailingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue(
-            $mapping,
+        $mapping->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()->withLineBreaksBeforeCloser(1)->withSpacesBeforeCloser(2),
         );
-        $reflection->getProperty('data')->setRawValue($mapping, []);
+        $mapping->method(PropertyHook::get('data'))->willReturn([]);
 
         $this->assertSame(
             ['{', "\n      }"],
@@ -328,15 +323,14 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($mapping, new YamlReference($dataHolder, 8, 15));
         $reflection->getProperty('originalParent')->setValue($mapping, $parent);
         $reflection->getProperty('wasChanged')->setValue($mapping, true);
-        $reflection->getProperty('closingComment')->setRawValue($mapping, $closingComment);
-        $reflection->getProperty('format')->setRawValue(
-            $mapping,
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn($closingComment);
+        $mapping->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()
                 ->withLineBreaksBeforeClosingComment(1)
                 ->withLineBreaksBeforeCloser(1)
                 ->withSpacesBeforeCloser(2),
         );
-        $reflection->getProperty('data')->setRawValue($mapping, []);
+        $mapping->method(PropertyHook::get('data'))->willReturn([]);
 
         $this->assertSame(
             ['{', "\n      # c\n", '      }'],
@@ -379,26 +373,21 @@ final class YamlFlowMappingDumperTest extends TestCase
 
         $value = $this->createStub(YamlNode::class);
         $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('trailingComment')->setRawValue(
-            $value,
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(
             $isValueEndingInItsComment ? $trailingComment : null,
         );
         $reflection->getProperty('yaml')->setValue($value, $source);
         $reflection->getProperty('wasChanged')->setValue($value, false);
 
         $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
-        new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'format')->setRawValue(
-            $pair,
-            new FlowMappingKeyValuePairFormat(),
-        );
+        $pair->method(PropertyHook::get('format'))->willReturn(new FlowMappingKeyValuePairFormat());
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
         $mapping = $this->createStub(YamlFlowMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, null);
-        $reflection->getProperty('closingComment')->setRawValue($mapping, $hasClosingComment ? $closingComment : null);
-        $reflection->getProperty('format')->setRawValue($mapping, $format);
-        $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, null);
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn($hasClosingComment ? $closingComment : null);
+        $mapping->method(PropertyHook::get('format'))->willReturn($format);
+        $mapping->method(PropertyHook::get('data'))->willReturn([$pair]);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'parent')->setValue($pair, $mapping);
 
         $pairDumper = $this->createStub(NodeDumperInterface::class);
@@ -532,7 +521,7 @@ final class YamlFlowMappingDumperTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($mapping, null);
 
         $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('YamlFlowMappingDumper requires the node dumper collection to be set.');
+        $this->expectExceptionMessageIs('YamlFlowMappingDumper requires the node dumper collection to be set.');
 
         iterator_to_array(new YamlFlowMappingDumper()->dump($mapping, new DumpOptions()), false);
     }
@@ -540,13 +529,12 @@ final class YamlFlowMappingDumperTest extends TestCase
     public function testDumpLeavesItsOwnCommentsToItsEntry(): void
     {
         $mapping = $this->createStub(YamlFlowMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, null);
-        $reflection->getProperty('lineComment')->setRawValue($mapping, $this->createStub(LineComment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($mapping, $this->createStub(TrailingComment::class));
-        $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat());
-        $reflection->getProperty('data')->setRawValue($mapping, []);
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, null);
+        $mapping->method(PropertyHook::get('lineComment'))->willReturn($this->createStub(LineComment::class));
+        $mapping->method(PropertyHook::get('trailingComment'))->willReturn($this->createStub(TrailingComment::class));
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('format'))->willReturn(new FlowCollectionFormat());
+        $mapping->method(PropertyHook::get('data'))->willReturn([]);
 
         $this->assertSame(
             ['{', '}'],
@@ -579,31 +567,25 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $firstValue = $this->createStub(YamlNode::class);
-        $reflection = new \ReflectionObject($firstValue);
-        $reflection->getProperty('yaml')->setValue($firstValue, null);
-        $reflection->getProperty('trailingComment')->setRawValue($firstValue, $comment);
+        new \ReflectionObject($firstValue)->getProperty('yaml')->setValue($firstValue, null);
+        $firstValue->method(PropertyHook::get('trailingComment'))->willReturn($comment);
 
         $secondValue = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($secondValue, null);
+        $secondValue->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $first = $this->createStub(YamlFlowMappingKeyValuePair::class);
-        new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'format')->setRawValue(
-            $first,
-            new FlowMappingKeyValuePairFormat(),
-        );
+        $first->method(PropertyHook::get('format'))->willReturn(new FlowMappingKeyValuePairFormat());
         $first->method(PropertyHook::get('value'))->willReturn($firstValue);
         $second = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $second->method(PropertyHook::get('value'))->willReturn($secondValue);
 
         $mapping = $this->createStub(YamlFlowMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, null);
-        $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue(
-            $mapping,
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, null);
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()->withIndentation(4)->withHasTrailingComma($hasTrailingComma),
         );
-        $reflection->getProperty('data')->setRawValue($mapping, [$first, $second]);
+        $mapping->method(PropertyHook::get('data'))->willReturn([$first, $second]);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'parent')->setValue($first, $mapping);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'parent')->setValue($second, $mapping);
 
@@ -668,26 +650,20 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $value = $this->createStub(YamlNode::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $comment);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($comment);
 
         $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
-        new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'format')->setRawValue(
-            $pair,
-            new FlowMappingKeyValuePairFormat(),
-        );
+        $pair->method(PropertyHook::get('format'))->willReturn(new FlowMappingKeyValuePairFormat());
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
         $mapping = $this->createStub(YamlFlowMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, null);
-        $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue(
-            $mapping,
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, null);
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()->withHasTrailingComma($hasTrailingComma),
         );
-        $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
+        $mapping->method(PropertyHook::get('data'))->willReturn([$pair]);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'parent')->setValue($pair, $mapping);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);
@@ -750,19 +726,16 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $firstValue = $this->createStub(YamlNode::class);
-        $reflection = new \ReflectionObject($firstValue);
-        $reflection->getProperty('yaml')->setValue($firstValue, null);
-        $reflection->getProperty('trailingComment')->setRawValue(
-            $firstValue,
+        new \ReflectionObject($firstValue)->getProperty('yaml')->setValue($firstValue, null);
+        $firstValue->method(PropertyHook::get('trailingComment'))->willReturn(
             $lineBreaksBeforeComma === 0 ? null : $comment,
         );
 
         $secondValue = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($secondValue, null);
+        $secondValue->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $first = $this->createStub(YamlFlowMappingKeyValuePair::class);
-        new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'format')->setRawValue(
-            $first,
+        $first->method(PropertyHook::get('format'))->willReturn(
             new FlowMappingKeyValuePairFormat()->withLineBreaksBeforeComma($lineBreaksBeforeComma),
         );
         $first->method(PropertyHook::get('value'))->willReturn($firstValue);
@@ -770,11 +743,10 @@ final class YamlFlowMappingDumperTest extends TestCase
         $second->method(PropertyHook::get('value'))->willReturn($secondValue);
 
         $mapping = $this->createStub(YamlFlowMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, null);
-        $reflection->getProperty('closingComment')->setRawValue($mapping, null);
-        $reflection->getProperty('format')->setRawValue($mapping, new FlowCollectionFormat());
-        $reflection->getProperty('data')->setRawValue($mapping, [$first, $second]);
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, null);
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $mapping->method(PropertyHook::get('format'))->willReturn(new FlowCollectionFormat());
+        $mapping->method(PropertyHook::get('data'))->willReturn([$first, $second]);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'parent')->setValue($first, $mapping);
         new \ReflectionProperty(YamlFlowMappingKeyValuePair::class, 'parent')->setValue($second, $mapping);
 
@@ -843,23 +815,21 @@ final class YamlFlowMappingDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($closingComment, 1);
 
         $value = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($value, null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
         $mapping = $this->createStub(YamlFlowMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, null);
-        $reflection->getProperty('closingComment')->setRawValue($mapping, $closingComment);
-        $reflection->getProperty('format')->setRawValue(
-            $mapping,
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, null);
+        $mapping->method(PropertyHook::get('closingComment'))->willReturn($closingComment);
+        $mapping->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()
                 ->withHasTrailingComma($hasTrailingComma)
                 ->withLineBreaksBeforeClosingComment($lineBreaksBeforeClosingComment)
                 ->withLineBreaksBeforeCloser(1),
         );
-        $reflection->getProperty('data')->setRawValue($mapping, $hasItem ? [$pair] : []);
+        $mapping->method(PropertyHook::get('data'))->willReturn($hasItem ? [$pair] : []);
 
         $pairDumper = $this->createStub(NodeDumperInterface::class);
         $pairDumper->method('dump')->willReturn(['a: 1']);

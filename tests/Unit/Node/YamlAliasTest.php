@@ -151,7 +151,7 @@ final class YamlAliasTest extends TestCase
         new \ReflectionObject($root)->getProperty('parent')->setRawValue($root, $document);
         $rootPair = $this->createStub(YamlMappingKeyValuePair::class);
         new \ReflectionObject($rootPair)->getProperty('parent')->setRawValue($rootPair, $root);
-        new \ReflectionObject($root)->getProperty('data')->setRawValue($root, [
+        $root->method(PropertyHook::get('data'))->willReturn([
             $this->createStub(YamlMappingKeyValuePair::class),
             $this->createStub(YamlMappingKeyValuePair::class),
             $rootPair,
@@ -161,7 +161,7 @@ final class YamlAliasTest extends TestCase
         new \ReflectionObject($collection)->getProperty('parent')->setRawValue($collection, $rootPair);
         $entry = $this->createStub($entryClass);
         new \ReflectionObject($entry)->getProperty('parent')->setRawValue($entry, $collection);
-        new \ReflectionObject($collection)->getProperty('data')->setRawValue($collection, [
+        $collection->method(PropertyHook::get('data'))->willReturn([
             $this->createStub($entryClass),
             $entry,
         ]);
@@ -264,7 +264,7 @@ final class YamlAliasTest extends TestCase
 
         $mapping = $this->createStub(YamlMapping::class);
         new \ReflectionObject($mapping)->getProperty('parent')->setRawValue($mapping, $document);
-        new \ReflectionObject($mapping)->getProperty('data')->setRawValue($mapping, [$siblingProxy, $pairProxy]);
+        $mapping->method(PropertyHook::get('data'))->willReturn([$siblingProxy, $pairProxy]);
         new \ReflectionObject($pair)->getProperty('parent')->setRawValue($pair, $mapping);
 
         new YamlAlias('base', parent: $pair)->data;
@@ -290,7 +290,7 @@ final class YamlAliasTest extends TestCase
 
         $mapping = $this->createStub(YamlMapping::class);
         new \ReflectionObject($mapping)->getProperty('parent')->setRawValue($mapping, $document);
-        new \ReflectionObject($mapping)->getProperty('data')->setRawValue($mapping, [
+        $mapping->method(PropertyHook::get('data'))->willReturn([
             $this->createStub(YamlMappingKeyValuePair::class),
             $pairProxy,
         ]);
@@ -335,7 +335,7 @@ final class YamlAliasTest extends TestCase
         $alias = new YamlAlias('base');
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Can not resolve alias "*base", because no document holds it. Add the alias, or the node that holds it, '
             .'to a document before you read its data.',
         );
@@ -351,7 +351,7 @@ final class YamlAliasTest extends TestCase
         $alias = new YamlAlias('base', parent: $document);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Reference "base" does not exist.');
+        $this->expectExceptionMessageIs('Reference "base" does not exist.');
 
         $alias->data; // @phpstan-ignore expr.resultUnused
     }
@@ -366,7 +366,7 @@ final class YamlAliasTest extends TestCase
         $alias = new YamlAlias('base', parent: $document);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not resolve alias "*base": Complex mappings are not supported.');
+        $this->expectExceptionMessageIs('Can not resolve alias "*base": Complex mappings are not supported.');
 
         $alias->data; // @phpstan-ignore expr.resultUnused
     }
@@ -394,7 +394,7 @@ final class YamlAliasTest extends TestCase
     public function testConstructorThrowsOnAnInvalidName(string $name, string $expectedMessage): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         new YamlAlias($name);
     }
@@ -455,7 +455,7 @@ final class YamlAliasTest extends TestCase
         $alias = new YamlAlias('base');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Alias $name must not contain whitespace or any of "[]{},".');
+        $this->expectExceptionMessageIs('Alias $name must not contain whitespace or any of "[]{},".');
 
         $alias->name = 'a b';
     }
@@ -610,7 +610,7 @@ final class YamlAliasTest extends TestCase
         $cyclicNode->alias = $alias;
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Circular reference detected for alias "*base".');
+        $this->expectExceptionMessageIs('Circular reference detected for alias "*base".');
 
         $alias->dataOnly; // @phpstan-ignore expr.resultUnused
     }
@@ -654,7 +654,7 @@ final class YamlAliasTest extends TestCase
         $alias = new YamlAlias('base');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlAlias data must be the YamlNode it points at.');
+        $this->expectExceptionMessageIs('YamlAlias data must be the YamlNode it points at.');
 
         $alias->data = 'base'; // @phpstan-ignore assign.propertyType
     }
@@ -702,7 +702,7 @@ final class YamlAliasTest extends TestCase
         $alias = new YamlAlias('base', parent: $document);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlAlias can only be used as an array when its data is a mapping or a sequence.',
         );
 
@@ -743,7 +743,7 @@ final class YamlAliasTest extends TestCase
         $alias = new YamlAlias('base', parent: $document);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlAlias can only be used as an array when its data is a mapping or a sequence.',
         );
 
@@ -770,7 +770,7 @@ final class YamlAliasTest extends TestCase
         $alias = new YamlAlias('base', parent: $document);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlAlias can only be used as an array when its data is a mapping or a sequence.',
         );
 
@@ -782,7 +782,7 @@ final class YamlAliasTest extends TestCase
         $node = new YamlAlias('base');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlAlias format must be an AliasFormat.');
+        $this->expectExceptionMessageIs('YamlAlias format must be an AliasFormat.');
 
         $node->format = new \stdClass();
     }

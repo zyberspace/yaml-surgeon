@@ -48,7 +48,7 @@ final class YamlNumberTest extends TestCase
         $yamlNumber = new YamlNumber(23);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlNumber data must be an integer or a float');
+        $this->expectExceptionMessageIs('YamlNumber data must be an integer or a float');
 
         $yamlNumber->data = $nonNumberValue;
     }
@@ -366,7 +366,7 @@ final class YamlNumberTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlNumber format must be a NumberFormat.');
+        $this->expectExceptionMessageIs('YamlNumber format must be a NumberFormat.');
 
         $node->format = new \stdClass();
     }

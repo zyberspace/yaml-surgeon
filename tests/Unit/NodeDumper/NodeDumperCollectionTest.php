@@ -214,7 +214,7 @@ final class NodeDumperCollectionTest extends TestCase
         $collection = new NodeDumperCollection();
 
         $this->expectException(NodeDumperCollectionException::class);
-        $this->expectExceptionMessage('No dumper registered for YamlSurgeon\Node\YamlString.');
+        $this->expectExceptionMessageIs('No dumper registered for YamlSurgeon\Node\YamlString.');
 
         $collection->getDumper(YamlString::class);
     }

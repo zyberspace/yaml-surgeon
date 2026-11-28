@@ -83,7 +83,7 @@ final class ParserTest extends TestCase
         ;
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage(\sprintf(
+        $this->expectExceptionMessageIs(\sprintf(
             'The parser %s returned a %s instead of a YamlDocumentCollection.',
             $nodeParser::class,
             $notACollection::class,
@@ -137,7 +137,7 @@ final class ParserTest extends TestCase
         $nodeParsers->expects($this->never())->method('getParser');
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage(\sprintf('Can not lock file %s for reading.', $testYamlFile));
+        $this->expectExceptionMessageIs(\sprintf('Can not lock file %s for reading.', $testYamlFile));
 
         try {
             new Parser($nodeParsers)->parseFile($testYamlFile, memoryThreshold: 0, lockWaitTimeout: 0);

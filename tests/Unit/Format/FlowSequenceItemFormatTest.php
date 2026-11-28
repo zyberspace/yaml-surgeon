@@ -93,7 +93,7 @@ final class FlowSequenceItemFormatTest extends TestCase
     public function testEveryCountSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf('FlowSequenceItemFormat $%s must not be negative.', $property));
+        $this->expectExceptionMessageIs(\sprintf('FlowSequenceItemFormat $%s must not be negative.', $property));
 
         new FlowSequenceItemFormat()->{$setter}(-1);
     }
@@ -207,7 +207,7 @@ final class FlowSequenceItemFormatTest extends TestCase
     public function testWithValueCommentPlacementGuardsAgainstInFrontOfProperties(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'FlowSequenceItemFormat $valueCommentPlacement must not be IN_FRONT_OF_PROPERTIES. A flow sequence entry '
             .'starts with its properties.',
         );

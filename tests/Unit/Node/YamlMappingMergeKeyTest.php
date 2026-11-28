@@ -69,7 +69,7 @@ final class YamlMappingMergeKeyTest extends TestCase
     public function testAQuotedKeyTypeThrowsErrorInTheConstructor(StringType $keyType): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf(
+        $this->expectExceptionMessageIs(\sprintf(
             'YamlMappingMergeKey format must have the key type PLAIN, %s given. A quoted "<<" is an ordinary key.',
             $keyType->name,
         ));
@@ -86,7 +86,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $mergeKey = new YamlMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf(
+        $this->expectExceptionMessageIs(\sprintf(
             'YamlMappingMergeKey format must have the key type PLAIN, %s given. A quoted "<<" is an ordinary key.',
             $keyType->name,
         ));
@@ -114,7 +114,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $mergeKey = new YamlMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlMappingMergeKey data must be a YamlNode.');
+        $this->expectExceptionMessageIs('YamlMappingMergeKey data must be a YamlNode.');
 
         $mergeKey->data = $data;
     }
@@ -288,7 +288,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $mergeKey = new YamlMappingMergeKey($value);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Merge items must be arrays.');
+        $this->expectExceptionMessageIs('Merge items must be arrays.');
 
         $mergeKey->mergedCollections; // @phpstan-ignore expr.resultUnused
     }
@@ -318,7 +318,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $mergeKey = new YamlMappingMergeKey($value);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Merge items must be arrays.');
+        $this->expectExceptionMessageIs('Merge items must be arrays.');
 
         $mergeKey->mergedCollections; // @phpstan-ignore expr.resultUnused
     }
@@ -332,7 +332,11 @@ final class YamlMappingMergeKeyTest extends TestCase
         $mergeKey = new YamlMappingMergeKey($this->createStub($class), yaml: $this->createStub(YamlReference::class));
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YAML merge keys used with a scalar value instead of an array.');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            YAML merge keys used with a scalar value instead of an array.
+            """
+            """
+            MESSAGE);
 
         $mergeKey->mergedCollections; // @phpstan-ignore expr.resultUnused
     }
@@ -359,7 +363,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $mergeKey = new YamlMappingMergeKey($alias);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YAML merge keys used with a scalar value instead of an array.');
+        $this->expectExceptionMessageIs('YAML merge keys used with a scalar value instead of an array.');
 
         $mergeKey->mergedCollections; // @phpstan-ignore expr.resultUnused
     }
@@ -439,7 +443,7 @@ final class YamlMappingMergeKeyTest extends TestCase
         $node = new YamlMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlMappingMergeKey format must be a MappingKeyValuePairFormat.');
+        $this->expectExceptionMessageIs('YamlMappingMergeKey format must be a MappingKeyValuePairFormat.');
 
         $node->format = new \stdClass();
     }

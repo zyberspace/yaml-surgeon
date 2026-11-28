@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\Attributes\UsesTrait;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\StringFormat;
@@ -75,11 +76,10 @@ final class ReadScalarSourceTraitTest extends TestCase
         $format = $this->createStub(StringFormat::class);
 
         $blockScalar = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($blockScalar);
-        $reflection->getProperty('data')->setRawValue($blockScalar, "1.5\n");
-        $reflection->getProperty('lineComment')->setRawValue($blockScalar, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($blockScalar, $trailingComment);
-        $reflection->getProperty('format')->setRawValue($blockScalar, $format);
+        $blockScalar->method(PropertyHook::get('data'))->willReturn("1.5\n");
+        $blockScalar->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $blockScalar->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $blockScalar->method(PropertyHook::get('format'))->willReturn($format);
 
         $stringParser = $this->createMock(NodeParserInterface::class);
         $stringParser->expects($this->once())
@@ -155,7 +155,7 @@ final class ReadScalarSourceTraitTest extends TestCase
         };
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             new \ReflectionClass($reader)->getShortName().' requires the node parser collection to be set.',
         );
 

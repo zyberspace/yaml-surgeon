@@ -66,7 +66,7 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
         $reflection->getProperty('yaml')->setValue($item, $yaml);
         $reflection->getProperty('originalParent')->setValue($item, null);
 
@@ -90,21 +90,20 @@ final class YamlSequenceItemDumperTest extends TestCase
         $yaml->expects($this->never())->method('lines');
 
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
         $reflection->getProperty('yaml')->setValue($item, $yaml);
         $reflection->getProperty('originalParent')->setValue($item, null);
         $reflection->getProperty('wasChanged')->setValue($item, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -156,19 +155,17 @@ final class YamlSequenceItemDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -241,17 +238,16 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, new YamlReference(new YamlDataHolder("-\n  v\n"), 2, 4));
         $reflection->getProperty('originalParent')->setValue($value, $this->createStub($valueParentClass));
         $reflection->getProperty('wasChanged')->setValue($value, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, $format);
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn($format);
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -370,17 +366,16 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, new YamlReference(new YamlDataHolder("- v\n"), 2, 2));
         $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlSequenceItem::class));
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -413,21 +408,19 @@ final class YamlSequenceItemDumperTest extends TestCase
         new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
 
         $value = $this->createStub($valueClass);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -470,18 +463,17 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, new YamlReference(new YamlDataHolder("-\n  - a\n"), 2, 6));
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, []);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('data'))->willReturn([]);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -526,19 +518,18 @@ final class YamlSequenceItemDumperTest extends TestCase
             new YamlReference(new YamlDataHolder($yaml), $valueStart, \strlen($yaml) - $valueStart),
         );
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -627,19 +618,18 @@ final class YamlSequenceItemDumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -676,19 +666,17 @@ final class YamlSequenceItemDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, $anchor);
-        $reflection->getProperty('tag')->setRawValue($value, $tag);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn($anchor);
+        $value->method(PropertyHook::get('tag'))->willReturn($tag);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, $format);
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn($format);
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -773,21 +761,19 @@ final class YamlSequenceItemDumperTest extends TestCase
         new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
 
         $value = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag($tagName));
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag($tagName));
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -844,24 +830,22 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('originalParent')->setValue($sequence, null);
 
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t'));
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue(
-            $item,
+        $item->method(PropertyHook::get('format'))->willReturn(
             new SequenceItemFormat()->withLineBreaksBetweenProperties(1),
         );
         $reflection->getProperty('yaml')->setValue($item, new YamlReference($dataHolder, 3, 17));
         $reflection->getProperty('originalParent')->setValue($item, $sequence);
         $reflection->getProperty('wasChanged')->setValue($item, true);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -891,12 +875,12 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
         $reflection->getProperty('yaml')->setValue($item, new YamlReference($dataHolder, 0, 13));
         $reflection->getProperty('originalParent')->setValue($item, $sequence);
         $reflection->getProperty('wasChanged')->setValue($item, true);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $format = $this->createStub(BlockCollectionFormat::class);
         new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 8);
@@ -906,12 +890,12 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, new YamlReference($dataHolder, 8, 5));
         $reflection->getProperty('originalParent')->setValue($value, $item);
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -948,19 +932,18 @@ final class YamlSequenceItemDumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -998,19 +981,17 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
 
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, $valueComment);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($valueComment);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, $itemComment);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn($itemComment);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -1058,24 +1039,17 @@ final class YamlSequenceItemDumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlSequenceItem::class));
         $reflection->getProperty('wasChanged')->setValue($value, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($value, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('format')->setRawValue(
-            $value,
-            new StringFormat(),
-        );
+        $value->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('format'))->willReturn(new StringFormat());
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue(
-            $item,
-            new SequenceItemFormat()->withLineBreaksBeforeValue(1),
-        );
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat()->withLineBreaksBeforeValue(1));
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -1119,19 +1093,17 @@ final class YamlSequenceItemDumperTest extends TestCase
     public function testDumpWritesTheBlankLinesInFrontOfTheItem(): void
     {
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat()->withBlankLinesBefore(2));
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat()->withBlankLinesBefore(2));
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -1160,19 +1132,17 @@ final class YamlSequenceItemDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t'));
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, $format);
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn($format);
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -1246,20 +1216,19 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
 
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, $hasValueComment ? $valueComment : null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($hasValueComment ? $valueComment : null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat()
-            ->withBlankLinesBefore($blankLinesBefore));
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, $hasItemComment ? $itemComment : null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(
+            new SequenceItemFormat()->withBlankLinesBefore($blankLinesBefore),
+        );
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn($hasItemComment ? $itemComment : null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -1332,20 +1301,18 @@ final class YamlSequenceItemDumperTest extends TestCase
         new \ReflectionProperty(NullFormat::class, 'type')->setValue($nullFormat, NullType::TILDE);
 
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $valueComment);
-        $reflection->getProperty('anchor')->setRawValue($value, $anchor);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t'));
-        $reflection->getProperty('format')->setRawValue($value, $nullFormat);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($valueComment);
+        $value->method(PropertyHook::get('anchor'))->willReturn($anchor);
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
+        $value->method(PropertyHook::get('format'))->willReturn($nullFormat);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, $format);
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn($format);
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -1413,19 +1380,19 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $comment);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, $tag);
-        $reflection->getProperty('format')->setRawValue($value, $nullFormat);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($comment);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn($tag);
+        $value->method(PropertyHook::get('format'))->willReturn($nullFormat);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, $format);
+        $item->method(PropertyHook::get('format'))->willReturn($format);
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('parent')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -1489,20 +1456,18 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
 
         $value = $this->createStub($nodeClass);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $valueComment);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($valueComment);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -1549,21 +1514,19 @@ final class YamlSequenceItemDumperTest extends TestCase
         new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
 
         $value = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $valueComment);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t'));
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($valueComment);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -1595,20 +1558,19 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($itemComment, 1);
 
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('parent')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, $itemComment);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn($itemComment);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -1662,21 +1624,20 @@ final class YamlSequenceItemDumperTest extends TestCase
 
         $value = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('format')->setRawValue($value, new NullFormat());
+        $value->method(PropertyHook::get('format'))->willReturn(new NullFormat());
         $reflection->getProperty('yaml')->setValue($value, $yaml);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, $hasValueComment ? $valueComment : null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, $hasAnchor ? new Anchor('a') : null);
-        $reflection->getProperty('tag')->setRawValue($value, $hasTag ? new Tag('!t') : null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($hasValueComment ? $valueComment : null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn($hasAnchor ? new Anchor('a') : null);
+        $value->method(PropertyHook::get('tag'))->willReturn($hasTag ? new Tag('!t') : null);
 
         $item = $this->createStub(YamlSequenceItem::class);
-        $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, $format);
-        $reflection->getProperty('yaml')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('format'))->willReturn($format);
+        new \ReflectionObject($item)->getProperty('yaml')->setValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -1825,7 +1786,7 @@ final class YamlSequenceItemDumperTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($item, null);
 
         $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('YamlSequenceItemDumper requires the node dumper collection to be set.');
+        $this->expectExceptionMessageIs('YamlSequenceItemDumper requires the node dumper collection to be set.');
 
         iterator_to_array(new YamlSequenceItemDumper()->dump($item, new DumpOptions()), false);
     }
@@ -1854,18 +1815,18 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, $tag);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn($tag);
 
         $entry = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($entry);
-        $reflection->getProperty('format')->setRawValue($entry, $format);
+        $entry->method(PropertyHook::get('format'))->willReturn($format);
         $reflection->getProperty('yaml')->setValue($entry, null);
         $reflection->getProperty('parent')->setValue($entry, null);
-        $reflection->getProperty('lineComment')->setRawValue($entry, null);
-        $reflection->getProperty('trailingComment')->setRawValue($entry, null);
+        $entry->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $entry->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $entry->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -2028,22 +1989,24 @@ final class YamlSequenceItemDumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlSequenceItem::class));
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t'));
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $collectionFormat);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($collectionFormat);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat()
-            ->withLineBreaksBeforeProperties(1)
-            ->withValueCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES));
+        $item->method(PropertyHook::get('format'))->willReturn(
+            new SequenceItemFormat()
+                ->withLineBreaksBeforeProperties(1)
+                ->withValueCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES),
+        );
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('parent')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createStub(NodeDumperInterface::class);
@@ -2078,23 +2041,22 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $collectionFormat);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($collectionFormat);
 
         $entry = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($entry);
-        $reflection->getProperty('format')->setRawValue(
-            $entry,
+        $entry->method(PropertyHook::get('format'))->willReturn(
             new SequenceItemFormat()->withValueCommentPlacement(LineCommentPlacement::BEHIND_PROPERTIES),
         );
         $reflection->getProperty('yaml')->setValue($entry, null);
         $reflection->getProperty('parent')->setValue($entry, null);
-        $reflection->getProperty('lineComment')->setRawValue($entry, null);
-        $reflection->getProperty('trailingComment')->setRawValue($entry, null);
+        $entry->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $entry->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $entry->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -2138,24 +2100,24 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $isBlockCollection ? $comment : null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, $tag);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($isBlockCollection ? $comment : null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn($tag);
         if ($isBlockCollection) {
             $collectionFormat = $this->createStub(BlockCollectionFormat::class);
             new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($collectionFormat, 2);
-            $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-            $reflection->getProperty('format')->setRawValue($value, $collectionFormat);
+            $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+            $value->method(PropertyHook::get('format'))->willReturn($collectionFormat);
         }
 
         $entry = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($entry);
-        $reflection->getProperty('format')->setRawValue($entry, $format);
+        $entry->method(PropertyHook::get('format'))->willReturn($format);
         $reflection->getProperty('yaml')->setValue($entry, null);
         $reflection->getProperty('parent')->setValue($entry, null);
-        $reflection->getProperty('lineComment')->setRawValue($entry, null);
-        $reflection->getProperty('trailingComment')->setRawValue($entry, $isBlockCollection ? null : $comment);
+        $entry->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $entry->method(PropertyHook::get('trailingComment'))->willReturn($isBlockCollection ? null : $comment);
         $entry->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -2265,18 +2227,18 @@ final class YamlSequenceItemDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, $tag);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn($tag);
 
         $entry = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($entry);
-        $reflection->getProperty('format')->setRawValue($entry, $format);
+        $entry->method(PropertyHook::get('format'))->willReturn($format);
         $reflection->getProperty('yaml')->setValue($entry, null);
         $reflection->getProperty('parent')->setValue($entry, null);
-        $reflection->getProperty('lineComment')->setRawValue($entry, null);
-        $reflection->getProperty('trailingComment')->setRawValue($entry, $comment);
+        $entry->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $entry->method(PropertyHook::get('trailingComment'))->willReturn($comment);
         $entry->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -2372,20 +2334,20 @@ final class YamlSequenceItemDumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $comment);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t'));
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $collectionFormat);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($comment);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($collectionFormat);
 
         $item = $this->createStub(YamlSequenceItem::class);
         $reflection = new \ReflectionObject($item);
-        $reflection->getProperty('format')->setRawValue($item, new SequenceItemFormat());
+        $item->method(PropertyHook::get('format'))->willReturn(new SequenceItemFormat());
         $reflection->getProperty('yaml')->setValue($item, null);
         $reflection->getProperty('parent')->setValue($item, null);
-        $reflection->getProperty('lineComment')->setRawValue($item, null);
-        $reflection->getProperty('trailingComment')->setRawValue($item, null);
+        $item->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $item->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);

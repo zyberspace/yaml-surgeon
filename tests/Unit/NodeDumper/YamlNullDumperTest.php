@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\LetterCase;
@@ -78,11 +79,10 @@ final class YamlNullDumperTest extends TestCase
     public function testDumpRegeneratesTheNull(NullFormat $format, string $expectedYaml): void
     {
         $node = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('format')->setRawValue($node, $format);
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('format'))->willReturn($format);
 
         $this->assertSame(
             [$expectedYaml],
@@ -129,11 +129,9 @@ final class YamlNullDumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, $yaml);
         $reflection->getProperty('wasChanged')->setValue($node, true);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('format')->setRawValue($node, new NullFormat()
-            ->asTilde()
-            ->withLetterCase(null));
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('format'))->willReturn(new NullFormat()->asTilde()->withLetterCase(null));
 
         $this->assertSame(
             ['~'],
@@ -148,13 +146,10 @@ final class YamlNullDumperTest extends TestCase
         $yaml->expects($this->never())->method('lines');
 
         $node = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, $yaml);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('format')->setRawValue($node, new NullFormat()
-            ->asTilde()
-            ->withLetterCase(null));
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, $yaml);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('format'))->willReturn(new NullFormat()->asTilde()->withLetterCase(null));
 
         $this->assertSame(
             ['~'],
@@ -166,13 +161,10 @@ final class YamlNullDumperTest extends TestCase
     public function testDumpLeavesTheCommentsToTheNodeAroundIt(): void
     {
         $node = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(LineComment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(TrailingComment::class));
-        $reflection->getProperty('format')->setRawValue($node, new NullFormat()
-            ->asTilde()
-            ->withLetterCase(null));
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn($this->createStub(LineComment::class));
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($this->createStub(TrailingComment::class));
+        $node->method(PropertyHook::get('format'))->willReturn(new NullFormat()->asTilde()->withLetterCase(null));
 
         $this->assertSame(
             ['~'],
@@ -185,12 +177,10 @@ final class YamlNullDumperTest extends TestCase
     public function testDumpWritesABlockScalarThroughTheStringDumper(): void
     {
         $node = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, null);
-        $reflection->getProperty('format')->setRawValue(
-            $node,
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn(null);
+        $node->method(PropertyHook::get('format'))->willReturn(
             new NullFormat()->withBlockScalar(new StringFormat()->asLiteral()),
         );
 

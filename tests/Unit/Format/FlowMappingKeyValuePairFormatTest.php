@@ -100,7 +100,7 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
         $format = new FlowMappingKeyValuePairFormat();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf(
+        $this->expectExceptionMessageIs(\sprintf(
             'FlowMappingKeyValuePairFormat $keyType must not be %s. A key is never a block scalar.',
             $keyType->name,
         ));
@@ -128,7 +128,7 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
         $format = new FlowMappingKeyValuePairFormat()->withKeyType($keyType);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('FlowMappingKeyValuePairFormat $lineBreaksBefore must not be negative.');
+        $this->expectExceptionMessageIs('FlowMappingKeyValuePairFormat $lineBreaksBefore must not be negative.');
 
         $format->withLineBreaksBefore(-1);
     }
@@ -221,7 +221,7 @@ final class FlowMappingKeyValuePairFormatTest extends TestCase
     public function testEveryCountSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf('FlowMappingKeyValuePairFormat $%s must not be negative.', $property));
+        $this->expectExceptionMessageIs(\sprintf('FlowMappingKeyValuePairFormat $%s must not be negative.', $property));
 
         new FlowMappingKeyValuePairFormat()->{$setter}(-1);
     }

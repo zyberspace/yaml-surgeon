@@ -71,10 +71,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
         $reflection->getProperty('yaml')->setValue($pair, $yaml);
         $reflection->getProperty('originalParent')->setValue($pair, null);
 
@@ -100,25 +97,21 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $yaml->expects($this->never())->method('lines');
 
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
         $reflection->getProperty('yaml')->setValue($pair, $yaml);
         $reflection->getProperty('originalParent')->setValue($pair, null);
         $reflection->getProperty('wasChanged')->setValue($pair, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -171,23 +164,18 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -261,18 +249,17 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, new YamlReference(new YamlDataHolder("k:\n  v\n"), 3, 4));
         $reflection->getProperty('originalParent')->setValue($value, $this->createStub($valueParentClass));
         $reflection->getProperty('wasChanged')->setValue($value, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue($pair, $format);
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn($format);
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -392,21 +379,17 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, new YamlReference(new YamlDataHolder("k: v\n"), 3, 2));
         $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlMappingKeyValuePair::class));
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -440,25 +423,20 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
 
         $value = $this->createStub($valueClass);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -501,24 +479,19 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
     public function testDumpWritesAnEmptyBlockCollectionBehindTheKey(): void
     {
         $value = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, []);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('data'))->willReturn([]);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -548,25 +521,20 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 4);
 
         $value = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -596,20 +564,18 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
     public function testDumpWritesAStringKeyInTheQuotingItsFormatRecords(string $key, StringType $keyType): void
     {
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue($pair, new MappingKeyValuePairFormat()->withKeyType($keyType));
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat()->withKeyType($keyType));
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn($key);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -681,20 +647,18 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
     public function testDumpWritesTheTagOfTheKey(): void
     {
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue($pair, new MappingKeyValuePairFormat()->withSpacesBeforeKey(2));
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, new Tag('!!str'));
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat()->withSpacesBeforeKey(2));
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(new Tag('!!str'));
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -719,26 +683,23 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
     public function testDumpWritesAnAliasAsKey(): void
     {
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $keyAlias = $this->createStub(YamlAlias::class);
-        new \ReflectionObject($keyAlias)->getProperty('name')->setRawValue($keyAlias, 'base');
+        $keyAlias->method(PropertyHook::get('name'))->willReturn('base');
 
         $pair = $this->createMock(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
+        $pair->method(PropertyHook::get('format'))->willReturn(
             new MappingKeyValuePairFormat()->withSpacesBeforeColon(1),
         );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->expects($this->never())->method(PropertyHook::get('key'));
         $pair->method(PropertyHook::get('keyAlias'))->willReturn($keyAlias);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
@@ -773,20 +734,18 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, $anchor);
-        $reflection->getProperty('tag')->setRawValue($value, $tag);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn($anchor);
+        $value->method(PropertyHook::get('tag'))->willReturn($tag);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue($pair, $format);
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn($format);
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -901,25 +860,23 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('originalParent')->setValue($mapping, null);
 
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t'));
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
+        $pair->method(PropertyHook::get('format'))->willReturn(
             new MappingKeyValuePairFormat()->withLineBreaksBetweenProperties(1),
         );
         $reflection->getProperty('yaml')->setValue($pair, new YamlReference($dataHolder, 3, 18));
         $reflection->getProperty('originalParent')->setValue($pair, $mapping);
         $reflection->getProperty('wasChanged')->setValue($pair, true);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -948,21 +905,19 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, new YamlReference(new YamlDataHolder("k: &a\n  v\n"), 6, 4));
         $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlMappingKeyValuePair::class));
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
+        $pair->method(PropertyHook::get('format'))->willReturn(
             new MappingKeyValuePairFormat()->withLineBreaksBeforeValue(1),
         );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -994,22 +949,20 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
 
         $value = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!!map'));
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag('!!map'));
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue($pair, $pairFormat);
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn($pairFormat);
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1072,23 +1025,18 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
 
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, $valueComment);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($valueComment);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, $hasPairComment ? $pairComment : null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn($hasPairComment ? $pairComment : null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1148,21 +1096,19 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlMappingKeyValuePair::class));
         $reflection->getProperty('wasChanged')->setValue($value, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($value, $valueComment);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($valueComment);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
+        $pair->method(PropertyHook::get('format'))->willReturn(
             new MappingKeyValuePairFormat()->withLineBreaksBeforeValue(1),
         );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1218,26 +1164,25 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlMappingKeyValuePair::class));
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t'));
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $collectionFormat);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($collectionFormat);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
+        $pair->method(PropertyHook::get('format'))->willReturn(
             new MappingKeyValuePairFormat()
                 ->withLineBreaksBeforeProperties(1)
                 ->withValueCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES),
         );
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('parent')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1268,21 +1213,17 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, $yaml);
         $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlMappingKeyValuePair::class));
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1305,23 +1246,20 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
     public function testDumpWritesTheBlankLinesInFrontAndTheWhitespaceInFrontOfTheColon(): void
     {
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
+        $pair->method(PropertyHook::get('format'))->willReturn(
             new MappingKeyValuePairFormat()->withBlankLinesBefore(2)->withSpacesBeforeColon(2),
         );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1353,23 +1291,18 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t'));
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            $format,
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn($format);
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1444,23 +1377,20 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
 
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, $hasValueComment ? $valueComment : null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($hasValueComment ? $valueComment : null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
+        $pair->method(PropertyHook::get('format'))->willReturn(
             new MappingKeyValuePairFormat()->withBlankLinesBefore($blankLinesBefore),
         );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, $hasPairComment ? $pairComment : null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn($hasPairComment ? $pairComment : null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1535,24 +1465,19 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         new \ReflectionProperty(NullFormat::class, 'type')->setValue($nullFormat, $nullType);
 
         $value = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $valueComment);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('format')->setRawValue($value, $nullFormat);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($valueComment);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('format'))->willReturn($nullFormat);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1637,20 +1562,20 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $comment);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, $tag);
-        $reflection->getProperty('format')->setRawValue($value, $nullFormat);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($comment);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn($tag);
+        $value->method(PropertyHook::get('format'))->willReturn($nullFormat);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue($pair, $format);
+        $pair->method(PropertyHook::get('format'))->willReturn($format);
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('parent')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1728,22 +1653,18 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $valueComment);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('format')->setRawValue($value, $nullFormat);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($valueComment);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('format'))->willReturn($nullFormat);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1850,27 +1771,19 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
 
         $value = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $valueComment);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('format')->setRawValue(
-            $value,
-            new StringFormat(),
-        );
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($valueComment);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('format'))->willReturn(new StringFormat());
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1903,24 +1816,19 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
 
         $value = $this->createStub($nodeClass);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $valueComment);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($valueComment);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -1968,25 +1876,22 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($format, 2);
 
         $value = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $valueComment);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($value, new Tag('!t'));
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $format);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($valueComment);
+        $value->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $value->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($format);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
+        $pair->method(PropertyHook::get('format'))->willReturn(
             new MappingKeyValuePairFormat()->withLineBreaksBetweenProperties(1),
         );
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -2026,22 +1931,19 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($value, $this->createStub(YamlMappingKeyValuePair::class));
         $reflection->getProperty('wasChanged')->setValue($value, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue(
-            $pair,
-            new MappingKeyValuePairFormat(),
-        );
+        $pair->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
         $reflection->getProperty('yaml')->setValue($pair, null);
         $reflection->getProperty('parent')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, $pairComment);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn($pairComment);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -2113,19 +2015,19 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, $tag);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn($tag);
 
         $entry = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($entry);
-        $reflection->getProperty('format')->setRawValue($entry, $format);
+        $entry->method(PropertyHook::get('format'))->willReturn($format);
         $reflection->getProperty('yaml')->setValue($entry, null);
         $reflection->getProperty('parent')->setValue($entry, null);
-        $reflection->getProperty('lineComment')->setRawValue($entry, null);
-        $reflection->getProperty('trailingComment')->setRawValue($entry, null);
-        $reflection->getProperty('keyTag')->setRawValue($entry, null);
+        $entry->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $entry->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $entry->method(PropertyHook::get('keyTag'))->willReturn(null);
         $entry->method(PropertyHook::get('key'))->willReturn(5);
         $entry->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -2285,24 +2187,23 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($value, $collectionFormat);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
+        $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $value->method(PropertyHook::get('format'))->willReturn($collectionFormat);
 
         $entry = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($entry);
-        $reflection->getProperty('format')->setRawValue(
-            $entry,
+        $entry->method(PropertyHook::get('format'))->willReturn(
             new MappingKeyValuePairFormat()->withValueCommentPlacement(LineCommentPlacement::BEHIND_PROPERTIES),
         );
         $reflection->getProperty('yaml')->setValue($entry, null);
         $reflection->getProperty('parent')->setValue($entry, null);
-        $reflection->getProperty('lineComment')->setRawValue($entry, null);
-        $reflection->getProperty('trailingComment')->setRawValue($entry, null);
-        $reflection->getProperty('keyTag')->setRawValue($entry, null);
+        $entry->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $entry->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $entry->method(PropertyHook::get('keyTag'))->willReturn(null);
         $entry->method(PropertyHook::get('key'))->willReturn(5);
         $entry->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -2347,25 +2248,25 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $isBlockCollection ? $comment : null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, $tag);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($isBlockCollection ? $comment : null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn($tag);
         if ($isBlockCollection) {
             $collectionFormat = $this->createStub(BlockCollectionFormat::class);
             new \ReflectionProperty(BlockCollectionFormat::class, 'indentation')->setValue($collectionFormat, 2);
-            $reflection->getProperty('data')->setRawValue($value, [$this->createStub(YamlNode::class)]);
-            $reflection->getProperty('format')->setRawValue($value, $collectionFormat);
+            $value->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+            $value->method(PropertyHook::get('format'))->willReturn($collectionFormat);
         }
 
         $entry = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($entry);
-        $reflection->getProperty('format')->setRawValue($entry, $format);
+        $entry->method(PropertyHook::get('format'))->willReturn($format);
         $reflection->getProperty('yaml')->setValue($entry, null);
         $reflection->getProperty('parent')->setValue($entry, null);
-        $reflection->getProperty('lineComment')->setRawValue($entry, null);
-        $reflection->getProperty('trailingComment')->setRawValue($entry, $isBlockCollection ? null : $comment);
-        $reflection->getProperty('keyTag')->setRawValue($entry, null);
+        $entry->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $entry->method(PropertyHook::get('trailingComment'))->willReturn($isBlockCollection ? null : $comment);
+        $entry->method(PropertyHook::get('keyTag'))->willReturn(null);
         $entry->method(PropertyHook::get('key'))->willReturn(5);
         $entry->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -2476,19 +2377,19 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, true);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, $tag);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn($tag);
 
         $entry = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($entry);
-        $reflection->getProperty('format')->setRawValue($entry, $format);
+        $entry->method(PropertyHook::get('format'))->willReturn($format);
         $reflection->getProperty('yaml')->setValue($entry, null);
         $reflection->getProperty('parent')->setValue($entry, null);
-        $reflection->getProperty('lineComment')->setRawValue($entry, null);
-        $reflection->getProperty('trailingComment')->setRawValue($entry, $comment);
-        $reflection->getProperty('keyTag')->setRawValue($entry, null);
+        $entry->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $entry->method(PropertyHook::get('trailingComment'))->willReturn($comment);
+        $entry->method(PropertyHook::get('keyTag'))->willReturn(null);
         $entry->method(PropertyHook::get('key'))->willReturn(5);
         $entry->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -2589,22 +2490,21 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
 
         $value = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('format')->setRawValue($value, new NullFormat());
+        $value->method(PropertyHook::get('format'))->willReturn(new NullFormat());
         $reflection->getProperty('yaml')->setValue($value, $yaml);
         $reflection->getProperty('originalParent')->setValue($value, null);
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('lineComment')->setRawValue($value, $hasValueComment ? $valueComment : null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, $hasAnchor ? new Anchor('a') : null);
-        $reflection->getProperty('tag')->setRawValue($value, $hasTag ? new Tag('!t') : null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn($hasValueComment ? $valueComment : null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn($hasAnchor ? new Anchor('a') : null);
+        $value->method(PropertyHook::get('tag'))->willReturn($hasTag ? new Tag('!t') : null);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
-        $reflection = new \ReflectionObject($pair);
-        $reflection->getProperty('format')->setRawValue($pair, $format);
-        $reflection->getProperty('yaml')->setValue($pair, null);
-        $reflection->getProperty('lineComment')->setRawValue($pair, null);
-        $reflection->getProperty('trailingComment')->setRawValue($pair, null);
-        $reflection->getProperty('keyTag')->setRawValue($pair, null);
+        $pair->method(PropertyHook::get('format'))->willReturn($format);
+        new \ReflectionObject($pair)->getProperty('yaml')->setValue($pair, null);
+        $pair->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $pair->method(PropertyHook::get('keyTag'))->willReturn(null);
         $pair->method(PropertyHook::get('key'))->willReturn(5);
         $pair->method(PropertyHook::get('value'))->willReturn($value);
 
@@ -2748,7 +2648,7 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($pair, null);
 
         $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('YamlMappingKeyValuePairDumper requires the node dumper collection to be set.');
+        $this->expectExceptionMessageIs('YamlMappingKeyValuePairDumper requires the node dumper collection to be set.');
 
         iterator_to_array(new YamlMappingKeyValuePairDumper()->dump($pair, new DumpOptions()), false);
     }

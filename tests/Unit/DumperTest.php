@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Dumper;
 use YamlSurgeon\DumpOptions;
@@ -62,9 +63,8 @@ final class DumperTest extends TestCase
     public function testAsStringJoinsTheChunksOfTheNodeDumper(bool $forceRecreate): void
     {
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -92,9 +92,8 @@ final class DumperTest extends TestCase
     {
         $filename = tempnam(sys_get_temp_dir(), 'DumperTest');
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -141,10 +140,8 @@ final class DumperTest extends TestCase
         string $expectedYaml,
     ): void {
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue(
-            $documents,
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(
             new DocumentCollectionFormat()->withLineBreak($lineBreak),
         );
 
@@ -180,10 +177,10 @@ final class DumperTest extends TestCase
     public function testAsStringDoesNotRegenerateByDefault(): void
     {
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat()
-            ->withLineBreak(LineBreak::CRLF));
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(
+            new DocumentCollectionFormat()->withLineBreak(LineBreak::CRLF),
+        );
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -201,10 +198,10 @@ final class DumperTest extends TestCase
     public function testANodeBelowADocumentCollectionIsDumpedWithItsLineBreak(): void
     {
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat()
-            ->withLineBreak(LineBreak::CRLF));
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(
+            new DocumentCollectionFormat()->withLineBreak(LineBreak::CRLF),
+        );
 
         $document = $this->createStub(YamlDocument::class);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($document, $documents);
@@ -213,10 +210,10 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, $document);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('anchor'))->willReturn(null);
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -244,10 +241,10 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, $parent);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('anchor'))->willReturn(null);
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -274,9 +271,8 @@ final class DumperTest extends TestCase
         string $expectedYaml,
     ): void {
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $directives = [$this->createStub(Directive::class), $this->createStub(Directive::class)];
 
@@ -290,9 +286,8 @@ final class DumperTest extends TestCase
         ;
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('parent')->setValue($document, $documents);
-        $reflection->getProperty('directives')->setRawValue($document, $directives);
+        new \ReflectionObject($document)->getProperty('parent')->setValue($document, $documents);
+        $document->method(PropertyHook::get('directives'))->willReturn($directives);
 
         $trailingComment = $this->createStub(TrailingComment::class);
         $reflection = new \ReflectionClass(TrailingComment::class);
@@ -304,12 +299,12 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, $document);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, $isBlockCollection ? $trailingComment : null);
-        $reflection->getProperty('anchor')->setRawValue($node, $anchor);
-        $reflection->getProperty('tag')->setRawValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($isBlockCollection ? $trailingComment : null);
+        $node->method(PropertyHook::get('anchor'))->willReturn($anchor);
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
         if ($isBlockCollection) {
-            $reflection->getProperty('data')->setRawValue($node, [$this->createStub(YamlNode::class)]);
+            $node->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
         }
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
@@ -357,10 +352,10 @@ final class DumperTest extends TestCase
     public function testTheDirectivesOfItsDocumentStandAboveAnEntry(): void
     {
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat()
-            ->withLineBreak(LineBreak::CRLF));
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(
+            new DocumentCollectionFormat()->withLineBreak(LineBreak::CRLF),
+        );
 
         $directive = $this->createStub(Directive::class);
 
@@ -368,9 +363,8 @@ final class DumperTest extends TestCase
         $directiveDumper->expects($this->once())->method('dump')->with($directive)->willReturn("%YAML 1.2\n");
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('parent')->setValue($document, $documents);
-        $reflection->getProperty('directives')->setRawValue($document, [$directive]);
+        new \ReflectionObject($document)->getProperty('parent')->setValue($document, $documents);
+        $document->method(PropertyHook::get('directives'))->willReturn([$directive]);
 
         $mapping = $this->createStub(YamlMapping::class);
         new \ReflectionProperty(YamlNode::class, 'parent')->setValue($mapping, $document);
@@ -395,26 +389,24 @@ final class DumperTest extends TestCase
     public function testTheDirectivesOfItsDocumentCanBeLeftOut(bool $writesFile): void
     {
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $directiveDumper = $this->createMock(DirectiveDumperInterface::class);
         $directiveDumper->expects($this->never())->method('dump');
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('parent')->setValue($document, $documents);
-        $reflection->getProperty('directives')->setRawValue($document, [$this->createStub(Directive::class)]);
+        new \ReflectionObject($document)->getProperty('parent')->setValue($document, $documents);
+        $document->method(PropertyHook::get('directives'))->willReturn([$this->createStub(Directive::class)]);
 
         $node = $this->createStub(YamlNull::class);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, $document);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('anchor'))->willReturn(null);
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["x\n"]);
@@ -540,10 +532,10 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('anchor'))->willReturn(null);
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn($chunks);
@@ -590,10 +582,10 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -624,10 +616,10 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -662,11 +654,11 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, [$this->createStub(YamlNode::class)]);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $node->method(PropertyHook::get('anchor'))->willReturn(null);
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -716,12 +708,12 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, null);
-        $reflection->getProperty('format')->setRawValue($node, $this->createStub(BlockScalarFormatInterface::class));
-        $reflection->getProperty('data')->setRawValue($node, []);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $node->method(PropertyHook::get('anchor'))->willReturn(null);
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
+        $node->method(PropertyHook::get('format'))->willReturn($this->createStub(BlockScalarFormatInterface::class));
+        $node->method(PropertyHook::get('data'))->willReturn([]);
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(['{}']);
@@ -761,12 +753,11 @@ final class DumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, $yaml);
         $reflection->getProperty('originalParent')->setValue($node, null);
         $reflection->getProperty('wasChanged')->setValue($node, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, new Tag('!t'));
-        $reflection->getProperty('data')->setRawValue(
-            $node,
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('anchor'))->willReturn(null);
+        $node->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
+        $node->method(PropertyHook::get('data'))->willReturn(
             $nodeClass === YamlMapping::class ? [$this->createStub(YamlNode::class)] : 'x',
         );
 
@@ -857,10 +848,10 @@ final class DumperTest extends TestCase
     public function testTheCommentsOfANodeAreWrittenAroundIt(): void
     {
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat()
-            ->withLineBreak(LineBreak::CRLF));
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(
+            new DocumentCollectionFormat()->withLineBreak(LineBreak::CRLF),
+        );
 
         $lineComment = $this->createStub(LineComment::class);
         $reflection = new \ReflectionClass(LineComment::class);
@@ -878,11 +869,11 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, $documents);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, null);
-        $reflection->getProperty('format')->setRawValue($node, $this->createStub(BlockScalarFormatInterface::class));
+        $node->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $node->method(PropertyHook::get('anchor'))->willReturn(null);
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
+        $node->method(PropertyHook::get('format'))->willReturn($this->createStub(BlockScalarFormatInterface::class));
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(['xy']);
@@ -913,11 +904,11 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($node, $anchor);
-        $reflection->getProperty('tag')->setRawValue($node, new Tag('!t'));
-        $reflection->getProperty('format')->setRawValue($node, $this->createStub(BlockScalarFormatInterface::class));
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $node->method(PropertyHook::get('anchor'))->willReturn($anchor);
+        $node->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
+        $node->method(PropertyHook::get('format'))->willReturn($this->createStub(BlockScalarFormatInterface::class));
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn([$chunk]);
@@ -984,11 +975,11 @@ final class DumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($node, null);
         $reflection->getProperty('wasChanged')->setValue($node, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($node, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, null);
-        $reflection->getProperty('format')->setRawValue($node, $this->createStub(BlockScalarFormatInterface::class));
+        $node->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $node->method(PropertyHook::get('anchor'))->willReturn(null);
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
+        $node->method(PropertyHook::get('format'))->willReturn($this->createStub(BlockScalarFormatInterface::class));
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn([$chunk]);
@@ -1058,11 +1049,11 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, null);
-        $reflection->getProperty('format')->setRawValue($node, $format);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $node->method(PropertyHook::get('anchor'))->willReturn(null);
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
+        $node->method(PropertyHook::get('format'))->willReturn($format);
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn($chunks);
@@ -1137,11 +1128,11 @@ final class DumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
         $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($node, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($node, $tag);
-        $reflection->getProperty('data')->setRawValue($node, [$this->createStub(YamlNode::class)]);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $node->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $node->method(PropertyHook::get('tag'))->willReturn($tag);
+        $node->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -1196,10 +1187,10 @@ final class DumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($node, $this->createStub(YamlReference::class));
         $reflection->getProperty('originalParent')->setValue($node, $mapping);
         $reflection->getProperty('wasChanged')->setValue($node, true);
-        $reflection->getProperty('lineComment')->setRawValue($node, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('anchor')->setRawValue($node, null);
-        $reflection->getProperty('tag')->setRawValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('anchor'))->willReturn(null);
+        $node->method(PropertyHook::get('tag'))->willReturn(null);
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(['x']);
@@ -1218,10 +1209,10 @@ final class DumperTest extends TestCase
     {
         $filename = tempnam(sys_get_temp_dir(), 'DumperTest');
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat()
-            ->withLineBreak(LineBreak::CRLF));
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(
+            new DocumentCollectionFormat()->withLineBreak(LineBreak::CRLF),
+        );
 
         $nodeDumper = $this->createMock(NodeDumperInterface::class);
         $nodeDumper->expects($this->once())
@@ -1246,9 +1237,8 @@ final class DumperTest extends TestCase
         file_put_contents($directory.'/config.yaml', "old: value\n");
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturnCallback(static function (): \Generator {
@@ -1292,9 +1282,8 @@ final class DumperTest extends TestCase
         file_put_contents($directory.'/config.yaml', "old: value\n");
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
@@ -1328,9 +1317,8 @@ final class DumperTest extends TestCase
         unlink($filename);
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);
@@ -1357,9 +1345,8 @@ final class DumperTest extends TestCase
         chmod($filename, $permissions);
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);
@@ -1402,9 +1389,8 @@ final class DumperTest extends TestCase
         symlink($directory.'/config.yaml', $directory.'/link.yaml');
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
@@ -1432,9 +1418,8 @@ final class DumperTest extends TestCase
     public function testWriteFileThrowsWhenTheTemporaryFileCanNotBeCreated(): void
     {
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);
@@ -1460,9 +1445,8 @@ final class DumperTest extends TestCase
         stream_wrapper_register('memory', InMemoryFileWrapper::class);
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
@@ -1501,9 +1485,8 @@ final class DumperTest extends TestCase
         stream_wrapper_register('memory', InMemoryFileWrapper::class);
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["new: value\n"]);
@@ -1542,9 +1525,8 @@ final class DumperTest extends TestCase
         mkdir($directory.'/config.yaml');
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('parent')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('parent')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(["foo: bar\n"]);

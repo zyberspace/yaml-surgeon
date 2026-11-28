@@ -41,7 +41,7 @@ final class YamlNullTest extends TestCase
         $yamlNull = new YamlNull(format: $this->createStub(NullFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlNull data must be null.');
+        $this->expectExceptionMessageIs('YamlNull data must be null.');
 
         $yamlNull->data = $nonNullValue;
     }
@@ -167,7 +167,7 @@ final class YamlNullTest extends TestCase
         $node = new YamlNull(format: $this->createStub(NullFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlNull format must be a NullFormat.');
+        $this->expectExceptionMessageIs('YamlNull format must be a NullFormat.');
 
         $node->format = new \stdClass();
     }

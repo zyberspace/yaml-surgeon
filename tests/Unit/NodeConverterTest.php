@@ -381,7 +381,7 @@ final class NodeConverterTest extends TestCase
         $first = $this->createMock(YamlNode::class);
         $first->expects($this->never())->method(PropertyHook::set('trailingComment'));
         $last = $this->createMock(YamlNode::class);
-        new \ReflectionObject($last)->getProperty('trailingComment')->setRawValue($last, $trailingComment);
+        $last->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
         $last->expects($this->once())
             ->method(PropertyHook::set('trailingComment'))
             ->with($this->equalTo($expectedComment))
@@ -422,7 +422,7 @@ final class NodeConverterTest extends TestCase
         $flowMapping = new YamlFlowMapping(closingComment: new LineComment('closing'));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'A flow mapping without entries has no place for its closing comment in block style.',
         );
 
@@ -567,7 +567,7 @@ final class NodeConverterTest extends TestCase
         $first = $this->createMock(YamlNode::class);
         $first->expects($this->never())->method(PropertyHook::set('trailingComment'));
         $last = $this->createMock(YamlNode::class);
-        new \ReflectionObject($last)->getProperty('trailingComment')->setRawValue($last, $trailingComment);
+        $last->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
         $last->expects($this->once())
             ->method(PropertyHook::set('trailingComment'))
             ->with($this->equalTo($expectedComment))
@@ -608,7 +608,7 @@ final class NodeConverterTest extends TestCase
         $flowSequence = new YamlFlowSequence(closingComment: new LineComment('closing'));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'A flow sequence without entries has no place for its closing comment in block style.',
         );
 
@@ -749,7 +749,7 @@ final class NodeConverterTest extends TestCase
         ]);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'A block mapping key can not carry an anchor. Remove the anchor "&a" of the key "b" first.',
         );
 
@@ -766,7 +766,7 @@ final class NodeConverterTest extends TestCase
         ]);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'A block mapping key can not carry an anchor. Remove the anchor "&a" of the key "b" first.',
         );
 
@@ -781,7 +781,7 @@ final class NodeConverterTest extends TestCase
         $flowSequence = new YamlFlowSequence([new YamlFlowSequenceItem($nestedMapping)]);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'A block mapping key can not carry an anchor. Remove the anchor "&a" of the key "b" first.',
         );
 

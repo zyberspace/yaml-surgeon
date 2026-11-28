@@ -57,7 +57,7 @@ final class YamlFlowSequenceItemTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowSequenceItem data must be a YamlNode.');
+        $this->expectExceptionMessageIs('YamlFlowSequenceItem data must be a YamlNode.');
 
         $yamlFlowSequenceItem->data = $data;
     }
@@ -188,7 +188,7 @@ final class YamlFlowSequenceItemTest extends TestCase
         $node = new YamlFlowSequenceItem($this->createStub(YamlNode::class), format: $format);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $node->value = $collection;
     }
@@ -229,7 +229,7 @@ final class YamlFlowSequenceItemTest extends TestCase
         $node = new YamlFlowSequenceItem($this->createStub(YamlNode::class), format: $format);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $node->value = $collection;
     }
@@ -296,7 +296,7 @@ final class YamlFlowSequenceItemTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowSequenceItem format must be a FlowSequenceItemFormat.');
+        $this->expectExceptionMessageIs('YamlFlowSequenceItem format must be a FlowSequenceItemFormat.');
 
         $node->format = new \stdClass();
     }

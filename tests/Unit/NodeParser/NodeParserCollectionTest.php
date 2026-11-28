@@ -168,7 +168,7 @@ final class NodeParserCollectionTest extends TestCase
         $collection = new NodeParserCollection();
 
         $this->expectException(NodeParserCollectionException::class);
-        $this->expectExceptionMessage('No parser registered for Not\Existing\Parser.');
+        $this->expectExceptionMessageIs('No parser registered for Not\Existing\Parser.');
 
         // @phpstan-ignore argument.type, argument.templateType
         $collection->getParser('Not\Existing\Parser');

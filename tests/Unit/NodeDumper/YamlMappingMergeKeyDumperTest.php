@@ -35,22 +35,17 @@ final class YamlMappingMergeKeyDumperTest extends TestCase
     public function testDumpWritesAPlainMergeKey(): void
     {
         $value = $this->createStub(YamlAlias::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('lineComment')->setRawValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, null);
-        $reflection->getProperty('anchor')->setRawValue($value, null);
-        $reflection->getProperty('tag')->setRawValue($value, null);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $value->method(PropertyHook::get('anchor'))->willReturn(null);
+        $value->method(PropertyHook::get('tag'))->willReturn(null);
 
         $mergeKey = $this->createStub(YamlMappingMergeKey::class);
-        $reflection = new \ReflectionObject($mergeKey);
-        $reflection->getProperty('format')->setRawValue(
-            $mergeKey,
-            new MappingKeyValuePairFormat(),
-        );
-        $reflection->getProperty('yaml')->setValue($mergeKey, null);
-        $reflection->getProperty('lineComment')->setRawValue($mergeKey, null);
-        $reflection->getProperty('trailingComment')->setRawValue($mergeKey, null);
+        $mergeKey->method(PropertyHook::get('format'))->willReturn(new MappingKeyValuePairFormat());
+        new \ReflectionObject($mergeKey)->getProperty('yaml')->setValue($mergeKey, null);
+        $mergeKey->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $mergeKey->method(PropertyHook::get('trailingComment'))->willReturn(null);
         $mergeKey->method(PropertyHook::get('value'))->willReturn($value);
 
         $valueDumper = $this->createMock(NodeDumperInterface::class);
@@ -81,7 +76,7 @@ final class YamlMappingMergeKeyDumperTest extends TestCase
         new \ReflectionObject($mergeKey)->getProperty('yaml')->setValue($mergeKey, null);
 
         $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('YamlMappingMergeKeyDumper requires the node dumper collection to be set.');
+        $this->expectExceptionMessageIs('YamlMappingMergeKeyDumper requires the node dumper collection to be set.');
 
         iterator_to_array(new YamlMappingMergeKeyDumper()->dump($mergeKey, new DumpOptions()), false);
     }

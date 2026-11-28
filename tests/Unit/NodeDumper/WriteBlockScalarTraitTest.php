@@ -131,7 +131,7 @@ final class WriteBlockScalarTraitTest extends TestCase
         };
 
         $this->expectException(DumperException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             new \ReflectionClass($writer)->getShortName().' requires the node dumper collection to be set.',
         );
 

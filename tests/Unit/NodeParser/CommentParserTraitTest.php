@@ -1079,7 +1079,7 @@ final class CommentParserTraitTest extends TestCase
         };
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Option "firstLineColumn" has to be an integer, string given.');
+        $this->expectExceptionMessageIs('Option "firstLineColumn" has to be an integer, string given.');
 
         $parser->read([$parser::OPTION_FIRST_LINE_COLUMN => 'five']);
     }

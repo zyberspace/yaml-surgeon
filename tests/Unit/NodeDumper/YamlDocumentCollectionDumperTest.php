@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
@@ -74,25 +75,22 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         $options = new DumpOptions();
 
         $first = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($first);
-        $reflection->getProperty('directives')->setRawValue($first, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($first, false);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($first, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($first, $firstHasEndMarker);
-        $reflection->getProperty('format')->setRawValue($first, new DocumentFormat());
+        $first->method(PropertyHook::get('directives'))->willReturn([]);
+        $first->method(PropertyHook::get('hasStartMarker'))->willReturn(false);
+        $first->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $first->method(PropertyHook::get('hasEndMarker'))->willReturn($firstHasEndMarker);
+        $first->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
 
         $second = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($second);
-        $reflection->getProperty('directives')->setRawValue($second, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($second, $secondHasStartMarker);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($second, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($second, false);
-        $reflection->getProperty('format')->setRawValue($second, new DocumentFormat());
+        $second->method(PropertyHook::get('directives'))->willReturn([]);
+        $second->method(PropertyHook::get('hasStartMarker'))->willReturn($secondHasStartMarker);
+        $second->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $second->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $second->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('yaml')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('yaml')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$first, $second]));
         $documents->method('count')->willReturn(2);
 
@@ -258,19 +256,17 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         );
 
         $first = $this->createStub(YamlDocument::class);
-        new \ReflectionObject($first)->getProperty('hasEndMarker')->setRawValue($first, $firstHasEndMarker);
+        $first->method(PropertyHook::get('hasEndMarker'))->willReturn($firstHasEndMarker);
 
         $second = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($second);
-        $reflection->getProperty('directives')->setRawValue($second, $directives);
-        $reflection->getProperty('hasStartMarker')->setRawValue($second, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($second, $hasMarkerComment ? $comment : null);
-        $reflection->getProperty('format')->setRawValue($second, $format);
+        $second->method(PropertyHook::get('directives'))->willReturn($directives);
+        $second->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $second->method(PropertyHook::get('startMarkerLineComment'))->willReturn($hasMarkerComment ? $comment : null);
+        $second->method(PropertyHook::get('format'))->willReturn($format);
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('yaml')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('yaml')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$first, $second]));
         $documents->method('count')->willReturn(2);
 
@@ -378,9 +374,8 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         new \ReflectionProperty(DocumentCollectionFormat::class, 'hasByteOrderMark')->setRawValue($format, true);
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('yaml')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, $format);
+        new \ReflectionObject($documents)->getProperty('yaml')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn($format);
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$document]));
         $documents->method('count')->willReturn(1);
 
@@ -405,33 +400,29 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         $options = new DumpOptions();
 
         $first = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($first);
-        $reflection->getProperty('directives')->setRawValue($first, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($first, false);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($first, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($first, false);
-        $reflection->getProperty('format')->setRawValue($first, new DocumentFormat());
+        $first->method(PropertyHook::get('directives'))->willReturn([]);
+        $first->method(PropertyHook::get('hasStartMarker'))->willReturn(false);
+        $first->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $first->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $first->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
 
         $second = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($second);
-        $reflection->getProperty('directives')->setRawValue($second, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($second, false);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($second, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($second, false);
-        $reflection->getProperty('format')->setRawValue($second, new DocumentFormat());
+        $second->method(PropertyHook::get('directives'))->willReturn([]);
+        $second->method(PropertyHook::get('hasStartMarker'))->willReturn(false);
+        $second->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $second->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $second->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
 
         $third = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($third);
-        $reflection->getProperty('directives')->setRawValue($third, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($third, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($third, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($third, false);
-        $reflection->getProperty('format')->setRawValue($third, new DocumentFormat());
+        $third->method(PropertyHook::get('directives'))->willReturn([]);
+        $third->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $third->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $third->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $third->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('yaml')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('yaml')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$first, $second, $third]));
         $documents->method('count')->willReturn(3);
 
@@ -467,9 +458,8 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         $document = $this->createStub(YamlDocument::class);
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('yaml')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('yaml')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$document]));
         $documents->method('count')->willReturn(1);
 
@@ -503,7 +493,7 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         $documents = $this->createStub(YamlDocumentCollection::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($documents, $yaml);
         new \ReflectionProperty(YamlNode::class, 'wasChanged')->setValue($documents, true);
-        new \ReflectionProperty(YamlNode::class, 'format')->setRawValue($documents, new DocumentCollectionFormat());
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$document]));
 
         $documentDumper = $this->createMock(NodeDumperInterface::class);
@@ -535,7 +525,7 @@ final class YamlDocumentCollectionDumperTest extends TestCase
 
         $documents = $this->createStub(YamlDocumentCollection::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($documents, $yaml);
-        new \ReflectionProperty(YamlNode::class, 'format')->setRawValue($documents, new DocumentCollectionFormat());
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$document]));
 
         $documentDumper = $this->createMock(NodeDumperInterface::class);
@@ -569,7 +559,7 @@ final class YamlDocumentCollectionDumperTest extends TestCase
 
         $documents = $this->createStub(YamlDocumentCollection::class);
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($documents, $yaml);
-        new \ReflectionProperty(YamlNode::class, 'format')->setRawValue($documents, new DocumentCollectionFormat());
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$document]));
 
         $documentDumper = $this->createMock(NodeDumperInterface::class);
@@ -607,19 +597,17 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         new \ReflectionProperty(DocumentFormat::class, 'blankLinesBeforeStartMarker')->setRawValue($format, 0);
 
         $first = $this->createStub(YamlDocument::class);
-        new \ReflectionObject($first)->getProperty('hasEndMarker')->setRawValue($first, false);
+        $first->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
 
         $second = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($second);
-        $reflection->getProperty('directives')->setRawValue($second, [$directive]);
-        $reflection->getProperty('hasStartMarker')->setRawValue($second, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($second, null);
-        $reflection->getProperty('format')->setRawValue($second, $format);
+        $second->method(PropertyHook::get('directives'))->willReturn([$directive]);
+        $second->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $second->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $second->method(PropertyHook::get('format'))->willReturn($format);
 
         $documents = $this->createStub(YamlDocumentCollection::class);
-        $reflection = new \ReflectionObject($documents);
-        $reflection->getProperty('yaml')->setValue($documents, null);
-        $reflection->getProperty('format')->setRawValue($documents, new DocumentCollectionFormat());
+        new \ReflectionObject($documents)->getProperty('yaml')->setValue($documents, null);
+        $documents->method(PropertyHook::get('format'))->willReturn(new DocumentCollectionFormat());
         $documents->method('getIterator')->willReturn(new \ArrayIterator([$first, $second]));
         $documents->method('count')->willReturn(2);
 
@@ -648,7 +636,7 @@ final class YamlDocumentCollectionDumperTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($documents, null);
 
         $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('YamlDocumentCollectionDumper requires the node dumper collection to be set.');
+        $this->expectExceptionMessageIs('YamlDocumentCollectionDumper requires the node dumper collection to be set.');
 
         iterator_to_array(new YamlDocumentCollectionDumper()->dump($documents, new DumpOptions()), false);
     }

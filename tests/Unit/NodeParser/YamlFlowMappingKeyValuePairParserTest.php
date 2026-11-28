@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Enum\StringType;
@@ -105,7 +106,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
     public function testParseThrowsErrorWithoutAYamlLength(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlFlowMappingKeyValuePairParser requires the length of yaml reference to be set.',
         );
 
@@ -118,7 +119,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
     public function testParseThrowsErrorOnAWrongParent(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlFlowMappingKeyValuePairParser can only be parsed with a parent of type YamlFlowMapping.',
         );
 
@@ -137,7 +138,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml('a: 1', setLength: true), $this->createStub(YamlFlowMapping::class), $options);
     }
@@ -163,7 +164,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
     public function testParseThrowsErrorWithoutTheNodeParserCollection(string $yaml): void
     {
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlFlowMappingKeyValuePairParser requires the node parser collection to be set.',
         );
 
@@ -190,7 +191,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
     public function testReadKeyThrowsErrorWithoutTheNodeParserCollection(): void
     {
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlFlowMappingKeyValuePairParser requires the node parser collection to be set.',
         );
 
@@ -944,26 +945,28 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
     }
 
     #[DataProvider('provideParseThrowsOnAnAliasKeyThatCarriesAnAnchorCases')]
-    public function testParseThrowsOnAnAliasKeyThatCarriesAnAnchor(string $yaml, string $expectedEntry): void
+    public function testParseThrowsOnAnAliasKeyThatCarriesAnAnchor(string $yaml, string $expectedMessage): void
     {
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
-            'Can not parse flow mapping entry "'.$expectedEntry.'". An alias can not carry an anchor.',
-        );
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowMapping::class));
     }
 
     /**
-     * @return iterable<string, array{yaml: string, expectedEntry: string}>
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
      */
     public static function provideParseThrowsOnAnAliasKeyThatCarriesAnAnchorCases(): iterable
     {
         yield 'alias behind its anchor' => [
             'yaml' => '&a *k : v',
-            'expectedEntry' => '&a *k : v',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow mapping entry "&a *k : v". An alias can not carry an anchor.
+                """
+                &a *k : v"""
+                MESSAGE,
         ];
 
         yield 'alias below its anchor' => [
@@ -971,7 +974,13 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
                 &a
                   *k : v
                 YAML,
-            'expectedEntry' => "&a\n  *k : v",
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow mapping entry "&a
+                  *k : v". An alias can not carry an anchor.
+                """
+                &a
+                  *k : v"""
+                MESSAGE,
         ];
     }
 
@@ -1053,7 +1062,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $parser = new YamlFlowMappingKeyValuePairParser()->setNodeParsers($this->createNodeParserCollection());
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowMapping::class));
     }
@@ -1068,79 +1077,128 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
 
         yield 'no colon at all' => [
             'yaml' => 'a',
-            'expectedMessage' => 'Can not parse flow mapping entry "a". '.$noColon,
+            'expectedMessage' => <<<MESSAGE
+                Can not parse flow mapping entry "a". {$noColon}
+                """
+                a"""
+                MESSAGE,
         ];
 
         yield 'a colon glued to a plain key' => [
             'yaml' => 'a:1',
-            'expectedMessage' => 'Can not parse flow mapping entry "a:1". '.$noColon,
+            'expectedMessage' => <<<MESSAGE
+                Can not parse flow mapping entry "a:1". {$noColon}
+                """
+                a:1"""
+                MESSAGE,
         ];
 
         yield 'a null key' => [
             'yaml' => 'null: 1',
-            'expectedMessage' => 'Can not parse mapping key "null". A key has to be a string or an integer. Quote the key '
-                .'instead.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping key "null". A key has to be a string or an integer. Quote the key instead.
+                """
+                null: 1"""
+                MESSAGE,
         ];
 
         yield 'a boolean key' => [
             'yaml' => 'true: 1',
-            'expectedMessage' => 'Can not parse mapping key "true". A key has to be a string or an integer. Quote the key '
-                .'instead.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping key "true". A key has to be a string or an integer. Quote the key instead.
+                """
+                true: 1"""
+                MESSAGE,
         ];
 
         yield 'a flow sequence as the key' => [
             'yaml' => '[a]: 1',
-            'expectedMessage' => 'Can not parse mapping key "[a]". A key has to be a string or an integer. Quote the key '
-                .'instead.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping key "[a]". A key has to be a string or an integer. Quote the key instead.
+                """
+                [a]: 1"""
+                MESSAGE,
         ];
 
         yield 'a flow mapping as the key' => [
             'yaml' => '{a: b}: 1',
-            'expectedMessage' => 'Can not parse mapping key "{a: b}". A key has to be a string or an integer. Quote the '
-                .'key instead.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping key "{a: b}". A key has to be a string or an integer. Quote the key instead.
+                """
+                {a: b}: 1"""
+                MESSAGE,
         ];
 
         yield 'a tagged flow sequence as the key' => [
             'yaml' => '!!str [a]: 1',
-            'expectedMessage' => 'Can not parse mapping key "[a]". A key has to be a string or an integer. Quote the key '
-                .'instead.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping key "[a]". A key has to be a string or an integer. Quote the key instead.
+                """
+                !!str [a]: 1"""
+                MESSAGE,
         ];
-
-        $onlyPlain = 'Only a plain value may carry a colon.';
 
         yield 'an empty key' => [
             'yaml' => ': v',
-            'expectedMessage' => 'Can not parse flow mapping entry ": v". A mapping key can not be empty.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow mapping entry ": v". A mapping key can not be empty.
+                """
+                : v"""
+                MESSAGE,
         ];
 
         yield 'a colon behind a double quoted value' => [
             'yaml' => 'a: "b": c',
-            'expectedMessage' => 'Can not parse flow mapping value "\"b\": c". '.$onlyPlain,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow mapping value "\"b\": c". Only a plain value may carry a colon.
+                """
+                "b": c"""
+                MESSAGE,
         ];
 
         yield 'a colon behind a single quoted value' => [
             'yaml' => "a: 'b': c",
-            'expectedMessage' => 'Can not parse flow mapping value "\\\'b\\\': c". '.$onlyPlain,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow mapping value "\'b\': c". Only a plain value may carry a colon.
+                """
+                'b': c"""
+                MESSAGE,
         ];
 
         yield 'a colon behind a nested sequence' => [
             'yaml' => 'a: [1]: c',
-            'expectedMessage' => 'Can not parse flow mapping value "[1]: c". '.$onlyPlain,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow mapping value "[1]: c". Only a plain value may carry a colon.
+                """
+                [1]: c"""
+                MESSAGE,
         ];
 
         yield 'a colon behind a nested mapping' => [
             'yaml' => 'a: {b: c}: d',
-            'expectedMessage' => 'Can not parse flow mapping value "{b: c}: d". '.$onlyPlain,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow mapping value "{b: c}: d". Only a plain value may carry a colon.
+                """
+                {b: c}: d"""
+                MESSAGE,
         ];
 
         yield 'a block scalar as the value' => [
             'yaml' => 'a: |',
-            'expectedMessage' => 'Can not parse flow collection. A block scalar can not be written in flow style.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. A block scalar can not be written in flow style.
+                """
+                |"""
+                MESSAGE,
         ];
 
         yield 'a block scalar behind an anchor' => [
             'yaml' => 'a: &x |',
-            'expectedMessage' => 'Can not parse flow collection. A block scalar can not be written in flow style.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. A block scalar can not be written in flow style.
+                """
+                |"""
+                MESSAGE,
         ];
     }
 
@@ -1189,7 +1247,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse mapping key "a".');
+        $this->expectExceptionMessageIs('Can not parse mapping key "a".');
 
         $parser->parse($this->createYaml('a: 1', setLength: true), $this->createStub(YamlFlowMapping::class));
     }
@@ -1207,7 +1265,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(<<<'MESSAGE'
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
             Can not parse mapping key "1.5". A key has to be a string or an integer. Quote the key instead.
             """
             1.5: 1"""
@@ -1550,8 +1608,12 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         ;
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
-            'Can not parse flow mapping entry "!Foo: v". A mapping key can not be empty.',
+        $this->expectExceptionMessageIs(
+            <<<'MESSAGE'
+                Can not parse flow mapping entry "!Foo: v". A mapping key can not be empty.
+                """
+                !Foo: v"""
+                MESSAGE,
         );
 
         $parser->parse($this->createYaml('!Foo: v', setLength: true), $this->createStub(YamlFlowMapping::class));
@@ -1603,7 +1665,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         ?YamlAliasParser $aliasParser = null,
     ): NodeParserCollection {
         $nullNode = $this->createStub(YamlNull::class);
-        new \ReflectionObject($nullNode)->getProperty('data')->setRawValue($nullNode, null);
+        $nullNode->method(PropertyHook::get('data'))->willReturn(null);
         $nullParser = $this->createStub(YamlNullParser::class);
         $nullParser->method('supports')->willReturnCallback(
             static fn (YamlReference $yaml): bool => \in_array(trim((string) $yaml), ['', 'null', '~'], true),
@@ -1611,7 +1673,7 @@ final class YamlFlowMappingKeyValuePairParserTest extends TestCase
         $nullParser->method('parse')->willReturn($nullNode);
 
         $booleanNode = $this->createStub(YamlBoolean::class);
-        new \ReflectionObject($booleanNode)->getProperty('data')->setRawValue($booleanNode, true);
+        $booleanNode->method(PropertyHook::get('data'))->willReturn(true);
         $booleanParser = $this->createStub(YamlBooleanParser::class);
         $booleanParser->method('supports')->willReturnCallback(
             static fn (YamlReference $yaml): bool => \in_array(trim((string) $yaml), ['true', 'false'], true),

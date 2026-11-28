@@ -94,7 +94,7 @@ final class TagTest extends TestCase
     public function testInvalidName(string $name, string $expectedMessage): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         new Tag($name);
     }
@@ -205,7 +205,7 @@ final class TagTest extends TestCase
         $tag = new Tag('!!str');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Tag $name must not contain whitespace or any of "[]{},".');
+        $this->expectExceptionMessageIs('Tag $name must not contain whitespace or any of "[]{},".');
 
         $tag->withName('!Foo bar');
     }

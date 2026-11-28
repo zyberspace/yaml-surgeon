@@ -96,7 +96,7 @@ final class YamlDocumentParserTest extends TestCase
     public function testParseThrowsErrorIfProvidedYamlReferenceHasNoLength(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlDocumentParser requires the length of yaml reference to be set.',
         );
 
@@ -113,7 +113,9 @@ final class YamlDocumentParserTest extends TestCase
     public function testParseThrowsErrorIfParentIsNotAYamlDocumentCollection(?YamlNode $parent): void
     {
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YamlDocument can only be parsed with a parent of type YamlDocumentCollection.');
+        $this->expectExceptionMessageIs(
+            'YamlDocument can only be parsed with a parent of type YamlDocumentCollection.',
+        );
 
         new YamlDocumentParser($this->createStub(BlockParserInterface::class))->parse(
             $this->createYaml('Not relevant', setLength: true),
@@ -278,7 +280,7 @@ final class YamlDocumentParserTest extends TestCase
     public function testParseThrowsErrorOnANonStringHeaderOption(mixed $value, string $expectedErrorType): void
     {
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(\sprintf(
+        $this->expectExceptionMessageIs(\sprintf(
             'Option "documentHeader" of the YamlDocumentParser has to be a string, %s given.',
             $expectedErrorType,
         ));
@@ -325,7 +327,7 @@ final class YamlDocumentParserTest extends TestCase
     public function testParseThrowsErrorOnANonStringFooterOption(mixed $value, string $expectedErrorType): void
     {
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(\sprintf(
+        $this->expectExceptionMessageIs(\sprintf(
             'Option "documentFooter" of the YamlDocumentParser has to be a string, %s given.',
             $expectedErrorType,
         ));
@@ -396,7 +398,7 @@ final class YamlDocumentParserTest extends TestCase
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
         $bodyParser->method('parsesUnclaimedTags')->willReturn(true);
-        $bodyParser->method('willReturn')->willReturn($this->createStub(YamlNode::class)::class);
+        $bodyParser->method('willReturn')->willReturn(YamlNull::class);
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturnCallback(
             static fn (): \ArrayIterator => new \ArrayIterator([$bodyParser]),
@@ -492,7 +494,7 @@ final class YamlDocumentParserTest extends TestCase
     {
         $bodyParser = $this->createStub(NodeParserInterface::class);
         $bodyParser->method('supports')->willReturn(true);
-        $bodyParser->method('willReturn')->willReturn($this->createStub(YamlNode::class)::class);
+        $bodyParser->method('willReturn')->willReturn(YamlNull::class);
         $nodeParsers = $this->createStub(NodeParserCollection::class);
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
 
@@ -541,7 +543,7 @@ final class YamlDocumentParserTest extends TestCase
         $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('A block collection can not start on the line of a document marker.');
+        $this->expectExceptionMessageIs('A block collection can not start on the line of a document marker.');
 
         new YamlDocumentParser($this->createStub(BlockParserInterface::class))->setNodeParsers($nodeParsers)->parse(
             $this->createYaml($yaml, setLength: true),

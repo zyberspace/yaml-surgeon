@@ -267,7 +267,7 @@ final class StringFormatTest extends TestCase
         string $expectedMessage,
     ): void {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         new StringFormat()
             ->{$method}()
@@ -712,7 +712,7 @@ final class StringFormatTest extends TestCase
         $format = new StringFormat();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('StringFormat $chomping must be null when $type is PLAIN.');
+        $this->expectExceptionMessageIs('StringFormat $chomping must be null when $type is PLAIN.');
 
         $format->withChomping(ChompingIndicator::STRIP);
     }
@@ -760,7 +760,7 @@ final class StringFormatTest extends TestCase
         ;
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('StringFormat $indentationIndicator must not be negative.');
+        $this->expectExceptionMessageIs('StringFormat $indentationIndicator must not be negative.');
 
         $format->withIndentationIndicator(-2);
     }
@@ -894,7 +894,7 @@ final class StringFormatTest extends TestCase
         $format = new StringFormat();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('StringFormat $continuationIndent must not be negative.');
+        $this->expectExceptionMessageIs('StringFormat $continuationIndent must not be negative.');
 
         $format->withContinuationIndent(-1);
     }
@@ -908,7 +908,7 @@ final class StringFormatTest extends TestCase
         ;
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('StringFormat $continuationIndent must be null when $type is LITERAL.');
+        $this->expectExceptionMessageIs('StringFormat $continuationIndent must be null when $type is LITERAL.');
 
         $format->withContinuationIndent(2);
     }
@@ -943,7 +943,7 @@ final class StringFormatTest extends TestCase
         ;
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('StringFormat $lineBreakColumn must be positive.');
+        $this->expectExceptionMessageIs('StringFormat $lineBreakColumn must be positive.');
 
         $format->withLineBreakColumn(0);
     }
@@ -957,7 +957,7 @@ final class StringFormatTest extends TestCase
         ;
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('StringFormat $lineBreakColumn must be null when $type is LITERAL.');
+        $this->expectExceptionMessageIs('StringFormat $lineBreakColumn must be null when $type is LITERAL.');
 
         $format->withLineBreakColumn(80);
     }
@@ -1000,7 +1000,7 @@ final class StringFormatTest extends TestCase
         $format = new StringFormat()->asDoubleQuoted();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('StringFormat $bodyIndentation must be null when $type is DOUBLE_QUOTED.');
+        $this->expectExceptionMessageIs('StringFormat $bodyIndentation must be null when $type is DOUBLE_QUOTED.');
 
         $format->withBodyIndentation(2);
     }

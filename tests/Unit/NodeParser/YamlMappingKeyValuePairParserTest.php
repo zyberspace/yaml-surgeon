@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\BlockParser\BlockParserInterface;
 use YamlSurgeon\Enum\LineCommentPlacement;
@@ -65,6 +66,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(MappingKeyValuePairFormat::class)]
+#[UsesClass(YamlNull::class)]
 final class YamlMappingKeyValuePairParserTest extends TestCase
 {
     use CreateYamlTrait;
@@ -113,7 +115,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $parser = new YamlMappingKeyValuePairParser();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlMappingKeyValuePairParser requires the length of yaml reference to be set.',
         );
 
@@ -129,7 +131,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $parser = new YamlMappingKeyValuePairParser();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlMappingKeyValuePairParser can only be parsed with a parent of type YamlMapping.',
         );
 
@@ -159,7 +161,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $parser = new YamlMappingKeyValuePairParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YamlMappingKeyValuePairParser requires the node parser collection to be set.');
+        $this->expectExceptionMessageIs('YamlMappingKeyValuePairParser requires the node parser collection to be set.');
 
         $parser->parse($this->createYaml('Not relevant', setLength: true), $this->createStub(YamlMapping::class));
     }
@@ -172,7 +174,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
     }
@@ -201,7 +203,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
     }
@@ -246,7 +248,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse mapping key "foo".');
+        $this->expectExceptionMessageIs('Can not parse mapping key "foo".');
 
         $parser->parse($this->createYaml('foo: bar', setLength: true), $this->createStub(YamlMapping::class));
     }
@@ -256,7 +258,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $notAllowedKeyValue = null; // Used to early exit the parse method
 
         $keyNode = $this->createStub(YamlNumber::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, $notAllowedKeyValue);
+        $keyNode->method(PropertyHook::get('data'))->willReturn($notAllowedKeyValue);
         $yamlNumberParser = $this->createMock(YamlNumberParser::class);
         $yamlNumberParser->expects($this->once())->method('supports')->willReturn(true);
         $yamlNumberParser->expects($this->once())->method('parse')->willReturn($keyNode);
@@ -268,8 +270,12 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
-            'Can not parse mapping key "foo". A key has to be a string or an integer. Quote the key instead.',
+        $this->expectExceptionMessageIs(
+            <<<'MESSAGE'
+                Can not parse mapping key "foo". A key has to be a string or an integer. Quote the key instead.
+                """
+                foo: bar"""
+                MESSAGE,
         );
 
         $parser->parse($this->createYaml('foo: bar', setLength: true), $this->createStub(YamlMapping::class));
@@ -279,7 +285,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseThrowsErrorOnInvalidKeyType(mixed $notAllowedKeyValue): void
     {
         $keyNode = $this->createStub(YamlNumber::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, $notAllowedKeyValue);
+        $keyNode->method(PropertyHook::get('data'))->willReturn($notAllowedKeyValue);
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(true);
         $yamlNumberParser->method('parse')->willReturn($keyNode);
@@ -289,7 +295,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(<<<'MESSAGE'
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
             Can not parse mapping key "foo". A key has to be a string or an integer. Quote the key instead.
             """
             foo: bar"""
@@ -317,7 +323,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $notAllowedKeyValue = null; // Used to early exit the parse method
 
         $keyNode = $this->createStub(YamlNumber::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, $notAllowedKeyValue);
+        $keyNode->method(PropertyHook::get('data'))->willReturn($notAllowedKeyValue);
         $yamlNumberParser = $this->createMock(YamlNumberParser::class);
         $yamlNumberParser->expects($this->once())->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -329,8 +335,12 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
-            'Can not parse mapping key "foo". A key has to be a string or an integer. Quote the key instead.',
+        $this->expectExceptionMessageIs(
+            <<<'MESSAGE'
+                Can not parse mapping key "foo". A key has to be a string or an integer. Quote the key instead.
+                """
+                foo: bar"""
+                MESSAGE,
         );
 
         $parser->parse($this->createYaml('foo: bar', setLength: true), $this->createStub(YamlMapping::class));
@@ -343,7 +353,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         string $expectedMessage,
     ): void {
         $nullNode = $this->createStub(YamlNull::class);
-        new \ReflectionObject($nullNode)->getProperty('data')->setRawValue($nullNode, null);
+        $nullNode->method(PropertyHook::get('data'))->willReturn(null);
         $yamlNullParser = $this->createMock(YamlNullParser::class);
         $yamlNullParser->expects($this->once())->method('supports')->willReturn($nullParserSupportsKey);
         $yamlNullParser->expects($nullParserSupportsKey ? $this->once() : $this->never())->method('parse')
@@ -353,7 +363,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         // The match arm stops at the first parser that claims the key, so the boolean parser is only asked once the
         // null parser has declined
         $booleanNode = $this->createStub(YamlBoolean::class);
-        new \ReflectionObject($booleanNode)->getProperty('data')->setRawValue($booleanNode, true);
+        $booleanNode->method(PropertyHook::get('data'))->willReturn(true);
         $yamlBooleanParser = $this->createMock(YamlBooleanParser::class);
         $yamlBooleanParser
             ->expects($nullParserSupportsKey ? $this->never() : $this->once())
@@ -377,7 +387,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         ));
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
     }
@@ -424,7 +434,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseSelectsStringParserForAKeyThatOpensWithTheExplicitKeyIndicator(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, '? a');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('? a');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -456,7 +466,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseSelectsStringParserForAValueThatOpensWithTheExplicitKeyIndicatorOnTheKeysLine(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -489,7 +499,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         string $expectedValueYaml,
     ): void {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -535,7 +545,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseDetectsTheValueParserForAnExplicitKeyIndicatorOnItsOwnLine(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -572,7 +582,11 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse mapping key of ": 2". A mapping key can not be empty.');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            Can not parse mapping key of ": 2". A mapping key can not be empty.
+            """
+            : 2"""
+            MESSAGE);
 
         $parser->parse($this->createYaml(': 2', setLength: true), $this->createStub(YamlMapping::class));
     }
@@ -646,7 +660,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseReadsAKeyBehindATagThatStartsWithTheAliasIndicatorAsAString(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, '*k');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('*k');
         $yamlStringParser = $this->createMock(YamlStringParser::class);
         $yamlStringParser->expects($this->once())->method('parse')->willReturnCallback(
             function (YamlReference $keyYaml) use ($keyNode): YamlString {
@@ -677,10 +691,10 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     }
 
     #[DataProvider('provideParseThrowsErrorOnAColonInAnUnquotedValueCases')]
-    public function testParseThrowsErrorOnAColonInAnUnquotedValue(string $yaml): void
+    public function testParseThrowsErrorOnAColonInAnUnquotedValue(string $yaml, string $expectedMessage): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -692,36 +706,59 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
-            'Can not parse mapping value. A colon can not be used in an unquoted mapping value.',
-        );
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
     }
 
     /**
-     * @return iterable<string, array{yaml: string}>
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
      */
     public static function provideParseThrowsErrorOnAColonInAnUnquotedValueCases(): iterable
     {
         yield 'a plain value carrying a mapping colon' => [
             'yaml' => 'foo: a: b',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping value. A colon can not be used in an unquoted mapping value.
+                """
+                foo: a: b"""
+                MESSAGE,
         ];
 
         yield 'behind an explicit key indicator, which starts nothing here' => [
             'yaml' => 'foo: ? a: b',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping value. A colon can not be used in an unquoted mapping value.
+                """
+                foo: ? a: b"""
+                MESSAGE,
         ];
 
         yield 'behind a sequence entry indicator, which starts nothing here either' => [
             'yaml' => 'foo: - a: b',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping value. A colon can not be used in an unquoted mapping value.
+                """
+                foo: - a: b"""
+                MESSAGE,
         ];
 
         yield 'in front of a comment' => [
             'yaml' => 'foo: a: b # c',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping value. A colon can not be used in an unquoted mapping value.
+                """
+                foo: a: b # c"""
+                MESSAGE,
         ];
 
         yield 'behind a \'#\' sign without a space in front, which opens no comment' => [
             'yaml' => 'foo: a#b: c',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse mapping value. A colon can not be used in an unquoted mapping value.
+                """
+                foo: a#b: c"""
+                MESSAGE,
         ];
     }
 
@@ -729,7 +766,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseKeepsTheColonOfAFlowCollectionValue(string $yaml, string $expectedValueYaml): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -779,7 +816,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         string $expectedValueYaml,
     ): void {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -849,7 +886,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseKeepsASequenceEntryIndicatorInsideAQuotedValueSpanningLines(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -883,7 +920,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         string $expectedMessage,
     ): void {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -895,7 +932,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlMapping::class));
     }
@@ -989,7 +1026,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         string $expectedValue,
     ): void {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1095,7 +1132,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         // The string parser for the key is mocked, because its result does not matter here and YamlStringParserTest
         // covers it. This test only checks that the key detection finds the right start and end index.
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'Not part of this test');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('Not part of this test');
         $yamlStringParser = $this->createMock(YamlStringParser::class);
         $yamlStringParser->expects($this->once())->method('supports')->willReturn(true);
         $yamlStringParser->expects($this->once())->method('parse')->willReturnCallback(
@@ -1351,7 +1388,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseHandsTheLineCommentToTheValueAndFindsTheKeyBehindIt(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1396,7 +1433,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseKeepsTheCommentAboveTheKeyWhenTheScalarHasItsOwn(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1436,7 +1473,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseHandsTheCommentAboveTheTagToTheValue(string $valueNodeClass, string $valueYaml): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1492,7 +1529,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseHandsTheLineCommentToABlockCollectionThatOpensWithComments(string $valueNodeClass): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1551,7 +1588,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         string $expectedValueYaml,
     ): void {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1654,7 +1691,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseReadsTheCommentBehindTheKeyOnlyInsideThePair(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1692,7 +1729,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseCountsTheColumnOfTheCommentBehindTheKeyFromTheColumnOfThePair(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1727,7 +1764,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseDetectsTheValueBehindItsTag(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $stringParser = $this->createStub(YamlStringParser::class);
         $stringParser->method('supports')->willReturn(true);
         $stringParser->method('parse')->willReturn($keyNode);
@@ -1741,7 +1778,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
             [YamlMapping::class, $this->createStub(YamlMappingParser::class)],
         ]);
         $nodeParsers->method('getParsersForTag')->willReturn([]);
-        $value = $this->createStub(YamlNode::class);
+        $value = new YamlNull();
 
         $flowParser = $this->createMock(NodeParserInterface::class);
         $flowParser->method('supports')->willReturnCallback(
@@ -1780,7 +1817,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseKeepsTheCommentBehindTheKeyForAScalarOnALaterLine(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1819,7 +1856,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseRulesOutABlockScalarForTheKeyAndRelaysTheParentIndentToTheValue(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1867,7 +1904,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseRelaysThePossibleAnchorsToTheValue(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1908,7 +1945,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseReadsAKeyWhoseLineHoldsNothingButAnAnchorAsHavingNoValueOnIt(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1916,7 +1953,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $yamlStringParser->expects($this->once())->method('parse')->willReturn($keyNode);
 
         $nodeParsers = $this->createNodeParserCollection($yamlNumberParser, $yamlStringParser);
-        $value = $this->createStub(YamlNode::class);
+        $value = new YamlNull();
         $valueParser = $this->createMock(NodeParserInterface::class);
         $valueParser->method('supports')->willReturn(true);
         $valueParser->method('willReturn')->willReturn($value::class);
@@ -1947,7 +1984,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
     public function testParseStillRejectsASequenceEntryBehindAnAnchoredValueOnTheKeysLine(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -1959,8 +1996,14 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
-            'Can not parse mapping value. Invalid mixing of scalar value with block sequence start indicator.',
+        $this->expectExceptionMessageIs(
+            <<<'MESSAGE'
+                Can not parse mapping value. Invalid mixing of scalar value with block sequence start indicator.
+                """
+                foo: &base bar
+                - c
+                """
+                MESSAGE,
         );
 
         // A second block, so that the pair does not start where the YAML does, and a value the anchor does not use up
@@ -1981,7 +2024,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         bool $expectedAnchor,
     ): void {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -2200,7 +2243,11 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         $parser = new YamlMappingKeyValuePairParser()->setNodeParsers($nodeParsers);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse mapping key of "!Foo: v". A mapping key can not be empty.');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            Can not parse mapping key of "!Foo: v". A mapping key can not be empty.
+            """
+            !Foo: v"""
+            MESSAGE);
 
         $parser->parse($this->createYaml('!Foo: v', setLength: true), $this->createStub(YamlMapping::class));
     }
@@ -2320,7 +2367,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         MappingKeyValuePairFormat $expectedFormat,
     ): void {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $yamlNumberParser = $this->createStub(YamlNumberParser::class);
         $yamlNumberParser->method('supports')->willReturn(false);
         $yamlStringParser = $this->createMock(YamlStringParser::class);
@@ -2676,7 +2723,7 @@ final class YamlMappingKeyValuePairParserTest extends TestCase
         MappingKeyValuePairFormat $expectedFormat,
     ): void {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, 'foo');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('foo');
         $keyParser = $this->createStub(YamlStringParser::class);
         $keyParser->method('supports')->willReturn(true);
         $keyParser->method('parsesUnclaimedTags')->willReturn(true);

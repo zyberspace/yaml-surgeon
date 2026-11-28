@@ -147,7 +147,7 @@ final class YamlFlowSequenceParserTest extends TestCase
     public function testParseThrowsErrorWithoutAYamlLength(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowSequenceParser requires the length of yaml reference to be set.');
+        $this->expectExceptionMessageIs('YamlFlowSequenceParser requires the length of yaml reference to be set.');
 
         new YamlFlowSequenceParser()->parse($this->createYaml('[1, 2]'));
     }
@@ -155,7 +155,7 @@ final class YamlFlowSequenceParserTest extends TestCase
     public function testParseThrowsErrorWithoutTheNodeParserCollection(): void
     {
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YamlFlowSequenceParser requires the node parser collection to be set.');
+        $this->expectExceptionMessageIs('YamlFlowSequenceParser requires the node parser collection to be set.');
 
         new YamlFlowSequenceParser()->parse($this->createYaml('[1, 2]', setLength: true));
     }
@@ -597,7 +597,7 @@ final class YamlFlowSequenceParserTest extends TestCase
         $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection());
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true));
     }
@@ -609,17 +609,29 @@ final class YamlFlowSequenceParserTest extends TestCase
     {
         yield 'never closed' => [
             'yaml' => '[1, 2',
-            'expectedMessage' => 'Can not parse flow collection. "[1, 2" is never closed.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. "[1, 2" is never closed.
+                """
+                [1, 2"""
+                MESSAGE,
         ];
 
         yield 'junk behind the closer' => [
             'yaml' => '[1, 2] junk',
-            'expectedMessage' => 'Can not parse flow collection. "junk" follows its closing bracket.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. "junk" follows its closing bracket.
+                """
+                [1, 2] junk"""
+                MESSAGE,
         ];
 
         yield 'a mapping colon behind the closer' => [
             'yaml' => '[1, 2]: v',
-            'expectedMessage' => 'Can not parse flow collection. ": v" follows its closing bracket.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. ": v" follows its closing bracket.
+                """
+                [1, 2]: v"""
+                MESSAGE,
         ];
     }
 
@@ -869,7 +881,7 @@ final class YamlFlowSequenceParserTest extends TestCase
         $parser = new YamlFlowSequenceParser()->setNodeParsers($this->createNodeParserCollection());
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Option "parentIndent" of the YamlFlowSequenceParser has to be an integer, string given.',
         );
 

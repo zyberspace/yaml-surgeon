@@ -166,7 +166,11 @@ final class YamlAliasParserTest extends TestCase
     public function testParseThrowsOnAnythingBehindTheName(): void
     {
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse alias "*base junk". Not valid YAML.');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            Can not parse alias "*base junk". Not valid YAML.
+            """
+            *base junk"""
+            MESSAGE);
 
         new YamlAliasParser()->parse($this->createYaml('*base junk', setLength: true));
     }
@@ -174,7 +178,11 @@ final class YamlAliasParserTest extends TestCase
     public function testParseThrowsOnAnIndicatorWithoutAName(): void
     {
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse alias "*". Not valid YAML.');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            Can not parse alias "*". Not valid YAML.
+            """
+            *"""
+            MESSAGE);
 
         new YamlAliasParser()->parse($this->createYaml('*', setLength: true));
     }

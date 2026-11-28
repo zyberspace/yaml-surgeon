@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\LetterCase;
@@ -79,12 +80,11 @@ final class YamlNumberDumperTest extends TestCase
     public function testDumpRegeneratesTheNumber(NumberFormat $format, float|int $data, string $expectedYaml): void
     {
         $node = $this->createStub(YamlNumber::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, $data);
-        $reflection->getProperty('format')->setRawValue($node, $format);
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn($data);
+        $node->method(PropertyHook::get('format'))->willReturn($format);
 
         $this->assertSame(
             [$expectedYaml],
@@ -437,13 +437,10 @@ final class YamlNumberDumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, $yaml);
         $reflection->getProperty('wasChanged')->setValue($node, true);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, 1);
-        $reflection->getProperty('format')->setRawValue(
-            $node,
-            new NumberFormat(),
-        );
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn(1);
+        $node->method(PropertyHook::get('format'))->willReturn(new NumberFormat());
 
         $this->assertSame(
             ['1'],
@@ -458,15 +455,11 @@ final class YamlNumberDumperTest extends TestCase
         $yaml->expects($this->never())->method('lines');
 
         $node = $this->createStub(YamlNumber::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, $yaml);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, 1);
-        $reflection->getProperty('format')->setRawValue(
-            $node,
-            new NumberFormat(),
-        );
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, $yaml);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn(1);
+        $node->method(PropertyHook::get('format'))->willReturn(new NumberFormat());
 
         $this->assertSame(
             ['1'],
@@ -478,15 +471,11 @@ final class YamlNumberDumperTest extends TestCase
     public function testDumpLeavesTheCommentsToTheNodeAroundIt(): void
     {
         $node = $this->createStub(YamlNumber::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(LineComment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(TrailingComment::class));
-        $reflection->getProperty('data')->setRawValue($node, 1);
-        $reflection->getProperty('format')->setRawValue(
-            $node,
-            new NumberFormat(),
-        );
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn($this->createStub(LineComment::class));
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($this->createStub(TrailingComment::class));
+        $node->method(PropertyHook::get('data'))->willReturn(1);
+        $node->method(PropertyHook::get('format'))->willReturn(new NumberFormat());
 
         $this->assertSame(
             ['1'],
@@ -499,12 +488,10 @@ final class YamlNumberDumperTest extends TestCase
     public function testDumpWritesABlockScalarThroughTheStringDumper(): void
     {
         $node = $this->createStub(YamlNumber::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, 1.5);
-        $reflection->getProperty('format')->setRawValue(
-            $node,
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn(1.5);
+        $node->method(PropertyHook::get('format'))->willReturn(
             new NumberFormat()->asFloat()->withBlockScalar(new StringFormat()->asLiteral()),
         );
 

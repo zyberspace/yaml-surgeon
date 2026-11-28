@@ -81,7 +81,7 @@ final class NullFormatTest extends TestCase
         string $expectedMessage,
     ): void {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         new NullFormat()->{$method}()->withLetterCase($letterCase);
     }
@@ -195,7 +195,7 @@ final class NullFormatTest extends TestCase
         $format = new NullFormat()->asTilde()->withLetterCase(null);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('NullFormat $letterCase must be null when $type is TILDE.');
+        $this->expectExceptionMessageIs('NullFormat $letterCase must be null when $type is TILDE.');
 
         $format->withLetterCase(LetterCase::LOWERCASE);
     }

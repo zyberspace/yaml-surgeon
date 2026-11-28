@@ -81,7 +81,7 @@ final class FlowCollectionFormatTest extends TestCase
     public function testEveryCountSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf('FlowCollectionFormat $%s must not be negative.', $property));
+        $this->expectExceptionMessageIs(\sprintf('FlowCollectionFormat $%s must not be negative.', $property));
 
         new FlowCollectionFormat()->{$setter}(-1);
     }
@@ -179,7 +179,7 @@ final class FlowCollectionFormatTest extends TestCase
         $format = new FlowCollectionFormat()->asBraceless();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf(
+        $this->expectExceptionMessageIs(\sprintf(
             'FlowCollectionFormat $%s must keep its default when the collection has no braces.',
             $property,
         ));
@@ -222,7 +222,7 @@ final class FlowCollectionFormatTest extends TestCase
         $format = new FlowCollectionFormat()->asBraceless();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('FlowCollectionFormat $indentation must not be negative.');
+        $this->expectExceptionMessageIs('FlowCollectionFormat $indentation must not be negative.');
 
         $format->withIndentation(-1);
     }

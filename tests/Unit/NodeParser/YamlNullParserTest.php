@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\NullType;
@@ -383,7 +384,7 @@ final class YamlNullParserTest extends TestCase
         $parser = new YamlNullParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true));
     }
@@ -397,12 +398,20 @@ final class YamlNullParserTest extends TestCase
         // checked rather than dropped
         yield 'a scalar behind the tag' => [
             'yaml' => 'x',
-            'expectedMessage' => 'Can not parse "x" as null.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse "x" as null.
+                """
+                x"""
+                MESSAGE,
         ];
 
         yield 'a spelling the YAML 1.2 core schema does not list' => [
             'yaml' => 'nil',
-            'expectedMessage' => 'Can not parse "nil" as null.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse "nil" as null.
+                """
+                nil"""
+                MESSAGE,
         ];
     }
 
@@ -446,11 +455,10 @@ final class YamlNullParserTest extends TestCase
     {
         $format = new StringFormat()->asLiteral();
         $blockScalar = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($blockScalar);
-        $reflection->getProperty('data')->setRawValue($blockScalar, "null\n");
-        $reflection->getProperty('lineComment')->setRawValue($blockScalar, null);
-        $reflection->getProperty('trailingComment')->setRawValue($blockScalar, null);
-        $reflection->getProperty('format')->setRawValue($blockScalar, $format);
+        $blockScalar->method(PropertyHook::get('data'))->willReturn("null\n");
+        $blockScalar->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $blockScalar->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $blockScalar->method(PropertyHook::get('format'))->willReturn($format);
 
         $stringParser = $this->createStub(NodeParserInterface::class);
         $stringParser->method('parse')->willReturn($blockScalar);

@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
@@ -67,9 +68,8 @@ final class YamlMappingDumperTest extends TestCase
         $second = $this->createStub(YamlMappingKeyValuePair::class);
 
         $mapping = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, null);
-        $reflection->getProperty('data')->setRawValue($mapping, [$first, $second]);
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, null);
+        $mapping->method(PropertyHook::get('data'))->willReturn([$first, $second]);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);
         $pairDumper->expects($this->exactly(2))
@@ -136,9 +136,8 @@ final class YamlMappingDumperTest extends TestCase
     public function testDumpWritesAnEmptyMappingInFlowStyle(int $column, array $expectedChunks): void
     {
         $mapping = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, null);
-        $reflection->getProperty('data')->setRawValue($mapping, []);
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, null);
+        $mapping->method(PropertyHook::get('data'))->willReturn([]);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->never())->method('getDumper');
@@ -182,7 +181,7 @@ final class YamlMappingDumperTest extends TestCase
         $reflection = new \ReflectionObject($mapping);
         $reflection->getProperty('yaml')->setValue($mapping, $yaml);
         $reflection->getProperty('wasChanged')->setValue($mapping, true);
-        $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
+        $mapping->method(PropertyHook::get('data'))->willReturn([$pair]);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);
         $pairDumper->expects($this->once())
@@ -212,9 +211,8 @@ final class YamlMappingDumperTest extends TestCase
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
 
         $mapping = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($mapping);
-        $reflection->getProperty('yaml')->setValue($mapping, $yaml);
-        $reflection->getProperty('data')->setRawValue($mapping, [$pair]);
+        new \ReflectionObject($mapping)->getProperty('yaml')->setValue($mapping, $yaml);
+        $mapping->method(PropertyHook::get('data'))->willReturn([$pair]);
 
         $pairDumper = $this->createMock(NodeDumperInterface::class);
         $pairDumper->expects($this->once())
@@ -244,7 +242,7 @@ final class YamlMappingDumperTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($mapping, null);
 
         $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('YamlMappingDumper requires the node dumper collection to be set.');
+        $this->expectExceptionMessageIs('YamlMappingDumper requires the node dumper collection to be set.');
 
         iterator_to_array(new YamlMappingDumper()->dump($mapping, new DumpOptions()), false);
     }

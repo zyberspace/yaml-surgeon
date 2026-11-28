@@ -76,7 +76,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $yaml->expects($this->never())->method('lines');
 
         $value = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($value, null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $item = $this->createStub(YamlFlowSequenceItem::class);
         $item->method(PropertyHook::get('value'))->willReturn($value);
@@ -86,11 +86,11 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($sequence, $yaml);
         $reflection->getProperty('originalParent')->setValue($sequence, null);
         $reflection->getProperty('wasChanged')->setValue($sequence, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($sequence, null);
-        $reflection->getProperty('trailingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat());
-        $reflection->getProperty('data')->setRawValue($sequence, [$item]);
+        $sequence->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('format'))->willReturn(new FlowCollectionFormat());
+        $sequence->method(PropertyHook::get('data'))->willReturn([$item]);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($item, $sequence);
 
         $itemDumper = $this->createMock(NodeDumperInterface::class);
@@ -140,7 +140,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $options = new DumpOptions();
 
         $value = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($value, null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $first = $this->createStub(YamlFlowSequenceItem::class);
         $first->method(PropertyHook::get('value'))->willReturn($value);
@@ -148,13 +148,12 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $second->method(PropertyHook::get('value'))->willReturn($value);
 
         $sequence = $this->createStub(YamlFlowSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('lineComment')->setRawValue($sequence, null);
-        $reflection->getProperty('trailingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
-        $reflection->getProperty('data')->setRawValue($sequence, [$first, $second]);
+        new \ReflectionObject($sequence)->getProperty('yaml')->setValue($sequence, null);
+        $sequence->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('format'))->willReturn($format);
+        $sequence->method(PropertyHook::get('data'))->willReturn([$first, $second]);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($first, $sequence);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($second, $sequence);
 
@@ -206,16 +205,14 @@ final class YamlFlowSequenceDumperTest extends TestCase
     public function testDumpWritesAnEmptySequenceWithItsPadding(): void
     {
         $sequence = $this->createStub(YamlFlowSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('lineComment')->setRawValue($sequence, null);
-        $reflection->getProperty('trailingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue(
-            $sequence,
+        new \ReflectionObject($sequence)->getProperty('yaml')->setValue($sequence, null);
+        $sequence->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()->withSpacesBeforeCloser(3),
         );
-        $reflection->getProperty('data')->setRawValue($sequence, []);
+        $sequence->method(PropertyHook::get('data'))->willReturn([]);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->never())->method('getDumper');
@@ -249,14 +246,13 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($sequence, new YamlReference($dataHolder, 8, 7));
         $reflection->getProperty('originalParent')->setValue($sequence, $mapping);
         $reflection->getProperty('wasChanged')->setValue($sequence, true);
-        $reflection->getProperty('lineComment')->setRawValue($sequence, null);
-        $reflection->getProperty('trailingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue(
-            $sequence,
+        $sequence->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()->withLineBreaksBeforeCloser(1)->withSpacesBeforeCloser(2),
         );
-        $reflection->getProperty('data')->setRawValue($sequence, []);
+        $sequence->method(PropertyHook::get('data'))->willReturn([]);
 
         $this->assertSame(
             ['[', "\n      ]"],
@@ -296,15 +292,14 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($sequence, new YamlReference($dataHolder, 8, 15));
         $reflection->getProperty('originalParent')->setValue($sequence, $mapping);
         $reflection->getProperty('wasChanged')->setValue($sequence, true);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, $closingComment);
-        $reflection->getProperty('format')->setRawValue(
-            $sequence,
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn($closingComment);
+        $sequence->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()
                 ->withLineBreaksBeforeClosingComment(1)
                 ->withLineBreaksBeforeCloser(1)
                 ->withSpacesBeforeCloser(2),
         );
-        $reflection->getProperty('data')->setRawValue($sequence, []);
+        $sequence->method(PropertyHook::get('data'))->willReturn([]);
 
         $this->assertSame(
             ['[', "\n      # c\n", '      ]'],
@@ -348,41 +343,38 @@ final class YamlFlowSequenceDumperTest extends TestCase
             'copied value ending in its comment' => $this->createStub(YamlNode::class),
             default => $this->createStub(YamlFlowMapping::class),
         };
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('trailingComment')->setRawValue(
-            $value,
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(
             $valueKind === 'copied value ending in its comment' ? $trailingComment : null,
         );
+        $reflection = new \ReflectionObject($value);
         $source = $this->createStub(YamlReference::class);
         $source->method('__toString')->willReturn('1 # c');
         $reflection->getProperty('yaml')->setValue($value, $source);
         $reflection->getProperty('wasChanged')->setValue($value, false);
         if ($value instanceof YamlFlowMapping) {
             $pairValue = $this->createStub(YamlNode::class);
-            new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($pairValue, $trailingComment);
+            $pairValue->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
 
             $pair = $this->createStub(YamlFlowMappingKeyValuePair::class);
             $pair->method(PropertyHook::get('value'))->willReturn($pairValue);
 
-            $reflection->getProperty('format')->setRawValue(
-                $value,
+            $value->method(PropertyHook::get('format'))->willReturn(
                 $valueKind === 'mapping with braces'
                     ? new FlowCollectionFormat()
                     : new FlowCollectionFormat()->asBraceless(),
             );
-            $reflection->getProperty('data')->setRawValue($value, $valueKind === 'empty mapping' ? [] : [$pair]);
+            $value->method(PropertyHook::get('data'))->willReturn($valueKind === 'empty mapping' ? [] : [$pair]);
         }
 
         $item = $this->createStub(YamlFlowSequenceItem::class);
-        new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue($item, $itemFormat);
+        $item->method(PropertyHook::get('format'))->willReturn($itemFormat);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $sequence = $this->createStub(YamlFlowSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, $hasClosingComment ? $closingComment : null);
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
-        $reflection->getProperty('data')->setRawValue($sequence, [$item]);
+        new \ReflectionObject($sequence)->getProperty('yaml')->setValue($sequence, null);
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn($hasClosingComment ? $closingComment : null);
+        $sequence->method(PropertyHook::get('format'))->willReturn($format);
+        $sequence->method(PropertyHook::get('data'))->willReturn([$item]);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($item, $sequence);
 
         $itemDumper = $this->createStub(NodeDumperInterface::class);
@@ -539,7 +531,7 @@ final class YamlFlowSequenceDumperTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($sequence, null);
 
         $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('YamlFlowSequenceDumper requires the node dumper collection to be set.');
+        $this->expectExceptionMessageIs('YamlFlowSequenceDumper requires the node dumper collection to be set.');
 
         iterator_to_array(new YamlFlowSequenceDumper()->dump($sequence, new DumpOptions()), false);
     }
@@ -547,13 +539,12 @@ final class YamlFlowSequenceDumperTest extends TestCase
     public function testDumpLeavesItsOwnCommentsToItsEntry(): void
     {
         $sequence = $this->createStub(YamlFlowSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('lineComment')->setRawValue($sequence, $this->createStub(LineComment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($sequence, $this->createStub(TrailingComment::class));
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat());
-        $reflection->getProperty('data')->setRawValue($sequence, []);
+        new \ReflectionObject($sequence)->getProperty('yaml')->setValue($sequence, null);
+        $sequence->method(PropertyHook::get('lineComment'))->willReturn($this->createStub(LineComment::class));
+        $sequence->method(PropertyHook::get('trailingComment'))->willReturn($this->createStub(TrailingComment::class));
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('format'))->willReturn(new FlowCollectionFormat());
+        $sequence->method(PropertyHook::get('data'))->willReturn([]);
 
         $this->assertSame(
             ['[', ']'],
@@ -586,31 +577,25 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $firstValue = $this->createStub(YamlNode::class);
-        $reflection = new \ReflectionObject($firstValue);
-        $reflection->getProperty('yaml')->setValue($firstValue, null);
-        $reflection->getProperty('trailingComment')->setRawValue($firstValue, $comment);
+        new \ReflectionObject($firstValue)->getProperty('yaml')->setValue($firstValue, null);
+        $firstValue->method(PropertyHook::get('trailingComment'))->willReturn($comment);
 
         $secondValue = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($secondValue, null);
+        $secondValue->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $first = $this->createStub(YamlFlowSequenceItem::class);
-        new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
-            $first,
-            new FlowSequenceItemFormat(),
-        );
+        $first->method(PropertyHook::get('format'))->willReturn(new FlowSequenceItemFormat());
         $first->method(PropertyHook::get('value'))->willReturn($firstValue);
         $second = $this->createStub(YamlFlowSequenceItem::class);
         $second->method(PropertyHook::get('value'))->willReturn($secondValue);
 
         $sequence = $this->createStub(YamlFlowSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue(
-            $sequence,
+        new \ReflectionObject($sequence)->getProperty('yaml')->setValue($sequence, null);
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()->withIndentation(4)->withHasTrailingComma($hasTrailingComma),
         );
-        $reflection->getProperty('data')->setRawValue($sequence, [$first, $second]);
+        $sequence->method(PropertyHook::get('data'))->willReturn([$first, $second]);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($first, $sequence);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($second, $sequence);
 
@@ -675,26 +660,20 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $value = $this->createStub(YamlNode::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $comment);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($comment);
 
         $item = $this->createStub(YamlFlowSequenceItem::class);
-        new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
-            $item,
-            new FlowSequenceItemFormat(),
-        );
+        $item->method(PropertyHook::get('format'))->willReturn(new FlowSequenceItemFormat());
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $sequence = $this->createStub(YamlFlowSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue(
-            $sequence,
+        new \ReflectionObject($sequence)->getProperty('yaml')->setValue($sequence, null);
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()->withHasTrailingComma($hasTrailingComma),
         );
-        $reflection->getProperty('data')->setRawValue($sequence, [$item]);
+        $sequence->method(PropertyHook::get('data'))->willReturn([$item]);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($item, $sequence);
 
         $itemDumper = $this->createMock(NodeDumperInterface::class);
@@ -757,19 +736,16 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $firstValue = $this->createStub(YamlNode::class);
-        $reflection = new \ReflectionObject($firstValue);
-        $reflection->getProperty('yaml')->setValue($firstValue, null);
-        $reflection->getProperty('trailingComment')->setRawValue(
-            $firstValue,
+        new \ReflectionObject($firstValue)->getProperty('yaml')->setValue($firstValue, null);
+        $firstValue->method(PropertyHook::get('trailingComment'))->willReturn(
             $lineBreaksBeforeComma === 0 ? null : $comment,
         );
 
         $secondValue = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($secondValue, null);
+        $secondValue->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $first = $this->createStub(YamlFlowSequenceItem::class);
-        new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
-            $first,
+        $first->method(PropertyHook::get('format'))->willReturn(
             new FlowSequenceItemFormat()->withLineBreaksBeforeComma($lineBreaksBeforeComma),
         );
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($first, null);
@@ -778,11 +754,10 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $second->method(PropertyHook::get('value'))->willReturn($secondValue);
 
         $sequence = $this->createStub(YamlFlowSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, null);
-        $reflection->getProperty('format')->setRawValue($sequence, new FlowCollectionFormat());
-        $reflection->getProperty('data')->setRawValue($sequence, [$first, $second]);
+        new \ReflectionObject($sequence)->getProperty('yaml')->setValue($sequence, null);
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn(null);
+        $sequence->method(PropertyHook::get('format'))->willReturn(new FlowCollectionFormat());
+        $sequence->method(PropertyHook::get('data'))->willReturn([$first, $second]);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($first, $sequence);
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($second, $sequence);
 
@@ -851,23 +826,21 @@ final class YamlFlowSequenceDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($closingComment, 1);
 
         $value = $this->createStub(YamlNode::class);
-        new \ReflectionProperty(YamlNode::class, 'trailingComment')->setRawValue($value, null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn(null);
 
         $item = $this->createStub(YamlFlowSequenceItem::class);
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $sequence = $this->createStub(YamlFlowSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('closingComment')->setRawValue($sequence, $closingComment);
-        $reflection->getProperty('format')->setRawValue(
-            $sequence,
+        new \ReflectionObject($sequence)->getProperty('yaml')->setValue($sequence, null);
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn($closingComment);
+        $sequence->method(PropertyHook::get('format'))->willReturn(
             new FlowCollectionFormat()
                 ->withHasTrailingComma($hasTrailingComma)
                 ->withLineBreaksBeforeClosingComment($lineBreaksBeforeClosingComment)
                 ->withLineBreaksBeforeCloser(1),
         );
-        $reflection->getProperty('data')->setRawValue($sequence, $hasItem ? [$item] : []);
+        $sequence->method(PropertyHook::get('data'))->willReturn($hasItem ? [$item] : []);
 
         $itemDumper = $this->createStub(NodeDumperInterface::class);
         $itemDumper->method('dump')->willReturn(['1']);

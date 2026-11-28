@@ -72,7 +72,7 @@ final class YamlDocumentCollectionParserTest extends TestCase
     public function testParseThrowsErrorWhenGivenAParent(): void
     {
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YamlDocumentCollection can not have a parent but parser was given one.');
+        $this->expectExceptionMessageIs('YamlDocumentCollection can not have a parent but parser was given one.');
 
         new YamlDocumentCollectionParser()->parse(
             $this->createStub(YamlReference::class),
@@ -83,7 +83,7 @@ final class YamlDocumentCollectionParserTest extends TestCase
     public function testParseThrowsErrorIfNodeParsersAreNotSet(): void
     {
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YamlDocumentCollectionParser requires the node parser collection to be set.');
+        $this->expectExceptionMessageIs('YamlDocumentCollectionParser requires the node parser collection to be set.');
 
         new YamlDocumentCollectionParser()->parse($this->createStub(YamlReference::class));
     }
@@ -867,7 +867,7 @@ final class YamlDocumentCollectionParserTest extends TestCase
         $nodeParsers->method('getParser')->willReturn($documentParser);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         new YamlDocumentCollectionParser()->setNodeParsers($nodeParsers)->parse($this->createYaml($yaml));
     }
@@ -988,7 +988,7 @@ final class YamlDocumentCollectionParserTest extends TestCase
         $nodeParsers->method('getParser')->willReturn($documentParser);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         new YamlDocumentCollectionParser()->setNodeParsers($nodeParsers)->parse($this->createYaml($yaml));
     }

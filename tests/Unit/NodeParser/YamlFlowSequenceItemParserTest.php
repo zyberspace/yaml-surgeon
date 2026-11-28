@@ -87,7 +87,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
     public function testParseThrowsErrorWithoutAYamlLength(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowSequenceItemParser requires the length of yaml reference to be set.');
+        $this->expectExceptionMessageIs('YamlFlowSequenceItemParser requires the length of yaml reference to be set.');
 
         new YamlFlowSequenceItemParser()->parse($this->createYaml('1'), $this->createStub(YamlFlowSequence::class));
     }
@@ -95,7 +95,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
     public function testParseThrowsErrorOnAWrongParent(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlFlowSequenceItemParser can only be parsed with a parent of type YamlFlowSequence.',
         );
 
@@ -114,7 +114,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
         $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml('1', setLength: true), $this->createStub(YamlFlowSequence::class), $options);
     }
@@ -139,7 +139,7 @@ final class YamlFlowSequenceItemParserTest extends TestCase
     public function testParseThrowsErrorWithoutTheNodeParserCollection(): void
     {
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YamlFlowSequenceItemParser requires the node parser collection to be set.');
+        $this->expectExceptionMessageIs('YamlFlowSequenceItemParser requires the node parser collection to be set.');
 
         new YamlFlowSequenceItemParser()->parse(
             $this->createYaml('1', setLength: true),
@@ -808,37 +808,55 @@ final class YamlFlowSequenceItemParserTest extends TestCase
     }
 
     #[DataProvider('provideParseThrowsOnABlockScalarCases')]
-    public function testParseThrowsOnABlockScalar(string $yaml): void
+    public function testParseThrowsOnABlockScalar(string $yaml, string $expectedMessage): void
     {
         $parser = new YamlFlowSequenceItemParser()->setNodeParsers($this->createNodeParserCollection());
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
-            'Can not parse flow collection. A block scalar can not be written in flow style.',
-        );
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true), $this->createStub(YamlFlowSequence::class));
     }
 
     /**
-     * @return iterable<string, array{yaml: string}>
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
      */
     public static function provideParseThrowsOnABlockScalarCases(): iterable
     {
         yield 'a literal one' => [
             'yaml' => '|',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. A block scalar can not be written in flow style.
+                """
+                |"""
+                MESSAGE,
         ];
 
         yield 'a folded one' => [
             'yaml' => '>',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. A block scalar can not be written in flow style.
+                """
+                >"""
+                MESSAGE,
         ];
 
         yield 'one with a header' => [
             'yaml' => '|2-',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. A block scalar can not be written in flow style.
+                """
+                |2-"""
+                MESSAGE,
         ];
 
         yield 'one behind an anchor' => [
             'yaml' => '&x |',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. A block scalar can not be written in flow style.
+                """
+                |"""
+                MESSAGE,
         ];
     }
 

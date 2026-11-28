@@ -66,7 +66,7 @@ final class YamlFlowMappingTest extends TestCase
     public function testInvalidDataThrowsError(mixed $data): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlFlowMapping data must be a non-associative array of YamlFlowMappingKeyValuePair and '
             .'YamlFlowMappingMergeKey elements.',
         );
@@ -108,7 +108,7 @@ final class YamlFlowMappingTest extends TestCase
         $yamlFlowMapping = new YamlFlowMapping();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlFlowMapping data must be a non-associative array of YamlFlowMappingKeyValuePair and '
             .'YamlFlowMappingMergeKey elements.',
         );
@@ -150,7 +150,7 @@ final class YamlFlowMappingTest extends TestCase
         $yamlFlowMapping = new YamlFlowMapping();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlFlowMapping data must be a non-associative array of YamlFlowMappingKeyValuePair and '
             .'YamlFlowMappingMergeKey elements.',
         );
@@ -222,9 +222,9 @@ final class YamlFlowMappingTest extends TestCase
 
         $this->assertNull($keyToIndexMapReflection->getValue($yamlFlowMapping));
 
-        $this->assertArrayHasKey('foo', $yamlFlowMapping); // @phpstan-ignore argument.type
-        $this->assertArrayHasKey('bar', $yamlFlowMapping); // @phpstan-ignore argument.type
-        $this->assertArrayNotHasKey('doesnotexist', $yamlFlowMapping); // @phpstan-ignore argument.type
+        $this->assertArrayHasKey('foo', $yamlFlowMapping);
+        $this->assertArrayHasKey('bar', $yamlFlowMapping);
+        $this->assertArrayNotHasKey('doesnotexist', $yamlFlowMapping);
         $this->assertSame(['foo' => 0, 'bar' => 1], $keyToIndexMapReflection->getValue($yamlFlowMapping));
     }
 
@@ -241,7 +241,7 @@ final class YamlFlowMappingTest extends TestCase
         ]);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Duplicate key "foo" detected.');
+        $this->expectExceptionMessageIs('Duplicate key "foo" detected.');
 
         isset($yamlFlowMapping['foo']); // @phpstan-ignore expr.resultUnused
     }
@@ -249,7 +249,7 @@ final class YamlFlowMappingTest extends TestCase
     public function testOffsetExistsThrowsErrorOnWrongOffsetType(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMapping keys have to be either integers or strings.');
+        $this->expectExceptionMessageIs('YamlFlowMapping keys have to be either integers or strings.');
 
         $yamlFlowMapping = new YamlFlowMapping();
         $yamlFlowMapping[56.3]; // @phpstan-ignore expr.resultUnused,  offsetAccess.notFound
@@ -258,7 +258,7 @@ final class YamlFlowMappingTest extends TestCase
     public function testIssetThrowsErrorOnWrongOffsetType(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMapping keys have to be either integers or strings.');
+        $this->expectExceptionMessageIs('YamlFlowMapping keys have to be either integers or strings.');
 
         $yamlFlowMapping = new YamlFlowMapping();
         isset($yamlFlowMapping[56.3]); // @phpstan-ignore expr.resultUnused, isset.offset
@@ -267,7 +267,7 @@ final class YamlFlowMappingTest extends TestCase
     public function testOffsetSetThrowsErrorOnWrongOffsetType(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMapping keys have to be either integers or strings.');
+        $this->expectExceptionMessageIs('YamlFlowMapping keys have to be either integers or strings.');
 
         $yamlFlowMapping = new YamlFlowMapping();
         // @phpstan-ignore offsetAssign.dimType, offsetAssign.valueType
@@ -277,7 +277,7 @@ final class YamlFlowMappingTest extends TestCase
     public function testOffsetUnsetThrowsErrorOnWrongOffsetType(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMapping keys have to be either integers or strings.');
+        $this->expectExceptionMessageIs('YamlFlowMapping keys have to be either integers or strings.');
 
         $yamlFlowMapping = new YamlFlowMapping();
         unset($yamlFlowMapping[56.3]); // @phpstan-ignore unset.offset
@@ -286,7 +286,7 @@ final class YamlFlowMappingTest extends TestCase
     public function testOffsetGetThrowsErrorOnInvalidOffset(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlFlowMapping with keys foo, bar.');
+        $this->expectExceptionMessageIs('Unknown key "doesnotexist" in YamlFlowMapping with keys foo, bar.');
 
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
         $fooKeyValuePair->expects($this->exactly(4))->method(PropertyHook::get('key'))->willReturn('foo');
@@ -325,7 +325,7 @@ final class YamlFlowMappingTest extends TestCase
     public function testAddingArrayValueViaShorthandThrowsError(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMapping requires setting a key when adding new key value pairs.');
+        $this->expectExceptionMessageIs('YamlFlowMapping requires setting a key when adding new key value pairs.');
 
         $yamlFlowMapping = new YamlFlowMapping();
         $yamlFlowMapping[] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
@@ -334,7 +334,7 @@ final class YamlFlowMappingTest extends TestCase
     public function testValueHasToBeAYamlNodeInstance(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMapping only allows YamlNodes as value.');
+        $this->expectExceptionMessageIs('YamlFlowMapping only allows YamlNodes as value.');
 
         $yamlFlowMapping = new YamlFlowMapping();
         $yamlFlowMapping['foo'] = 'bar'; // @phpstan-ignore offsetAssign.valueType
@@ -402,7 +402,7 @@ final class YamlFlowMappingTest extends TestCase
         $this->assertCount(2, $yamlFlowMapping->data);
         $this->assertSame($fooValue, $yamlFlowMapping['foo']);
         $this->assertSame($barValue, $yamlFlowMapping['bar']);
-        $this->assertArrayNotHasKey('anewkey', $yamlFlowMapping); // @phpstan-ignore argument.type
+        $this->assertArrayNotHasKey('anewkey', $yamlFlowMapping);
 
         $yamlFlowMapping['anewkey'] = $newValue; // @phpstan-ignore offsetAssign.valueType
 
@@ -410,14 +410,14 @@ final class YamlFlowMappingTest extends TestCase
         $this->assertInstanceOf(YamlFlowMappingKeyValuePair::class, $yamlFlowMapping->data[2]);
         $this->assertSame($fooValue, $yamlFlowMapping['foo']);
         $this->assertSame($barValue, $yamlFlowMapping['bar']);
-        $this->assertArrayHasKey('anewkey', $yamlFlowMapping); // @phpstan-ignore argument.type
+        $this->assertArrayHasKey('anewkey', $yamlFlowMapping);
         $this->assertSame($yamlFlowMapping['anewkey'], $newValue);
     }
 
     public function testRemovingInvalidOffsetThrowsError(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlFlowMapping with keys foo, bar.');
+        $this->expectExceptionMessageIs('Unknown key "doesnotexist" in YamlFlowMapping with keys foo, bar.');
 
         $fooKeyValuePair = $this->createMock(YamlFlowMappingKeyValuePair::class);
         $fooKeyValuePair->expects($this->exactly(3))->method(PropertyHook::get('key'))->willReturn('foo');
@@ -450,16 +450,16 @@ final class YamlFlowMappingTest extends TestCase
         ], format: $format);
 
         $this->assertCount(3, $yamlFlowMapping);
-        $this->assertArrayHasKey('foo', $yamlFlowMapping); // @phpstan-ignore argument.type
-        $this->assertArrayHasKey('bar', $yamlFlowMapping); // @phpstan-ignore argument.type
-        $this->assertArrayHasKey('another', $yamlFlowMapping); // @phpstan-ignore argument.type
+        $this->assertArrayHasKey('foo', $yamlFlowMapping);
+        $this->assertArrayHasKey('bar', $yamlFlowMapping);
+        $this->assertArrayHasKey('another', $yamlFlowMapping);
 
         unset($yamlFlowMapping['bar']);
 
         $this->assertCount(2, $yamlFlowMapping);
-        $this->assertArrayHasKey('foo', $yamlFlowMapping); // @phpstan-ignore argument.type
-        $this->assertArrayHasKey('another', $yamlFlowMapping); // @phpstan-ignore argument.type
-        $this->assertArrayNotHasKey('bar', $yamlFlowMapping); // @phpstan-ignore argument.type
+        $this->assertArrayHasKey('foo', $yamlFlowMapping);
+        $this->assertArrayHasKey('another', $yamlFlowMapping);
+        $this->assertArrayNotHasKey('bar', $yamlFlowMapping);
     }
 
     public function testCount(): void
@@ -876,7 +876,7 @@ final class YamlFlowMappingTest extends TestCase
         $yamlFlowMapping = new YamlFlowMapping([$mergeKey]);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlFlowMapping with keys merged.');
+        $this->expectExceptionMessageIs('Unknown key "doesnotexist" in YamlFlowMapping with keys merged.');
 
         $yamlFlowMapping['doesnotexist']; // @phpstan-ignore expr.resultUnused
     }
@@ -893,7 +893,7 @@ final class YamlFlowMappingTest extends TestCase
         $yamlFlowMapping = new YamlFlowMapping([$mergeKey]);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown key "doesnotexist" in YamlFlowMapping with keys merged.');
+        $this->expectExceptionMessageIs('Unknown key "doesnotexist" in YamlFlowMapping with keys merged.');
 
         unset($yamlFlowMapping['doesnotexist']);
     }
@@ -909,7 +909,7 @@ final class YamlFlowMappingTest extends TestCase
         $yamlFlowMapping = new YamlFlowMapping([$firstPair, $mergeKey, $lastPair]);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Duplicate key "z" detected.');
+        $this->expectExceptionMessageIs('Duplicate key "z" detected.');
 
         isset($yamlFlowMapping['z']); // @phpstan-ignore expr.resultUnused
     }
@@ -928,7 +928,7 @@ final class YamlFlowMappingTest extends TestCase
         ]);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Duplicate key "z" detected.');
+        $this->expectExceptionMessageIs('Duplicate key "z" detected.');
 
         isset($yamlFlowMapping['z']); // @phpstan-ignore expr.resultUnused
     }
@@ -941,7 +941,7 @@ final class YamlFlowMappingTest extends TestCase
         $yamlFlowMapping = new YamlFlowMapping([$firstMergeKey, $secondMergeKey]);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'A mapping can hold only one merge key. Use a sequence to merge more than one collection, '
             .'as in `<<: [*a, *b]`.',
         );
@@ -959,7 +959,7 @@ final class YamlFlowMappingTest extends TestCase
         $yamlFlowMapping = new YamlFlowMapping([$firstPair, $secondPair]);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Duplicate key "z" detected.');
+        $this->expectExceptionMessageIs('Duplicate key "z" detected.');
 
         iterator_to_array($yamlFlowMapping);
     }
@@ -974,7 +974,7 @@ final class YamlFlowMappingTest extends TestCase
         $yamlFlowMapping = new YamlFlowMapping([$firstPair, $secondPair]);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Duplicate key "z" detected.');
+        $this->expectExceptionMessageIs('Duplicate key "z" detected.');
 
         \count($yamlFlowMapping); // @phpstan-ignore function.resultUnused
     }
@@ -986,7 +986,7 @@ final class YamlFlowMappingTest extends TestCase
         $mergeKey->method(PropertyHook::get('mergedCollections'))->willReturn([$yamlFlowMapping]);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Circular reference detected. The mapping merges itself.');
+        $this->expectExceptionMessageIs('Circular reference detected. The mapping merges itself.');
 
         iterator_to_array($yamlFlowMapping);
     }
@@ -1212,7 +1212,7 @@ final class YamlFlowMappingTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMapping format must be a FlowCollectionFormat.');
+        $this->expectExceptionMessageIs('YamlFlowMapping format must be a FlowCollectionFormat.');
 
         $node->format = new \stdClass();
     }
@@ -1258,7 +1258,7 @@ final class YamlFlowMappingTest extends TestCase
         $referencedKey = 'a';
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Duplicate key "a" detected.');
+        $this->expectExceptionMessageIs('Duplicate key "a" detected.');
 
         isset($mapping['a']); // @phpstan-ignore expr.resultUnused
     }

@@ -49,7 +49,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $mergeKey = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMappingMergeKey data must be a YamlNode.');
+        $this->expectExceptionMessageIs('YamlFlowMappingMergeKey data must be a YamlNode.');
 
         $mergeKey->data = $data;
     }
@@ -99,7 +99,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
     public function testAQuotedKeyTypeThrowsErrorInTheConstructor(StringType $keyType): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf(
+        $this->expectExceptionMessageIs(\sprintf(
             'YamlFlowMappingMergeKey format must have the key type PLAIN, %s given. A quoted "<<" is an ordinary key.',
             $keyType->name,
         ));
@@ -116,7 +116,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $mergeKey = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf(
+        $this->expectExceptionMessageIs(\sprintf(
             'YamlFlowMappingMergeKey format must have the key type PLAIN, %s given. A quoted "<<" is an ordinary key.',
             $keyType->name,
         ));
@@ -239,7 +239,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $mergeKey = new YamlFlowMappingMergeKey($value);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Merge items must be arrays.');
+        $this->expectExceptionMessageIs('Merge items must be arrays.');
 
         $mergeKey->mergedCollections; // @phpstan-ignore expr.resultUnused
     }
@@ -269,7 +269,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $mergeKey = new YamlFlowMappingMergeKey($value);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Merge items must be arrays.');
+        $this->expectExceptionMessageIs('Merge items must be arrays.');
 
         $mergeKey->mergedCollections; // @phpstan-ignore expr.resultUnused
     }
@@ -286,7 +286,11 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YAML merge keys used with a scalar value instead of an array.');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            YAML merge keys used with a scalar value instead of an array.
+            """
+            """
+            MESSAGE);
 
         $mergeKey->mergedCollections; // @phpstan-ignore expr.resultUnused
     }
@@ -313,7 +317,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $mergeKey = new YamlFlowMappingMergeKey($alias);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YAML merge keys used with a scalar value instead of an array.');
+        $this->expectExceptionMessageIs('YAML merge keys used with a scalar value instead of an array.');
 
         $mergeKey->mergedCollections; // @phpstan-ignore expr.resultUnused
     }
@@ -366,7 +370,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $node = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $node->value = $collection;
     }
@@ -406,7 +410,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $node = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $node->value = $collection;
     }
@@ -469,7 +473,7 @@ final class YamlFlowMappingMergeKeyTest extends TestCase
         $node = new YamlFlowMappingMergeKey($this->createStub(YamlNode::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMappingMergeKey format must be a FlowMappingKeyValuePairFormat.');
+        $this->expectExceptionMessageIs('YamlFlowMappingMergeKey format must be a FlowMappingKeyValuePairFormat.');
 
         $node->format = new \stdClass();
     }

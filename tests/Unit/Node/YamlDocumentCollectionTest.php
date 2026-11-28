@@ -49,7 +49,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlDocumentCollection data must be a non-associative array of YamlDocument elements.',
         );
 
@@ -61,7 +61,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlDocumentCollection data must be a non-associative array of YamlDocument elements.',
         );
 
@@ -73,7 +73,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlDocumentCollection data must be a non-associative array of YamlDocument elements.',
         );
 
@@ -94,7 +94,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlDocumentCollection keys have to be integers.');
+        $this->expectExceptionMessageIs('YamlDocumentCollection keys have to be integers.');
 
         $collection->offsetExists('nope'); // @phpstan-ignore argument.type
     }
@@ -104,7 +104,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown offset "0" in YamlDocumentCollection.');
+        $this->expectExceptionMessageIs('Unknown offset "0" in YamlDocumentCollection.');
 
         $collection->offsetGet(0);
     }
@@ -140,7 +140,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlDocumentCollection keys have to be integers.');
+        $this->expectExceptionMessageIs('YamlDocumentCollection keys have to be integers.');
 
         $collection->offsetSet(
             'nope', // @phpstan-ignore argument.type
@@ -153,7 +153,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlDocumentCollection only allows YamlDocuments as value.');
+        $this->expectExceptionMessageIs('YamlDocumentCollection only allows YamlDocuments as value.');
 
         $collection->offsetSet(null, $this->createStub(YamlString::class)); // @phpstan-ignore argument.type
     }
@@ -164,7 +164,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $collection[] = $this->createStub(YamlDocument::class);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Can not set offset "5" in YamlDocumentCollection. Offsets have to be consecutive, so the highest '
             .'allowed offset is 1.',
         );
@@ -177,7 +177,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Can not set offset "-1" in YamlDocumentCollection. Offsets have to be consecutive, so the highest '
             .'allowed offset is 0.',
         );
@@ -207,7 +207,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $collection = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown offset "0" in YamlDocumentCollection.');
+        $this->expectExceptionMessageIs('Unknown offset "0" in YamlDocumentCollection.');
 
         unset($collection[0]);
     }
@@ -297,7 +297,7 @@ final class YamlDocumentCollectionTest extends TestCase
         $node = new YamlDocumentCollection(format: $this->createStub(DocumentCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlDocumentCollection format must be a DocumentCollectionFormat.');
+        $this->expectExceptionMessageIs('YamlDocumentCollection format must be a DocumentCollectionFormat.');
 
         $node->format = new \stdClass();
     }

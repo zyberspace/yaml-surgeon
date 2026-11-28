@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Node\Anchor;
@@ -35,6 +36,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(Anchor::class)]
 #[UsesClass(Tag::class)]
 #[UsesClass(YamlNode::class)]
+#[UsesClass(YamlNull::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
@@ -162,7 +164,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodeKeepsAnEditMadeBeforeTheNodeWasRead(): void
     {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
         $anchor = new Anchor('edited');
         $tag = new Tag('!edited');
         $lineComment = $this->createStub(LineComment::class);
@@ -319,7 +321,13 @@ final class AbstractNodeParserTest extends TestCase
         };
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('No parser found for the given YAML:');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            No parser found for the given YAML:
+            """
+            # lead
+            foo: bar # trailing
+            """
+            MESSAGE);
 
         try {
             $reflection = new \ReflectionClass($incompleteParser);
@@ -341,7 +349,7 @@ final class AbstractNodeParserTest extends TestCase
     {
         // The YAML string begins mid-line, the way the value of a key does
         $testYaml = $this->createYaml('x:   &base bar')->newFromSelf(2, 12);
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -379,7 +387,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodePresetsTheLineCommentAndHandsItToTheNode(): void
     {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
         $lineComment = $this->createStub(LineComment::class);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
@@ -413,7 +421,7 @@ final class AbstractNodeParserTest extends TestCase
     {
         $node = $this->createStub(YamlNode::class);
         $lineComment = $this->createStub(LineComment::class);
-        new \ReflectionObject($node)->getProperty('lineComment')->setRawValue($node, $lineComment);
+        $node->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -440,7 +448,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodePresetsTheTrailingCommentAndHandsItToTheNode(): void
     {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
         $trailingComment = $this->createStub(TrailingComment::class);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
@@ -482,7 +490,7 @@ final class AbstractNodeParserTest extends TestCase
     {
         $node = $this->createStub(YamlNode::class);
         $trailingComment = $this->createStub(TrailingComment::class);
-        new \ReflectionObject($node)->getProperty('trailingComment')->setRawValue($node, $trailingComment);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -923,7 +931,7 @@ final class AbstractNodeParserTest extends TestCase
         };
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Option "resolvedPossibleAnchors" has to be an array of strings, int given.');
+        $this->expectExceptionMessageIs('Option "resolvedPossibleAnchors" has to be an array of strings, int given.');
 
         $this->createLazyYamlNode(
             $incompleteParser,
@@ -944,7 +952,9 @@ final class AbstractNodeParserTest extends TestCase
         };
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Option "resolvedPossibleAnchors" has to be an array of strings, string given.');
+        $this->expectExceptionMessageIs(
+            'Option "resolvedPossibleAnchors" has to be an array of strings, string given.',
+        );
 
         $this->createLazyYamlNode(
             $incompleteParser,
@@ -1040,7 +1050,7 @@ final class AbstractNodeParserTest extends TestCase
     {
         // The YAML string begins mid-line, the way the value of a key does
         $testYaml = $this->createYaml('x:   !!str bar')->newFromSelf(2, 12);
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -1078,7 +1088,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodeCutsATagBelowBlankLines(): void
     {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -1107,7 +1117,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodeCutsATagBelowCommentLinesAndHandsTheCommentToTheNode(): void
     {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -1148,7 +1158,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodePrefersTheHandedLineCommentOverTheOneAboveTheTag(): void
     {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
         $lineComment = $this->createStub(LineComment::class);
 
         $nodeParser = $this->createStub(NodeParserInterface::class);
@@ -1179,7 +1189,7 @@ final class AbstractNodeParserTest extends TestCase
     #[DataProvider('provideCreateLazyYamlNodeKeepsTheCommentAboveBothPropertiesCases')]
     public function testCreateLazyYamlNodeKeepsTheCommentAboveBothProperties(string $yaml): void
     {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
         $nodeParser = $this->createStub(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
 
@@ -1231,7 +1241,7 @@ final class AbstractNodeParserTest extends TestCase
         };
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $this->createLazyYamlNode(
             $incompleteParser,
@@ -1256,7 +1266,11 @@ final class AbstractNodeParserTest extends TestCase
                   # c
                   !Foo bar
                 YAML,
-            'expectedMessage' => 'A comment line can not stand between the anchor and the tag.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse node properties. A comment line can not stand between the anchor and the tag.
+                """
+                  !Foo bar"""
+                MESSAGE,
         ];
 
         yield 'the tag first' => [
@@ -1265,7 +1279,11 @@ final class AbstractNodeParserTest extends TestCase
                   # c
                   &a bar
                 YAML,
-            'expectedMessage' => 'A comment line can not stand between the tag and the anchor.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse node properties. A comment line can not stand between the tag and the anchor.
+                """
+                  &a bar"""
+                MESSAGE,
         ];
     }
 
@@ -1279,7 +1297,12 @@ final class AbstractNodeParserTest extends TestCase
         };
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Comment lines can not stand both in front of its properties and behind them.');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            Can not parse node. Comment lines can not stand both in front of its properties and behind them.
+            """
+            # d
+            bar"""
+            MESSAGE);
 
         $this->createLazyYamlNode(
             $incompleteParser,
@@ -1513,7 +1536,7 @@ final class AbstractNodeParserTest extends TestCase
         bool $expectedIsTagInFrontOfAnchor,
         string $expectedWhitespaceBetweenProperties,
     ): void {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -1663,7 +1686,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodeCutsTheNonSpecificTag(): void
     {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -1698,7 +1721,7 @@ final class AbstractNodeParserTest extends TestCase
         string $expectedName,
         string $expectedParseYaml,
     ): void {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -1761,7 +1784,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodeCutsAVerbatimTag(): void
     {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -1792,7 +1815,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodeCutsAVerbatimTagOutOfAnIndentedRegion(): void
     {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
 
         $nodeParser = $this->createMock(NodeParserInterface::class);
         $nodeParser->method('willReturn')->willReturn($node::class);
@@ -1831,7 +1854,11 @@ final class AbstractNodeParserTest extends TestCase
         };
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse tag "!<>". Tag $name of a verbatim tag must be closed');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            Can not parse tag "!<>". Tag $name of a verbatim tag must be closed with a ">".
+            """
+            !<> bar"""
+            MESSAGE);
 
         $this->createLazyYamlNode(
             $incompleteParser,
@@ -1852,7 +1879,11 @@ final class AbstractNodeParserTest extends TestCase
         };
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse tag "!!". Tag $name must not end with a "!".');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            Can not parse tag "!!". Tag $name must not end with a "!".
+            """
+            !! bar"""
+            MESSAGE);
 
         $this->createLazyYamlNode(
             $incompleteParser,
@@ -1870,7 +1901,7 @@ final class AbstractNodeParserTest extends TestCase
         string $expectedParseYaml,
         ?string $expectedTagName,
     ): void {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
 
         $mappingParser = $this->createStub(NodeParserInterface::class);
         $mappingParser->method('supports')->willReturn($mappingSupportsTheRest);
@@ -1969,7 +2000,7 @@ final class AbstractNodeParserTest extends TestCase
 
     public function testCreateLazyYamlNodeAsksTheMappingParserAboutTheTaggedYamlWithoutItsComment(): void
     {
-        $node = $this->createStub(YamlNode::class);
+        $node = new YamlNull();
 
         $mappingParser = $this->createMock(NodeParserInterface::class);
         $mappingParser->expects($this->once())->method('supports')
@@ -2134,7 +2165,11 @@ final class AbstractNodeParserTest extends TestCase
         };
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('No parser found for the given YAML:');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            No parser found for the given YAML:
+            """
+            !Foo bar"""
+            MESSAGE);
 
         new \ReflectionClass($incompleteParser)->getMethod('findParserForYaml')
             ->invoke($incompleteParser, $this->createYaml('!Foo bar', setLength: true), false, true)

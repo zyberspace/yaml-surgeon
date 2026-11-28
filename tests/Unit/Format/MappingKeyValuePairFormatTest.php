@@ -72,7 +72,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
         $format = new MappingKeyValuePairFormat();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf(
+        $this->expectExceptionMessageIs(\sprintf(
             'MappingKeyValuePairFormat $keyType must not be %s. A key is never a block scalar.',
             $keyType->name,
         ));
@@ -100,7 +100,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
         $format = new MappingKeyValuePairFormat()->withKeyType($keyType);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('MappingKeyValuePairFormat $blankLinesBefore must not be negative.');
+        $this->expectExceptionMessageIs('MappingKeyValuePairFormat $blankLinesBefore must not be negative.');
 
         $format->withBlankLinesBefore(-1);
     }
@@ -181,7 +181,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
     public function testEveryCountSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf('MappingKeyValuePairFormat $%s must not be negative.', $property));
+        $this->expectExceptionMessageIs(\sprintf('MappingKeyValuePairFormat $%s must not be negative.', $property));
 
         new MappingKeyValuePairFormat()->{$setter}(-1);
     }
@@ -231,7 +231,7 @@ final class MappingKeyValuePairFormatTest extends TestCase
     public function testWithSpacesBeforeKeyGuardsAgainstNoSpace(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'MappingKeyValuePairFormat $spacesBeforeKey must be at least 1, because a tag ends at a space.',
         );
 

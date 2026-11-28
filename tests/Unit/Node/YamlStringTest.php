@@ -38,7 +38,7 @@ final class YamlStringTest extends TestCase
         $yamlString = new YamlString('This is a string');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlString data must be a string');
+        $this->expectExceptionMessageIs('YamlString data must be a string');
 
         $yamlString->data = $nonStringValue;
     }
@@ -943,7 +943,7 @@ final class YamlStringTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlString format must be a StringFormat.');
+        $this->expectExceptionMessageIs('YamlString format must be a StringFormat.');
 
         $node->format = new \stdClass();
     }

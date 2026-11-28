@@ -61,7 +61,7 @@ final class BlockCollectionTest extends TestCase
         $collection = new BlockCollection();
 
         $this->expectException(BlockCollectionException::class);
-        $this->expectExceptionMessage('No blocks in collection');
+        $this->expectExceptionMessageIs('No blocks in collection');
         $last = $collection->last;
     }
 
@@ -70,7 +70,7 @@ final class BlockCollectionTest extends TestCase
         $collection = new BlockCollection();
 
         $this->expectException(BlockCollectionException::class);
-        $this->expectExceptionMessage('No blocks in collection');
+        $this->expectExceptionMessageIs('No blocks in collection');
         $start = $collection->start;
     }
 
@@ -79,7 +79,7 @@ final class BlockCollectionTest extends TestCase
         $collection = new BlockCollection();
 
         $this->expectException(BlockCollectionException::class);
-        $this->expectExceptionMessage('No blocks in collection');
+        $this->expectExceptionMessageIs('No blocks in collection');
         $length = $collection->length;
     }
 
@@ -198,7 +198,7 @@ final class BlockCollectionTest extends TestCase
         $collection = new BlockCollection();
 
         $this->expectException(BlockCollectionException::class);
-        $this->expectExceptionMessage('Invalid offset');
+        $this->expectExceptionMessageIs('Invalid offset');
         $block = $collection[0];
     }
 
@@ -208,7 +208,7 @@ final class BlockCollectionTest extends TestCase
         $block = $this->createStub(BlockInterface::class);
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('offsetSet is not supported. Use add() instead.');
+        $this->expectExceptionMessageIs('offsetSet is not supported. Use add() instead.');
         $collection[0] = $block;
     }
 
@@ -218,7 +218,7 @@ final class BlockCollectionTest extends TestCase
         $collection->add($this->createStub(BlockInterface::class));
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('offsetUnset is not supported. Added blocks cannot be removed.');
+        $this->expectExceptionMessageIs('offsetUnset is not supported. Added blocks cannot be removed.');
         unset($collection[0]);
     }
 
@@ -238,7 +238,7 @@ final class BlockCollectionTest extends TestCase
         $this->assertSame($block1, $collection->current());
 
         $this->expectException(BlockCollectionException::class);
-        $this->expectExceptionMessage('Invalid offset');
+        $this->expectExceptionMessageIs('Invalid offset');
         $collection->seek(2);
     }
 
@@ -258,7 +258,7 @@ final class BlockCollectionTest extends TestCase
         $this->assertSame($collection->current(), $block2);
 
         $this->expectException(BlockCollectionException::class);
-        $this->expectExceptionMessage('Invalid position');
+        $this->expectExceptionMessageIs('Invalid position');
         $collection->next();
         $collection->current();
     }

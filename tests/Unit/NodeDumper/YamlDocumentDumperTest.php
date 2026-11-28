@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\ChompingIndicator;
@@ -82,9 +83,8 @@ final class YamlDocumentDumperTest extends TestCase
         $yaml->expects($this->once())->method('lines')->willReturn(["---\n", "a: 1\n"]);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, $yaml);
-        $reflection->getProperty('directives')->setRawValue($document, []);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, $yaml);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->never())->method('getDumper');
@@ -110,26 +110,24 @@ final class YamlDocumentDumperTest extends TestCase
         $directiveDumper->expects($this->never())->method('dump');
 
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, $yaml);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, [$this->createStub(Directive::class)]);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, $yaml);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([$this->createStub(Directive::class)]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -167,26 +165,24 @@ final class YamlDocumentDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, $hasStartMarker);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, $hasEndMarker);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, $format);
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn($hasStartMarker);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn($hasEndMarker);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn($format);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -315,29 +311,26 @@ final class YamlDocumentDumperTest extends TestCase
         }
 
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, true);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue(
-            $document,
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(
             new DocumentFormat()->withBlankLinesBehindRootNode($blankLines),
         );
-        $reflection->getProperty('closingComment')->setRawValue($document, $closingComment);
+        $document->method(PropertyHook::get('closingComment'))->willReturn($closingComment);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn($childChunks);
@@ -429,31 +422,26 @@ final class YamlDocumentDumperTest extends TestCase
         ;
 
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, [$versionDirective, $tagDirective]);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, $comments['production']);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, $comments['main']);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, true);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, $comments['end']);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, $comments['generated']);
-        $reflection->getProperty('format')->setRawValue(
-            $document,
-            new DocumentFormat()
-                ->withBlankLinesBeforeStartMarker(1)
-                ->withBlankLinesBehindEndMarker(1),
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([$versionDirective, $tagDirective]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn($comments['production']);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn($comments['main']);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn($comments['end']);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn($comments['generated']);
+        $document->method(PropertyHook::get('format'))->willReturn(
+            new DocumentFormat()->withBlankLinesBeforeStartMarker(1)->withBlankLinesBehindEndMarker(1),
         );
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(['a']);
@@ -493,30 +481,27 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('blankLines')->setRawValue($comment, []);
 
         $child = $this->createStub($childClass);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
-        $reflection->getProperty('data')->setRawValue($child, [$this->createStub(YamlNode::class)]);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
+        $child->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, $comment);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue(
-            $document,
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn($comment);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(
             new DocumentFormat()->withLineBreaksBeforeRootNode(0)->withSpacesBeforeRootNode(2),
         );
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -547,30 +532,27 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $child = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, $comment);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
-        $reflection->getProperty('data')->setRawValue($child, [$this->createStub(YamlNode::class)]);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn($comment);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
+        $child->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue(
-            $document,
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(
             new DocumentFormat()->withLineBreaksBeforeRootNode(0),
         );
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -599,30 +581,27 @@ final class YamlDocumentDumperTest extends TestCase
     public function testDumpKeepsAnEmptyBlockCollectionBehindTheMarker(string $childClass): void
     {
         $child = $this->createStub($childClass);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
-        $reflection->getProperty('data')->setRawValue($child, []);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
+        $child->method(PropertyHook::get('data'))->willReturn([]);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue(
-            $document,
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(
             new DocumentFormat()->withLineBreaksBeforeRootNode(0),
         );
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -664,27 +643,26 @@ final class YamlDocumentDumperTest extends TestCase
         $yaml->expects($this->never())->method('lines');
 
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
 
         $document = $this->createStub(YamlDocument::class);
         $reflection = new \ReflectionObject($document);
         $reflection->getProperty('yaml')->setValue($document, $yaml);
         $reflection->getProperty('wasChanged')->setValue($document, true);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -712,26 +690,24 @@ final class YamlDocumentDumperTest extends TestCase
         $yaml->expects($this->never())->method('lines');
 
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, $yaml);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, $yaml);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -761,7 +737,7 @@ final class YamlDocumentDumperTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($document, null);
 
         $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('YamlDocumentDumper requires the node dumper collection to be set.');
+        $this->expectExceptionMessageIs('YamlDocumentDumper requires the node dumper collection to be set.');
 
         iterator_to_array(new YamlDocumentDumper()->dump($document, new DumpOptions()), false);
     }
@@ -784,28 +760,26 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($child, $this->createStub(YamlReference::class));
         $reflection->getProperty('wasChanged')->setValue($child, $wasChanged);
         $reflection->getProperty('originalParent')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t'));
-        $reflection->getProperty('data')->setRawValue(
-            $child,
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
+        $child->method(PropertyHook::get('data'))->willReturn(
             $childClass === YamlMapping::class ? [$this->createStub(YamlNode::class)] : 'x',
         );
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, $hasStartMarker);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, $format);
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn($hasStartMarker);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn($format);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -915,29 +889,26 @@ final class YamlDocumentDumperTest extends TestCase
         $directiveDumper->method('dump')->willReturn($directive."\n");
 
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($child, null);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, $directives);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, $hasStartMarker);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue(
-            $document,
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn($directives);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn($hasStartMarker);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(
             new DocumentFormat()->withLineBreaksBeforeProperties(1)->withLineBreaksBeforeRootNode(0),
         );
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -994,29 +965,26 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($child, null);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, $comment);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue(
-            $document,
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn($comment);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(
             new DocumentFormat()->withLineBreaksBeforeRootNode(0),
         );
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -1041,32 +1009,29 @@ final class YamlDocumentDumperTest extends TestCase
     public function testDumpKeepsTheTagOfTheRootNodeOnTheLineBelowItsAnchor(): void
     {
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t'));
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $child->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue(
-            $document,
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(
             new DocumentFormat()
                 ->withLineBreaksBetweenProperties(1)
                 ->withSpacesBetweenProperties(2)
                 ->withLineBreaksBeforeRootNode(0),
         );
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(['x']);
@@ -1099,27 +1064,25 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($trailingComment, 1);
 
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($child, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
-        $reflection->getProperty('format')->setRawValue($child, $this->createStub(BlockScalarFormatInterface::class));
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
+        $child->method(PropertyHook::get('format'))->willReturn($this->createStub(BlockScalarFormatInterface::class));
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(['xy']);
@@ -1154,27 +1117,25 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($trailingComment, 1);
 
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($child, $anchor);
-        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t'));
-        $reflection->getProperty('format')->setRawValue($child, $this->createStub(BlockScalarFormatInterface::class));
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $child->method(PropertyHook::get('anchor'))->willReturn($anchor);
+        $child->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
+        $child->method(PropertyHook::get('format'))->willReturn($this->createStub(BlockScalarFormatInterface::class));
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, $format);
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn($format);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn([$childChunk]);
@@ -1256,28 +1217,24 @@ final class YamlDocumentDumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($child, null);
         $reflection->getProperty('wasChanged')->setValue($child, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($child, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($child, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
-        $reflection->getProperty('format')->setRawValue(
-            $child,
-            new StringFormat(),
-        );
+        $child->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
+        $child->method(PropertyHook::get('format'))->willReturn(new StringFormat());
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, false);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn([$wasChanged ? 'x' : "# c\nx # d\n"]);
@@ -1330,29 +1287,27 @@ final class YamlDocumentDumperTest extends TestCase
         );
         $reflection->getProperty('originalParent')->setValue($child, null);
         $reflection->getProperty('wasChanged')->setValue($child, false);
-        $reflection->getProperty('lineComment')->setRawValue($child, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t'));
-        $reflection->getProperty('data')->setRawValue($child, [$this->createStub(YamlNode::class)]);
-        $reflection->getProperty('format')->setRawValue($child, $collectionFormat);
+        $child->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
+        $child->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
+        $child->method(PropertyHook::get('format'))->willReturn($collectionFormat);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, false);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue(
-            $document,
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(
             new DocumentFormat()->withRootNodeCommentPlacement(LineCommentPlacement::IN_FRONT_OF_PROPERTIES),
         );
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(["# d\na: 1\n"]);
@@ -1383,27 +1338,25 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($trailingComment, 1);
 
         $child = $this->createStub($nodeClass);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
-        $reflection->getProperty('format')->setRawValue($child, $format);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
+        $child->method(PropertyHook::get('format'))->willReturn($format);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, false);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(['>', "\n  x"]);
@@ -1450,27 +1403,25 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($trailingComment, 1);
 
         $child = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, $trailingComment);
-        $reflection->getProperty('anchor')->setRawValue($child, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($child, $tag);
-        $reflection->getProperty('data')->setRawValue($child, [$this->createStub(YamlNode::class)]);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn($trailingComment);
+        $child->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $child->method(PropertyHook::get('tag'))->willReturn($tag);
+        $child->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, $format);
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn($format);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(["a: 1\n"]);
@@ -1523,26 +1474,24 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
 
         $child = $this->createStub(YamlNull::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, $anchor);
-        $reflection->getProperty('tag')->setRawValue($child, null);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn($anchor);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, $hasStartMarker);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, $format);
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn($hasStartMarker);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn($format);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -1626,26 +1575,24 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($lineComment, 1);
 
         $child = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t'));
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, $hasStartMarker);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, $format);
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn($hasStartMarker);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn($format);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -1737,24 +1684,23 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($child, $this->createStub(YamlReference::class));
         $reflection->getProperty('originalParent')->setValue($child, $mapping);
         $reflection->getProperty('wasChanged')->setValue($child, true);
-        $reflection->getProperty('lineComment')->setRawValue($child, $lineComment);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn($lineComment);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, false);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, new DocumentFormat());
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(new DocumentFormat());
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(['x']);
@@ -1785,30 +1731,28 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($child, $this->createStub(YamlReference::class));
         $reflection->getProperty('originalParent')->setValue($child, $mapping);
         $reflection->getProperty('wasChanged')->setValue($child, true);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, null);
-        $reflection->getProperty('anchor')->setRawValue($child, new Anchor('a'));
-        $reflection->getProperty('tag')->setRawValue($child, new Tag('!t'));
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $child->method(PropertyHook::get('anchor'))->willReturn(new Anchor('a'));
+        $child->method(PropertyHook::get('tag'))->willReturn(new Tag('!t'));
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, true);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue(
-            $document,
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn(true);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn(
             new DocumentFormat()
                 ->withLineBreaksBetweenProperties(1)
                 ->withSpacesBetweenProperties(2)
                 ->withLineBreaksBeforeRootNode(0),
         );
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createStub(NodeDumperInterface::class);
         $childDumper->method('dump')->willReturn(['x']);
@@ -1852,27 +1796,25 @@ final class YamlDocumentDumperTest extends TestCase
         }
 
         $child = $this->createStub(YamlMapping::class);
-        $reflection = new \ReflectionObject($child);
-        $reflection->getProperty('yaml')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, null);
-        $reflection->getProperty('trailingComment')->setRawValue($child, $comment);
-        $reflection->getProperty('anchor')->setRawValue($child, null);
-        $reflection->getProperty('tag')->setRawValue($child, null);
-        $reflection->getProperty('data')->setRawValue($child, [$this->createStub(YamlNode::class)]);
+        new \ReflectionObject($child)->getProperty('yaml')->setValue($child, null);
+        $child->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn($comment);
+        $child->method(PropertyHook::get('anchor'))->willReturn(null);
+        $child->method(PropertyHook::get('tag'))->willReturn(null);
+        $child->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, $hasStartMarker);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, $markerComment);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, $format);
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn($hasStartMarker);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn($markerComment);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn($format);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())
@@ -1971,28 +1913,27 @@ final class YamlDocumentDumperTest extends TestCase
         $reflection->getProperty('yaml')->setValue($child, $isCopied ? $this->createStub(YamlReference::class) : null);
         $reflection->getProperty('wasChanged')->setValue($child, !$isCopied);
         $reflection->getProperty('originalParent')->setValue($child, null);
-        $reflection->getProperty('lineComment')->setRawValue($child, $comments['line']);
-        $reflection->getProperty('trailingComment')->setRawValue($child, $comments['trailing']);
-        $reflection->getProperty('anchor')->setRawValue($child, $anchor);
-        $reflection->getProperty('tag')->setRawValue($child, $tag);
-        $reflection->getProperty('format')->setRawValue($child, $this->createStub(BlockScalarFormatInterface::class));
+        $child->method(PropertyHook::get('lineComment'))->willReturn($comments['line']);
+        $child->method(PropertyHook::get('trailingComment'))->willReturn($comments['trailing']);
+        $child->method(PropertyHook::get('anchor'))->willReturn($anchor);
+        $child->method(PropertyHook::get('tag'))->willReturn($tag);
+        $child->method(PropertyHook::get('format'))->willReturn($this->createStub(BlockScalarFormatInterface::class));
         if ($childClass === YamlMapping::class) {
-            $reflection->getProperty('data')->setRawValue($child, [$this->createStub(YamlNode::class)]);
+            $child->method(PropertyHook::get('data'))->willReturn([$this->createStub(YamlNode::class)]);
         }
 
         $document = $this->createStub(YamlDocument::class);
-        $reflection = new \ReflectionObject($document);
-        $reflection->getProperty('yaml')->setValue($document, null);
-        $reflection->getProperty('data')->setRawValue($document, $child);
-        $reflection->getProperty('directives')->setRawValue($document, []);
-        $reflection->getProperty('hasStartMarker')->setRawValue($document, $hasStartMarker);
-        $reflection->getProperty('startMarkerLineComment')->setRawValue($document, null);
-        $reflection->getProperty('startMarkerTrailingComment')->setRawValue($document, $comments['marker']);
-        $reflection->getProperty('hasEndMarker')->setRawValue($document, false);
-        $reflection->getProperty('endMarkerTrailingComment')->setRawValue($document, null);
-        $reflection->getProperty('endMarkerClosingComment')->setRawValue($document, null);
-        $reflection->getProperty('format')->setRawValue($document, $format);
-        $reflection->getProperty('closingComment')->setRawValue($document, null);
+        new \ReflectionObject($document)->getProperty('yaml')->setValue($document, null);
+        $document->method(PropertyHook::get('data'))->willReturn($child);
+        $document->method(PropertyHook::get('directives'))->willReturn([]);
+        $document->method(PropertyHook::get('hasStartMarker'))->willReturn($hasStartMarker);
+        $document->method(PropertyHook::get('startMarkerLineComment'))->willReturn(null);
+        $document->method(PropertyHook::get('startMarkerTrailingComment'))->willReturn($comments['marker']);
+        $document->method(PropertyHook::get('hasEndMarker'))->willReturn(false);
+        $document->method(PropertyHook::get('endMarkerTrailingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('endMarkerClosingComment'))->willReturn(null);
+        $document->method(PropertyHook::get('format'))->willReturn($format);
+        $document->method(PropertyHook::get('closingComment'))->willReturn(null);
 
         $childDumper = $this->createMock(NodeDumperInterface::class);
         $childDumper->expects($this->once())

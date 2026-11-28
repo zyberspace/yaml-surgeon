@@ -58,7 +58,7 @@ final class TrailingCommentTest extends TestCase
         $comment = new TrailingComment('c');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('TrailingComment $spacesBefore must be at least 1.');
+        $this->expectExceptionMessageIs('TrailingComment $spacesBefore must be at least 1.');
 
         $comment->withSpacesBefore(0);
     }

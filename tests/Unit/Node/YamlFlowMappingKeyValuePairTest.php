@@ -87,7 +87,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         $this->assertSame(['foo', $yamlString], $yamlFlowMappingKeyValuePair->data);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($errorMessage);
+        $this->expectExceptionMessageIs($errorMessage);
 
         $yamlFlowMappingKeyValuePair->data = $data;
     }
@@ -516,7 +516,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $node->value = $collection;
     }
@@ -561,7 +561,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $node->value = $collection;
     }
@@ -788,7 +788,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMappingKeyValuePair format must be a FlowMappingKeyValuePairFormat.');
+        $this->expectExceptionMessageIs('YamlFlowMappingKeyValuePair format must be a FlowMappingKeyValuePairFormat.');
 
         $node->format = new \stdClass();
     }
@@ -828,9 +828,8 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
     {
         $keyAlias = $this->createStub(YamlAlias::class);
         $keyAlias->method(PropertyHook::get('dataOnly'))->willReturn($referencedData);
-        $reflection = new \ReflectionObject($keyAlias);
-        $reflection->getProperty('name')->setRawValue($keyAlias, 'base');
-        $reflection->getProperty('yaml')->setValue($keyAlias, null);
+        $keyAlias->method(PropertyHook::get('name'))->willReturn('base');
+        new \ReflectionObject($keyAlias)->getProperty('yaml')->setValue($keyAlias, null);
         $pair = new YamlFlowMappingKeyValuePair(
             $keyAlias,
             $this->createStub(YamlNode::class),
@@ -838,7 +837,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Can not use alias "*base" as a mapping key. A key has to be a string or an integer.',
         );
 
@@ -955,7 +954,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
     public function testAnAliasKeyWithAKeyTagThrows(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMappingKeyValuePair key can not carry a tag when it is an alias.');
+        $this->expectExceptionMessageIs('YamlFlowMappingKeyValuePair key can not carry a tag when it is an alias.');
 
         new YamlFlowMappingKeyValuePair(
             $this->createStub(YamlAlias::class),
@@ -973,7 +972,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMappingKeyValuePair key can not carry a tag when it is an alias.');
+        $this->expectExceptionMessageIs('YamlFlowMappingKeyValuePair key can not carry a tag when it is an alias.');
 
         $pair->keyTag = new Tag('!!str');
     }
@@ -1039,7 +1038,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
     public function testAnAliasKeyWithAKeyAnchorThrows(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMappingKeyValuePair key can not carry an anchor when it is an alias.');
+        $this->expectExceptionMessageIs('YamlFlowMappingKeyValuePair key can not carry an anchor when it is an alias.');
 
         new YamlFlowMappingKeyValuePair(
             $this->createStub(YamlAlias::class),
@@ -1057,7 +1056,7 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlFlowMappingKeyValuePair key can not carry an anchor when it is an alias.');
+        $this->expectExceptionMessageIs('YamlFlowMappingKeyValuePair key can not carry an anchor when it is an alias.');
 
         $pair->keyAnchor = new Anchor('a');
     }

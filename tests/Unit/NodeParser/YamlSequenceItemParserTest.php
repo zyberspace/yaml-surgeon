@@ -47,6 +47,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlSequence::class)]
 #[UsesClass(YamlSequenceItem::class)]
 #[UsesClass(SequenceItemFormat::class)]
+#[UsesClass(YamlNull::class)]
 final class YamlSequenceItemParserTest extends TestCase
 {
     use CreateYamlTrait;
@@ -88,7 +89,7 @@ final class YamlSequenceItemParserTest extends TestCase
         $parser = new YamlSequenceItemParser();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlSequenceItemParser requires the length of yaml reference to be set.');
+        $this->expectExceptionMessageIs('YamlSequenceItemParser requires the length of yaml reference to be set.');
 
         $parser->parse($this->createYaml('- foo'), $this->createStub(YamlSequence::class));
     }
@@ -98,7 +99,9 @@ final class YamlSequenceItemParserTest extends TestCase
         $parser = new YamlSequenceItemParser();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlSequenceItemParser can only be parsed with a parent of type YamlSequence.');
+        $this->expectExceptionMessageIs(
+            'YamlSequenceItemParser can only be parsed with a parent of type YamlSequence.',
+        );
 
         $parser->parse($this->createYaml('- foo', setLength: true), $this->createStub(YamlNode::class));
     }
@@ -108,7 +111,7 @@ final class YamlSequenceItemParserTest extends TestCase
         $parser = new YamlSequenceItemParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YamlSequenceItemParser requires the node parser collection to be set.');
+        $this->expectExceptionMessageIs('YamlSequenceItemParser requires the node parser collection to be set.');
 
         $parser->parse($this->createYaml('- foo', setLength: true), $this->createStub(YamlSequence::class));
     }
@@ -118,8 +121,12 @@ final class YamlSequenceItemParserTest extends TestCase
         $parser = new YamlSequenceItemParser()->setNodeParsers($this->createStub(NodeParserCollection::class));
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
-            'Can not parse sequence item "foo: bar". It has to start with a "-" indicator.',
+        $this->expectExceptionMessageIs(
+            <<<'MESSAGE'
+                Can not parse sequence item "foo: bar". It has to start with a "-" indicator.
+                """
+                foo: bar"""
+                MESSAGE,
         );
 
         $parser->parse($this->createYaml('foo: bar', setLength: true), $this->createStub(YamlSequence::class));
@@ -590,7 +597,7 @@ final class YamlSequenceItemParserTest extends TestCase
 
     public function testParseHandsTheLineCommentToTheValueAndFindsTheIndicatorBehindIt(): void
     {
-        $value = $this->createStub(YamlNode::class);
+        $value = new YamlNull();
         $valueParser = $this->createStub(NodeParserInterface::class);
         $valueParser->method('supports')->willReturn(true);
         $valueParser->method('willReturn')->willReturn($value::class);
@@ -923,7 +930,7 @@ final class YamlSequenceItemParserTest extends TestCase
 
     public function testParseDetectsTheValueBehindItsTag(): void
     {
-        $value = $this->createStub(YamlNode::class);
+        $value = new YamlNull();
 
         $flowParser = $this->createMock(NodeParserInterface::class);
         $flowParser->method('supports')->willReturnCallback(

@@ -175,7 +175,7 @@ final class NumberFormatTest extends TestCase
         string $expectedMessage,
     ): void {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         new NumberFormat()
             ->{$method}()
@@ -745,7 +745,7 @@ final class NumberFormatTest extends TestCase
     public function testWithSignValidatesTheNewCombination(NumberFormat $format, string $expectedMessage): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $format->withSign(NumberSign::NEGATIVE);
     }
@@ -777,7 +777,7 @@ final class NumberFormatTest extends TestCase
         string $expectedMessage,
     ): void {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $format->withSplitByUnderscore(true);
     }
@@ -808,7 +808,7 @@ final class NumberFormatTest extends TestCase
         string $expectedMessage,
     ): void {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $format->withLetterCase($letterCase);
     }
@@ -856,7 +856,7 @@ final class NumberFormatTest extends TestCase
         string $expectedMessage,
     ): void {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $format->withExponentSign($exponentSign);
     }

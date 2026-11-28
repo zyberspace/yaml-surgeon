@@ -313,7 +313,7 @@ final class YamlMappingParserTest extends TestCase
         $parser = new YamlMappingParser($this->createStub(BlockParserInterface::class));
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YamlMappingParser requires the node parser collection to be set.');
+        $this->expectExceptionMessageIs('YamlMappingParser requires the node parser collection to be set.');
 
         $parser->parse($this->createStub(YamlReference::class));
     }
@@ -500,7 +500,7 @@ final class YamlMappingParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Option "firstLineIndent" of the YamlMappingParser has to be an integer, string given.',
         );
 
@@ -566,7 +566,7 @@ final class YamlMappingParserTest extends TestCase
         $parser = new YamlMappingParser($blockParser)->setNodeParsers($nodeParsers);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(<<<'MESSAGE'
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
             Complex mappings are not supported.
             """
             ? a
@@ -631,7 +631,7 @@ final class YamlMappingParserTest extends TestCase
         $parser = new YamlMappingParser($blockParser)->setNodeParsers($nodeParsers);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(<<<'MESSAGE'
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
             Complex mappings are not supported.
             """
             ? b
@@ -684,7 +684,7 @@ final class YamlMappingParserTest extends TestCase
         $parser = new YamlMappingParser($blockParser)->setNodeParsers($nodeParsers);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(<<<'MESSAGE'
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
             Complex mappings are not supported.
             """
             # A comment
@@ -1024,7 +1024,7 @@ final class YamlMappingParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Option "parentIndent" of the YamlMappingParser has to be an integer, string given.',
         );
 

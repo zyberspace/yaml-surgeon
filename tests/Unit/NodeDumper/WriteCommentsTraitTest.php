@@ -292,12 +292,11 @@ final class WriteCommentsTraitTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, $leadingSpaces);
 
         $node = $this->createStub(YamlNode::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue(
+        new \ReflectionObject($node)->getProperty('yaml')->setValue(
             $node,
             new YamlReference(new YamlDataHolder($yaml), 0, \strlen($yaml)),
         );
-        $reflection->getProperty('trailingComment')->setRawValue($node, $comment);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($comment);
 
         $writer = new class {
             use WriteCommentsTrait;
@@ -464,11 +463,10 @@ final class WriteCommentsTraitTest extends TestCase
             new YamlReference(new YamlDataHolder($source), 0, \strlen($source)),
         );
         $reflection->getProperty('wasChanged')->setValue($value, false);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $hasComment ? $comment : null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($hasComment ? $comment : null);
 
         $item = $this->createStub(YamlFlowSequenceItem::class);
-        new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
-            $item,
+        $item->method(PropertyHook::get('format'))->willReturn(
             new FlowSequenceItemFormat()->withLineBreaksBeforeComma($lineBreaksBeforeComma),
         );
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($item, null);
@@ -547,23 +545,19 @@ final class WriteCommentsTraitTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $value = $this->createStub(YamlNode::class);
-        $reflection = new \ReflectionObject($value);
-        $reflection->getProperty('yaml')->setValue($value, null);
-        $reflection->getProperty('trailingComment')->setRawValue($value, $comment);
+        new \ReflectionObject($value)->getProperty('yaml')->setValue($value, null);
+        $value->method(PropertyHook::get('trailingComment'))->willReturn($comment);
 
         $item = $this->createStub(YamlFlowSequenceItem::class);
-        new \ReflectionProperty(YamlFlowSequenceItem::class, 'format')->setRawValue(
-            $item,
+        $item->method(PropertyHook::get('format'))->willReturn(
             new FlowSequenceItemFormat()->withLineBreaksBeforeComma(1),
         );
         $item->method(PropertyHook::get('value'))->willReturn($value);
 
         $sequence = $this->createStub(YamlFlowSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('data')->setRawValue($sequence, [$item]);
-        $reflection->getProperty('format')->setRawValue($sequence, $format);
-        $reflection->getProperty('closingComment')->setRawValue(
-            $sequence,
+        $sequence->method(PropertyHook::get('data'))->willReturn([$item]);
+        $sequence->method(PropertyHook::get('format'))->willReturn($format);
+        $sequence->method(PropertyHook::get('closingComment'))->willReturn(
             $hasClosingComment ? $this->createStub(LineComment::class) : null,
         );
         new \ReflectionProperty(YamlFlowSequenceItem::class, 'parent')->setValue($item, $sequence);
@@ -644,7 +638,7 @@ final class WriteCommentsTraitTest extends TestCase
             $source === null ? null : new YamlReference(new YamlDataHolder($source), 0, \strlen($source)),
         );
         $reflection->getProperty('wasChanged')->setValue($node, $wasChanged);
-        $reflection->getProperty('trailingComment')->setRawValue($node, $comment);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($comment);
 
         $writer = new class {
             use WriteCommentsTrait;

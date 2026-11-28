@@ -47,7 +47,7 @@ final class YamlSequenceItemTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlSequenceItem data must be a YamlNode.');
+        $this->expectExceptionMessageIs('YamlSequenceItem data must be a YamlNode.');
 
         $yamlSequenceItem->data = $data;
     }
@@ -168,7 +168,7 @@ final class YamlSequenceItemTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlSequenceItem format must be a SequenceItemFormat.');
+        $this->expectExceptionMessageIs('YamlSequenceItem format must be a SequenceItemFormat.');
 
         $node->format = new \stdClass();
     }

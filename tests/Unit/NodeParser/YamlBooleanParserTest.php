@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Exception\ParserException;
@@ -387,7 +388,7 @@ final class YamlBooleanParserTest extends TestCase
         $parser = new YamlBooleanParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true));
     }
@@ -401,17 +402,29 @@ final class YamlBooleanParserTest extends TestCase
         // parser reads have to be checked rather than assumed
         yield 'a word that is neither spelling' => [
             'yaml' => 'maybe',
-            'expectedMessage' => 'Can not parse "maybe" as a boolean.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse "maybe" as a boolean.
+                """
+                maybe"""
+                MESSAGE,
         ];
 
         yield 'a YAML 1.1 spelling this library leaves out' => [
             'yaml' => 'yes',
-            'expectedMessage' => 'Can not parse "yes" as a boolean.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse "yes" as a boolean.
+                """
+                yes"""
+                MESSAGE,
         ];
 
         yield 'nothing at all' => [
             'yaml' => '',
-            'expectedMessage' => 'Can not parse "" as a boolean.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse "" as a boolean.
+                """
+                """
+                MESSAGE,
         ];
     }
 
@@ -419,11 +432,10 @@ final class YamlBooleanParserTest extends TestCase
     {
         $format = new StringFormat()->asLiteral();
         $blockScalar = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($blockScalar);
-        $reflection->getProperty('data')->setRawValue($blockScalar, "true\n");
-        $reflection->getProperty('lineComment')->setRawValue($blockScalar, null);
-        $reflection->getProperty('trailingComment')->setRawValue($blockScalar, null);
-        $reflection->getProperty('format')->setRawValue($blockScalar, $format);
+        $blockScalar->method(PropertyHook::get('data'))->willReturn("true\n");
+        $blockScalar->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $blockScalar->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $blockScalar->method(PropertyHook::get('format'))->willReturn($format);
 
         $stringParser = $this->createStub(NodeParserInterface::class);
         $stringParser->method('parse')->willReturn($blockScalar);

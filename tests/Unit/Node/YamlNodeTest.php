@@ -27,7 +27,7 @@ final class YamlNodeTest extends TestCase
     public function testConstructorGuardsDataType(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid data on construct');
+        $this->expectExceptionMessageIs('Invalid data on construct');
 
         new class('initial data', new \stdClass()) extends YamlNode {
             public mixed $dataOnly {
@@ -67,7 +67,7 @@ final class YamlNodeTest extends TestCase
         $this->assertSame('initial data', $node->data);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid data on change');
+        $this->expectExceptionMessageIs('Invalid data on change');
 
         $node->data = 'invalid data';
     }
@@ -173,7 +173,7 @@ final class YamlNodeTest extends TestCase
     public function testConstructorGuardsTheFormat(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid format on construct');
+        $this->expectExceptionMessageIs('Invalid format on construct');
 
         new class('initial data', new \stdClass()) extends YamlNode {
             public mixed $dataOnly {
@@ -211,7 +211,7 @@ final class YamlNodeTest extends TestCase
         };
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid format on change');
+        $this->expectExceptionMessageIs('Invalid format on change');
 
         $node->format = new \ArrayObject();
     }

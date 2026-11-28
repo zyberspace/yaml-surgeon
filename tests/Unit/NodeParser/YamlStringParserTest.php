@@ -535,7 +535,7 @@ final class YamlStringParserTest extends TestCase
         $parser = new YamlStringParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml));
     }
@@ -1152,7 +1152,7 @@ final class YamlStringParserTest extends TestCase
         $parser = new YamlStringParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true));
     }
@@ -1164,37 +1164,78 @@ final class YamlStringParserTest extends TestCase
     {
         yield 'a header with a trailing character' => [
             'yaml' => "|x\n  y\n",
-            'expectedMessage' => 'Can not parse block scalar. "|x" is not a valid header.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse block scalar. "|x" is not a valid header.
+                """
+                |x
+                  y
+                """
+                MESSAGE,
         ];
 
         yield 'a header with a value behind it' => [
             'yaml' => "| x\n",
-            'expectedMessage' => 'Can not parse block scalar. "| x" is not a valid header.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse block scalar. "| x" is not a valid header.
+                """
+                | x
+                """
+                MESSAGE,
         ];
 
         yield 'a folded header with a value behind it' => [
             'yaml' => ">foo\n",
-            'expectedMessage' => 'Can not parse block scalar. ">foo" is not a valid header.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse block scalar. ">foo" is not a valid header.
+                """
+                >foo
+                """
+                MESSAGE,
         ];
 
         yield 'two chomping indicators' => [
             'yaml' => "|--\n  x\n",
-            'expectedMessage' => 'Can not parse block scalar. "|--" is not a valid header.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse block scalar. "|--" is not a valid header.
+                """
+                |--
+                  x
+                """
+                MESSAGE,
         ];
 
         yield 'a comment without a space ahead of its number sign belongs to the header' => [
             'yaml' => "|#c\n  x\n",
-            'expectedMessage' => 'Can not parse block scalar. "|#c" is not a valid header.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse block scalar. "|#c" is not a valid header.
+                """
+                |#c
+                  x
+                """
+                MESSAGE,
         ];
 
         yield 'a body line indented less than the body' => [
             'yaml' => "|\n    x\n  y\n",
-            'expectedMessage' => 'Can not parse block scalar. Its body line "  y" is indented with less than 4 spaces.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse block scalar. Its body line "  y" is indented with less than 4 spaces.
+                """
+                |
+                    x
+                  y
+                """
+                MESSAGE,
         ];
 
         yield 'an indentation indicator larger than the body is indented' => [
             'yaml' => "|4\n  x\n",
-            'expectedMessage' => 'Can not parse block scalar. Its body line "  x" is indented with less than 4 spaces.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse block scalar. Its body line "  x" is indented with less than 4 spaces.
+                """
+                |4
+                  x
+                """
+                MESSAGE,
         ];
     }
 
@@ -1649,24 +1690,30 @@ final class YamlStringParserTest extends TestCase
         $yaml = $this->createYaml("foo\n  bar: baz\n", setLength: true);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse plain multi-line scalar. A colon can not be used in it.');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            Can not parse plain multi-line scalar. A colon can not be used in it.
+            """
+            foo
+              bar: baz
+            """
+            MESSAGE);
 
         $parser->parse($yaml);
     }
 
     #[DataProvider('provideParseThrowsOnContentBelowACommentCases')]
-    public function testParseThrowsOnContentBelowAComment(string $yaml): void
+    public function testParseThrowsOnContentBelowAComment(string $yaml, string $expectedMessage): void
     {
         $parser = new YamlStringParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse scalar. A comment ends it, so no content can follow.');
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true));
     }
 
     /**
-     * @return iterable<string, array{yaml: string}>
+     * @return iterable<string, array{yaml: string, expectedMessage: string}>
      */
     public static function provideParseThrowsOnContentBelowACommentCases(): iterable
     {
@@ -1676,6 +1723,13 @@ final class YamlStringParserTest extends TestCase
                   bar
 
                 YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse scalar. A comment ends it, so no content can follow.
+                """
+                foo # a
+                  bar
+                """
+                MESSAGE,
         ];
 
         yield 'quoted scalar' => [
@@ -1684,6 +1738,13 @@ final class YamlStringParserTest extends TestCase
                   bar
 
                 YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse scalar. A comment ends it, so no content can follow.
+                """
+                'foo' # a
+                  bar
+                """
+                MESSAGE,
         ];
 
         yield 'quoted scalar spanning lines' => [
@@ -1693,6 +1754,14 @@ final class YamlStringParserTest extends TestCase
                   baz
 
                 YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse scalar. A comment ends it, so no content can follow.
+                """
+                "foo
+                  bar" # a
+                  baz
+                """
+                MESSAGE,
         ];
 
         yield 'comment behind a continuation line' => [
@@ -1702,6 +1771,14 @@ final class YamlStringParserTest extends TestCase
                   baz
 
                 YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse scalar. A comment ends it, so no content can follow.
+                """
+                foo
+                  bar # a
+                  baz
+                """
+                MESSAGE,
         ];
 
         yield 'comment-only line' => [
@@ -1711,6 +1788,14 @@ final class YamlStringParserTest extends TestCase
                   bar
 
                 YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse scalar. A comment ends it, so no content can follow.
+                """
+                foo
+                  # a
+                  bar
+                """
+                MESSAGE,
         ];
 
         yield 'content over a blank line' => [
@@ -1720,6 +1805,14 @@ final class YamlStringParserTest extends TestCase
                   bar
 
                 YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse scalar. A comment ends it, so no content can follow.
+                """
+                foo # a
+
+                  bar
+                """
+                MESSAGE,
         ];
 
         yield 'content below a comment spanning lines' => [
@@ -1729,6 +1822,14 @@ final class YamlStringParserTest extends TestCase
                   bar
 
                 YAML,
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse scalar. A comment ends it, so no content can follow.
+                """
+                foo # a
+                    # b
+                  bar
+                """
+                MESSAGE,
         ];
     }
 
@@ -1740,7 +1841,7 @@ final class YamlStringParserTest extends TestCase
         $parser = new YamlStringParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true));
     }
@@ -1752,42 +1853,75 @@ final class YamlStringParserTest extends TestCase
     {
         yield 'unclosed double quote' => [
             'yaml' => '"unclosed',
-            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Its closing quote is missing.
+                """
+                "unclosed"""
+                MESSAGE,
         ];
 
         yield 'unclosed single quote' => [
             'yaml' => "'unclosed",
-            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Its closing quote is missing.
+                """
+                'unclosed"""
+                MESSAGE,
         ];
 
         yield 'lone quote' => [
             'yaml' => '"',
-            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Its closing quote is missing.
+                """
+                """"
+                MESSAGE,
         ];
 
         yield 'single quote closed by a double quote' => [
             'yaml' => '\'a"',
-            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Its closing quote is missing.
+                """
+                'a""""
+                MESSAGE,
         ];
 
         yield 'double quote closed by a single quote' => [
             'yaml' => '"a\'',
-            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Its closing quote is missing.
+                """
+                "a'"""
+                MESSAGE,
         ];
 
         yield 'escaped closing quote' => [
             'yaml' => '"a\"',
-            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Its closing quote is missing.
+                """
+                "a\""""
+                MESSAGE,
         ];
 
         yield 'doubled closing quote' => [
             'yaml' => "'a''",
-            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Its closing quote is missing.
+                """
+                'a''"""
+                MESSAGE,
         ];
 
         yield 'unclosed quote in front of a comment' => [
             'yaml' => "\"a # c\n",
-            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Its closing quote is missing.
+                """
+                "a # c
+                """
+                MESSAGE,
         ];
 
         yield 'unclosed quote spanning lines' => [
@@ -1796,27 +1930,49 @@ final class YamlStringParserTest extends TestCase
                   b
 
                 YAML,
-            'expectedMessage' => 'Can not parse quoted scalar. Its closing quote is missing.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Its closing quote is missing.
+                """
+                "a
+                  b
+                """
+                MESSAGE,
         ];
 
         yield 'second double-quoted scalar' => [
             'yaml' => '"a" "b"',
-            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Only a comment can follow its closing quote.
+                """
+                "a" "b""""
+                MESSAGE,
         ];
 
         yield 'second single-quoted scalar' => [
             'yaml' => "'a' 'b'",
-            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Only a comment can follow its closing quote.
+                """
+                'a' 'b'"""
+                MESSAGE,
         ];
 
         yield 'content glued to the closing quote' => [
             'yaml' => '"a"b',
-            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Only a comment can follow its closing quote.
+                """
+                "a"b"""
+                MESSAGE,
         ];
 
         yield 'backslash in front of a single quote' => [
             'yaml' => "'a\\'b'",
-            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Only a comment can follow its closing quote.
+                """
+                'a\'b'"""
+                MESSAGE,
         ];
 
         yield 'content on the line below' => [
@@ -1825,7 +1981,13 @@ final class YamlStringParserTest extends TestCase
                   b
 
                 YAML,
-            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Only a comment can follow its closing quote.
+                """
+                'a'
+                  b
+                """
+                MESSAGE,
         ];
 
         yield 'content behind a quoted scalar spanning lines' => [
@@ -1834,7 +1996,13 @@ final class YamlStringParserTest extends TestCase
                   b' c
 
                 YAML,
-            'expectedMessage' => 'Can not parse quoted scalar. Only a comment can follow its closing quote.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse quoted scalar. Only a comment can follow its closing quote.
+                """
+                'a
+                  b' c
+                """
+                MESSAGE,
         ];
     }
 
@@ -1842,7 +2010,7 @@ final class YamlStringParserTest extends TestCase
     public function testParseThrowsOnAPlainScalarThatStartsWithAReservedIndicator(
         string $yaml,
         ?string $tagName,
-        string $expectedIndicator,
+        string $expectedMessage,
     ): void {
         $options = [];
         if ($tagName !== null) {
@@ -1854,41 +2022,54 @@ final class YamlStringParserTest extends TestCase
         $parser = new YamlStringParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
-            'Can not parse plain scalar. The reserved indicator "'.$expectedIndicator.'" can not start it. Quote the '
-            .'scalar instead.',
-        );
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $parser->parse($this->createYaml($yaml, setLength: true), null, $options);
     }
 
     /**
-     * @return iterable<string, array{yaml: string, tagName: null|string, expectedIndicator: string}>
+     * @return iterable<string, array{yaml: string, tagName: null|string, expectedMessage: string}>
      */
     public static function provideParseThrowsOnAPlainScalarThatStartsWithAReservedIndicatorCases(): iterable
     {
         yield 'at sign' => [
             'yaml' => '@b',
             'tagName' => null,
-            'expectedIndicator' => '@',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse plain scalar. The reserved indicator "@" can not start it. Quote the scalar instead.
+                """
+                @b"""
+                MESSAGE,
         ];
 
         yield 'backtick' => [
             'yaml' => '`b',
             'tagName' => null,
-            'expectedIndicator' => '`',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse plain scalar. The reserved indicator "`" can not start it. Quote the scalar instead.
+                """
+                `b"""
+                MESSAGE,
         ];
 
         yield 'percent sign' => [
             'yaml' => '%b',
             'tagName' => null,
-            'expectedIndicator' => '%',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse plain scalar. The reserved indicator "%" can not start it. Quote the scalar instead.
+                """
+                %b"""
+                MESSAGE,
         ];
 
         yield 'lone indicator' => [
             'yaml' => '@',
             'tagName' => null,
-            'expectedIndicator' => '@',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse plain scalar. The reserved indicator "@" can not start it. Quote the scalar instead.
+                """
+                @"""
+                MESSAGE,
         ];
 
         yield 'indicator behind comment lines' => [
@@ -1898,7 +2079,13 @@ final class YamlStringParserTest extends TestCase
 
                 YAML,
             'tagName' => null,
-            'expectedIndicator' => '@',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse plain scalar. The reserved indicator "@" can not start it. Quote the scalar instead.
+                """
+                # c
+                @b
+                """
+                MESSAGE,
         ];
 
         yield 'scalar spanning lines' => [
@@ -1908,19 +2095,33 @@ final class YamlStringParserTest extends TestCase
 
                 YAML,
             'tagName' => null,
-            'expectedIndicator' => '@',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse plain scalar. The reserved indicator "@" can not start it. Quote the scalar instead.
+                """
+                @b
+                  c
+                """
+                MESSAGE,
         ];
 
         yield 'behind the binary tag' => [
             'yaml' => '@b',
             'tagName' => '!!binary',
-            'expectedIndicator' => '@',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse plain scalar. The reserved indicator "@" can not start it. Quote the scalar instead.
+                """
+                @b"""
+                MESSAGE,
         ];
 
         yield 'behind a custom tag' => [
             'yaml' => '@b',
             'tagName' => '!Foo',
-            'expectedIndicator' => '@',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse plain scalar. The reserved indicator "@" can not start it. Quote the scalar instead.
+                """
+                @b"""
+                MESSAGE,
         ];
     }
 
@@ -2038,7 +2239,7 @@ final class YamlStringParserTest extends TestCase
         $parser = new YamlStringParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Option "parentIndent" of the YamlStringParser has to be an integer, string given.',
         );
 
@@ -2052,7 +2253,7 @@ final class YamlStringParserTest extends TestCase
         $parser = new YamlStringParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Option "noBlockScalar" of the YamlStringParser has to be a boolean, string given.',
         );
 

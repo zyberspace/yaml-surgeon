@@ -51,7 +51,7 @@ final class AnchorTest extends TestCase
     public function testInvalidName(string $name, string $expectedMessage): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         new Anchor($name);
     }
@@ -112,7 +112,7 @@ final class AnchorTest extends TestCase
         $anchor = new Anchor('base');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Anchor $name must not contain whitespace or any of "[]{},".');
+        $this->expectExceptionMessageIs('Anchor $name must not contain whitespace or any of "[]{},".');
 
         $anchor->withName('base other');
     }

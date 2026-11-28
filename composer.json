@@ -19,7 +19,7 @@
         "friendsofphp/php-cs-fixer": "^3.95",
         "infection/infection": "^0.35.12",
         "phpstan/phpstan": "^2.3",
-        "phpunit/phpunit": "12.5.14",
+        "phpunit/phpunit": "^13.4",
         "symfony/var-dumper": "^8.1",
         "symfony/yaml": "^8.1.13"
     },

@@ -67,7 +67,7 @@ final class BlockScalarFormatTraitTest extends TestCase
         };
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             new \ReflectionClass($format)->getShortName().' $blockScalar must be a StringFormat of type LITERAL or FOLDED.',
         );
 

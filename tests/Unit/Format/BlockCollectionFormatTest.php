@@ -64,7 +64,7 @@ final class BlockCollectionFormatTest extends TestCase
         $format = new BlockCollectionFormat();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('BlockCollectionFormat $indentation must not be negative.');
+        $this->expectExceptionMessageIs('BlockCollectionFormat $indentation must not be negative.');
 
         $format->withIndentation(-1);
     }

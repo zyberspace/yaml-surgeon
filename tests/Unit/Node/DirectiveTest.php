@@ -128,7 +128,7 @@ final class DirectiveTest extends TestCase
     public function testInvalidText(string $text, string $expectedMessage): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         new Directive($text);
     }
@@ -139,7 +139,7 @@ final class DirectiveTest extends TestCase
         $directive = new Directive('%YAML 1.2');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $directive->withText($text);
     }
@@ -180,7 +180,7 @@ final class DirectiveTest extends TestCase
         $directive = new Directive('%YAML 1.2');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Directive $blankLinesBefore must not be negative.');
+        $this->expectExceptionMessageIs('Directive $blankLinesBefore must not be negative.');
 
         $directive->withBlankLinesBefore(-1);
     }

@@ -162,7 +162,7 @@ final class YamlSequenceParserTest extends TestCase
         $parser = new YamlSequenceParser($this->createStub(BlockParserInterface::class));
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('YamlSequenceParser requires the node parser collection to be set.');
+        $this->expectExceptionMessageIs('YamlSequenceParser requires the node parser collection to be set.');
 
         $parser->parse($this->createStub(YamlReference::class));
     }
@@ -335,7 +335,7 @@ final class YamlSequenceParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Option "firstLineIndent" of the YamlSequenceParser has to be an integer, string given.',
         );
 
@@ -566,7 +566,7 @@ final class YamlSequenceParserTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Option "parentIndent" of the YamlSequenceParser has to be an integer, string given.',
         );
 

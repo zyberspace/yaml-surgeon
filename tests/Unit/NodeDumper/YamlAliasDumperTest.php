@@ -73,9 +73,9 @@ final class YamlAliasDumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, $yaml);
         $reflection->getProperty('wasChanged')->setValue($node, $wasChanged);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('name')->setRawValue($node, 'base');
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('name'))->willReturn('base');
         $node->expects($this->never())->method(PropertyHook::get('data'));
 
         $this->assertSame(
@@ -107,11 +107,10 @@ final class YamlAliasDumperTest extends TestCase
     public function testDumpLeavesTheCommentsToTheNodeAroundIt(): void
     {
         $node = $this->createStub(YamlAlias::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(LineComment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(TrailingComment::class));
-        $reflection->getProperty('name')->setRawValue($node, 'base');
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn($this->createStub(LineComment::class));
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($this->createStub(TrailingComment::class));
+        $node->method(PropertyHook::get('name'))->willReturn('base');
 
         $this->assertSame(
             ['*base'],

@@ -119,7 +119,7 @@ final class FlowCollectionParserTraitTest extends TestCase
             }
         };
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $scanner->brackets($this->createYaml($yaml, setLength: true));
     }
@@ -131,22 +131,38 @@ final class FlowCollectionParserTraitTest extends TestCase
     {
         yield 'no closer at all' => [
             'yaml' => '[1, 2',
-            'expectedMessage' => 'Can not parse flow collection. "[1, 2" is never closed.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. "[1, 2" is never closed.
+                """
+                [1, 2"""
+                MESSAGE,
         ];
 
         yield 'a comment swallowing the closer' => [
             'yaml' => '[1 # c, 2]',
-            'expectedMessage' => 'Can not parse flow collection. "[1 # c, 2]" is never closed.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. "[1 # c, 2]" is never closed.
+                """
+                [1 # c, 2]"""
+                MESSAGE,
         ];
 
         yield 'no opener at all' => [
             'yaml' => '1, 2',
-            'expectedMessage' => 'Can not parse flow collection. "1, 2" is never closed.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. "1, 2" is never closed.
+                """
+                1, 2"""
+                MESSAGE,
         ];
 
         yield 'the whitespace around it is not part of the message' => [
             'yaml' => '  [1, 2  ',
-            'expectedMessage' => 'Can not parse flow collection. "[1, 2" is never closed.',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. "[1, 2" is never closed.
+                """
+                  [1, 2  """
+                MESSAGE,
         ];
     }
 
@@ -165,7 +181,7 @@ final class FlowCollectionParserTraitTest extends TestCase
             }
         };
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage($expectedMessage);
+        $this->expectExceptionMessageIs($expectedMessage);
 
         $scanner->brackets($this->createYaml($yaml, setLength: true));
     }
@@ -177,27 +193,47 @@ final class FlowCollectionParserTraitTest extends TestCase
     {
         yield 'a sequence closed by a brace' => [
             'yaml' => '[1, 2}',
-            'expectedMessage' => 'Can not parse flow collection. "[" is closed with a "}".',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. "[" is closed with a "}".
+                """
+                [1, 2}"""
+                MESSAGE,
         ];
 
         yield 'a mapping closed by a bracket' => [
             'yaml' => '{a: b]',
-            'expectedMessage' => 'Can not parse flow collection. "{" is closed with a "]".',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. "{" is closed with a "]".
+                """
+                {a: b]"""
+                MESSAGE,
         ];
 
         yield 'a nested collection closed by the wrong bracket' => [
             'yaml' => '[{a: b], 2]',
-            'expectedMessage' => 'Can not parse flow collection. "{" is closed with a "]".',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. "{" is closed with a "]".
+                """
+                [{a: b], 2]"""
+                MESSAGE,
         ];
 
         yield 'the innermost mismatch is the one reported' => [
             'yaml' => '[{a], b}]',
-            'expectedMessage' => 'Can not parse flow collection. "{" is closed with a "]".',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. "{" is closed with a "]".
+                """
+                [{a], b}]"""
+                MESSAGE,
         ];
 
         yield 'a bracket inside a quoted scalar closes nothing' => [
             'yaml' => '{a: "b}"]',
-            'expectedMessage' => 'Can not parse flow collection. "{" is closed with a "]".',
+            'expectedMessage' => <<<'MESSAGE'
+                Can not parse flow collection. "{" is closed with a "]".
+                """
+                {a: "b}"]"""
+                MESSAGE,
         ];
     }
 
@@ -808,7 +844,11 @@ final class FlowCollectionParserTraitTest extends TestCase
         $yaml = $this->createYaml(' junk', setLength: true);
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse flow collection. "junk" follows its closing bracket.');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            Can not parse flow collection. "junk" follows its closing bracket.
+            """
+             junk"""
+            MESSAGE);
 
         $scanner->guard($yaml, $yaml);
     }

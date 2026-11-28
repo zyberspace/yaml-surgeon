@@ -30,7 +30,7 @@ final class YamlDataHolderTest extends TestCase
     public function testCreatingWithoutAnyArgumentsThrowsError(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Either yaml, filepath or stream must be provided');
+        $this->expectExceptionMessageIs('Either yaml, filepath or stream must be provided');
 
         new YamlDataHolder();
     }
@@ -38,7 +38,7 @@ final class YamlDataHolderTest extends TestCase
     public function testCreatingWithYamlStringAndFilepathThrowsError(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Only one of yaml, filepath or stream must be provided');
+        $this->expectExceptionMessageIs('Only one of yaml, filepath or stream must be provided');
 
         new YamlDataHolder(yamlString: 'foo: bar', filepath: 'test.yaml');
     }
@@ -46,7 +46,7 @@ final class YamlDataHolderTest extends TestCase
     public function testCreatingWithYamlStringAndStreamThrowsError(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Only one of yaml, filepath or stream must be provided');
+        $this->expectExceptionMessageIs('Only one of yaml, filepath or stream must be provided');
 
         new YamlDataHolder(yamlString: 'foo: bar', stream: fopen('php://temp', 'r+'));
     }
@@ -54,7 +54,7 @@ final class YamlDataHolderTest extends TestCase
     public function testCreatingWithFilepathAndStreamThrowsError(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Only one of yaml, filepath or stream must be provided');
+        $this->expectExceptionMessageIs('Only one of yaml, filepath or stream must be provided');
 
         new YamlDataHolder(filepath: 'test.yaml', stream: fopen('php://temp', 'r+'));
     }
@@ -62,7 +62,7 @@ final class YamlDataHolderTest extends TestCase
     public function testCreatingWithInvalidStreamThrowsError(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Stream must be a valid resource');
+        $this->expectExceptionMessageIs('Stream must be a valid resource');
 
         new YamlDataHolder(stream: 'invalid stream');
     }
@@ -79,7 +79,7 @@ final class YamlDataHolderTest extends TestCase
     public function testFilepathWithNotExistingFileThrowsError(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('File "test.yaml" does not exist.');
+        $this->expectExceptionMessageIs('File "test.yaml" does not exist.');
 
         new YamlDataHolder(filepath: 'test.yaml');
     }
@@ -89,7 +89,7 @@ final class YamlDataHolderTest extends TestCase
         $filepath = sys_get_temp_dir();
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage(\sprintf('File "%s" does not exist.', $filepath));
+        $this->expectExceptionMessageIs(\sprintf('File "%s" does not exist.', $filepath));
 
         new YamlDataHolder(filepath: $filepath);
     }
@@ -99,7 +99,7 @@ final class YamlDataHolderTest extends TestCase
         $filepath = 'fakefile://test.yaml?size=30M&fail_to_open=true';
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage(\sprintf('Can not open file %s for reading.', $filepath));
+        $this->expectExceptionMessageIs(\sprintf('Can not open file %s for reading.', $filepath));
 
         new YamlDataHolder(filepath: $filepath, memoryThreshold: 0);
     }
@@ -109,7 +109,7 @@ final class YamlDataHolderTest extends TestCase
         $filepath = 'fakefile://test.yaml?size=3K&fail_to_open=true';
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage(\sprintf('Can not read file %s.', $filepath));
+        $this->expectExceptionMessageIs(\sprintf('Can not read file %s.', $filepath));
 
         new YamlDataHolder(filepath: $filepath);
     }
@@ -267,7 +267,9 @@ final class YamlDataHolderTest extends TestCase
         stream_wrapper_register('php', FakeFileWrapper::class);
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Opening temporary stream failed. Please make sure PHP has write access to its configured temp dir.');
+        $this->expectExceptionMessageIs(
+            'Opening temporary stream failed. Please make sure PHP has write access to its configured temp dir.',
+        );
 
         try {
             new YamlDataHolder(yamlString: 'foo: bar');
@@ -312,7 +314,7 @@ final class YamlDataHolderTest extends TestCase
             YAML;
         $yaml = new YamlDataHolder(yamlString: $yamlString);
         $this->expectException(SeekException::class);
-        $this->expectExceptionMessage('Error while seeking yaml stream to offset -1.');
+        $this->expectExceptionMessageIs('Error while seeking yaml stream to offset -1.');
         $yaml->seek(-1);
     }
 
@@ -360,7 +362,7 @@ final class YamlDataHolderTest extends TestCase
         $yaml = new YamlDataHolder(yamlString: $yamlString);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Can\'t read less than 0 bytes. Given length was -1.');
+        $this->expectExceptionMessageIs('Can\'t read less than 0 bytes. Given length was -1.');
 
         $yaml->seekAndRead(9, -1);
     }
@@ -370,7 +372,7 @@ final class YamlDataHolderTest extends TestCase
         $filepath = 'fakefile://test.yaml?size=30M&fail_to_read=true';
         $yaml = new YamlDataHolder(filepath: $filepath);
         $this->expectException(ReadException::class);
-        $this->expectExceptionMessage('Error while reading 100 bytes from yaml stream.');
+        $this->expectExceptionMessageIs('Error while reading 100 bytes from yaml stream.');
         $yaml->read(100);
     }
 
@@ -430,7 +432,7 @@ final class YamlDataHolderTest extends TestCase
         $yaml = new YamlDataHolder(yamlString: "foo: bar\n");
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Can\'t read less than 0 bytes. Given max length was -1.');
+        $this->expectExceptionMessageIs('Can\'t read less than 0 bytes. Given max length was -1.');
 
         $yaml->readLine(-1);
     }
@@ -484,7 +486,7 @@ final class YamlDataHolderTest extends TestCase
         $this->assertTrue(flock($otherHandle, LOCK_EX), 'The test needs an exclusive lock on the file.');
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage(\sprintf('Can not lock file %s for reading.', $filepath));
+        $this->expectExceptionMessageIs(\sprintf('Can not lock file %s for reading.', $filepath));
 
         try {
             new YamlDataHolder(filepath: $filepath, memoryThreshold: 0, lockWaitTimeout: 0);

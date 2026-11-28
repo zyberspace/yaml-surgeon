@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Exception\DumperException;
@@ -67,9 +68,8 @@ final class YamlSequenceDumperTest extends TestCase
         $second = $this->createStub(YamlSequenceItem::class);
 
         $sequence = $this->createStub(YamlSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('data')->setRawValue($sequence, [$first, $second]);
+        new \ReflectionObject($sequence)->getProperty('yaml')->setValue($sequence, null);
+        $sequence->method(PropertyHook::get('data'))->willReturn([$first, $second]);
 
         $itemDumper = $this->createMock(NodeDumperInterface::class);
         $itemDumper->expects($this->exactly(2))
@@ -136,9 +136,8 @@ final class YamlSequenceDumperTest extends TestCase
     public function testDumpWritesAnEmptySequenceInFlowStyle(int $column, array $expectedChunks): void
     {
         $sequence = $this->createStub(YamlSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, null);
-        $reflection->getProperty('data')->setRawValue($sequence, []);
+        new \ReflectionObject($sequence)->getProperty('yaml')->setValue($sequence, null);
+        $sequence->method(PropertyHook::get('data'))->willReturn([]);
 
         $nodeDumpers = $this->createMock(NodeDumperCollection::class);
         $nodeDumpers->expects($this->never())->method('getDumper');
@@ -182,7 +181,7 @@ final class YamlSequenceDumperTest extends TestCase
         $reflection = new \ReflectionObject($sequence);
         $reflection->getProperty('yaml')->setValue($sequence, $yaml);
         $reflection->getProperty('wasChanged')->setValue($sequence, true);
-        $reflection->getProperty('data')->setRawValue($sequence, [$item]);
+        $sequence->method(PropertyHook::get('data'))->willReturn([$item]);
 
         $itemDumper = $this->createMock(NodeDumperInterface::class);
         $itemDumper->expects($this->once())
@@ -212,9 +211,8 @@ final class YamlSequenceDumperTest extends TestCase
         $item = $this->createStub(YamlSequenceItem::class);
 
         $sequence = $this->createStub(YamlSequence::class);
-        $reflection = new \ReflectionObject($sequence);
-        $reflection->getProperty('yaml')->setValue($sequence, $yaml);
-        $reflection->getProperty('data')->setRawValue($sequence, [$item]);
+        new \ReflectionObject($sequence)->getProperty('yaml')->setValue($sequence, $yaml);
+        $sequence->method(PropertyHook::get('data'))->willReturn([$item]);
 
         $itemDumper = $this->createMock(NodeDumperInterface::class);
         $itemDumper->expects($this->once())
@@ -244,7 +242,7 @@ final class YamlSequenceDumperTest extends TestCase
         new \ReflectionProperty(YamlNode::class, 'yaml')->setValue($sequence, null);
 
         $this->expectException(DumperException::class);
-        $this->expectExceptionMessage('YamlSequenceDumper requires the node dumper collection to be set.');
+        $this->expectExceptionMessageIs('YamlSequenceDumper requires the node dumper collection to be set.');
 
         iterator_to_array(new YamlSequenceDumper()->dump($sequence, new DumpOptions()), false);
     }

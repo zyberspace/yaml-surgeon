@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\LetterCase;
@@ -78,12 +79,11 @@ final class YamlBooleanDumperTest extends TestCase
     public function testDumpRegeneratesTheBoolean(bool $data, LetterCase $letterCase, string $expectedYaml): void
     {
         $node = $this->createStub(YamlBoolean::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, $data);
-        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat()->withLetterCase($letterCase));
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn($data);
+        $node->method(PropertyHook::get('format'))->willReturn(new BooleanFormat()->withLetterCase($letterCase));
 
         $this->assertSame(
             [$expectedYaml],
@@ -143,10 +143,10 @@ final class YamlBooleanDumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, $yaml);
         $reflection->getProperty('wasChanged')->setValue($node, true);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, true);
-        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat());
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn(true);
+        $node->method(PropertyHook::get('format'))->willReturn(new BooleanFormat());
 
         $this->assertSame(
             ['true'],
@@ -161,12 +161,11 @@ final class YamlBooleanDumperTest extends TestCase
         $yaml->expects($this->never())->method('lines');
 
         $node = $this->createStub(YamlBoolean::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, $yaml);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, true);
-        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat());
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, $yaml);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn(true);
+        $node->method(PropertyHook::get('format'))->willReturn(new BooleanFormat());
 
         $this->assertSame(
             ['true'],
@@ -178,12 +177,11 @@ final class YamlBooleanDumperTest extends TestCase
     public function testDumpLeavesTheCommentsToTheNodeAroundIt(): void
     {
         $node = $this->createStub(YamlBoolean::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(LineComment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(TrailingComment::class));
-        $reflection->getProperty('data')->setRawValue($node, true);
-        $reflection->getProperty('format')->setRawValue($node, new BooleanFormat());
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn($this->createStub(LineComment::class));
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($this->createStub(TrailingComment::class));
+        $node->method(PropertyHook::get('data'))->willReturn(true);
+        $node->method(PropertyHook::get('format'))->willReturn(new BooleanFormat());
 
         $this->assertSame(
             ['true'],
@@ -196,12 +194,10 @@ final class YamlBooleanDumperTest extends TestCase
     public function testDumpWritesABlockScalarThroughTheStringDumper(): void
     {
         $node = $this->createStub(YamlBoolean::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, true);
-        $reflection->getProperty('format')->setRawValue(
-            $node,
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn(true);
+        $node->method(PropertyHook::get('format'))->willReturn(
             new BooleanFormat()->withBlockScalar(new StringFormat()->asLiteral()),
         );
 

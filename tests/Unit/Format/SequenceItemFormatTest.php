@@ -100,7 +100,7 @@ final class SequenceItemFormatTest extends TestCase
     public function testEveryCountSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf('SequenceItemFormat $%s must not be negative.', $property));
+        $this->expectExceptionMessageIs(\sprintf('SequenceItemFormat $%s must not be negative.', $property));
 
         new SequenceItemFormat()->{$setter}(-1);
     }

@@ -41,7 +41,7 @@ final class YamlSequenceTest extends TestCase
     public function testInvalidDataThrowsError(mixed $data): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'YamlSequence data must be a non-associative array of YamlSequenceItem elements.',
         );
 
@@ -116,7 +116,7 @@ final class YamlSequenceTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlSequence indexes have to be integers.');
+        $this->expectExceptionMessageIs('YamlSequence indexes have to be integers.');
 
         isset($yamlSequence['foo']); // @phpstan-ignore expr.resultUnused, isset.offset
     }
@@ -145,7 +145,7 @@ final class YamlSequenceTest extends TestCase
         ], format: $this->createStub(BlockCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown index 2 in YamlSequence with 2 items.');
+        $this->expectExceptionMessageIs('Unknown index 2 in YamlSequence with 2 items.');
 
         $yamlSequence[2]; // @phpstan-ignore expr.resultUnused
     }
@@ -201,7 +201,7 @@ final class YamlSequenceTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown index 1 in YamlSequence with 1 items.');
+        $this->expectExceptionMessageIs('Unknown index 1 in YamlSequence with 1 items.');
 
         $yamlSequence[1] = $this->createStub(YamlNode::class); // @phpstan-ignore offsetAssign.valueType
     }
@@ -211,7 +211,7 @@ final class YamlSequenceTest extends TestCase
         $yamlSequence = new YamlSequence(format: $this->createStub(BlockCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlSequence only allows YamlNodes as value.');
+        $this->expectExceptionMessageIs('YamlSequence only allows YamlNodes as value.');
 
         $yamlSequence[] = 'foo'; // @phpstan-ignore offsetAssign.valueType
     }
@@ -224,7 +224,7 @@ final class YamlSequenceTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unknown index 3 in YamlSequence with 1 items.');
+        $this->expectExceptionMessageIs('Unknown index 3 in YamlSequence with 1 items.');
 
         unset($yamlSequence[3]);
     }
@@ -344,7 +344,7 @@ final class YamlSequenceTest extends TestCase
         $node = new YamlSequence(format: $this->createStub(BlockCollectionFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlSequence format must be a BlockCollectionFormat.');
+        $this->expectExceptionMessageIs('YamlSequence format must be a BlockCollectionFormat.');
 
         $node->format = new \stdClass();
     }

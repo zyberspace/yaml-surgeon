@@ -83,7 +83,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $this->assertSame(['foo', $yamlString], $yamlMappingKeyValuePair->data);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage($errorMessage);
+        $this->expectExceptionMessageIs($errorMessage);
 
         $yamlMappingKeyValuePair->data = $data;
     }
@@ -647,7 +647,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlMappingKeyValuePair format must be a MappingKeyValuePairFormat.');
+        $this->expectExceptionMessageIs('YamlMappingKeyValuePair format must be a MappingKeyValuePairFormat.');
 
         $node->format = new \stdClass();
     }
@@ -687,9 +687,8 @@ final class YamlMappingKeyValuePairTest extends TestCase
     {
         $keyAlias = $this->createStub(YamlAlias::class);
         $keyAlias->method(PropertyHook::get('dataOnly'))->willReturn($referencedData);
-        $reflection = new \ReflectionObject($keyAlias);
-        $reflection->getProperty('name')->setRawValue($keyAlias, 'base');
-        $reflection->getProperty('yaml')->setValue($keyAlias, null);
+        $keyAlias->method(PropertyHook::get('name'))->willReturn('base');
+        new \ReflectionObject($keyAlias)->getProperty('yaml')->setValue($keyAlias, null);
         $pair = new YamlMappingKeyValuePair(
             $keyAlias,
             $this->createStub(YamlNode::class),
@@ -697,7 +696,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
         );
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'Can not use alias "*base" as a mapping key. A key has to be a string or an integer.',
         );
 
@@ -814,7 +813,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
     public function testAnAliasKeyWithAKeyTagThrows(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlMappingKeyValuePair key can not carry a tag when it is an alias.');
+        $this->expectExceptionMessageIs('YamlMappingKeyValuePair key can not carry a tag when it is an alias.');
 
         new YamlMappingKeyValuePair(
             $this->createStub(YamlAlias::class),
@@ -832,7 +831,7 @@ final class YamlMappingKeyValuePairTest extends TestCase
         );
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlMappingKeyValuePair key can not carry a tag when it is an alias.');
+        $this->expectExceptionMessageIs('YamlMappingKeyValuePair key can not carry a tag when it is an alias.');
 
         $pair->keyTag = new Tag('!!str');
     }

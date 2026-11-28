@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\NumberSign;
@@ -1128,7 +1129,11 @@ final class YamlNumberParserTest extends TestCase
         $parser = new YamlNumberParser();
 
         $this->expectException(ParserException::class);
-        $this->expectExceptionMessage('Can not parse "This is a string" as a number.');
+        $this->expectExceptionMessageIs(<<<'MESSAGE'
+            Can not parse "This is a string" as a number.
+            """
+            This is a string"""
+            MESSAGE);
 
         $parser->parse($this->createYaml('This is a string'));
     }
@@ -1240,11 +1245,10 @@ final class YamlNumberParserTest extends TestCase
     {
         $format = new StringFormat()->asLiteral();
         $blockScalar = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($blockScalar);
-        $reflection->getProperty('data')->setRawValue($blockScalar, "1.5\n");
-        $reflection->getProperty('lineComment')->setRawValue($blockScalar, null);
-        $reflection->getProperty('trailingComment')->setRawValue($blockScalar, null);
-        $reflection->getProperty('format')->setRawValue($blockScalar, $format);
+        $blockScalar->method(PropertyHook::get('data'))->willReturn("1.5\n");
+        $blockScalar->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $blockScalar->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $blockScalar->method(PropertyHook::get('format'))->willReturn($format);
 
         $stringParser = $this->createStub(NodeParserInterface::class);
         $stringParser->method('parse')->willReturn($blockScalar);

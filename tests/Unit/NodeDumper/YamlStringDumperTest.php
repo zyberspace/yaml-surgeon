@@ -7,6 +7,7 @@ namespace YamlSurgeon\Tests\Unit\NodeDumper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\ChompingIndicator;
@@ -69,12 +70,11 @@ final class YamlStringDumperTest extends TestCase
     public function testDumpRegeneratesTheString(StringFormat $format, string $data, string $expectedYaml): void
     {
         $node = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, $data);
-        $reflection->getProperty('format')->setRawValue($node, $format);
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn($data);
+        $node->method(PropertyHook::get('format'))->willReturn($format);
 
         $this->assertSame(
             [$expectedYaml],
@@ -242,13 +242,10 @@ final class YamlStringDumperTest extends TestCase
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('yaml')->setValue($node, $yaml);
         $reflection->getProperty('wasChanged')->setValue($node, true);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, 'foo');
-        $reflection->getProperty('format')->setRawValue(
-            $node,
-            new StringFormat(),
-        );
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn('foo');
+        $node->method(PropertyHook::get('format'))->willReturn(new StringFormat());
 
         $this->assertSame(
             ['foo'],
@@ -263,15 +260,11 @@ final class YamlStringDumperTest extends TestCase
         $yaml->expects($this->never())->method('lines');
 
         $node = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, $yaml);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, 'foo');
-        $reflection->getProperty('format')->setRawValue(
-            $node,
-            new StringFormat(),
-        );
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, $yaml);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn('foo');
+        $node->method(PropertyHook::get('format'))->willReturn(new StringFormat());
 
         $this->assertSame(
             ['foo'],
@@ -283,15 +276,11 @@ final class YamlStringDumperTest extends TestCase
     public function testDumpLeavesTheCommentsToTheNodeAroundIt(): void
     {
         $node = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, $this->createStub(LineComment::class));
-        $reflection->getProperty('trailingComment')->setRawValue($node, $this->createStub(TrailingComment::class));
-        $reflection->getProperty('data')->setRawValue($node, 'foo');
-        $reflection->getProperty('format')->setRawValue(
-            $node,
-            new StringFormat(),
-        );
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn($this->createStub(LineComment::class));
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($this->createStub(TrailingComment::class));
+        $node->method(PropertyHook::get('data'))->willReturn('foo');
+        $node->method(PropertyHook::get('format'))->willReturn(new StringFormat());
 
         $this->assertSame(
             ['foo'],
@@ -310,16 +299,11 @@ final class YamlStringDumperTest extends TestCase
         $reflection->getProperty('leadingSpaces')->setRawValue($comment, 1);
 
         $node = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, $comment);
-        $reflection->getProperty('data')->setRawValue($node, "x\n");
-        $reflection->getProperty('format')->setRawValue(
-            $node,
-            new StringFormat()
-                ->asLiteral()
-                ->withChomping(ChompingIndicator::CLIP)
-                ->withBodyIndentation(2),
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn($comment);
+        $node->method(PropertyHook::get('data'))->willReturn("x\n");
+        $node->method(PropertyHook::get('format'))->willReturn(
+            new StringFormat()->asLiteral()->withChomping(ChompingIndicator::CLIP)->withBodyIndentation(2),
         );
 
         $this->assertSame(
@@ -336,12 +320,11 @@ final class YamlStringDumperTest extends TestCase
         string $expectedYaml,
     ): void {
         $node = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, $data);
-        $reflection->getProperty('format')->setRawValue($node, $format);
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn($data);
+        $node->method(PropertyHook::get('format'))->willReturn($format);
 
         $this->assertSame(
             [$expectedYaml],
@@ -403,12 +386,11 @@ final class YamlStringDumperTest extends TestCase
         array $expectedChunks,
     ): void {
         $node = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, $data);
-        $reflection->getProperty('format')->setRawValue($node, $format);
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn($data);
+        $node->method(PropertyHook::get('format'))->willReturn($format);
 
         $this->assertSame(
             $expectedChunks,
@@ -704,12 +686,11 @@ final class YamlStringDumperTest extends TestCase
         string $expectedYaml,
     ): void {
         $node = $this->createStub(YamlString::class);
-        $reflection = new \ReflectionObject($node);
-        $reflection->getProperty('yaml')->setValue($node, null);
-        $reflection->getProperty('lineComment')->setRawValue($node, null);
-        $reflection->getProperty('trailingComment')->setRawValue($node, null);
-        $reflection->getProperty('data')->setRawValue($node, $data);
-        $reflection->getProperty('format')->setRawValue($node, $format);
+        new \ReflectionObject($node)->getProperty('yaml')->setValue($node, null);
+        $node->method(PropertyHook::get('lineComment'))->willReturn(null);
+        $node->method(PropertyHook::get('trailingComment'))->willReturn(null);
+        $node->method(PropertyHook::get('data'))->willReturn($data);
+        $node->method(PropertyHook::get('format'))->willReturn($format);
 
         $this->assertSame(
             [$expectedYaml],

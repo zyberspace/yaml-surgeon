@@ -6,6 +6,7 @@ namespace YamlSurgeon\Tests\Unit\NodeParser;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\MockObject\Runtime\PropertyHook;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Node\Anchor;
@@ -67,7 +68,7 @@ final class YamlMappingMergeKeyParserTest extends TestCase
     public function testParseCreatesAMergeKeyThatHandsItsCommentsToTheValue(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, '<<');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('<<');
         $stringParser = $this->createStub(YamlStringParser::class);
         $stringParser->method('supports')->willReturn(true);
         $stringParser->method('parse')->willReturn($keyNode);
@@ -110,7 +111,7 @@ final class YamlMappingMergeKeyParserTest extends TestCase
     public function testParseKeepsTheAnchorOnTheValue(): void
     {
         $keyNode = $this->createStub(YamlString::class);
-        new \ReflectionObject($keyNode)->getProperty('data')->setRawValue($keyNode, '<<');
+        $keyNode->method(PropertyHook::get('data'))->willReturn('<<');
         $stringParser = $this->createStub(YamlStringParser::class);
         $stringParser->method('supports')->willReturn(true);
         $stringParser->method('parse')->willReturn($keyNode);

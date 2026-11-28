@@ -98,7 +98,7 @@ final class LineCommentTest extends TestCase
         $comment = new LineComment('c')->asLineStart();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'LineComment $indentation must be 0 when the comment is at the start of its line.',
         );
 
@@ -143,7 +143,7 @@ final class LineCommentTest extends TestCase
         $comment = new LineComment("a\nb");
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('LineComment $blankLines must not hold a negative number.');
+        $this->expectExceptionMessageIs('LineComment $blankLines must not hold a negative number.');
 
         $comment->withBlankLines([0 => 1, 1 => -1]);
     }

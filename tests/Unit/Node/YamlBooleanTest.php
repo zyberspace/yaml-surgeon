@@ -45,7 +45,7 @@ final class YamlBooleanTest extends TestCase
         $yamlBoolean = new YamlBoolean(true, format: $this->createStub(BooleanFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlBoolean data must be a boolean.');
+        $this->expectExceptionMessageIs('YamlBoolean data must be a boolean.');
 
         $yamlBoolean->data = $nonBooleanValue;
     }
@@ -110,7 +110,7 @@ final class YamlBooleanTest extends TestCase
         $node = new YamlBoolean(true, format: $this->createStub(BooleanFormat::class));
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('YamlBoolean format must be a BooleanFormat.');
+        $this->expectExceptionMessageIs('YamlBoolean format must be a BooleanFormat.');
 
         $node->format = new \stdClass();
     }

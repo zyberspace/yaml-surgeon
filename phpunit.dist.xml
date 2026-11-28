@@ -5,7 +5,7 @@
          colors="true"
          bootstrap="vendor/autoload.php"
          cacheDirectory="quality/.phpunit.cache"
-         executionOrder="depends,defects"
+         executionOrder="defects"
          requireCoverageMetadata="true"
          beStrictAboutCoverageMetadata="true"
          beStrictAboutOutputDuringTests="true"

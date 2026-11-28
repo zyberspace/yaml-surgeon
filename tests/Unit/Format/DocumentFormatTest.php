@@ -125,7 +125,7 @@ final class DocumentFormatTest extends TestCase
     public function testEveryCountSetterGuardsAgainstANegativeNumber(string $setter, string $property): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(\sprintf('DocumentFormat $%s must not be negative.', $property));
+        $this->expectExceptionMessageIs(\sprintf('DocumentFormat $%s must not be negative.', $property));
 
         new DocumentFormat()->{$setter}(-1);
     }
@@ -245,7 +245,7 @@ final class DocumentFormatTest extends TestCase
     public function testWithRootNodeCommentPlacementGuardsAgainstInFrontOfEntry(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIs(
             'DocumentFormat $rootNodeCommentPlacement must not be IN_FRONT_OF_ENTRY. A document has no entry.',
         );
 
