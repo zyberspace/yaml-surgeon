@@ -164,6 +164,12 @@ class YamlMappingKeyValuePair extends YamlNode
         // Only a new key gets a new key type. The setter of the key tag fits it for a new tag.
         if ($oldData === null || $oldData[0] !== $newData[0]) {
             $format = $this->format->withKeyType($this->findFittingKeyType($newData[0]));
+
+            // YAML 1.2.2 reads a colon right behind an alias as part of its name
+            if ($newData[0] instanceof YamlAlias && $format->spacesBeforeColon === 0) {
+                $format = $format->withSpacesBeforeColon(1);
+            }
+
             new \ReflectionProperty($this, 'format')->setRawValue($this, $format);
         }
     }

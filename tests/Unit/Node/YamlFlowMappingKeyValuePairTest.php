@@ -1075,4 +1075,65 @@ final class YamlFlowMappingKeyValuePairTest extends TestCase
         $this->assertNull($pair->keyAnchor, 'The pair should hold no key anchor.');
         $this->assertTrue($pair->wasChanged, 'Setting the key anchor marks the pair as changed.');
     }
+
+    #[DataProvider('provideANewAliasAsKeyGetsASpaceInFrontOfTheColonCases')]
+    public function testANewAliasAsKeyGetsASpaceInFrontOfTheColon(
+        FlowMappingKeyValuePairFormat $format,
+        ?int $expectedSpacesBeforeColon,
+    ): void {
+        $pair = new YamlFlowMappingKeyValuePair(
+            'base',
+            $this->createStub(YamlNode::class),
+            format: $format,
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->keyAlias = $this->createStub(YamlAlias::class);
+
+        $this->assertSame(
+            $expectedSpacesBeforeColon,
+            $pair->format->spacesBeforeColon,
+            'YAML 1.2.2 reads a colon right behind an alias as part of its name.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{format: FlowMappingKeyValuePairFormat, expectedSpacesBeforeColon: ?int}>
+     */
+    public static function provideANewAliasAsKeyGetsASpaceInFrontOfTheColonCases(): iterable
+    {
+        yield 'usual spacing, which glues the colon to the key' => [
+            'format' => new FlowMappingKeyValuePairFormat(),
+            'expectedSpacesBeforeColon' => 1,
+        ];
+
+        yield 'colon glued to the key' => [
+            'format' => new FlowMappingKeyValuePairFormat()->withSpacesBeforeColon(0),
+            'expectedSpacesBeforeColon' => 1,
+        ];
+
+        yield 'two spaces on record' => [
+            'format' => new FlowMappingKeyValuePairFormat()->withSpacesBeforeColon(2),
+            'expectedSpacesBeforeColon' => 2,
+        ];
+
+        yield 'colon on the line below the key' => [
+            'format' => new FlowMappingKeyValuePairFormat()->withLineBreaksBeforeColon(1),
+            'expectedSpacesBeforeColon' => null,
+        ];
+    }
+
+    public function testANewValueKeepsTheColonGluedToAnAliasAsKey(): void
+    {
+        $pair = new YamlFlowMappingKeyValuePair(
+            $this->createStub(YamlAlias::class),
+            $this->createStub(YamlNode::class),
+            format: new FlowMappingKeyValuePairFormat(),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->value = $this->createStub(YamlNode::class);
+
+        $this->assertNull($pair->format->spacesBeforeColon, 'The pair should keep the colon as it was written.');
+    }
 }

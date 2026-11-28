@@ -853,4 +853,55 @@ final class YamlMappingKeyValuePairTest extends TestCase
         $this->assertSame($keyAlias, $pair->keyAlias, 'The alias should stay in place of the key.');
         $this->assertTrue($pair->wasChanged, 'Setting the key tag marks the pair as changed.');
     }
+
+    #[DataProvider('provideANewAliasAsKeyGetsASpaceInFrontOfTheColonCases')]
+    public function testANewAliasAsKeyGetsASpaceInFrontOfTheColon(
+        int $spacesBeforeColon,
+        int $expectedSpacesBeforeColon,
+    ): void {
+        $pair = new YamlMappingKeyValuePair(
+            'base',
+            $this->createStub(YamlNode::class),
+            format: new MappingKeyValuePairFormat()->withSpacesBeforeColon($spacesBeforeColon),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->keyAlias = $this->createStub(YamlAlias::class);
+
+        $this->assertSame(
+            $expectedSpacesBeforeColon,
+            $pair->format->spacesBeforeColon,
+            'YAML 1.2.2 reads a colon right behind an alias as part of its name.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{spacesBeforeColon: int, expectedSpacesBeforeColon: int}>
+     */
+    public static function provideANewAliasAsKeyGetsASpaceInFrontOfTheColonCases(): iterable
+    {
+        yield 'colon glued to the key' => [
+            'spacesBeforeColon' => 0,
+            'expectedSpacesBeforeColon' => 1,
+        ];
+
+        yield 'two spaces on record' => [
+            'spacesBeforeColon' => 2,
+            'expectedSpacesBeforeColon' => 2,
+        ];
+    }
+
+    public function testANewValueKeepsTheColonGluedToAnAliasAsKey(): void
+    {
+        $pair = new YamlMappingKeyValuePair(
+            $this->createStub(YamlAlias::class),
+            $this->createStub(YamlNode::class),
+            format: new MappingKeyValuePairFormat(),
+            yaml: $this->createStub(YamlReference::class),
+        );
+
+        $pair->value = $this->createStub(YamlNode::class);
+
+        $this->assertSame(0, $pair->format->spacesBeforeColon, 'The pair should keep the colon as it was written.');
+    }
 }
