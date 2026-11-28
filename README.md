@@ -194,20 +194,22 @@ the next doc page at the end of each page.
 Otherwise, jump straight to the pages you need:
 
 - [Reading YAML](docs/01-reading.md): Parse a file or a string and read its values.
-- [Editing YAML](docs/02-editing.md): Change, add, remove and rename values, and create new nodes.
+- [Editing YAML](docs/02-editing.md): Change, add and remove values, rename keys and create new nodes.
 - [Writing YAML](docs/03-writing.md): Save your changes to a file or get them as a string.
 - [Comments](docs/04-comments.md): Read, change, add and remove comments.
-- [Anchors, Aliases and Tags](docs/05-anchors-and-tags.md): Work with `&anchors`, `*aliases`, merge keys and `!tags`.
-- [Formatting](docs/06-formatting.md): Choose the style of new and changed YAML nodes.
-- [How to Edit the Front Matter of a Markdown File](docs/07-front-matter.md): See how YAML Surgeon allows you to edit
-  the YAML at the top of a Markdown file. The format many static page builders use.
+- [Anchors, Aliases and Tags](docs/05-anchors-and-tags.md): Read and change `&anchors`, `*aliases`, merge keys and
+  `!tags`.
+- [Formatting](docs/06-formatting.md): Choose how YAML Surgeon writes a new or changed value, such as its quotes or
+  its indentation.
+- [How to Edit the Front Matter of a Markdown File](docs/07-front-matter.md): Change the YAML at the top of a
+  Markdown file, where static site generators read the title and date of a page.
 - [Supported YAML](docs/08-yaml-support.md): Check which YAML version YAML Surgeon reads and where it differs from
   `symfony/yaml`.
 
 ### Internals
 
-If you are interested in the internals, these pages explain how the code of the parser and the dumper works. You don't
-need them to use the library.
+These pages explain how the parser and the dumper work, for anyone who wants to change them. You don't need them to
+use the library.
 
 - [How YAML Surgeon Works](docs/internals/01-architecture.md): See how the parser turns a file into nodes that remember
   their source bytes, and how the dumper copies every unchanged node from those bytes.
