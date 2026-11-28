@@ -10,7 +10,8 @@
 5. [Editing the Document](#editing-the-document)
 6. [Where the Parser Reads an Anchor](#where-the-parser-reads-an-anchor)
 7. [Nodes That Contain Themselves](#nodes-that-contain-themselves)
-8. [Learn More](#learn-more)
+8. [Chains of Aliases](#chains-of-aliases)
+9. [Learn More](#learn-more)
 
 An alias such as `*shared-limits` points to the node that has the anchor `&shared-limits`. YAML Surgeon parses a
 child node only when you first read it. Until then, the child is a
@@ -308,9 +309,40 @@ a graph and not a tree (section 3.2.2.2: *"a node may appear in more than one co
 the flow sequence and goes no deeper, so resolving an alias needs no check for cycles.
 
 `dataOnly` is the one property that can't show a cycle, because it builds plain PHP arrays. While
-`YamlAlias::$dataOnly` reads through an alias, it sets a flag on that alias. When it reaches the same alias again, it
-throws `Circular reference detected for alias "*x".` Every cycle goes through at least one alias, and following the
-cycle reaches that same alias object again. So one flag per alias finds every cycle.
+`YamlAlias::$dataOnly` builds the value of an alias, it sets a flag on that alias. When it reaches the same alias
+again, it throws `Circular reference detected for alias "*x".` Every cycle goes through at least one alias, and
+following the cycle reaches that same alias object again. So one flag per alias finds every cycle.
+
+## Chains of Aliases
+
+In this chain, each anchored sequence holds two aliases of the sequence above it:
+
+```yaml
+a0: &a0 [x]
+a1: &a1 [*a0, *a0]
+a2: &a2 [*a1, *a1]
+a3: &a3 [*a2, *a2]
+```
+
+The plain value of `a3` holds eight copies of `[x]`, and each further line doubles that number. If every alias built
+its value again on each read, `dataOnly` would double the work and the memory with each line too, and a chain of 20
+lines would need more than 256 MB.
+
+`YamlAlias::$dataOnly` builds the plain value of its anchored node once and keeps it. The alias keeps the value as
+long as it resolves its anchor in the same document and revision, so after any edit of the document, the next read
+builds the value again (see [Editing the Document](#editing-the-document)).
+
+An anchored node still builds its value once for each alias that points to it. But when the aliases in `a2` build the
+value of `a1`, the aliases in `a1` return the values they kept for `a0`. So the build of `a1` reads its two entries
+and nothing below them. PHP copies an array only when code writes to it, so a parent array holds the kept array
+itself and not a copy. The work and the memory grow by a fixed amount with each line.
+
+A merge key gets the kept values too. `MergeKeyTrait::$dataOnly` reads each alias in the value of the merge key, as
+in `<<: *a1` or `<<: [*a0, *a1]`, through `$alias->dataOnly`. For a collection written in place, as in
+`<<: {cpu: 2}`, it reads the collection's own `dataOnly`.
+
+The alias keeps its value only after the build has finished. A cycle reaches the same alias again before that, while
+the flag from [Nodes That Contain Themselves](#nodes-that-contain-themselves) is still set, so `dataOnly` still throws.
 
 ## Learn More
 

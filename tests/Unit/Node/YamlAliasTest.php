@@ -450,6 +450,91 @@ final class YamlAliasTest extends TestCase
         $this->assertSame('value', $alias->dataOnly, 'An alias reads as the node it points at.');
     }
 
+    public function testDataOnlyIsBuiltOnceForEachRevisionOfTheDocument(): void
+    {
+        $anchoredNode = new class(null, new \stdClass()) extends YamlNode {
+            public int $reads = 0;
+
+            public mixed $dataOnly {
+                get {
+                    $this->reads++;
+
+                    return ['x'];
+                }
+            }
+
+            protected function guardData(mixed $data): void
+            {
+                // The node guards are tested in YamlNodeTest
+            }
+
+            protected function guardFormat(object $format): void
+            {
+            }
+        };
+
+        $document = $this->createStub(YamlDocument::class);
+        $document->method('findAnchoredNode')->willReturn($anchoredNode);
+
+        $alias = new YamlAlias('base', parent: $document);
+        $alias->dataOnly; // @phpstan-ignore expr.resultUnused
+        $alias->dataOnly; // @phpstan-ignore expr.resultUnused
+
+        $this->assertSame(1, $anchoredNode->reads, 'An unchanged document should hand out the array built before.');
+
+        new \ReflectionProperty(YamlDocument::class, 'revision')->setValue($document, 1);
+        $alias->dataOnly; // @phpstan-ignore expr.resultUnused
+
+        $this->assertSame(2, $anchoredNode->reads, 'A change to the document should build the array again.');
+    }
+
+    public function testDataOnlyIsBuiltAgainInAnotherDocument(): void
+    {
+        $firstNode = new class('first', new \stdClass()) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+                // The node guards are tested in YamlNodeTest
+            }
+
+            protected function guardFormat(object $format): void
+            {
+            }
+        };
+        $secondNode = new class('second', new \stdClass()) extends YamlNode {
+            public mixed $dataOnly {
+                get => $this->data;
+            }
+
+            protected function guardData(mixed $data): void
+            {
+                // The node guards are tested in YamlNodeTest
+            }
+
+            protected function guardFormat(object $format): void
+            {
+            }
+        };
+
+        $firstDocument = $this->createStub(YamlDocument::class);
+        $firstDocument->method('findAnchoredNode')->willReturn($firstNode);
+        $secondDocument = $this->createStub(YamlDocument::class);
+        $secondDocument->method('findAnchoredNode')->willReturn($secondNode);
+
+        $alias = new YamlAlias('base', parent: $firstDocument);
+        $alias->dataOnly; // @phpstan-ignore expr.resultUnused
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($alias, $secondDocument);
+
+        $this->assertSame(
+            'second',
+            $alias->dataOnly,
+            'Another document at the same revision should not hand out the array of the first one.',
+        );
+    }
+
     public function testDataOnlyThrowsOnACycle(): void
     {
         // `a: &x [*x]` is a legal representation graph, but no plain PHP value can hold one

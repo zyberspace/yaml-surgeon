@@ -385,6 +385,45 @@ final class YamlMappingMergeKeyTest extends TestCase
         );
     }
 
+    public function testDataOnlyReadsAnAliasedCollectionThroughItsAlias(): void
+    {
+        $collection = $this->createMock(YamlMapping::class);
+        $collection->expects($this->never())->method(PropertyHook::get('dataOnly'));
+        $alias = $this->createMock(YamlAlias::class);
+        $alias->method(PropertyHook::get('data'))->willReturn($collection);
+        $alias->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['x' => 1]);
+
+        $mergeKey = new YamlMappingMergeKey($alias);
+
+        $this->assertSame(
+            ['x' => 1],
+            $mergeKey->dataOnly,
+            'The merge should take the array the alias built, so the aliases of an anchor share it.',
+        );
+    }
+
+    public function testDataOnlyReadsTheAliasesInAListThroughThemAndTheOtherCollectionsDirectly(): void
+    {
+        $aliasedCollection = $this->createMock(YamlMapping::class);
+        $aliasedCollection->expects($this->never())->method(PropertyHook::get('dataOnly'));
+        $alias = $this->createMock(YamlAlias::class);
+        $alias->method(PropertyHook::get('data'))->willReturn($aliasedCollection);
+        $alias->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['x' => 1]);
+        $collection = $this->createMock(YamlFlowMapping::class);
+        $collection->expects($this->once())->method(PropertyHook::get('dataOnly'))->willReturn(['y' => 2]);
+
+        $value = $this->createStub(YamlSequence::class);
+        $value->method('getIterator')->willReturn(new \ArrayIterator([$alias, $collection]));
+
+        $mergeKey = new YamlMappingMergeKey($value);
+
+        $this->assertSame(
+            ['x' => 1, 'y' => 2],
+            $mergeKey->dataOnly,
+            'An alias in the list should hand over its own array, and a collection written in place its data.',
+        );
+    }
+
     public function testSettingTheValueMakesTheNodeItsParent(): void
     {
         $node = new YamlMappingMergeKey($this->createStub(YamlNode::class));

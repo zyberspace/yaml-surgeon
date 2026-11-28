@@ -78,8 +78,20 @@ class YamlAlias extends YamlNode implements \ArrayAccess
         }
     }
 
+    /**
+     * Holds the plain PHP value of the anchored node. The alias builds it once for each revision of its document and
+     * returns the same array after that, so the aliases in a chain share their arrays instead of copying them.
+     */
     public mixed $dataOnly {
         get {
+            $anchoredNode = $this->data;
+            if (
+                $this->dataOnlyDocument === $this->resolvedForDocument
+                && $this->dataOnlyRevision === $this->resolvedForDocumentRevision
+            ) {
+                return $this->builtDataOnly;
+            }
+
             // During data only reads, aliases are only allowed to be read once. Otherwise, we have a circular
             // reference, which is not resolvable with plain PHP arrays.
             if ($this->dataOnlyAlreadyPassedOnce) {
@@ -92,10 +104,14 @@ class YamlAlias extends YamlNode implements \ArrayAccess
             $this->dataOnlyAlreadyPassedOnce = true;
 
             try {
-                return $this->data->dataOnly;
+                $this->builtDataOnly = $anchoredNode->dataOnly;
             } finally {
                 $this->dataOnlyAlreadyPassedOnce = false;
             }
+            $this->dataOnlyDocument = $this->resolvedForDocument;
+            $this->dataOnlyRevision = $this->resolvedForDocumentRevision;
+
+            return $this->builtDataOnly;
         }
     }
 
@@ -104,6 +120,12 @@ class YamlAlias extends YamlNode implements \ArrayAccess
     private int $resolvedForDocumentRevision = 0;
 
     private bool $dataOnlyAlreadyPassedOnce = false;
+
+    private mixed $builtDataOnly = null;
+
+    private ?YamlDocument $dataOnlyDocument = null;
+
+    private int $dataOnlyRevision = 0;
 
     /**
      * @param null|YamlNode<mixed> $parent

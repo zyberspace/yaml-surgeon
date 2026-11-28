@@ -60,9 +60,20 @@ trait MergeKeyTrait
      */
     public array $dataOnly {
         get {
+            $collections = $this->mergedCollections;
+
+            // An alias returns the array it built before, so the merges in a chain share their arrays
+            $sources = [$this->value];
+            if ($this->value instanceof YamlSequence || $this->value instanceof YamlFlowSequence) {
+                $sources = [...$this->value];
+            }
+
             $data = [];
-            foreach ($this->mergedCollections as $collection) {
-                $data += $collection->dataOnly;
+            foreach ($sources as $index => $source) {
+                // $mergedCollections refused an alias of anything but a collection
+                /** @var array<int|string, mixed> $collectionData */
+                $collectionData = $source instanceof YamlAlias ? $source->dataOnly : $collections[$index]->dataOnly;
+                $data += $collectionData;
             }
 
             return $data;
