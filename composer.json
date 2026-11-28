@@ -3,12 +3,25 @@
     "description": "Update YAML files while preserving comments, references and formatting.",
     "license": "MIT",
     "type": "library",
+    "keywords": [
+        "yaml",
+        "parser",
+        "round-trip",
+        "comments",
+        "front-matter"
+    ],
     "authors": [
         {
             "name": "Eric Enold",
             "email": "zyberspace@ericenold.de"
         }
     ],
+    "support": {
+        "issues": "https://github.com/zyberspace/yaml-surgeon/issues",
+        "forum": "https://github.com/zyberspace/yaml-surgeon/discussions",
+        "docs": "https://github.com/zyberspace/yaml-surgeon/tree/main/docs",
+        "security": "https://github.com/zyberspace/yaml-surgeon/security/policy"
+    },
     "require": {
         "php": "^8.5",
         "ext-mbstring": "*"
