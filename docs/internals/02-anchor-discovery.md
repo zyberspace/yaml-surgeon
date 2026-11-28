@@ -121,19 +121,18 @@ changed node and into a node you built in code, whatever their possible names sa
 
 ## Walking the Document
 
-When the index has no list for a name yet, `discoverAnchors()` walks through the root node. For every child of a
-collection it reaches, the walk does two things in this order:
+When the index has no list for a name yet, `discoverAnchors()` walks the document from the root node down. For every
+child of a collection it reaches, the walk does two things in this order:
 
 1. It reads `$child->anchor`. If the anchor has the name it searches for, it adds the child and its path to the front
    of the list.
-2. It goes into the child only when the child implements `PossibleAnchorsInterface` and its `possibleAnchors`
-   contain the name. A child that was changed or that you built in code passes this check whatever its
-   `possibleAnchors` say.
+2. It goes into the child only when the child is a collection and its `possibleAnchors` contain the name. A
+   collection that was changed or that you built in code passes this check whatever its `possibleAnchors` say.
 
 The walk makes both checks on a lazy proxy without parsing it. `createLazyYamlNode()` sets `anchor`,
-`possibleAnchors`, `wasChanged` and `yaml` on the proxy in advance, and `instanceof` never parses a proxy. To go into
-a child, the walk reads the entries in its `data`, and that parses it. A child that fails the second check stays a
-proxy.
+`possibleAnchors`, `wasChanged` and `yaml` on the proxy in advance, and the walk checks for a collection with
+`instanceof`, which never parses a proxy. To go into a child, the walk reads the entries in its `data`, and that
+parses it. A child that fails the second check stays a proxy.
 
 The walk reads the anchor of each value and never looks for one on a key/value pair or a sequence item. It takes the
 value from each pair or item, because the anchor belongs to the value. In the example, `&shared-limits` belongs to the
@@ -146,11 +145,18 @@ the key, with the path of the pair. So when the key and the value of one pair ha
 the pair gets the value. An alias as the value of the pair has the same path as the key and gets the key, so
 `{&x a: *x}` reads as `{a: a}`.
 
-The root node has no possible names. It holds the whole document, so its list would contain every anchor in the
-file. The walk always goes into the root node, but first it reads the anchor of the root node itself. The root node
-takes an anchor on any line, as in `--- &defaults` or `&defaults` above the first key. Its path is `[]`, so it
-contains every alias in the document and comes before each of them. It goes into the list first, and every later
-match goes in front of it.
+The walk makes the same two checks on the root node before any child. The root node takes an anchor on any line, as
+in `--- &defaults` or `&defaults` above the first key. Its path is `[]`, so it contains every alias in the document
+and comes before each of them. A matching root node goes into the list first, and every later match goes in front of
+it.
+
+Then the walk checks the possible names of the root node. `YamlDocumentParser` gives the root node every possible name
+in the document. So in a document you haven't edited, a lookup for a name that never follows an `&` stops at the root
+node and reads none of its entries.
+
+A block collection hands each entry the possible names of the entry's own block. A flow collection splits its entries
+without `BlockParser`, so it hands its own possible names to every entry. In `[[&x 1], *x]`, the inner sequence
+`[&x 1]` gets the possible names of the root node. So the walk goes into it, and `*x` reads `1`.
 
 The walk needs no guard against a second walk or a half-parsed node. It never meets a node that is half-parsed,
 because the `parse()` method of a collection only creates lazy children and never reads one. It also never starts a
@@ -181,17 +187,17 @@ walk. At that point all other values are still proxies:
 
 ```text
 YamlDocument ■                            anchors['shared-limits'] not set, walk
-└─ root node ■                            entered unconditionally
-   ├─ x-defaults ○    &base               pa [base]           skip
-   ├─ services ●      -                   pa [shared-limits]  descend
-   │  ├─ web ●        -                   pa [shared-limits]  descend
-   │  │  └─ limits ●  &shared-limits      pa [shared-limits]  add, descend
-   │  │     └─ cpu ○  -                   -                   skip
-   │  └─ api ●        -                   pa [shared-limits]  descend
-   │     ├─ limits ●  &shared-limits      pa [shared-limits]  add, descend
-   │     │  └─ cpu ○  -                   -                   skip
-   │     └─ ports ○   -                   pa []               skip
-   └─ use ■           -                   -                   skip
+└─ root node ■        -                   pa [base, shared-limits]  descend
+   ├─ x-defaults ○    &base               pa [base]                 skip
+   ├─ services ●      -                   pa [shared-limits]        descend
+   │  ├─ web ●        -                   pa [shared-limits]        descend
+   │  │  └─ limits ●  &shared-limits      pa [shared-limits]        add, descend
+   │  │     └─ cpu ○  -                   -                         skip
+   │  └─ api ●        -                   pa [shared-limits]        descend
+   │     ├─ limits ●  &shared-limits      pa [shared-limits]        add, descend
+   │     │  └─ cpu ○  -                   -                         skip
+   │     └─ ports ○   -                   pa []                     skip
+   └─ use ■           -                   -                         skip
 
 anchors['shared-limits'] = [api.limits [1, 1, 0], web.limits [1, 0, 0]]
 [1, 1, 0] before [2]?  yes, return api.limits
@@ -217,16 +223,16 @@ The walk treats a parsed node the same way as a proxy. Suppose you read `$docume
 ```text
 YamlDocument ■
 └─ root node ■
-   ├─ x-defaults ■    &base               pa [base]           skip
-   ├─ services ■      -                   pa [shared-limits]  descend
-   │  ├─ web ■        -                   pa [shared-limits]  descend
-   │  │  └─ limits ●  &shared-limits      pa [shared-limits]  add, descend
-   │  │     └─ cpu ○  -                   -                   skip
-   │  └─ api ●        -                   pa [shared-limits]  descend
-   │     ├─ limits ●  &shared-limits      pa [shared-limits]  add, descend
-   │     │  └─ cpu ○  -                   -                   skip
-   │     └─ ports ○   -                   pa []               skip
-   └─ use ■           -                   -                   skip
+   ├─ x-defaults ■    &base               pa [base]                 skip
+   ├─ services ■      -                   pa [shared-limits]        descend
+   │  ├─ web ■        -                   pa [shared-limits]        descend
+   │  │  └─ limits ●  &shared-limits      pa [shared-limits]        add, descend
+   │  │     └─ cpu ○  -                   -                         skip
+   │  └─ api ●        -                   pa [shared-limits]        descend
+   │     ├─ limits ●  &shared-limits      pa [shared-limits]        add, descend
+   │     │  └─ cpu ○  -                   -                         skip
+   │     └─ ports ○   -                   pa []                     skip
+   └─ use ■           -                   -                         skip
 ```
 
 The walk skips `x-defaults` although it is already parsed, because only the possible names decide. The walk reads the

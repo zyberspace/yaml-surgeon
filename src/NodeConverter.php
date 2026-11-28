@@ -35,7 +35,6 @@ class NodeConverter
             lineComment: $mapping->lineComment,
             trailingComment: $mapping->trailingComment,
         );
-        $flowMapping->possibleAnchors = $mapping->possibleAnchors;
         $flowMapping->anchor = $mapping->anchor;
         $flowMapping->tag = $mapping->tag;
 
@@ -96,7 +95,6 @@ class NodeConverter
             lineComment: $sequence->lineComment,
             trailingComment: $sequence->trailingComment,
         );
-        $flowSequence->possibleAnchors = $sequence->possibleAnchors;
         $flowSequence->anchor = $sequence->anchor;
         $flowSequence->tag = $sequence->tag;
 
@@ -140,7 +138,6 @@ class NodeConverter
             lineComment: $mapping->lineComment,
             trailingComment: $mapping->trailingComment,
         );
-        $blockMapping->possibleAnchors = $mapping->possibleAnchors;
         $blockMapping->anchor = $mapping->anchor;
         $blockMapping->tag = $mapping->tag;
 
@@ -231,7 +228,6 @@ class NodeConverter
             lineComment: $sequence->lineComment,
             trailingComment: $sequence->trailingComment,
         );
-        $blockSequence->possibleAnchors = $sequence->possibleAnchors;
         $blockSequence->anchor = $sequence->anchor;
         $blockSequence->tag = $sequence->tag;
 

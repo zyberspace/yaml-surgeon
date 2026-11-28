@@ -160,6 +160,14 @@ class YamlDocumentParser extends AbstractNodeParser implements NodeParserInterfa
         [, $closingComment] = $this->stripLineComments($closingYaml);
         $blankLinesBehindRootNode = substr_count($this->readBlankLinesInFront($closingYaml), "\n");
 
+        // A flow collection hands its possible anchors on to its entries, so a root flow collection needs every name
+        // in the body
+        $possibleAnchors = [];
+        foreach ($blocks as $block) {
+            array_push($possibleAnchors, ...$block->possibleAnchors);
+        }
+        $childOptions[self::OPTION_RESOLVED_POSSIBLE_ANCHORS] = $possibleAnchors;
+
         [$childNode, $setChildNodeParent] = $this->createLazyYamlNode(
             $body->newFromSelf($body->start, $contentEnd - $body->start),
             parserOptions: $childOptions,

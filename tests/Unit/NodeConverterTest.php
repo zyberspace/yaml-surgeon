@@ -135,7 +135,6 @@ final class NodeConverterTest extends TestCase
             lineComment: $lineComment,
             trailingComment: $trailingComment,
         );
-        $mapping->possibleAnchors = ['x', 'y'];
         new \ReflectionObject($mapping)->getProperty('anchor')->setRawValue($mapping, $anchor);
         new \ReflectionObject($mapping)->getProperty('tag')->setRawValue($mapping, $tag);
 
@@ -146,11 +145,6 @@ final class NodeConverterTest extends TestCase
         $this->assertNull($yamlFlowMapping->closingComment, 'A block collection has no closing comment to pass on.');
         $this->assertSame($anchor, $yamlFlowMapping->anchor, 'The anchor should move along.');
         $this->assertSame($tag, $yamlFlowMapping->tag, 'The tag should move along.');
-        $this->assertSame(
-            ['x', 'y'],
-            $yamlFlowMapping->possibleAnchors,
-            'The anchors below the mapping should still be found.',
-        );
     }
 
     public function testAPairConvertedToFlowStyleKeepsItsCommentsAndKeyTag(): void
@@ -286,7 +280,6 @@ final class NodeConverterTest extends TestCase
             lineComment: $lineComment,
             trailingComment: $trailingComment,
         );
-        $sequence->possibleAnchors = ['x', 'y'];
         new \ReflectionObject($sequence)->getProperty('anchor')->setRawValue($sequence, $anchor);
         new \ReflectionObject($sequence)->getProperty('tag')->setRawValue($sequence, $tag);
 
@@ -297,11 +290,6 @@ final class NodeConverterTest extends TestCase
         $this->assertNull($yamlFlowSequence->closingComment, 'A block collection has no closing comment to pass on.');
         $this->assertSame($anchor, $yamlFlowSequence->anchor, 'The anchor should move along.');
         $this->assertSame($tag, $yamlFlowSequence->tag, 'The tag should move along.');
-        $this->assertSame(
-            ['x', 'y'],
-            $yamlFlowSequence->possibleAnchors,
-            'The anchors below the sequence should still be found.',
-        );
     }
 
     public function testAnItemConvertedToFlowStyleKeepsItsComments(): void
@@ -374,7 +362,6 @@ final class NodeConverterTest extends TestCase
             lineComment: $lineComment,
             trailingComment: $trailingComment,
         );
-        $flowMapping->possibleAnchors = ['x', 'y'];
         new \ReflectionObject($flowMapping)->getProperty('anchor')->setRawValue($flowMapping, $anchor);
         new \ReflectionObject($flowMapping)->getProperty('tag')->setRawValue($flowMapping, $tag);
 
@@ -384,7 +371,6 @@ final class NodeConverterTest extends TestCase
         $this->assertSame($trailingComment, $yamlMapping->trailingComment, 'The trailing comment should too.');
         $this->assertSame($anchor, $yamlMapping->anchor, 'The anchor should move along.');
         $this->assertSame($tag, $yamlMapping->tag, 'The tag should move along.');
-        $this->assertSame(['x', 'y'], $yamlMapping->possibleAnchors, 'The anchors below should still be found.');
     }
 
     #[DataProvider('provideTheClosingCommentOfAMappingConvertedToBlockStyleTrailsTheLastValueCases')]
@@ -562,7 +548,6 @@ final class NodeConverterTest extends TestCase
             lineComment: $lineComment,
             trailingComment: $trailingComment,
         );
-        $flowSequence->possibleAnchors = ['x', 'y'];
         new \ReflectionObject($flowSequence)->getProperty('anchor')->setRawValue($flowSequence, $anchor);
         new \ReflectionObject($flowSequence)->getProperty('tag')->setRawValue($flowSequence, $tag);
 
@@ -572,7 +557,6 @@ final class NodeConverterTest extends TestCase
         $this->assertSame($trailingComment, $yamlSequence->trailingComment, 'The trailing comment should too.');
         $this->assertSame($anchor, $yamlSequence->anchor, 'The anchor should move along.');
         $this->assertSame($tag, $yamlSequence->tag, 'The tag should move along.');
-        $this->assertSame(['x', 'y'], $yamlSequence->possibleAnchors, 'The anchors below should still be found.');
     }
 
     #[DataProvider('provideTheClosingCommentOfASequenceConvertedToBlockStyleTrailsTheLastValueCases')]

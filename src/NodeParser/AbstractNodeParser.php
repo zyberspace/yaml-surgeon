@@ -20,7 +20,7 @@ abstract class AbstractNodeParser
     use CommentParserTrait;
 
     /**
-     * Holds the possible anchor names that the block splitter found in the block of the selected YAML, for
+     * Holds the possible anchor names that the block splitter found in the blocks that hold the selected YAML, for
      * {@see NodeParserInterface::parse()}. An alias lookup skips every {@see PossibleAnchorsInterface} node whose
      * list does not contain the name it looks for. The list may contain names that are no anchors, but it never
      * misses one. An extra name only means that one more node is parsed, while a missing name would lose an anchor.

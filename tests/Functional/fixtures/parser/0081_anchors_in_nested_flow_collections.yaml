@@ -1,0 +1,9 @@
+# Anchors inside the flow collections of a root flow collection
+
+{
+  databases: [{host: &primary db1, port: 5432}, {&replica db2: 5433}],
+  ports: [&web [80, 443]],
+  default: *primary,
+  fallback: *replica,
+  open: *web,
+}

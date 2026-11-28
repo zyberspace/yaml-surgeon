@@ -426,6 +426,11 @@ class YamlDocument extends YamlNode implements \ArrayAccess
             return;
         }
 
+        // If neither the node nor anything below it changed since its parse, skip it unless it may hold the anchor
+        if (!$node->wasChanged && $node->yaml !== null && !\in_array($name, $node->possibleAnchors, true)) {
+            return;
+        }
+
         // The walk reads the entries and does not iterate the node. Iterating a mapping reads the keys of its merge
         // keys, so it would read aliases, start a second walk and find the merged nodes a second time.
         foreach ($node->data as $position => $entry) {
@@ -443,19 +448,7 @@ class YamlDocument extends YamlNode implements \ArrayAccess
                 array_unshift($this->anchors[$name], [[...$path, $position], $child]);
             }
 
-            if (
-                $child instanceof PossibleAnchorsInterface
-                && (
-                    // An edit may have added an anchor that the possible names don't list
-                    $child->wasChanged
-                    // A node built in code has no possible names
-                    || $child->yaml === null
-                    // The parser saw the name in the YAML of the node
-                    || \in_array($name, $child->possibleAnchors, true)
-                )
-            ) {
-                $this->collectAnchors($child, $name, [...$path, $position]);
-            }
+            $this->collectAnchors($child, $name, [...$path, $position]);
         }
     }
 }

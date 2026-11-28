@@ -22,6 +22,7 @@ use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
+use YamlSurgeon\Node\YamlFlowSequence;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
@@ -764,6 +765,42 @@ final class YamlDocumentParserTest extends TestCase
             'c',
             $document->closingComment?->text,
             'The comment lines behind the root node should end where the document ends.',
+        );
+    }
+
+    public function testTheRootNodeGetsThePossibleAnchorsOfEveryBlockInTheBody(): void
+    {
+        $bodyParser = $this->createStub(NodeParserInterface::class);
+        $bodyParser->method('supports')->willReturn(true);
+        $bodyParser->method('willReturn')->willReturn(YamlFlowSequence::class);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getIterator')->willReturn(new \ArrayIterator([$bodyParser]));
+
+        $firstBlock = $this->createStub(BlockInterface::class);
+        $firstBlock->method(PropertyHook::get('possibleAnchors'))->willReturn(['a']);
+        $lastBlock = $this->createStub(BlockInterface::class);
+        $lastBlock->method(PropertyHook::get('start'))->willReturn(0);
+        $lastBlock->method(PropertyHook::get('length'))->willReturn(23);
+        $lastBlock->method(PropertyHook::get('possibleAnchors'))->willReturn(['b', 'c']);
+        $blocks = $this->createStub(BlockCollectionInterface::class);
+        $blocks->method('count')->willReturn(2);
+        $blocks->method('valid')->willReturn(true, true, false);
+        $blocks->method('current')->willReturn($firstBlock, $lastBlock);
+        $blocks->method(PropertyHook::get('last'))->willReturn($lastBlock);
+        $blockParser = $this->createMock(BlockParserInterface::class);
+        $blockParser->expects($this->once())->method('parseBlocks')->willReturn($blocks);
+
+        $document = new YamlDocumentParser($blockParser)->setNodeParsers($nodeParsers)->parse(
+            $this->createYaml("[[&a 1],\n[&b 2, &c 3]]\n", setLength: true),
+            $this->createStub(YamlDocumentCollection::class),
+        );
+
+        $this->assertInstanceOf(YamlDocument::class, $document);
+        $this->assertInstanceOf(YamlFlowSequence::class, $document->data);
+        $this->assertSame(
+            ['a', 'b', 'c'],
+            $document->data->possibleAnchors,
+            'A root flow collection hands its possible anchors on to its entries, so it needs every name in the body.',
         );
     }
 
