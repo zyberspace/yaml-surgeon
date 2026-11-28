@@ -318,7 +318,7 @@ the lines back as one comment.
 - [Comments](../04-comments.md): See which node holds each comment of a file before you change how the parser cuts it.
 - [Formatting](../06-formatting.md): Look up what each format class records and which spellings it doesn't keep.
 - [Supported YAML](../08-yaml-support.md): Check if a result that differs from `symfony/yaml` is a listed difference.
-- [Contributing](../10-contributing.md): Set up the project and run the checks that a change to the code must pass.
+- [Developing YAML Surgeon](../10-development.md): Set up the project and run the tests before you change the code.
 
 ---
 

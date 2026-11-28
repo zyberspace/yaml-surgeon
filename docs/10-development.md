@@ -1,26 +1,27 @@
-# Contributing
+# Developing YAML Surgeon
 
 1. [Setting Up](#setting-up)
 2. [Running the Tests](#running-the-tests)
-3. [What a Pull Request Needs](#what-a-pull-request-needs)
+3. [What the Checks Test](#what-the-checks-test)
 4. [Writing a Unit Test](#writing-a-unit-test)
 5. [Adding a Test Fixture](#adding-a-test-fixture)
 6. [Changing a Base Class](#changing-a-base-class)
 7. [Writing Documentation](#writing-documentation)
 8. [Learn More](#learn-more)
 
-Thank you for helping with YAML Surgeon. Report bugs and send pull requests on
-[GitHub](https://github.com/zyberspace/yaml-surgeon). This page shows how to set up the project, run and write the
-tests and change a base class, and what a pull request needs.
+This page shows how to set up the project and run the tests and the other checks yourself. It also shows how to
+write tests, change a base class and write documentation. A pull request doesn't have to pass the checks, because the
+maintainer finishes incomplete pull requests. The [contributing guide](../CONTRIBUTING.md) explains how to report a
+bug and send a pull request.
 
 ## Setting Up
 
 The functional tests compare YAML Surgeon with the `yaml` PHP extension, and the coverage report and the mutation tests
-need Xdebug. The `Dockerfile` builds an image with PHP 8.5 and both extensions, so install the dependencies in that
-image:
+need Xdebug. The `Dockerfile` builds an image with PHP 8.5 and both extensions. Fork the repository on
+[GitHub](https://github.com/zyberspace/yaml-surgeon), clone your fork and install the dependencies in that image:
 
 ```bash
-git clone https://github.com/zyberspace/yaml-surgeon.git
+git clone https://github.com/<your-username>/yaml-surgeon.git
 cd yaml-surgeon
 docker compose run --rm app composer install
 ```
@@ -62,9 +63,9 @@ default. `composer testall` turns Xdebug on for its PHPUnit run, and Infection t
 report goes to `quality/coverage/` and the Infection report to `quality/infection/`. `composer fixcs` runs
 PHP-CS-Fixer and normalizes `composer.json`.
 
-## What a Pull Request Needs
+## What the Checks Test
 
-A pull request needs a green `composer testall`, which checks five things:
+`composer testall` checks five things:
 
 - PHP-CS-Fixer finds no coding style issue, and `composer.json` is normalized and valid;
 - PHPStan passes at level `max`, for `src/` and `tests/`;
@@ -91,9 +92,6 @@ way, and only the tests notice this. That is why the checks above are this stric
 
 YAML Surgeon reads YAML 1.2 and uses `symfony/yaml` as its benchmark. A file that `symfony/yaml` reads differently is
 a bug, unless [Supported YAML](08-yaml-support.md) lists the difference.
-
-YAML Surgeon is released under the [MIT license](../LICENSE). When you send a pull request, you release your changes
-under the same license.
 
 ## Writing a Unit Test
 
@@ -179,7 +177,7 @@ When your change needs a subclass to act at a point that has no hook yet, add a 
 The pages in `docs/` explain how to use the library, for readers who know PHP but not YAML Surgeon. The pages in
 `docs/internals/` explain the architecture to readers who want to change the parser or the dumper, or who want to
 know how YAML Surgeon works inside. When your change alters public behavior, an API or a message, update every page
-that shows it and `README.md` in the same pull request.
+in `docs/` and `README.md` that shows it.
 
 The pages follow the style of the [Symfony documentation][symfony-docs-standards]: second person, present tense and
 an example before each explanation. Use simple English, because many readers don't speak English as their first
@@ -191,6 +189,7 @@ page would follow it.
 
 ## Learn More
 
+- [Contributing to YAML Surgeon](../CONTRIBUTING.md): Send a pull request, even one that fails these checks.
 - [How YAML Surgeon Works](internals/01-architecture.md): See how the parser and the dumper work before you change them.
 - [Supported YAML](08-yaml-support.md): Check the listed differences from `symfony/yaml` before you skip a fixture.
 

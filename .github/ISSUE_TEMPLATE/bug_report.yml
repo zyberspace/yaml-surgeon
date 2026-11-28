@@ -1,0 +1,24 @@
+name: Bug report
+description: YAML Surgeon reads, changes or writes a YAML file the wrong way.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Every field is optional. Fill in what you have.
+  - type: textarea
+    id: yaml
+    attributes:
+      label: YAML
+      description: The YAML that YAML Surgeon gets wrong. The shortest YAML that still shows the bug helps most.
+      render: yaml
+  - type: textarea
+    id: code
+    attributes:
+      label: PHP code
+      description: The code that parses, changes or writes the YAML.
+      render: php
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: The result you expected, and what you got instead.

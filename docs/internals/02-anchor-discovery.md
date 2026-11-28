@@ -373,9 +373,10 @@ the flag from [Nodes That Contain Themselves](#nodes-that-contain-themselves) is
 - [How YAML Surgeon Works](01-architecture.md): See how the parser splits a document into blocks and makes lazy proxies.
 - [Anchors, Aliases and Tags](../05-anchors-and-tags.md): See the public API for anchors, aliases and merge keys.
 - [YAML 1.2.2, Alias Nodes](https://yaml.org/spec/1.2.2/#71-alias-nodes): Read the full rule that this page quotes.
-- [Contributing](../10-contributing.md): Add a test fixture that checks your parser change against `symfony/yaml`.
+- [Developing YAML Surgeon](../10-development.md): Add a test fixture that checks your parser change against
+  `symfony/yaml`.
 
 ---
 
 <p><a href="01-architecture.md">← How YAML Surgeon Works</a></p>
-<p align="right"><a href="../10-contributing.md">Contributing →</a></p>
+<p align="right"><a href="../10-development.md">Developing YAML Surgeon →</a></p>

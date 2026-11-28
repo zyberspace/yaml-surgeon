@@ -34,8 +34,9 @@ using open source projects that contain AI-generated code.*
 6. [Test Coverage](#test-coverage)
 7. [Related Projects](#related-projects)
 8. [Contributing](#contributing)
-9. [License](#license)
-10. [AI Disclaimer](#ai-disclaimer)
+9. [Security Issues](#security-issues)
+10. [License](#license)
+11. [AI Disclaimer](#ai-disclaimer)
 
 Introduction
 ------------
@@ -259,19 +260,17 @@ The [comparison with other YAML libraries](docs/09-comparison.md) tests each of 
 Contributing
 ------------
 
-Report bugs and send pull requests on [GitHub](https://github.com/zyberspace/yaml-surgeon). The tests run in a Docker
-container, with every needed PHP extension already installed:
+Report bugs, share ideas and send pull requests on [GitHub](https://github.com/zyberspace/yaml-surgeon). Every
+contribution is welcome, even a small or incomplete one. A pull request can fail the tests or have none. I pick it up
+from there, and your commits stay in the history under your name.
 
-```bash
-docker compose run --rm app composer install
-docker compose run --rm app composer testall
-```
+The [contributing guide](CONTRIBUTING.md) explains how to report a bug, where to ask a question and what happens to
+your pull request.
 
-A pull request ideally has a green `composer testall`, but it requires 100% line and 100% mutation coverage. Because
-that's really not easy, I also accept `WIP` PRs. If you have an idea, feel free to contribute, no matter how small or
-incomplete it is. It doesn't have to be perfect. Tests we can fix together.
+Security Issues
+---------------
 
-The [contributing guide](docs/10-contributing.md) has more information.
+If you discover a security vulnerability in YAML Surgeon, please follow the [security policy](SECURITY.md).
 
 License
 -------
