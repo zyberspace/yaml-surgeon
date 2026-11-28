@@ -2,6 +2,7 @@
 [![CI Status](https://github.com/zyberspace/yaml-surgeon/workflows/CI/badge.svg)](https://github.com/zyberspace/yaml-surgeon/actions)
 [![codecov](https://codecov.io/gh/zyberspace/yaml-surgeon/graph/badge.svg?token=GRQ2RXWM02)](https://codecov.io/gh/zyberspace/yaml-surgeon)
 [![PHPStan Level Max](https://img.shields.io/badge/PHPStan-Level%20Max-brightgreen.svg)](https://phpstan.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 YAML Surgeon
 ============
@@ -33,7 +34,8 @@ using open source projects that contain AI-generated code.*
 6. [Test Coverage](#test-coverage)
 7. [Related Projects](#related-projects)
 8. [Contributing](#contributing)
-9. [AI Disclaimer](#ai-disclaimer)
+9. [License](#license)
+10. [AI Disclaimer](#ai-disclaimer)
 
 Introduction
 ------------
@@ -270,6 +272,12 @@ that's really not easy, I also accept `WIP` PRs. If you have an idea, feel free 
 incomplete it is. It doesn't have to be perfect. Tests we can fix together.
 
 The [contributing guide](docs/10-contributing.md) has more information.
+
+License
+-------
+
+YAML Surgeon is released under the [MIT license](LICENSE). You can use, change and share it in any project, open
+source or commercial, as long as you keep the copyright notice and the license text.
 
 AI Disclaimer
 -------------

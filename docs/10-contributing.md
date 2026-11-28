@@ -92,6 +92,9 @@ way, and only the tests notice this. That is why the checks above are this stric
 YAML Surgeon reads YAML 1.2 and uses `symfony/yaml` as its benchmark. A file that `symfony/yaml` reads differently is
 a bug, unless [Supported YAML](08-yaml-support.md) lists the difference.
 
+YAML Surgeon is released under the [MIT license](../LICENSE). When you send a pull request, you release your changes
+under the same license.
+
 ## Writing a Unit Test
 
 PHPUnit checks which classes each test runs. Give each test class a `#[CoversClass]` attribute for the class it tests
