@@ -15,9 +15,10 @@ use YamlSurgeon\Node\YamlNumber;
 /**
  * @template-implements NodeDumperInterface<YamlNumber>
  */
-class YamlNumberDumper implements NodeDumperInterface
+class YamlNumberDumper extends AbstractNodeDumper implements NodeDumperInterface
 {
     use CopyFromSourceTrait;
+    use WriteBlockScalarTrait;
 
     public function willDump(): string
     {
@@ -39,6 +40,20 @@ class YamlNumberDumper implements NodeDumperInterface
             return;
         }
 
+        $text = $this->writeNumber($node);
+
+        $blockScalar = $node->format->blockScalar;
+        if ($blockScalar !== null) {
+            yield from $this->writeBlockScalar($text, $blockScalar, $node->trailingComment, $options, $indent, $column);
+
+            return;
+        }
+
+        yield $text;
+    }
+
+    private function writeNumber(YamlNumber $node): string
+    {
         $format = $node->format;
         $number = $node->data;
 
@@ -52,50 +67,38 @@ class YamlNumberDumper implements NodeDumperInterface
             // An integer past PHP's range is a float, which "%.0f" writes with all its digits
             $digits = \is_int($number) ? ltrim((string) $number, '-') : \sprintf('%.0f', abs($number));
 
-            yield $sign.$this->formatIntegerDigits($digits, 3, $format);
-
-            return;
+            return $sign.$this->formatIntegerDigits($digits, 3, $format);
         }
 
         if ($format->type === NumberType::OCTAL) {
             $digits = \is_int($number) ? decoct($number) : $this->writeFloatInBase($number, 8);
 
-            yield '0o'.$this->formatIntegerDigits($digits, 3, $format);
-
-            return;
+            return '0o'.$this->formatIntegerDigits($digits, 3, $format);
         }
 
         if ($format->type === NumberType::HEXADECIMAL) {
             $digits = \is_int($number) ? dechex($number) : $this->writeFloatInBase($number, 16);
 
-            yield '0x'.$this->formatIntegerDigits($digits, 4, $format);
-
-            return;
+            return '0x'.$this->formatIntegerDigits($digits, 4, $format);
         }
 
         if ($format->type === NumberType::FLOAT) {
-            yield $sign.$this->writeFloat((float) $number, $format);
-
-            return;
+            return $sign.$this->writeFloat((float) $number, $format);
         }
 
         if ($format->type === NumberType::EXPONENTIAL) {
-            yield $sign.$this->writeExponential((float) $number, $format);
-
-            return;
+            return $sign.$this->writeExponential((float) $number, $format);
         }
 
         if ($format->type === NumberType::INFINITY) {
-            yield $sign.match ($format->letterCase) {
+            return $sign.match ($format->letterCase) {
                 LetterCase::CAPITALIZED => '.Inf',
                 LetterCase::UPPERCASE => '.INF',
                 default => '.inf',
             };
-
-            return;
         }
 
-        yield match ($format->letterCase) {
+        return match ($format->letterCase) {
             LetterCase::CAPITALIZED => '.NaN',
             LetterCase::UPPERCASE => '.NAN',
             default => '.nan',

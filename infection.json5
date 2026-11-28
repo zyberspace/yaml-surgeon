@@ -31,12 +31,12 @@
                 // mutants.
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::28",
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::43",
                 "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::44",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::45",
                 // A gap in a document counts its columns on a new line from column 0, and the usual column is 0 as
                 // well. A usual column of -1 is written as column 0, so no test can kill these mutants.
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::73",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::104",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::74",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::105",
                 // A comment behind the header of a block scalar can not continue on the next line, because that line
                 // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
                 "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::100",
@@ -54,8 +54,8 @@
                 // mutants.
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::28",
                 "YamlSurgeon\\NodeDumper\\YamlDocumentCollectionDumper::dump::29",
-                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::43",
                 "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::44",
+                "YamlSurgeon\\NodeDumper\\YamlDocumentDumper::dump::45",
                 // A comment behind the header of a block scalar can not continue on the next line, because that line
                 // belongs to the body. So the dumper never uses the column, and no test can kill this mutant.
                 "YamlSurgeon\\NodeDumper\\YamlStringDumper::dumpBlockScalar::100"
@@ -129,8 +129,8 @@
                 // substr() strips the "0o" or "0x" prefix before the conversion. Without it, hexdec() and octdec()
                 // return the same value, because they skip the "x" or "o" and read the zero as a leading zero. The
                 // only difference is a deprecation notice, and testing for that notice would be overkill.
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::269",
-                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::270"
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::264",
+                "YamlSurgeon\\NodeParser\\YamlNumberParser::readData::265"
             ],
         },
     },

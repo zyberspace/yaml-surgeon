@@ -1,0 +1,9 @@
+# A scalar tag reads the body of a block scalar as its type
+price: !!float |
+  1.5
+count: !!int >-
+  7
+enabled: !!bool | # read as a boolean
+  true
+nothing: !!null |
+  null

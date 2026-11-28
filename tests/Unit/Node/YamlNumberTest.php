@@ -11,7 +11,11 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Format\NumberFormat;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlFlowSequenceItem;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\YamlReference;
@@ -21,6 +25,7 @@ use YamlSurgeon\YamlReference;
  */
 #[CoversClass(YamlNumber::class)]
 #[UsesClass(NumberFormat::class)]
+#[UsesClass(StringFormat::class)]
 final class YamlNumberTest extends TestCase
 {
     public function testDataCanBeAnInteger(): void
@@ -407,5 +412,108 @@ final class YamlNumberTest extends TestCase
         $number->tag = $tag;
 
         $this->assertSame($format, $number->format, 'A float tag keeps `80` a float, so the format should stay.');
+    }
+
+    #[DataProvider('provideATagChangeDropsTheBlockScalarWithoutTheTagOfTheTypeCases')]
+    public function testATagChangeDropsTheBlockScalarWithoutTheTagOfTheType(
+        ?string $tagName,
+        bool $keepsBlockScalar,
+    ): void {
+        $blockScalar = new StringFormat()->asLiteral();
+        $number = new YamlNumber(1.5, format: new NumberFormat()->asFloat()->withBlockScalar($blockScalar));
+
+        $tag = null;
+        if ($tagName !== null) {
+            $tag = $this->createStub(Tag::class);
+            $tag->method('resolvedName')->willReturn($tagName);
+        }
+        $number->tag = $tag;
+
+        $this->assertSame(
+            $keepsBlockScalar ? $blockScalar : null,
+            $number->format->blockScalar,
+            'A block scalar reads as a number only below the tag of its type.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{tagName: ?string, keepsBlockScalar: bool}>
+     */
+    public static function provideATagChangeDropsTheBlockScalarWithoutTheTagOfTheTypeCases(): iterable
+    {
+        yield 'its tag !!int' => [
+            'tagName' => '!!int',
+            'keepsBlockScalar' => true,
+        ];
+
+        yield 'its tag !!float' => [
+            'tagName' => '!!float',
+            'keepsBlockScalar' => true,
+        ];
+
+        yield 'another tag' => [
+            'tagName' => '!Foo',
+            'keepsBlockScalar' => false,
+        ];
+
+        yield 'no tag' => [
+            'tagName' => null,
+            'keepsBlockScalar' => false,
+        ];
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $parentClass
+     */
+    #[DataProvider('provideAMoveIntoAFlowCollectionDropsTheBlockScalarCases')]
+    public function testAMoveIntoAFlowCollectionDropsTheBlockScalar(string $parentClass, bool $keepsBlockScalar): void
+    {
+        $parent = $this->createStub($parentClass);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+        $blockScalar = new StringFormat()->asLiteral();
+        $number = new YamlNumber(1.5, format: new NumberFormat()->asFloat()->withBlockScalar($blockScalar));
+
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($number, $parent);
+        new \ReflectionMethod($number, 'onParentChanged')->invoke($number);
+
+        $this->assertSame(
+            $keepsBlockScalar ? $blockScalar : null,
+            $number->format->blockScalar,
+            'A flow collection can not hold a block scalar.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{parentClass: class-string<YamlNode<mixed>>, keepsBlockScalar: bool}>
+     */
+    public static function provideAMoveIntoAFlowCollectionDropsTheBlockScalarCases(): iterable
+    {
+        yield 'flow sequence' => [
+            'parentClass' => YamlFlowSequenceItem::class,
+            'keepsBlockScalar' => false,
+        ];
+
+        yield 'flow mapping' => [
+            'parentClass' => YamlFlowMappingKeyValuePair::class,
+            'keepsBlockScalar' => false,
+        ];
+
+        yield 'block mapping' => [
+            'parentClass' => YamlMappingKeyValuePair::class,
+            'keepsBlockScalar' => true,
+        ];
+    }
+
+    public function testAMoveIntoAFlowCollectionLeavesAFormatWithoutABlockScalarAlone(): void
+    {
+        $parent = $this->createStub(YamlFlowSequenceItem::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+        $number = new YamlNumber(1.5, format: new NumberFormat()->asFloat());
+        $format = $number->format;
+
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($number, $parent);
+        new \ReflectionMethod($number, 'onParentChanged')->invoke($number);
+
+        $this->assertSame($format, $number->format, 'A number on one line should keep its format.');
     }
 }

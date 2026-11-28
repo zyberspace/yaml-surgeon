@@ -29,9 +29,9 @@ class NodeParserCollection implements \IteratorAggregate
     {
         $this->addParser(new YamlDocumentCollectionParser()->setNodeParsers($this));
         $this->addParser(new YamlDocumentParser($blockParser)->setNodeParsers($this));
-        $this->addParser(new YamlNullParser());
-        $this->addParser(new YamlBooleanParser());
-        $this->addParser(new YamlNumberParser());
+        $this->addParser(new YamlNullParser()->setNodeParsers($this));
+        $this->addParser(new YamlBooleanParser()->setNodeParsers($this));
+        $this->addParser(new YamlNumberParser()->setNodeParsers($this));
         $this->addParser(new YamlStringParser());
         $this->addParser(new YamlAliasParser()->setNodeParsers($this));
         $this->addParser(new YamlMappingKeyValuePairParser()->setNodeParsers($this));

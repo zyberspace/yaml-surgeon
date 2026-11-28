@@ -7,6 +7,7 @@
    2. [Plain and Quoted Strings over Several Lines](#plain-and-quoted-strings-over-several-lines)
    3. [Properties Each String Type Can Take](#properties-each-string-type-can-take)
 4. [Numbers](#numbers)
+   1. [Numbers as Block Scalars](#numbers-as-block-scalars)
 5. [Booleans](#booleans)
 6. [Nulls](#nulls)
 7. [Aliases](#aliases)
@@ -260,13 +261,14 @@ value the new type can't take:
 
 `NumberFormat` has these properties:
 
-| Property            | Type          | Default   | Values                                                                                                                                                          |
-| ------------------- | ------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`              | `NumberType`  | `INTEGER` | `INTEGER` (`42`)<br>`FLOAT` (`1.5`)<br>`EXPONENTIAL` (`1.5e3`)<br>`HEXADECIMAL` (`0xff`)<br>`OCTAL` (`0o755`)<br>`INFINITY` (`.inf`)<br>`NOT_A_NUMBER` (`.nan`) |
-| `sign`              | `NumberSign`  | `NONE`    | `NONE` (`5`)<br>`POSITIVE` (`+5`)<br>`NEGATIVE` (`-5`)                                                                                                          |
-| `splitByUnderscore` | `bool`        | `false`   | `false` (`1000000`)<br>`true` (`1_000_000`, `0xffff_ffff`)                                                                                                      |
-| `letterCase`        | `?LetterCase` | `null`    | `null` for a type without letters<br>`LOWERCASE` (`0xff`, `1e3`, `.inf`)<br>`UPPERCASE` (`0xFF`, `1E3`, `.INF`)<br>`CAPITALIZED` (`.Inf`, `.NaN`)               |
-| `exponentSign`      | `?NumberSign` | `null`    | `null` for a type without an exponent<br>`NONE` (`1e3`)<br>`POSITIVE` (`1e+3`)<br>`NEGATIVE` (`1e-3`)                                                           |
+| Property            | Type            | Default   | Values                                                                                                                                                          |
+| ------------------- | --------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`              | `NumberType`    | `INTEGER` | `INTEGER` (`42`)<br>`FLOAT` (`1.5`)<br>`EXPONENTIAL` (`1.5e3`)<br>`HEXADECIMAL` (`0xff`)<br>`OCTAL` (`0o755`)<br>`INFINITY` (`.inf`)<br>`NOT_A_NUMBER` (`.nan`) |
+| `sign`              | `NumberSign`    | `NONE`    | `NONE` (`5`)<br>`POSITIVE` (`+5`)<br>`NEGATIVE` (`-5`)                                                                                                          |
+| `splitByUnderscore` | `bool`          | `false`   | `false` (`1000000`)<br>`true` (`1_000_000`, `0xffff_ffff`)                                                                                                      |
+| `letterCase`        | `?LetterCase`   | `null`    | `null` for a type without letters<br>`LOWERCASE` (`0xff`, `1e3`, `.inf`)<br>`UPPERCASE` (`0xFF`, `1E3`, `.INF`)<br>`CAPITALIZED` (`.Inf`, `.NaN`)               |
+| `exponentSign`      | `?NumberSign`   | `null`    | `null` for a type without an exponent<br>`NONE` (`1e3`)<br>`POSITIVE` (`1e+3`)<br>`NEGATIVE` (`1e-3`)                                                           |
+| `blockScalar`       | `?StringFormat` | `null`    | `null`<pre>price: !!float 1.5</pre>A `StringFormat` of the type `LITERAL` or `FOLDED`<pre>price: !!float \|<br>  1.5</pre>                                      |
 
 The `type` decides which values the other properties can take:
 
@@ -284,9 +286,39 @@ The type decides whether YAML reads an `int` or a `float`. When you create a num
 changes the type and the sign to fit the value, so a float under the type `INTEGER` gets the type `FLOAT`. Call an
 `asX()` method yourself when you want another style for the value, such as `asExponential()` or `asHexadecimal()`.
 
+### Numbers as Block Scalars
+
+A number with the tag `!!int` or `!!float` can be written as a [block scalar](#block-scalars), the way a string can.
+Pass a `StringFormat` of the type `LITERAL` or `FOLDED` to `withBlockScalar()`:
+
+```php
+use YamlSurgeon\Format\NumberFormat;
+use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Tag;
+use YamlSurgeon\Node\YamlNumber;
+
+$price = new YamlNumber(1.5, format: new NumberFormat()->withBlockScalar(new StringFormat()->asLiteral()));
+$price->tag = new Tag('!!float');
+$config['price'] = $price;
+```
+
+```yaml
+price: !!float |
+  1.5
+```
+
+The `blockScalar` property holds this `StringFormat`, which sets the header and the indentation of the block scalar
+as it does for a string. `withBlockScalar()` throws an `\InvalidArgumentException` for a plain or quoted
+`StringFormat`.
+
+YAML reads a block scalar without the tag `!!int` or `!!float` as a string. YAML Surgeon doesn't add the tag, so set
+it yourself, as the example does. When you remove the tag or replace it with a tag other than `!!int` or `!!float`,
+YAML Surgeon sets `blockScalar` to `null` and writes the number on one line. The same happens when you add the number
+to a flow collection, because a flow collection can't hold a block scalar.
+
 ## Booleans
 
-A `YamlBoolean` has a `BooleanFormat` with one property, `letterCase`:
+A `YamlBoolean` has a `BooleanFormat`, whose `letterCase` property sets the casing of `true` and `false`:
 
 ```php
 use YamlSurgeon\Enum\LetterCase;
@@ -297,9 +329,15 @@ $config['debug'] = new YamlBoolean(true, format: new BooleanFormat()->withLetter
 // debug: True
 ```
 
-| Property     | Type         | Default     | Values                                                                 |
-| ------------ | ------------ | ----------- | ---------------------------------------------------------------------- |
-| `letterCase` | `LetterCase` | `LOWERCASE` | `LOWERCASE` (`true`)<br>`CAPITALIZED` (`True`)<br>`UPPERCASE` (`TRUE`) |
+`BooleanFormat` has these properties:
+
+| Property      | Type            | Default     | Values                                                                                                                     |
+| ------------- | --------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `letterCase`  | `LetterCase`    | `LOWERCASE` | `LOWERCASE` (`true`)<br>`CAPITALIZED` (`True`)<br>`UPPERCASE` (`TRUE`)                                                     |
+| `blockScalar` | `?StringFormat` | `null`      | `null`<pre>debug: !!bool true</pre>A `StringFormat` of the type `LITERAL` or `FOLDED`<pre>debug: !!bool \|<br>  true</pre> |
+
+`blockScalar` works as for a [number](#numbers-as-block-scalars), with the tag `!!bool` in place of `!!int` or
+`!!float`.
 
 ## Nulls
 
@@ -324,10 +362,14 @@ can't take the current casing:
 
 `NullFormat` has these properties:
 
-| Property     | Type          | Default     | Values                                                                                                   |
-| ------------ | ------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| `type`       | `NullType`    | `WORD`      | `WORD` (`null`)<br>`TILDE` (`~`)<br>`EMPTY` (nothing, as in `maintenance:`)                              |
-| `letterCase` | `?LetterCase` | `LOWERCASE` | `null` for `TILDE` and `EMPTY`<br>`LOWERCASE` (`null`)<br>`CAPITALIZED` (`Null`)<br>`UPPERCASE` (`NULL`) |
+| Property      | Type            | Default     | Values                                                                                                                                 |
+| ------------- | --------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`        | `NullType`      | `WORD`      | `WORD` (`null`)<br>`TILDE` (`~`)<br>`EMPTY` (nothing, as in `maintenance:`)                                                            |
+| `letterCase`  | `?LetterCase`   | `LOWERCASE` | `null` for `TILDE` and `EMPTY`<br>`LOWERCASE` (`null`)<br>`CAPITALIZED` (`Null`)<br>`UPPERCASE` (`NULL`)                               |
+| `blockScalar` | `?StringFormat` | `null`      | `null`<pre>maintenance: !!null null</pre>A `StringFormat` of the type `LITERAL` or `FOLDED`<pre>maintenance: !!null \|<br>  null</pre> |
+
+`blockScalar` works as for a [number](#numbers-as-block-scalars), with the tag `!!null` in place of `!!int` or
+`!!float`.
 
 ## Aliases
 

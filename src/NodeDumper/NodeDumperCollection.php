@@ -17,7 +17,7 @@ class NodeDumperCollection
     public function addDefaultDumpers(): static
     {
         $this->addDumper(new YamlAliasDumper());
-        $this->addDumper(new YamlBooleanDumper());
+        $this->addDumper(new YamlBooleanDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlDocumentCollectionDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlDocumentDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlFlowMappingDumper()->setNodeDumpers($this));
@@ -28,8 +28,8 @@ class NodeDumperCollection
         $this->addDumper(new YamlMappingDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlMappingKeyValuePairDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlMappingMergeKeyDumper()->setNodeDumpers($this));
-        $this->addDumper(new YamlNullDumper());
-        $this->addDumper(new YamlNumberDumper());
+        $this->addDumper(new YamlNullDumper()->setNodeDumpers($this));
+        $this->addDumper(new YamlNumberDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlSequenceDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlSequenceItemDumper()->setNodeDumpers($this));
         $this->addDumper(new YamlStringDumper());

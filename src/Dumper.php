@@ -6,6 +6,7 @@ namespace YamlSurgeon;
 
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\BlockScalarFormatInterface;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
@@ -265,6 +266,7 @@ readonly class Dumper
                 $node instanceof YamlString
                 && ($node->format->type === StringType::LITERAL || $node->format->type === StringType::FOLDED)
             )
+            && !($node->format instanceof BlockScalarFormatInterface && $node->format->blockScalar !== null)
             && !($isCopied && $this->isTrailingCommentInSource($node))
         ) {
             $lastChunk = $this->writeTrailingComment($node->trailingComment, \strlen($line));

@@ -13,8 +13,10 @@ use YamlSurgeon\Node\YamlNumber;
  * Records how a number was spelled in the source, so that an edited {@see YamlNumber} dumps back in its original
  * style. `0x1A` stays `0x1A`, `1_000` stays `1_000` and `1e3` stays `1e3`.
  */
-class NumberFormat
+class NumberFormat implements BlockScalarFormatInterface
 {
+    use BlockScalarFormatTrait;
+
     /**
      * Integer, float, octal, hexadecimal and so on.
      */

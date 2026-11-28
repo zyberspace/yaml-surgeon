@@ -11,10 +11,15 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Format\BooleanFormat;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlBoolean;
 use YamlSurgeon\Node\YamlNode;
+use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\NodeDumper\AbstractNodeDumper;
+use YamlSurgeon\NodeDumper\NodeDumperCollection;
+use YamlSurgeon\NodeDumper\NodeDumperInterface;
 use YamlSurgeon\NodeDumper\YamlBooleanDumper;
 use YamlSurgeon\YamlReference;
 
@@ -24,6 +29,10 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(YamlBooleanDumper::class)]
 #[UsesClass(BooleanFormat::class)]
 #[UsesClass(DumpOptions::class)]
+#[UsesClass(AbstractNodeDumper::class)]
+#[UsesClass(StringFormat::class)]
+#[UsesClass(YamlNode::class)]
+#[UsesClass(YamlString::class)]
 final class YamlBooleanDumperTest extends TestCase
 {
     public function testWillDump(): void
@@ -181,6 +190,43 @@ final class YamlBooleanDumperTest extends TestCase
             iterator_to_array(new YamlBooleanDumper()->dump($node, new DumpOptions()), false),
             'A boolean should be written without its comments, because the pair, the item or the document around it '
                 .'writes them.',
+        );
+    }
+
+    public function testDumpWritesABlockScalarThroughTheStringDumper(): void
+    {
+        $node = $this->createStub(YamlBoolean::class);
+        $reflection = new \ReflectionObject($node);
+        $reflection->getProperty('yaml')->setValue($node, null);
+        $reflection->getProperty('trailingComment')->setRawValue($node, null);
+        $reflection->getProperty('data')->setRawValue($node, true);
+        $reflection->getProperty('format')->setRawValue(
+            $node,
+            new BooleanFormat()->withBlockScalar(new StringFormat()->asLiteral()),
+        );
+
+        $stringDumper = $this->createMock(NodeDumperInterface::class);
+        $stringDumper->expects($this->once())
+            ->method('dump')
+            ->with(
+                $this->callback(static fn (YamlNode $string): bool => $string->data === "true\n"),
+                new DumpOptions(),
+                2,
+                5,
+            )
+            ->willReturn(['|', "\n    true"])
+        ;
+
+        $nodeDumpers = $this->createMock(NodeDumperCollection::class);
+        $nodeDumpers->expects($this->once())->method('getDumper')->with(YamlString::class)->willReturn($stringDumper);
+
+        $this->assertSame(
+            ['|', "\n    true"],
+            iterator_to_array(
+                new YamlBooleanDumper()->setNodeDumpers($nodeDumpers)->dump($node, new DumpOptions(), 2, 5),
+                false,
+            ),
+            'A boolean written as a block scalar should be written by the string dumper.',
         );
     }
 }

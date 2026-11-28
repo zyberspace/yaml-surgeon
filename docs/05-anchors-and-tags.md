@@ -224,11 +224,14 @@ $config['password']->tag->name;  // '!vault'
 
 YAML defines the tags `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`, `!!seq` and `!!map`. Each of them gives the
 value its type, so `!!str 2.0` is a string and `!!float 80` is a float. A tag never drops part of a value, so
-`!!int 3.5` stays the float `3.5`. When a value can't have the type of its tag, reading the node throws a
-`ParserException`, such as `Can not parse "maybe" as a boolean.` for `!!bool maybe`.
+`!!int 3.5` stays the float `3.5`. The tags `!!int`, `!!float`, `!!bool` and `!!null` also give their type to a
+[block scalar](06-formatting.md#block-scalars), so `!!float |` with `1.5` on the line below is the float `1.5`. When a
+value can't have the type of its tag, reading the node throws a `ParserException`, such as
+`Can not parse "maybe" as a boolean.` for `!!bool maybe`.
 
-YAML Surgeon reads a value with a tag it doesn't know, such as `!vault`, as if the tag were not there. The tag stays on
-the node, so your code can read it and act on it. `tag` is `null` for a node without a tag.
+YAML Surgeon reads a scalar with a tag it doesn't know as a string, so `port: !env 8080` holds the string `'8080'`. A
+mapping or a sequence with such a tag keeps its type. The tag stays on the node, so your code can read it and act on
+it. `tag` is `null` for a node without a tag.
 
 ### Tags on Keys
 

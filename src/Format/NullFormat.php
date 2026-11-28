@@ -12,8 +12,10 @@ use YamlSurgeon\Node\YamlNull;
  * Records how a null was spelled in the source, so that an edited {@see YamlNull} dumps back in its original style.
  * `a:` stays `a:`, `~` stays `~` and `NULL` stays `NULL`.
  */
-class NullFormat
+class NullFormat implements BlockScalarFormatInterface
 {
+    use BlockScalarFormatTrait;
+
     /**
      * Empty, `~` or the word `null`.
      */

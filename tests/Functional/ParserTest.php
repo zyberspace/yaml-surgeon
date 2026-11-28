@@ -70,6 +70,9 @@ final class ParserTest extends TestCase
         // Symfony throws `ParseException: Unable to parse … near "... # end of one"`, because the file holds several
         // documents
         '0074_comments_around_document_markers.yaml',
+        // Symfony reads the body of a block scalar below `!!int`, `!!bool` or `!!null` as a TaggedValue holding the
+        // text, and only `!!float` as its type. The PHP YAML extension reads all four types, as we do.
+        '0077_scalar_tags_on_block_scalars.yaml',
     ];
 
     /**

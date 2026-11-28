@@ -13,9 +13,10 @@ use YamlSurgeon\Node\YamlNull;
 /**
  * @template-implements NodeDumperInterface<YamlNull>
  */
-class YamlNullDumper implements NodeDumperInterface
+class YamlNullDumper extends AbstractNodeDumper implements NodeDumperInterface
 {
     use CopyFromSourceTrait;
+    use WriteBlockScalarTrait;
 
     public function willDump(): string
     {
@@ -37,7 +38,7 @@ class YamlNullDumper implements NodeDumperInterface
             return;
         }
 
-        yield match ($node->format->type) {
+        $text = match ($node->format->type) {
             NullType::EMPTY => '',
             NullType::TILDE => '~',
             NullType::WORD => match ($node->format->letterCase) {
@@ -46,5 +47,14 @@ class YamlNullDumper implements NodeDumperInterface
                 default => 'null',
             },
         };
+
+        $blockScalar = $node->format->blockScalar;
+        if ($blockScalar !== null) {
+            yield from $this->writeBlockScalar($text, $blockScalar, $node->trailingComment, $options, $indent, $column);
+
+            return;
+        }
+
+        yield $text;
     }
 }

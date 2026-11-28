@@ -12,10 +12,13 @@ use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\NullFormat;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlNull;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
+use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlNullParser;
 use YamlSurgeon\YamlDataHolder;
@@ -32,6 +35,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlNull::class)]
+#[UsesClass(StringFormat::class)]
 final class YamlNullParserTest extends TestCase
 {
     use CreateYamlTrait;
@@ -436,5 +440,30 @@ final class YamlNullParserTest extends TestCase
         yield 'the word in a casing the core schema does not list' => [
             'yaml' => 'nUlL',
         ];
+    }
+
+    public function testParseReadsABlockScalarThroughTheStringParser(): void
+    {
+        $format = new StringFormat()->asLiteral();
+        $blockScalar = $this->createStub(YamlString::class);
+        $reflection = new \ReflectionObject($blockScalar);
+        $reflection->getProperty('data')->setRawValue($blockScalar, "null\n");
+        $reflection->getProperty('lineComment')->setRawValue($blockScalar, null);
+        $reflection->getProperty('trailingComment')->setRawValue($blockScalar, null);
+        $reflection->getProperty('format')->setRawValue($blockScalar, $format);
+
+        $stringParser = $this->createStub(NodeParserInterface::class);
+        $stringParser->method('parse')->willReturn($blockScalar);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($stringParser);
+
+        $null = new YamlNullParser()->setNodeParsers($nodeParsers)->parse($this->createYaml("|\n  null\n", true));
+
+        $this->assertInstanceOf(YamlNull::class, $null);
+        $this->assertSame(
+            $format,
+            $null->format->blockScalar,
+            'The null should record the block scalar it was written as.',
+        );
     }
 }

@@ -8,6 +8,7 @@ use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\BlockScalarFormatInterface;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlNode;
@@ -276,6 +277,7 @@ class YamlDocumentDumper extends AbstractNodeDumper implements NodeDumperInterfa
                 $child instanceof YamlString
                 && ($child->format->type === StringType::LITERAL || $child->format->type === StringType::FOLDED)
             )
+            && !($child->format instanceof BlockScalarFormatInterface && $child->format->blockScalar !== null)
             && !($isChildCopied && $this->isTrailingCommentInSource($child))
         ) {
             $lastChunk = $this->writeTrailingComment($child->trailingComment, \strlen($line));

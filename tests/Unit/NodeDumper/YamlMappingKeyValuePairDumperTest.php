@@ -18,6 +18,7 @@ use YamlSurgeon\Exception\DumperException;
 use YamlSurgeon\Format\BlockCollectionFormat;
 use YamlSurgeon\Format\MappingKeyValuePairFormat;
 use YamlSurgeon\Format\NullFormat;
+use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\LineComment;
@@ -28,6 +29,7 @@ use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
+use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\Node\YamlString;
@@ -52,6 +54,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlString::class)]
 #[UsesClass(MappingKeyValuePairFormat::class)]
 #[UsesClass(NullFormat::class)]
+#[UsesClass(NumberFormat::class)]
 final class YamlMappingKeyValuePairDumperTest extends TestCase
 {
     public function testWillDump(): void
@@ -1843,7 +1846,11 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         );
     }
 
-    public function testDumpLeavesTheTrailingCommentOfABlockScalarToIt(): void
+    /**
+     * @param class-string<YamlNode<mixed>> $nodeClass
+     */
+    #[DataProvider('provideDumpLeavesTheTrailingCommentOfABlockScalarToItCases')]
+    public function testDumpLeavesTheTrailingCommentOfABlockScalarToIt(string $nodeClass, object $format): void
     {
         $valueComment = $this->createStub(TrailingComment::class);
         $reflection = new \ReflectionClass(TrailingComment::class);
@@ -1851,20 +1858,14 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
         $reflection->getProperty('spacesBefore')->setRawValue($valueComment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($valueComment, 1);
 
-        $value = $this->createStub(YamlString::class);
+        $value = $this->createStub($nodeClass);
         $reflection = new \ReflectionObject($value);
         $reflection->getProperty('yaml')->setValue($value, null);
         $reflection->getProperty('lineComment')->setRawValue($value, null);
         $reflection->getProperty('trailingComment')->setRawValue($value, $valueComment);
         $reflection->getProperty('anchor')->setRawValue($value, null);
         $reflection->getProperty('tag')->setRawValue($value, null);
-        $reflection->getProperty('format')->setRawValue(
-            $value,
-            new StringFormat()
-                ->asFolded()
-                ->withChomping(ChompingIndicator::CLIP)
-                ->withBodyIndentation(2),
-        );
+        $reflection->getProperty('format')->setRawValue($value, $format);
 
         $pair = $this->createStub(YamlMappingKeyValuePair::class);
         $reflection = new \ReflectionObject($pair);
@@ -1893,6 +1894,22 @@ final class YamlMappingKeyValuePairDumperTest extends TestCase
             ),
             'The comment behind the header of a block scalar should be left to the scalar.',
         );
+    }
+
+    /**
+     * @return iterable<string, array{nodeClass: class-string<YamlNode<mixed>>, format: object}>
+     */
+    public static function provideDumpLeavesTheTrailingCommentOfABlockScalarToItCases(): iterable
+    {
+        yield 'string' => [
+            'nodeClass' => YamlString::class,
+            'format' => new StringFormat()->asFolded()->withChomping(ChompingIndicator::CLIP)->withBodyIndentation(2),
+        ];
+
+        yield 'number below its tag' => [
+            'nodeClass' => YamlNumber::class,
+            'format' => new NumberFormat()->asFloat()->withBlockScalar(new StringFormat()->asFolded()),
+        ];
     }
 
     public function testDumpWritesTheTrailingCommentOfABlockCollectionBehindTheKey(): void

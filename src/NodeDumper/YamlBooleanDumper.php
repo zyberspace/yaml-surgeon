@@ -12,9 +12,10 @@ use YamlSurgeon\Node\YamlNode;
 /**
  * @template-implements NodeDumperInterface<YamlBoolean>
  */
-class YamlBooleanDumper implements NodeDumperInterface
+class YamlBooleanDumper extends AbstractNodeDumper implements NodeDumperInterface
 {
     use CopyFromSourceTrait;
+    use WriteBlockScalarTrait;
 
     public function willDump(): string
     {
@@ -37,11 +38,19 @@ class YamlBooleanDumper implements NodeDumperInterface
         }
 
         $word = $node->data ? 'true' : 'false';
-
-        yield match ($node->format->letterCase) {
+        $text = match ($node->format->letterCase) {
             LetterCase::LOWERCASE => $word,
             LetterCase::CAPITALIZED => ucfirst($word),
             LetterCase::UPPERCASE => strtoupper($word),
         };
+
+        $blockScalar = $node->format->blockScalar;
+        if ($blockScalar !== null) {
+            yield from $this->writeBlockScalar($text, $blockScalar, $node->trailingComment, $options, $indent, $column);
+
+            return;
+        }
+
+        yield $text;
     }
 }

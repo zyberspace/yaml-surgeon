@@ -40,4 +40,27 @@ class YamlBoolean extends YamlNode
             throw new \InvalidArgumentException('YamlBoolean format must be a BooleanFormat.');
         }
     }
+
+    /**
+     * Drops the block scalar in a flow collection, which can not hold one.
+     */
+    protected function onParentChanged(): void
+    {
+        if (
+            $this->format->blockScalar !== null
+            && ($this->parent instanceof YamlFlowSequenceItem || $this->parent instanceof YamlFlowMappingKeyValuePair)
+        ) {
+            $this->format = $this->format->withBlockScalar(null);
+        }
+    }
+
+    /**
+     * Drops the block scalar when the boolean loses its tag, because a block scalar without it reads as a string.
+     */
+    protected function onTagChanged(): void
+    {
+        if ($this->tag?->resolvedName() !== '!!bool') {
+            $this->format = $this->format->withBlockScalar(null);
+        }
+    }
 }

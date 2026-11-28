@@ -16,7 +16,7 @@ use YamlSurgeon\YamlReference;
  */
 class YamlNullParser implements NodeParserInterface
 {
-    use CommentParserTrait;
+    use ReadScalarSourceTrait;
 
     public function getPriority(): int
     {
@@ -64,13 +64,7 @@ class YamlNullParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
-        [$sourceYaml, $trailingComment] = $this->stripScalarComment(
-            $contentYaml,
-            $this->readFirstLineColumnOption($options),
-        );
-
-        $source = trim((string) $sourceYaml);
+        [$source, $lineComment, $trailingComment, $blockScalar] = $this->readScalarSource($yaml, $options);
         if ($source !== '' && $source !== '~' && strtolower($source) !== 'null') {
             throw new ParserException(\sprintf('Can not parse "%s" as null.', addslashes($source)), $yaml);
         }
@@ -85,7 +79,7 @@ class YamlNullParser implements NodeParserInterface
         };
 
         return new YamlNull(
-            format: $format,
+            format: $format->withBlockScalar($blockScalar),
             lineComment: $lineComment,
             trailingComment: $trailingComment,
             parent: $parent,

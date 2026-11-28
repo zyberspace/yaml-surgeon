@@ -13,7 +13,9 @@ use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\ChompingIndicator;
 use YamlSurgeon\Enum\LineBreak;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\BlockScalarFormatInterface;
 use YamlSurgeon\Format\DocumentCollectionFormat;
+use YamlSurgeon\Format\NumberFormat;
 use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\Anchor;
 use YamlSurgeon\Node\Directive;
@@ -30,6 +32,7 @@ use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlMappingMergeKey;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
+use YamlSurgeon\Node\YamlNumber;
 use YamlSurgeon\Node\YamlSequence;
 use YamlSurgeon\Node\YamlSequenceItem;
 use YamlSurgeon\Node\YamlString;
@@ -52,6 +55,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(Tag::class)]
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
+#[UsesClass(NumberFormat::class)]
 final class DumperTest extends TestCase
 {
     #[DataProvider('provideForceRecreateCases')]
@@ -716,6 +720,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
         $reflection->getProperty('anchor')->setRawValue($node, null);
         $reflection->getProperty('tag')->setRawValue($node, null);
+        $reflection->getProperty('format')->setRawValue($node, $this->createStub(BlockScalarFormatInterface::class));
         $reflection->getProperty('data')->setRawValue($node, []);
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
@@ -877,6 +882,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
         $reflection->getProperty('anchor')->setRawValue($node, null);
         $reflection->getProperty('tag')->setRawValue($node, null);
+        $reflection->getProperty('format')->setRawValue($node, $this->createStub(BlockScalarFormatInterface::class));
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn(['xy']);
@@ -911,6 +917,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
         $reflection->getProperty('anchor')->setRawValue($node, $anchor);
         $reflection->getProperty('tag')->setRawValue($node, new Tag('!t'));
+        $reflection->getProperty('format')->setRawValue($node, $this->createStub(BlockScalarFormatInterface::class));
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn([$chunk]);
@@ -981,6 +988,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('trailingComment')->setRawValue($node, $trailingComment);
         $reflection->getProperty('anchor')->setRawValue($node, null);
         $reflection->getProperty('tag')->setRawValue($node, null);
+        $reflection->getProperty('format')->setRawValue($node, $this->createStub(BlockScalarFormatInterface::class));
 
         $nodeDumper = $this->createStub(NodeDumperInterface::class);
         $nodeDumper->method('dump')->willReturn([$chunk]);
@@ -1030,11 +1038,13 @@ final class DumperTest extends TestCase
     }
 
     /**
-     * @param list<string> $chunks
+     * @param class-string<YamlNode<mixed>> $nodeClass
+     * @param list<string>                  $chunks
      */
     #[DataProvider('provideTheTrailingCommentOfABlockScalarIsLeftToItCases')]
     public function testTheTrailingCommentOfABlockScalarIsLeftToIt(
-        StringFormat $format,
+        string $nodeClass,
+        object $format,
         array $chunks,
         string $expectedYaml,
     ): void {
@@ -1044,7 +1054,7 @@ final class DumperTest extends TestCase
         $reflection->getProperty('spacesBefore')->setRawValue($trailingComment, 1);
         $reflection->getProperty('leadingSpaces')->setRawValue($trailingComment, 1);
 
-        $node = $this->createStub(YamlString::class);
+        $node = $this->createStub($nodeClass);
         $reflection = new \ReflectionObject($node);
         $reflection->getProperty('parent')->setValue($node, null);
         $reflection->getProperty('yaml')->setValue($node, null);
@@ -1068,11 +1078,17 @@ final class DumperTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{format: StringFormat, chunks: list<string>, expectedYaml: string}>
+     * @return iterable<string, array{
+     *     nodeClass: class-string<YamlNode<mixed>>,
+     *     format: object,
+     *     chunks: list<string>,
+     *     expectedYaml: string,
+     * }>
      */
     public static function provideTheTrailingCommentOfABlockScalarIsLeftToItCases(): iterable
     {
         yield 'literal' => [
+            'nodeClass' => YamlString::class,
             'format' => new StringFormat()
                 ->asLiteral()
                 ->withChomping(ChompingIndicator::CLIP)
@@ -1082,6 +1098,7 @@ final class DumperTest extends TestCase
         ];
 
         yield 'folded' => [
+            'nodeClass' => YamlString::class,
             'format' => new StringFormat()
                 ->asFolded()
                 ->withChomping(ChompingIndicator::CLIP)
@@ -1091,9 +1108,17 @@ final class DumperTest extends TestCase
         ];
 
         yield 'plain' => [
+            'nodeClass' => YamlString::class,
             'format' => new StringFormat(),
             'chunks' => ['x'],
             'expectedYaml' => "x # c\n",
+        ];
+
+        yield 'number below its tag' => [
+            'nodeClass' => YamlNumber::class,
+            'format' => new NumberFormat()->asFloat()->withBlockScalar(new StringFormat()->asLiteral()),
+            'chunks' => ['| # c', "\n  1.5"],
+            'expectedYaml' => "| # c\n  1.5\n",
         ];
     }
 

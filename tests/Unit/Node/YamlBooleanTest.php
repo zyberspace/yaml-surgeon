@@ -6,15 +6,23 @@ namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Format\BooleanFormat;
+use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlBoolean;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
+use YamlSurgeon\Node\YamlFlowSequenceItem;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
 
 /**
  * @internal
  */
 #[CoversClass(YamlBoolean::class)]
+#[UsesClass(BooleanFormat::class)]
+#[UsesClass(StringFormat::class)]
 final class YamlBooleanTest extends TestCase
 {
     public function testDataCanBeTrue(): void
@@ -105,5 +113,103 @@ final class YamlBooleanTest extends TestCase
         $this->expectExceptionMessage('YamlBoolean format must be a BooleanFormat.');
 
         $node->format = new \stdClass();
+    }
+
+    #[DataProvider('provideATagChangeDropsTheBlockScalarWithoutTheTagOfTheTypeCases')]
+    public function testATagChangeDropsTheBlockScalarWithoutTheTagOfTheType(
+        ?string $tagName,
+        bool $keepsBlockScalar,
+    ): void {
+        $blockScalar = new StringFormat()->asLiteral();
+        $boolean = new YamlBoolean(true, format: new BooleanFormat()->withBlockScalar($blockScalar));
+
+        $tag = null;
+        if ($tagName !== null) {
+            $tag = $this->createStub(Tag::class);
+            $tag->method('resolvedName')->willReturn($tagName);
+        }
+        $boolean->tag = $tag;
+
+        $this->assertSame(
+            $keepsBlockScalar ? $blockScalar : null,
+            $boolean->format->blockScalar,
+            'A block scalar reads as a boolean only below the tag of its type.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{tagName: ?string, keepsBlockScalar: bool}>
+     */
+    public static function provideATagChangeDropsTheBlockScalarWithoutTheTagOfTheTypeCases(): iterable
+    {
+        yield 'its tag !!bool' => [
+            'tagName' => '!!bool',
+            'keepsBlockScalar' => true,
+        ];
+
+        yield 'another tag' => [
+            'tagName' => '!Foo',
+            'keepsBlockScalar' => false,
+        ];
+
+        yield 'no tag' => [
+            'tagName' => null,
+            'keepsBlockScalar' => false,
+        ];
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $parentClass
+     */
+    #[DataProvider('provideAMoveIntoAFlowCollectionDropsTheBlockScalarCases')]
+    public function testAMoveIntoAFlowCollectionDropsTheBlockScalar(string $parentClass, bool $keepsBlockScalar): void
+    {
+        $parent = $this->createStub($parentClass);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+        $blockScalar = new StringFormat()->asLiteral();
+        $boolean = new YamlBoolean(true, format: new BooleanFormat()->withBlockScalar($blockScalar));
+
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($boolean, $parent);
+        new \ReflectionMethod($boolean, 'onParentChanged')->invoke($boolean);
+
+        $this->assertSame(
+            $keepsBlockScalar ? $blockScalar : null,
+            $boolean->format->blockScalar,
+            'A flow collection can not hold a block scalar.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{parentClass: class-string<YamlNode<mixed>>, keepsBlockScalar: bool}>
+     */
+    public static function provideAMoveIntoAFlowCollectionDropsTheBlockScalarCases(): iterable
+    {
+        yield 'flow sequence' => [
+            'parentClass' => YamlFlowSequenceItem::class,
+            'keepsBlockScalar' => false,
+        ];
+
+        yield 'flow mapping' => [
+            'parentClass' => YamlFlowMappingKeyValuePair::class,
+            'keepsBlockScalar' => false,
+        ];
+
+        yield 'block mapping' => [
+            'parentClass' => YamlMappingKeyValuePair::class,
+            'keepsBlockScalar' => true,
+        ];
+    }
+
+    public function testAMoveIntoAFlowCollectionLeavesAFormatWithoutABlockScalarAlone(): void
+    {
+        $parent = $this->createStub(YamlFlowSequenceItem::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+        $boolean = new YamlBoolean(true, format: new BooleanFormat());
+        $format = $boolean->format;
+
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($boolean, $parent);
+        new \ReflectionMethod($boolean, 'onParentChanged')->invoke($boolean);
+
+        $this->assertSame($format, $boolean->format, 'A boolean on one line should keep its format.');
     }
 }

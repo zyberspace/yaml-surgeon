@@ -26,7 +26,7 @@ use YamlSurgeon\YamlReference;
  */
 class YamlNumberParser implements NodeParserInterface
 {
-    use CommentParserTrait;
+    use ReadScalarSourceTrait;
 
     /**
      * Matches: 0o14 | 0o1_4 | 0o_14. The prefix is lowercase only and takes no sign, so "0O14" and "+0o14" are
@@ -117,13 +117,7 @@ class YamlNumberParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
-        [$sourceYaml, $trailingComment] = $this->stripScalarComment(
-            $contentYaml,
-            $this->readFirstLineColumnOption($options),
-        );
-
-        $source = trim((string) $sourceYaml);
+        [$source, $lineComment, $trailingComment, $blockScalar] = $this->readScalarSource($yaml, $options);
         $type = $this->parseNumberType($source);
         if ($type === null) {
             throw new ParserException(\sprintf('Can not parse "%s" as a number.', addslashes($source)), $yaml);
@@ -161,6 +155,7 @@ class YamlNumberParser implements NodeParserInterface
                 },
             })
             ->withExponentSign($type === NumberType::EXPONENTIAL ? $this->readExponentSign($source) : null)
+            ->withBlockScalar($blockScalar)
         ;
 
         // `!!float 3` is the float 3.0 in both benchmarks. The tag changes only the data of a plain integer, so the

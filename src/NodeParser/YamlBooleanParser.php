@@ -16,7 +16,7 @@ use YamlSurgeon\YamlReference;
  */
 class YamlBooleanParser implements NodeParserInterface
 {
-    use CommentParserTrait;
+    use ReadScalarSourceTrait;
 
     public function getPriority(): int
     {
@@ -58,23 +58,20 @@ class YamlBooleanParser implements NodeParserInterface
 
     public function parse(YamlReference $yaml, ?YamlNode $parent = null, array $options = []): YamlNode
     {
-        [$contentYaml, $lineComment] = $this->stripLineComments($yaml, true);
-        [$sourceYaml, $trailingComment] = $this->stripScalarComment(
-            $contentYaml,
-            $this->readFirstLineColumnOption($options),
-        );
-
-        $source = trim((string) $sourceYaml);
+        [$source, $lineComment, $trailingComment, $blockScalar] = $this->readScalarSource($yaml, $options);
         if (strtolower($source) !== 'true' && strtolower($source) !== 'false') {
             throw new ParserException(\sprintf('Can not parse "%s" as a boolean.', addslashes($source)), $yaml);
         }
 
         // A casing beyond the three the core schema lists, as in `tRuE`, is not kept
-        $format = new BooleanFormat()->withLetterCase(match (true) {
-            $source === 'TRUE', $source === 'FALSE' => LetterCase::UPPERCASE,
-            ctype_upper($source[0]) => LetterCase::CAPITALIZED,
-            default => LetterCase::LOWERCASE,
-        });
+        $format = new BooleanFormat()
+            ->withLetterCase(match (true) {
+                $source === 'TRUE', $source === 'FALSE' => LetterCase::UPPERCASE,
+                ctype_upper($source[0]) => LetterCase::CAPITALIZED,
+                default => LetterCase::LOWERCASE,
+            })
+            ->withBlockScalar($blockScalar)
+        ;
 
         return new YamlBoolean(
             strtolower($source) === 'true',

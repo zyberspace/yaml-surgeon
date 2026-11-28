@@ -13,12 +13,15 @@ use YamlSurgeon\Enum\NumberSign;
 use YamlSurgeon\Enum\NumberType;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\NumberFormat;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlNumber;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\AbstractNodeParser;
 use YamlSurgeon\NodeParser\DefaultPriority;
+use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlNumberParser;
 use YamlSurgeon\YamlDataHolder;
@@ -36,6 +39,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(NumberFormat::class)]
 #[UsesClass(ParserException::class)]
 #[UsesClass(Tag::class)]
+#[UsesClass(StringFormat::class)]
 final class YamlNumberParserTest extends TestCase
 {
     use CreateYamlTrait;
@@ -1230,5 +1234,31 @@ final class YamlNumberParserTest extends TestCase
             'expectedType' => NumberType::FLOAT,
             'expectedData' => 3.5,
         ];
+    }
+
+    public function testParseReadsABlockScalarThroughTheStringParser(): void
+    {
+        $format = new StringFormat()->asLiteral();
+        $blockScalar = $this->createStub(YamlString::class);
+        $reflection = new \ReflectionObject($blockScalar);
+        $reflection->getProperty('data')->setRawValue($blockScalar, "1.5\n");
+        $reflection->getProperty('lineComment')->setRawValue($blockScalar, null);
+        $reflection->getProperty('trailingComment')->setRawValue($blockScalar, null);
+        $reflection->getProperty('format')->setRawValue($blockScalar, $format);
+
+        $stringParser = $this->createStub(NodeParserInterface::class);
+        $stringParser->method('parse')->willReturn($blockScalar);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($stringParser);
+
+        $number = new YamlNumberParser()->setNodeParsers($nodeParsers)->parse($this->createYaml("|\n  1.5\n", true));
+
+        $this->assertInstanceOf(YamlNumber::class, $number);
+        $this->assertSame(1.5, $number->data, 'The body of the block scalar should be read as the number.');
+        $this->assertSame(
+            $format,
+            $number->format->blockScalar,
+            'The number should record the block scalar it was written as.',
+        );
     }
 }

@@ -11,10 +11,15 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\DumpOptions;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Format\NullFormat;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
+use YamlSurgeon\Node\YamlString;
+use YamlSurgeon\NodeDumper\AbstractNodeDumper;
+use YamlSurgeon\NodeDumper\NodeDumperCollection;
+use YamlSurgeon\NodeDumper\NodeDumperInterface;
 use YamlSurgeon\NodeDumper\YamlNullDumper;
 use YamlSurgeon\YamlReference;
 
@@ -24,6 +29,10 @@ use YamlSurgeon\YamlReference;
 #[CoversClass(YamlNullDumper::class)]
 #[UsesClass(DumpOptions::class)]
 #[UsesClass(NullFormat::class)]
+#[UsesClass(AbstractNodeDumper::class)]
+#[UsesClass(StringFormat::class)]
+#[UsesClass(YamlNode::class)]
+#[UsesClass(YamlString::class)]
 final class YamlNullDumperTest extends TestCase
 {
     public function testWillDump(): void
@@ -170,6 +179,43 @@ final class YamlNullDumperTest extends TestCase
             iterator_to_array(new YamlNullDumper()->dump($node, new DumpOptions()), false),
             'A null should be written without its comments, because the pair, the item or the document around it '
                 .'writes them.',
+        );
+    }
+
+    public function testDumpWritesABlockScalarThroughTheStringDumper(): void
+    {
+        $node = $this->createStub(YamlNull::class);
+        $reflection = new \ReflectionObject($node);
+        $reflection->getProperty('yaml')->setValue($node, null);
+        $reflection->getProperty('trailingComment')->setRawValue($node, null);
+        $reflection->getProperty('data')->setRawValue($node, null);
+        $reflection->getProperty('format')->setRawValue(
+            $node,
+            new NullFormat()->withBlockScalar(new StringFormat()->asLiteral()),
+        );
+
+        $stringDumper = $this->createMock(NodeDumperInterface::class);
+        $stringDumper->expects($this->once())
+            ->method('dump')
+            ->with(
+                $this->callback(static fn (YamlNode $string): bool => $string->data === "null\n"),
+                new DumpOptions(),
+                2,
+                5,
+            )
+            ->willReturn(['|', "\n    null"])
+        ;
+
+        $nodeDumpers = $this->createMock(NodeDumperCollection::class);
+        $nodeDumpers->expects($this->once())->method('getDumper')->with(YamlString::class)->willReturn($stringDumper);
+
+        $this->assertSame(
+            ['|', "\n    null"],
+            iterator_to_array(
+                new YamlNullDumper()->setNodeDumpers($nodeDumpers)->dump($node, new DumpOptions(), 2, 5),
+                false,
+            ),
+            'A null written as a block scalar should be written by the string dumper.',
         );
     }
 }

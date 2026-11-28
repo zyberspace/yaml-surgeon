@@ -45,11 +45,30 @@ class YamlNumber extends YamlNode
 
     /**
      * Switches the format when the number loses its float tag. Without its tag, `!!float 80` would read as an integer.
+     * Drops the block scalar when the number loses the tag of its type, because a block scalar without it reads as a
+     * string.
      */
     protected function onTagChanged(): void
     {
         if ($this->tag?->resolvedName() !== '!!float') {
             $this->fitFormatToData($this->data, $this->data);
+        }
+
+        if (!\in_array($this->tag?->resolvedName(), ['!!int', '!!float'], true)) {
+            $this->format = $this->format->withBlockScalar(null);
+        }
+    }
+
+    /**
+     * Drops the block scalar in a flow collection, which can not hold one.
+     */
+    protected function onParentChanged(): void
+    {
+        if (
+            $this->format->blockScalar !== null
+            && ($this->parent instanceof YamlFlowSequenceItem || $this->parent instanceof YamlFlowMappingKeyValuePair)
+        ) {
+            $this->format = $this->format->withBlockScalar(null);
         }
     }
 

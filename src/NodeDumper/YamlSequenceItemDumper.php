@@ -9,6 +9,7 @@ use YamlSurgeon\Enum\LineCommentPlacement;
 use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Enum\StringType;
 use YamlSurgeon\Exception\DumperException;
+use YamlSurgeon\Format\BlockScalarFormatInterface;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
@@ -306,6 +307,7 @@ class YamlSequenceItemDumper extends AbstractNodeDumper implements NodeDumperInt
                 $value instanceof YamlString
                 && ($value->format->type === StringType::LITERAL || $value->format->type === StringType::FOLDED)
             )
+            && !($value->format instanceof BlockScalarFormatInterface && $value->format->blockScalar !== null)
             && !($isValueCopied && $this->isTrailingCommentInSource($value))
         ) {
             yield $this->writeTrailingComment($trailingComment, \strlen($line));

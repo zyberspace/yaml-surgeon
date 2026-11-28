@@ -11,10 +11,13 @@ use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\LetterCase;
 use YamlSurgeon\Exception\ParserException;
 use YamlSurgeon\Format\BooleanFormat;
+use YamlSurgeon\Format\StringFormat;
 use YamlSurgeon\Node\LineComment;
 use YamlSurgeon\Node\TrailingComment;
 use YamlSurgeon\Node\YamlBoolean;
+use YamlSurgeon\Node\YamlString;
 use YamlSurgeon\NodeParser\DefaultPriority;
+use YamlSurgeon\NodeParser\NodeParserCollection;
 use YamlSurgeon\NodeParser\NodeParserInterface;
 use YamlSurgeon\NodeParser\YamlBooleanParser;
 use YamlSurgeon\YamlDataHolder;
@@ -31,6 +34,7 @@ use YamlSurgeon\YamlReference;
 #[UsesClass(YamlDataHolder::class)]
 #[UsesClass(YamlReference::class)]
 #[UsesClass(YamlBoolean::class)]
+#[UsesClass(StringFormat::class)]
 final class YamlBooleanParserTest extends TestCase
 {
     use CreateYamlTrait;
@@ -409,5 +413,31 @@ final class YamlBooleanParserTest extends TestCase
             'yaml' => '',
             'expectedMessage' => 'Can not parse "" as a boolean.',
         ];
+    }
+
+    public function testParseReadsABlockScalarThroughTheStringParser(): void
+    {
+        $format = new StringFormat()->asLiteral();
+        $blockScalar = $this->createStub(YamlString::class);
+        $reflection = new \ReflectionObject($blockScalar);
+        $reflection->getProperty('data')->setRawValue($blockScalar, "true\n");
+        $reflection->getProperty('lineComment')->setRawValue($blockScalar, null);
+        $reflection->getProperty('trailingComment')->setRawValue($blockScalar, null);
+        $reflection->getProperty('format')->setRawValue($blockScalar, $format);
+
+        $stringParser = $this->createStub(NodeParserInterface::class);
+        $stringParser->method('parse')->willReturn($blockScalar);
+        $nodeParsers = $this->createStub(NodeParserCollection::class);
+        $nodeParsers->method('getParser')->willReturn($stringParser);
+
+        $boolean = new YamlBooleanParser()->setNodeParsers($nodeParsers)->parse($this->createYaml("|\n  true\n", true));
+
+        $this->assertInstanceOf(YamlBoolean::class, $boolean);
+        $this->assertTrue($boolean->data, 'The body of the block scalar should be read as the boolean.');
+        $this->assertSame(
+            $format,
+            $boolean->format->blockScalar,
+            'The boolean should record the block scalar it was written as.',
+        );
     }
 }

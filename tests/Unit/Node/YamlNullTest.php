@@ -6,11 +6,15 @@ namespace YamlSurgeon\Tests\Unit\Node;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use YamlSurgeon\Enum\NullType;
 use YamlSurgeon\Format\NullFormat;
+use YamlSurgeon\Format\StringFormat;
+use YamlSurgeon\Node\Tag;
 use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowSequenceItem;
+use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlNode;
 use YamlSurgeon\Node\YamlNull;
 use YamlSurgeon\Node\YamlSequenceItem;
@@ -19,6 +23,8 @@ use YamlSurgeon\Node\YamlSequenceItem;
  * @internal
  */
 #[CoversClass(YamlNull::class)]
+#[UsesClass(NullFormat::class)]
+#[UsesClass(StringFormat::class)]
 final class YamlNullTest extends TestCase
 {
     public function testDataCanBeNull(): void
@@ -164,5 +170,103 @@ final class YamlNullTest extends TestCase
         $this->expectExceptionMessage('YamlNull format must be a NullFormat.');
 
         $node->format = new \stdClass();
+    }
+
+    #[DataProvider('provideATagChangeDropsTheBlockScalarWithoutTheTagOfTheTypeCases')]
+    public function testATagChangeDropsTheBlockScalarWithoutTheTagOfTheType(
+        ?string $tagName,
+        bool $keepsBlockScalar,
+    ): void {
+        $blockScalar = new StringFormat()->asLiteral();
+        $null = new YamlNull(format: new NullFormat()->withBlockScalar($blockScalar));
+
+        $tag = null;
+        if ($tagName !== null) {
+            $tag = $this->createStub(Tag::class);
+            $tag->method('resolvedName')->willReturn($tagName);
+        }
+        $null->tag = $tag;
+
+        $this->assertSame(
+            $keepsBlockScalar ? $blockScalar : null,
+            $null->format->blockScalar,
+            'A block scalar reads as a null only below the tag of its type.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{tagName: ?string, keepsBlockScalar: bool}>
+     */
+    public static function provideATagChangeDropsTheBlockScalarWithoutTheTagOfTheTypeCases(): iterable
+    {
+        yield 'its tag !!null' => [
+            'tagName' => '!!null',
+            'keepsBlockScalar' => true,
+        ];
+
+        yield 'another tag' => [
+            'tagName' => '!Foo',
+            'keepsBlockScalar' => false,
+        ];
+
+        yield 'no tag' => [
+            'tagName' => null,
+            'keepsBlockScalar' => false,
+        ];
+    }
+
+    /**
+     * @param class-string<YamlNode<mixed>> $parentClass
+     */
+    #[DataProvider('provideAMoveIntoAFlowCollectionDropsTheBlockScalarCases')]
+    public function testAMoveIntoAFlowCollectionDropsTheBlockScalar(string $parentClass, bool $keepsBlockScalar): void
+    {
+        $parent = $this->createStub($parentClass);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+        $blockScalar = new StringFormat()->asLiteral();
+        $null = new YamlNull(format: new NullFormat()->withBlockScalar($blockScalar));
+
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($null, $parent);
+        new \ReflectionMethod($null, 'onParentChanged')->invoke($null);
+
+        $this->assertSame(
+            $keepsBlockScalar ? $blockScalar : null,
+            $null->format->blockScalar,
+            'A flow collection can not hold a block scalar.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{parentClass: class-string<YamlNode<mixed>>, keepsBlockScalar: bool}>
+     */
+    public static function provideAMoveIntoAFlowCollectionDropsTheBlockScalarCases(): iterable
+    {
+        yield 'flow sequence' => [
+            'parentClass' => YamlFlowSequenceItem::class,
+            'keepsBlockScalar' => false,
+        ];
+
+        yield 'flow mapping' => [
+            'parentClass' => YamlFlowMappingKeyValuePair::class,
+            'keepsBlockScalar' => false,
+        ];
+
+        yield 'block mapping' => [
+            'parentClass' => YamlMappingKeyValuePair::class,
+            'keepsBlockScalar' => true,
+        ];
+    }
+
+    public function testAMoveIntoAFlowCollectionLeavesAFormatWithoutABlockScalarAlone(): void
+    {
+        $parent = $this->createStub(YamlFlowSequenceItem::class);
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($parent, null);
+        $null = new YamlNull(format: new NullFormat());
+        $format = $null->format;
+
+        new \ReflectionProperty(YamlNode::class, 'parent')->setValue($null, $parent);
+        new \ReflectionMethod($null, 'onParentChanged')->invoke($null);
+
+        $this->assertSame($format, $null->format, 'A null on one line should keep its format.');
     }
 }
