@@ -190,7 +190,7 @@ Documentation
 New to YAML Surgeon? Start with [Reading YAML](docs/01-reading.md) and browse through the docs by clicking the link to
 the next doc page at the end of each page.
 
-Otherwise, jump straight to the pages you need: 
+Otherwise, jump straight to the pages you need:
 
 - [Reading YAML](docs/01-reading.md): Parse a file or a string and read its values.
 - [Editing YAML](docs/02-editing.md): Change, add, remove and rename values, and create new nodes.
@@ -223,7 +223,7 @@ same is true for YAML Surgeon. Every change to the code has to pass these checks
 - **PHPStan at level `max`.** PHPStan checks the library and the tests at its strictest level.
 - **100% line coverage.** Every line of the library runs in at least one test. Every `if` statement, every function
   call, every line of code gets tested.
-- **Automatic tests against the two standard YAML parsers for PHP.** For over 70 sample YAML files, YAML Surgeon must
+- **Automatic tests against the two standard YAML parsers for PHP.** For over 90 sample YAML files, YAML Surgeon must
   return the same data as `symfony/yaml` and the `yaml` PHP extension, unless [Supported YAML](docs/08-yaml-support.md)
   lists the difference.
 - **Stress-tested with full rewrites.** The tests make YAML Surgeon write each of these files again from its nodes
