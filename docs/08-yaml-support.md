@@ -35,8 +35,8 @@ both `null`.
 ## Mapping Keys
 
 A mapping key is a `string` or an `int`, like the key of a PHP array. YAML Surgeon throws a `ParserException` for a
-key that YAML reads as another type, such as `true: 1`, `null: 1`, `1.5: 1` or the sequence in `{[a]: 1}`. Quote the
-key to make it a string, as in `'true': 1` or `{'[a]': 1}`.
+key that YAML reads as another type, such as the boolean in `true: 1`, the null in `null: 1`, the float in `1.5: 1` or
+the sequence in `{[a]: 1}`. Quote the key to make it a string, as in `'true': 1` or `{'[a]': 1}`.
 
 A mapping must not hold the same key twice. When a second `host` key follows the first, YAML Surgeon throws
 `Duplicate key "host" detected.`
@@ -75,8 +75,8 @@ bytes that are not valid UTF-8, the message names the line of the first invalid 
 
 ## Differences from `symfony/yaml`
 
-YAML Surgeon follows the YAML 1.2 specification in places where `symfony/yaml` doesn't. When you read a file with
-YAML Surgeon instead of `symfony/yaml`, these values change:
+YAML Surgeon follows the YAML 1.2 specification in places where `symfony/yaml` doesn't, so the two libraries read this
+YAML differently:
 
 | YAML                                                                 | YAML Surgeon                                                             | `symfony/yaml`                                                                   |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
@@ -94,8 +94,10 @@ YAML Surgeon instead of `symfony/yaml`, these values change:
 | `tags: !!seq`                                                        | an empty sequence                                                        | an exception                                                                     |
 | `%TAG !acme! tag:example.com,2026:` above `---`                      | the directive, written back                                              | an exception                                                                     |
 
-`symfony/yaml` reads some mistakes without a warning and returns a changed value. YAML Surgeon throws a
-`ParserException` for them instead:
+YAML Surgeon also reads a file with several documents. `symfony/yaml` refuses it with
+`Multiple documents are not supported`.
+
+`symfony/yaml` reads some mistakes without a warning. YAML Surgeon throws a `ParserException` for them instead:
 
 | YAML                                               | YAML Surgeon                                                     | `symfony/yaml`           |
 | -------------------------------------------------- | ---------------------------------------------------------------- | ------------------------ |
@@ -107,9 +109,6 @@ YAML Surgeon instead of `symfony/yaml`, these values change:
 
 To merge more than one mapping, list their aliases in a sequence behind one merge key, as in
 `<<: [*defaults, *limits]`.
-
-YAML Surgeon also reads a file with several documents. `symfony/yaml` refuses it with
-`Multiple documents are not supported`.
 
 ## Learn More
 

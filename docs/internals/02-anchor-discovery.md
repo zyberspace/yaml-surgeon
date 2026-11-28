@@ -103,9 +103,10 @@ decide whether a branch can hold the anchor without parsing that branch. Four pi
   read `$alias->data`.
 
 The possible names of a node can contain too many names, but they never miss a name that the YAML holds. For
-example, `&x a: 1` adds `x` to the possible names, although the parser reads no anchor there (see
-[Where the Parser Reads an Anchor](#where-the-parser-reads-an-anchor)). A wrong name costs one extra step into a
-branch that holds nothing. A missing name would lose an anchor, and that would be a bug.
+example, in a mapping below a key, the line `&x a: 1` adds `x` to the possible names. The parser reads `'&x a'` as
+the key there and creates no anchor (see [Where the Parser Reads an Anchor](#where-the-parser-reads-an-anchor)). A
+wrong name costs one extra step into a branch that holds nothing. A missing name would lose an anchor, and that would
+be a bug.
 
 The possible names describe the YAML that a node was parsed from. After you change a node or a node below it, they
 can miss an anchor you added. A node that you built in code has no possible names at all. So the walk goes into a
@@ -133,9 +134,9 @@ value parses the pair or item, and its parser sets the anchor on the value.
 
 The root node has no possible names. It holds the whole document, so its list would contain every anchor in the
 file. The walk always goes into the root node, but first it reads the anchor of the root node itself. The root node
-has one when its `&` sits behind the `---` marker, as in `--- &defaults`. Its path is `[]`, so it contains every
-alias in the document and comes before each of them. It goes into the list first, and every later match goes in
-front of it.
+takes an anchor on any line, as in `--- &defaults` or `&defaults` above the first key. Its path is `[]`, so it
+contains every alias in the document and comes before each of them. It goes into the list first, and every later
+match goes in front of it.
 
 The walk needs no guard against a second walk or a half-parsed node. It never meets a node that is half-parsed,
 because the `parse()` method of a collection only creates lazy children and never reads one. It also never starts a
@@ -268,8 +269,8 @@ revision number after you move an alias from one to the other.
 
 ## Where the Parser Reads an Anchor
 
-`BlockParser` adds a possible name wherever an `&` could start an anchor. In the parser, only
-`AbstractNodeParser::stripAnchor()` creates a real `Anchor`. `createLazyYamlNode()` calls it through
+`BlockParser` adds a possible name wherever an `&` could start an anchor, but only
+`AbstractNodeParser::stripAnchor()` creates a real `Anchor` from the YAML. `createLazyYamlNode()` calls it through
 `stripNodeProperties()` for a YAML string when the parser that created the string set `OPTION_CAN_CONTAIN_ANCHOR` to
 `true`. Five classes set this option:
 
@@ -277,27 +278,28 @@ revision number after you move an alias from one to the other.
 - `YamlSequenceItemParser`;
 - `AbstractFlowMappingKeyValuePairParser`, for `YamlFlowMappingKeyValuePairParser` and `YamlFlowMappingMergeKeyParser`;
 - `YamlFlowSequenceItemParser`;
-- `YamlDocumentParser`, for every root node.
+- `YamlDocumentParser`.
 
-The block key/value pair parsers and `YamlSequenceItemParser` set the option to `true` only for a value that starts
-on the line of its key or its `-` indicator. This follows Symfony's rule, measured against `symfony/yaml` v8.1.13.
-Inside a block collection, the line that holds the `&` decides whether it starts an anchor:
+The four entry parsers set the option for the value of their entry, and `YamlDocumentParser` sets it for the root
+node. `YamlDocumentParser` and the two flow entry parsers always set it to `true`. The block key/value pair parsers and
+`YamlSequenceItemParser` set it to `true` only for a value that starts on the line of its key or its `-` indicator.
+This follows Symfony's rule, and `symfony/yaml` v8.1.13 returns the same data for every row of this table:
 
-| Written                          | Read as                        | Why                                                                  |
-| -------------------------------- | ------------------------------ | -------------------------------------------------------------------- |
-| `k: &x 1`                        | anchor `x` on `1`              | The `&` is on the key's line.                                        |
-| `- &x 1`                         | anchor `x` on `1`              | The `&` is on the indicator's line.                                  |
-| <pre>k: &x<br>  b: 1</pre>       | anchor `x` on the mapping      | The `&` is on the key's line, and the node starts on the line below. |
-| <pre>k:<br>  &x 1</pre>          | the plain scalar `'&x 1'`      | The `&` is on the line below the key.                                |
-| <pre>-<br>  &x 1</pre>           | the plain scalar `'&x 1'`      | The `&` is on the line below the indicator.                          |
-| <pre>k:<br>  &x a: 1</pre>       | the key `'&x a'`               | The `&` starts a line and is part of the key.                        |
-| `&x a: 1` at the document root   | anchor `x` on the mapping      | The root node takes an anchor on any line.                           |
-| `&x [1, 2]` at the document root | anchor `x` on the sequence     | The root node takes an anchor on any line.                           |
-| `--- &x [1, 2]`                  | anchor `x` on the sequence     | The root node takes an anchor on any line.                           |
-| <pre>a: [<br>&x 1,<br>*x]</pre>  | anchor `x` on `1`              | In flow style, brackets define the structure, not lines.             |
+| Written                          | Read as                    | Why                                                                  |
+| -------------------------------- | -------------------------- | -------------------------------------------------------------------- |
+| `k: &x 1`                        | anchor `x` on `1`          | The `&` is on the key's line.                                        |
+| `- &x 1`                         | anchor `x` on `1`          | The `&` is on the indicator's line.                                  |
+| <pre>k: &x<br>  b: 1</pre>       | anchor `x` on the mapping  | The `&` is on the key's line, and the node starts on the line below. |
+| <pre>k:<br>  &x 1</pre>          | the plain scalar `'&x 1'`  | The `&` is on the line below the key.                                |
+| <pre>-<br>  &x 1</pre>           | the plain scalar `'&x 1'`  | The `&` is on the line below the indicator.                          |
+| <pre>k:<br>  &x a: 1</pre>       | the key `'&x a'`           | The `&` starts a line and is part of the key.                        |
+| `&x a: 1` at the document root   | anchor `x` on the mapping  | The root node takes an anchor on any line.                           |
+| `&x [1, 2]` at the document root | anchor `x` on the sequence | The root node takes an anchor on any line.                           |
+| `--- &x [1, 2]`                  | anchor `x` on the sequence | The root node takes an anchor on any line.                           |
+| <pre>a: [<br>&x 1,<br>*x]</pre>  | anchor `x` on `1`          | In flow style, brackets define the structure, not lines.             |
 
-So an anchor sits on the root node or on a value that a collection returns. This is why the walk checks the root
-node and those values, and nothing else.
+So an anchor sits on the root node or on a value that a collection returns. This is why
+[the walk](#walking-the-document) checks the root node and those values, and nothing else.
 
 ## Nodes That Contain Themselves
 
