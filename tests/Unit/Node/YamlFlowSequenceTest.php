@@ -446,6 +446,76 @@ final class YamlFlowSequenceTest extends TestCase
         $this->assertSame($node, $entry->parent, 'The node should become the parent of every new entry.');
     }
 
+    /**
+     * @param list<?int> $order
+     * @param list<bool> $expectedChanged
+     */
+    #[DataProvider('provideAnItemThatMovesNextToABracketOrAwayFromOneIsMarkedAsChangedCases')]
+    public function testAnItemThatMovesNextToABracketOrAwayFromOneIsMarkedAsChanged(
+        array $order,
+        array $expectedChanged,
+    ): void {
+        $items = [
+            $this->createStub(YamlFlowSequenceItem::class),
+            $this->createStub(YamlFlowSequenceItem::class),
+            $this->createStub(YamlFlowSequenceItem::class),
+        ];
+        $newItem = $this->createStub(YamlFlowSequenceItem::class);
+        $yamlFlowSequence = new YamlFlowSequence($items);
+
+        $yamlFlowSequence->data = array_map(
+            static fn (?int $index): YamlFlowSequenceItem => $index === null ? $newItem : $items[$index],
+            $order,
+        );
+
+        $this->assertSame(
+            $expectedChanged,
+            array_map(static fn (YamlFlowSequenceItem $item): bool => $item->wasChanged, $items),
+            'Only an item that moves next to a bracket or away from one should be marked as changed.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{order: list<?int>, expectedChanged: list<bool>}>
+     */
+    public static function provideAnItemThatMovesNextToABracketOrAwayFromOneIsMarkedAsChangedCases(): iterable
+    {
+        yield 'same order' => [
+            'order' => [0, 1, 2],
+            'expectedChanged' => [false, false, false],
+        ];
+
+        yield 'first item removed' => [
+            'order' => [1, 2],
+            'expectedChanged' => [false, true, false],
+        ];
+
+        yield 'middle item removed' => [
+            'order' => [0, 2],
+            'expectedChanged' => [false, false, false],
+        ];
+
+        yield 'last item removed' => [
+            'order' => [0, 1],
+            'expectedChanged' => [false, true, false],
+        ];
+
+        yield 'item inserted in front' => [
+            'order' => [null, 0, 1, 2],
+            'expectedChanged' => [true, false, false],
+        ];
+
+        yield 'item appended' => [
+            'order' => [0, 1, 2, null],
+            'expectedChanged' => [false, false, true],
+        ];
+
+        yield 'first and last item swapped' => [
+            'order' => [2, 1, 0],
+            'expectedChanged' => [true, false, true],
+        ];
+    }
+
     public function testAnAppendedValueGetsItsNewEntryAsParent(): void
     {
         $node = new YamlFlowSequence();

@@ -1106,6 +1106,76 @@ final class YamlFlowMappingTest extends TestCase
         $this->assertSame($node, $entry->parent, 'The node should become the parent of every new entry.');
     }
 
+    /**
+     * @param list<?int> $order
+     * @param list<bool> $expectedChanged
+     */
+    #[DataProvider('provideAnEntryThatMovesNextToABraceOrAwayFromOneIsMarkedAsChangedCases')]
+    public function testAnEntryThatMovesNextToABraceOrAwayFromOneIsMarkedAsChanged(
+        array $order,
+        array $expectedChanged,
+    ): void {
+        $entries = [
+            $this->createStub(YamlFlowMappingKeyValuePair::class),
+            $this->createStub(YamlFlowMappingKeyValuePair::class),
+            $this->createStub(YamlFlowMappingKeyValuePair::class),
+        ];
+        $newEntry = $this->createStub(YamlFlowMappingKeyValuePair::class);
+        $node = new YamlFlowMapping($entries);
+
+        $node->data = array_map(
+            static fn (?int $index): YamlFlowMappingKeyValuePair => $index === null ? $newEntry : $entries[$index],
+            $order,
+        );
+
+        $this->assertSame(
+            $expectedChanged,
+            array_map(static fn (YamlFlowMappingKeyValuePair $entry): bool => $entry->wasChanged, $entries),
+            'Only an entry that moves next to a brace or away from one should be marked as changed.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{order: list<?int>, expectedChanged: list<bool>}>
+     */
+    public static function provideAnEntryThatMovesNextToABraceOrAwayFromOneIsMarkedAsChangedCases(): iterable
+    {
+        yield 'same order' => [
+            'order' => [0, 1, 2],
+            'expectedChanged' => [false, false, false],
+        ];
+
+        yield 'first entry removed' => [
+            'order' => [1, 2],
+            'expectedChanged' => [false, true, false],
+        ];
+
+        yield 'middle entry removed' => [
+            'order' => [0, 2],
+            'expectedChanged' => [false, false, false],
+        ];
+
+        yield 'last entry removed' => [
+            'order' => [0, 1],
+            'expectedChanged' => [false, true, false],
+        ];
+
+        yield 'entry inserted in front' => [
+            'order' => [null, 0, 1, 2],
+            'expectedChanged' => [true, false, false],
+        ];
+
+        yield 'entry appended' => [
+            'order' => [0, 1, 2, null],
+            'expectedChanged' => [false, false, true],
+        ];
+
+        yield 'first and last entry swapped' => [
+            'order' => [2, 1, 0],
+            'expectedChanged' => [true, false, true],
+        ];
+    }
+
     public function testAnAppendedValueGetsItsNewEntryAsParent(): void
     {
         $format = $this->createStub(FlowCollectionFormat::class);

@@ -179,8 +179,17 @@ class YamlFlowSequence extends YamlNode implements \ArrayAccess, \Countable, \It
      */
     protected function onDataChanged(mixed $oldData, mixed $newData): void
     {
-        foreach ($newData as $item) {
+        $oldFirst = array_first($oldData);
+        $oldLast = array_last($oldData);
+        $lastIndex = array_key_last($newData);
+        foreach ($newData as $index => $item) {
             $this->adoptChild($item);
+
+            // A copied item keeps the gaps of its place in the source, and those differ next to a bracket. So an item
+            // that moves next to a bracket or away from one is written again.
+            if (($item === $oldFirst) !== ($index === 0) || ($item === $oldLast) !== ($index === $lastIndex)) {
+                $item->markAsChanged();
+            }
         }
     }
 

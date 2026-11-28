@@ -18,7 +18,9 @@ use YamlSurgeon\Node\YamlAlias;
 use YamlSurgeon\Node\YamlDocument;
 use YamlSurgeon\Node\YamlDocumentCollection;
 use YamlSurgeon\Node\YamlFlowMapping;
+use YamlSurgeon\Node\YamlFlowMappingKeyValuePair;
 use YamlSurgeon\Node\YamlFlowSequence;
+use YamlSurgeon\Node\YamlFlowSequenceItem;
 use YamlSurgeon\Node\YamlMapping;
 use YamlSurgeon\Node\YamlMappingKeyValuePair;
 use YamlSurgeon\Node\YamlMappingMergeKey;
@@ -927,6 +929,100 @@ final class DumperTest extends TestCase
                 unset($s[0]);
             },
             'expectedYaml' => "s: [ ]\n",
+        ];
+
+        yield 'first entries removed from flow collections' => [
+            'yaml' => <<<'YAML'
+                locales: [en, de, fr]
+                limits: {cpu: 1, memory: 2}
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $locales */
+                $locales = $documents[0]['locales'];
+                unset($locales[0]);
+
+                /** @var YamlFlowMapping $limits */
+                $limits = $documents[0]['limits'];
+                unset($limits['cpu']);
+            },
+            'expectedYaml' => <<<'YAML'
+                locales: [de, fr]
+                limits: {memory: 2}
+
+                YAML,
+        ];
+
+        yield 'first entries inserted into flow collections' => [
+            'yaml' => <<<'YAML'
+                locales: [en, de]
+                limits: {cpu: 1, memory: 2}
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $locales */
+                $locales = $documents[0]['locales'];
+                $locales->data = [new YamlFlowSequenceItem(new YamlString('nl')), ...$locales->data];
+
+                /** @var YamlFlowMapping $limits */
+                $limits = $documents[0]['limits'];
+                $limits->data = [new YamlFlowMappingKeyValuePair('disk', new YamlNumber(3)), ...$limits->data];
+            },
+            'expectedYaml' => <<<'YAML'
+                locales: [nl, en, de]
+                limits: {disk: 3, cpu: 1, memory: 2}
+
+                YAML,
+        ];
+
+        yield 'last entries removed from flow collections with spaces in front of their commas' => [
+            'yaml' => <<<'YAML'
+                locales: [en , de , fr]
+                limits: {cpu: 1 , memory: 2 , disk: 3}
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $locales */
+                $locales = $documents[0]['locales'];
+                unset($locales[2]);
+
+                /** @var YamlFlowMapping $limits */
+                $limits = $documents[0]['limits'];
+                unset($limits['disk']);
+            },
+            'expectedYaml' => <<<'YAML'
+                locales: [en , de]
+                limits: {cpu: 1 , memory: 2}
+
+                YAML,
+        ];
+
+        yield 'entries appended to flow collections behind a comment' => [
+            'yaml' => <<<'YAML'
+                locales: [en, de # German
+                ]
+                limits: {cpu: 1 # cores
+                }
+
+                YAML,
+            'edit' => static function (YamlDocumentCollection $documents): void {
+                /** @var YamlFlowSequence $locales */
+                $locales = $documents[0]['locales'];
+                $locales[] = new YamlString('fr');
+
+                /** @var YamlFlowMapping $limits */
+                $limits = $documents[0]['limits'];
+                $limits['memory'] = new YamlNumber(2);
+            },
+            'expectedYaml' => <<<'YAML'
+                locales: [en, de # German
+                , fr
+                ]
+                limits: {cpu: 1 # cores
+                , memory: 2
+                }
+
+                YAML,
         ];
 
         yield 'root collections regenerated in front of their blank lines' => [

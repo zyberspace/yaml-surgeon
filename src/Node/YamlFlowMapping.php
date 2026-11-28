@@ -290,8 +290,17 @@ class YamlFlowMapping extends YamlNode implements \ArrayAccess, \Countable, \Ite
     {
         $this->markKeyToIndexMapAsOutdated();
 
-        foreach ($newData as $entry) {
+        $oldFirst = array_first($oldData);
+        $oldLast = array_last($oldData);
+        $lastIndex = array_key_last($newData);
+        foreach ($newData as $index => $entry) {
             $this->adoptChild($entry);
+
+            // A copied entry keeps the gaps of its place in the source, and those differ next to a brace. So an entry
+            // that moves next to a brace or away from one is written again.
+            if (($entry === $oldFirst) !== ($index === 0) || ($entry === $oldLast) !== ($index === $lastIndex)) {
+                $entry->markAsChanged();
+            }
         }
     }
 
