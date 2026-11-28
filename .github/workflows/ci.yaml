@@ -143,7 +143,7 @@ jobs:
         with:
           php-version: '8.5'
           coverage: xdebug
-          extensions: none, dom, iconv, mbstring, tokenizer, xml, xmlwriter, yaml
+          extensions: none, curl, dom, iconv, mbstring, tokenizer, xml, xmlwriter, yaml
           ini-values: zend.assertions=1, error_reporting=-1, log_errors_max_len=0, display_errors=On
           tools: composer:v2
 
