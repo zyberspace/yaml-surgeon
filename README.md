@@ -113,7 +113,7 @@ Why YAML Surgeon
 ----------------
 
 Other PHP YAML libraries turn the YAML file into plain PHP arrays and write only those arrays back. They lose
-everything that is not data. This is what `symfony/yaml` writes for the same edit as above when you call `Yaml::dump()
+everything that is not data. This is what `symfony/yaml` writes for the same edit as above when you call `Yaml::dump()`
 with an inline level of `3` and an indentation of `2`:
 
 ```yaml
@@ -228,7 +228,7 @@ same is true for YAML Surgeon. Every change to the code has to pass these checks
   lists the difference.
 - **Stress-tested with full rewrites.** The tests make YAML Surgeon write each of these files again from its nodes
   alone, without copying a single byte from the original. The result must be the original file. This is strictly for
-  testing.When you work on your own files, YAML Surgeon still writes only the values you changed.
+  testing. When you work on your own files, YAML Surgeon still writes only the values you changed.
   [Writing Every Node Again](docs/03-writing.md#writing-every-node-again) describes the option the tests use.
 - **100% mutation coverage.** [Infection](https://infection.github.io/) tests the tests. It makes more than 8,000 small
   changes to a copy of the code, such as turning a `<` into a `<=`, and runs the tests against each changed copy. The
@@ -283,31 +283,30 @@ AI Disclaimer
 
 YAML Surgeon was initially built without AI, and that for a long time in fact. The commit
 [`9de48ed`](https://github.com/zyberspace/yaml-surgeon/commit/9de48ed37796d80fbcf1c8349e2f49c729a73deb) on August 9,
-2026, was the first one made with AI. That's almost 1,5 years of development without AI.
+2026, was the first one made with AI. That's almost 1.5 years of development without AI.
 
-The need to edit YAML files, while keeping their exact formatting and specially their comments, comes from another
+The need to edit YAML files, while keeping their exact formatting and especially their comments, comes from another
 project, a CMS-like editor for YAML files, meaning config, game settings, movie data, etc. But every PHP YAML parser at
 that time deleted the comments and reset the formatting when it dumped the YAML data back into the file. So I started
 writing my own YAML library, with YAML Surgeon actually being my third attempt over the last few years.
 
 However, progress was slow. If you look at the commit history, you'll see the project stalling again and again, often
 for months at a time. Between October 2025 and February 2026, the only commit is a one-line grammar fix. Between April
-and August 2026, there is only a single commit, and that did only add a test.
+and August 2026, there is only a single commit, and that only added a test.
 
 I did try AI multiple times for this project, but the models were not good enough yet. They were not able to fully
-understand the rather unique parser architecture I choose, and always falling back to the way existing projects like
-the Symfony YAML parser parse their files. They butchered the `supports()` regexes needed for selecting the correct
-parser, made them much longer and more complex than needed, added edge cases not relevant to that specific parser, and
-so on, even after I gave them really detailed instructions. At this time I knew the basics, such  as
-`CLAUDE.md` / `AGENTS.md` and skills, but not the many tricks that make Claude work well on a project like this one.
-Together, those two problems made AI useless for this project. And even once I knew more, the models were still not
-good enough.
+understand the rather unique parser architecture I chose, and always fell back to the way existing projects like the
+Symfony YAML parser parse their files. They butchered the `supports()` regexes needed for selecting the correct parser,
+made them much longer and more complex than needed, added edge cases not relevant to that specific parser, and so on,
+even after I gave them really detailed instructions. At this time I knew the basics, such as `CLAUDE.md` / `AGENTS.md`
+and skills, but not the many tricks that make Claude work well on a project like this one. Together, those two problems
+made AI useless for this project. And even once I knew more, the models were still not good enough.
 
 That changed with the release of Claude Opus 5. After realizing the capabilities of this new model at my day-to-day
 work, I spent a long weekend writing instructions and skills together with Claude to explain the project to it. Then,
 for the first time, Claude could actually work on the project without producing completely useless garbage code. It
 still had its problems. Often only reaching working code through sheer brute force. Meaning it built code, the tests
-failed, and it simply altered the code (not the tests) until they passed. Without the strict tests, that would  never
+failed, and it simply altered the code (not the tests) until they passed. Without the strict tests, that would never
 have worked in the first place. From that moment project progress finally picked up. Opus 5.5 made
 it even better. It does a very good job now, still thanks to the detailed instructions, and only sometimes needs more
 than one attempt.
